@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block content %}
-<main class="page-content" style="padding-top: 100px;">
+<main id="main-content" class="page-shell zaychess-page">
     <div class="zaychess-hero">
         <div class="hero-title-group">
             <a href="https://apps.apple.com/us/app/zaychess/id6751706040?mt=12" target="_blank" rel="noopener"
@@ -123,7 +123,6 @@
     </div>
 
     <footer class="zaychess-footer" style="padding-bottom: 40px;">
-        &copy; 2025 Jeremy Zay |
         <a class="zaychess-highlight" href="{{ url_for('public.zaychess_privacy') }}">Privacy</a> |
         <a class="zaychess-highlight" href="{{ url_for('public.zaychess_support') }}">Support</a>
     </footer>

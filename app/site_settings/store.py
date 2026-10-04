@@ -20,9 +20,9 @@ def _default_settings() -> dict:
         "home_description": DEFAULT_HOME_DESCRIPTION,
         "resume_filename": "resume.pdf",
         "theme": {
-            "bg": "#555555",
-            "fg": "#111111",
-            "accent": "#4fc3f7",
+            "bg": "#f8f8f5",
+            "fg": "#20221f",
+            "accent": "#f05a36",
             "squircle_bg_color": "#111111",
         },
     }

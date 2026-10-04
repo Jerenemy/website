@@ -1,0 +1,43 @@
+.site-header { position: sticky; top: 0; z-index: 50; height: var(--headerH); background: color-mix(in srgb, var(--bg) 93%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); transition: box-shadow .3s ease; }
+.site-header.is-scrolled { box-shadow: 0 1px 0 var(--line); }
+.header-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; }
+.brand { display: inline-flex; align-items: flex-end; gap: 4px; color: var(--fg); text-decoration: none; padding: 8px 0; }
+.brand svg { transition: transform .5s var(--ease-out); }
+.brand:hover svg { transform: translateY(-2px); }
+.brand-dot { width: 5px; height: 5px; background: var(--accent); border-radius: 50%; margin-bottom: 3px; transition: transform .4s var(--ease-out); }
+.brand:hover .brand-dot { transform: translateY(-9px); }
+.nav { display: flex; gap: 36px; align-items: center; }
+.nav a { position: relative; font-size: 12px; font-weight: 550; text-decoration: none; padding-block: 10px; }
+.nav a:not(.nav-contact)::after { content: ''; position: absolute; left: 0; bottom: 5px; width: 100%; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform .4s var(--ease-out); }
+.nav a:hover::after, .nav a[aria-current]::after { transform: scaleX(1); transform-origin: left; }
+.nav .nav-contact { padding: 10px 17px; border: 1px solid var(--line); border-radius: 3px; margin-left: 2px; transition: color .25s ease, background .25s ease, border-color .25s ease; }
+.nav-contact span { display: inline-block; margin-left: 16px; transition: transform .3s var(--ease-out); }
+.nav-contact:hover { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.nav-contact:hover span { transform: translate(2px,-2px); }
+.nav-toggle { display: none; background: none; border: 0; width: 44px; height: 44px; color: var(--fg); align-items: center; justify-content: center; flex-direction: column; gap: 6px; }
+.nav-toggle__bar { width: 22px; height: 1px; background: currentColor; transition: transform .35s var(--ease-out); }
+.nav-toggle[aria-expanded='true'] .nav-toggle__bar:first-child { transform: translateY(3.5px) rotate(45deg); }
+.nav-toggle[aria-expanded='true'] .nav-toggle__bar:last-child { transform: translateY(-3.5px) rotate(-45deg); }
+.scroll-progress { position: absolute; bottom: -1px; left: 0; width: 100%; height: 1px; background: var(--accent); transform: scaleX(var(--scroll-progress,0)); transform-origin: left; pointer-events: none; }
+.site-footer { min-height: 110px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.footer-signature { font-size: 14px; font-weight: 650; letter-spacing: -.3px; text-decoration: none; }
+.footer-signature span { color: var(--accent); }
+.site-footer p { font: 9px var(--mono); color: var(--muted); }
+.site-footer .footer-top { font-size: 11px; }
+/* Compatibility for independently styled project pages. */
+.page-content { max-width: var(--max); margin-inline: auto; padding-inline: var(--pad); }
+.heading { max-width: var(--max); margin: 64px auto 30px; padding-inline: var(--pad); }
+.heading__title { font-size: clamp(36px,6vw,70px); letter-spacing: -.05em; border: 0 !important; }
+.heading.glassy { border: 0; }
+.text-container { max-width: 740px; margin: 40px auto; padding: 24px; }
+@media (max-width: 600px) {
+  .nav-toggle { display: flex; }
+  .nav { position: absolute; top: var(--headerH); left: 0; right: 0; padding: 24px var(--pad) 32px; gap: 0; display: flex; flex-direction: column; align-items: stretch; background: var(--bg); border-bottom: 1px solid var(--line); visibility: hidden; opacity: 0; transform: translateY(-12px); transition: opacity .25s ease, transform .35s var(--ease-out), visibility .25s; }
+  .site-header[data-menu-open='true'] .nav { visibility: visible; opacity: 1; transform: none; }
+  .nav a { padding: 17px 0; font-size: 20px; }
+  .nav a:not(.nav-contact)::after { display: none; }
+  .nav .nav-contact { margin: 12px 0 0; padding: 13px 16px; font-size: 16px; }
+  .nav-contact span { float: right; }
+  .site-footer { flex-wrap: wrap; padding-block: 28px; min-height: 120px; gap: 12px; }
+  .site-footer p { order: 3; width: 100%; }
+}

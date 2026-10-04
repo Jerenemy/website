@@ -4,30 +4,37 @@
 
 {% block extra_head %}
 <style>
-    .ear-wrapper {
-        padding: 40px 20px;
+    .ear-page {
+        --primary: var(--accent, #f05a36);
+        --text-main: var(--fg, #20221f);
+        --text-light: var(--muted, #777a73);
+        --card-bg: #fff;
+        padding-top: 48px;
+        padding-bottom: 64px;
+    }
+    .ear-page .ear-wrapper {
+        padding: 40px 0;
         display: flex;
         flex-direction: column;
         align-items: center;
         position: relative;
-        z-index: 10;
+        z-index: auto;
     }
-
-    .ear-container {
+    .ear-page .ear-container {
         max-width: 1000px;
         width: 100%;
     }
-
-    .ear-title {
+    .ear-page .ear-title {
         text-align: center;
-        font-weight: 800;
+        font-size: clamp(30px, 3.8vw, 48px);
+        font-weight: 500;
+        line-height: 1.2;
         margin-bottom: 10px;
-        letter-spacing: -0.025em;
+        letter-spacing: -0.05em;
     }
-
-    .ear-desc {
+    .ear-page .ear-desc {
         text-align: center;
-        color: rgba(255, 255, 255, 0.7);
+        color: var(--text-light);
         font-size: 1.1rem;
         margin-bottom: 40px;
         max-width: 800px;
@@ -35,28 +42,24 @@
         margin-right: auto;
         line-height: 1.5;
     }
-
-    .upload-section {
-        background: rgba(255, 255, 255, 0.05);
-        backdrop-filter: blur(10px);
+    .ear-page .upload-section {
+        background: #f0f0eb;
         padding: 30px;
-        border-radius: 16px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 4px;
+        border: 1px solid var(--line, #dedfd8);
         margin-bottom: 40px;
         text-align: center;
     }
-
-    .action-row {
+    .ear-page .action-row {
         display: flex;
         gap: 20px;
         justify-content: center;
         flex-wrap: wrap;
         margin-top: 20px;
     }
-
-    .ear-btn {
+    .ear-page .ear-btn {
         padding: 15px 30px;
-        border-radius: 12px;
+        border-radius: 4px;
         cursor: pointer;
         transition: all 0.2s;
         min-width: 160px;
@@ -65,37 +68,25 @@
         align-items: center;
         justify-content: center;
         gap: 10px;
-        border: none;
+        border: 1px solid var(--line, #dedfd8);
         font-size: 1rem;
     }
-
-    /* 
-    .ear-btn-upload {
-        background: #eff6ff;
-        color: var(--primary);
-        border: 1px solid #bfdbfe;
+    .ear-page .file-input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
     }
-
-    .ear-btn-upload:hover {
-        background: #dbeafe;
+    .ear-page .ear-btn:focus-within {
+        outline: 2px solid var(--accent, #f05a36);
+        outline-offset: 4px;
     }
-
-    .ear-btn-live {
-        background: var(--primary);
-        color: white;
-        box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.3);
-    }
-
-    .ear-btn-live:hover {
-        background: #2563eb;
-        transform: translateY(-1px);
-    } */
-
-    .file-input {
-        display: none;
-    }
-
-    #media-overlay {
+    .ear-page #media-overlay {
         position: fixed;
         top: 0;
         left: 0;
@@ -107,26 +98,24 @@
         align-items: center;
         z-index: 100;
     }
-
-    .overlay-content {
-        /* background: white; */
+    .ear-page .overlay-content {
+        background: var(--bg, #f8f8f5);
+        color: var(--fg, #20221f);
         padding: 20px;
-        border-radius: 16px;
+        border-radius: 4px;
         max-width: 500px;
         width: 90%;
         text-align: center;
     }
-
-    video {
+    .ear-page video {
         width: 100%;
         border-radius: 8px;
         background: #000;
         margin-bottom: 15px;
     }
-
-    .audio-wave {
+    .ear-page .audio-wave {
         height: 100px;
-        /* background: #f1f5f9; */
+
         border-radius: 8px;
         display: flex;
         align-items: center;
@@ -134,8 +123,7 @@
         margin-bottom: 20px;
         color: var(--text-light);
     }
-
-    .recording-dot {
+    .ear-page .recording-dot {
         width: 15px;
         height: 15px;
         background: red;
@@ -158,8 +146,7 @@
             opacity: 1;
         }
     }
-
-    #preview-area {
+    .ear-page #preview-area {
         margin-top: 30px;
         display: none;
         flex-direction: column;
@@ -167,18 +154,15 @@
         padding-top: 20px;
         border-top: 1px solid #e2e8f0;
     }
-
-    .preview-media {
+    .ear-page .preview-media {
         max-width: 200px;
         border-radius: 8px;
         box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
     }
-
-    #results-wrapper {
+    .ear-page #results-wrapper {
         display: none;
     }
-
-    .columns-container {
+    .ear-page .columns-container {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 30px;
@@ -186,12 +170,11 @@
     }
 
     @media (max-width: 768px) {
-        .columns-container {
+    .ear-page .columns-container {
             grid-template-columns: 1fr;
         }
     }
-
-    .column-header {
+    .ear-page .column-header {
         font-size: 1.25rem;
         font-weight: 700;
         margin-bottom: 20px;
@@ -199,22 +182,19 @@
         padding-bottom: 10px;
         border-bottom: 2px solid #e2e8f0;
     }
-
-    .column-header span {
+    .ear-page .column-header span {
         font-size: 0.9rem;
         font-weight: 400;
         color: var(--text-light);
         display: block;
         margin-top: 4px;
     }
-
-    .results-list {
+    .ear-page .results-list {
         display: flex;
         flex-direction: column;
         gap: 15px;
     }
-
-    .result-card {
+    .ear-page .result-card {
         background: var(--card-bg);
         border-radius: 12px;
         overflow: hidden;
@@ -225,13 +205,11 @@
         transition: transform 0.2s;
         border: 1px solid #e2e8f0;
     }
-
-    .result-card:hover {
+    .ear-page .result-card:hover {
         transform: translateY(-2px);
         box-shadow: 0 8px 12px rgba(0, 0, 0, 0.05);
     }
-
-    .card-media {
+    .ear-page .card-media {
         width: 80px;
         height: 80px;
         flex-shrink: 0;
@@ -243,37 +221,31 @@
         overflow: hidden;
         margin-right: 15px;
     }
-
-    .card-media img {
+    .ear-page .card-media img {
         width: 100%;
         height: 100%;
         object-fit: cover;
     }
-
-    .card-media audio {
+    .ear-page .card-media audio {
         width: 80px;
         transform: scale(0.8);
     }
-
-    .card-info {
+    .ear-page .card-info {
         flex-grow: 1;
     }
-
-    .card-label {
+    .ear-page .card-label {
         font-weight: 600;
         font-size: 1rem;
         text-transform: capitalize;
         color: var(--text-main);
     }
-
-    .card-score {
+    .ear-page .card-score {
         font-size: 0.85rem;
         color: var(--primary);
         font-weight: 700;
         margin-top: 4px;
     }
-
-    .spinner {
+    .ear-page .spinner {
         width: 40px;
         height: 40px;
         border: 4px solid #f3f3f3;
@@ -293,25 +265,36 @@
             transform: rotate(360deg);
         }
     }
-
-    .back-link {
+    .ear-page .back-link {
         align-self: flex-start;
-        /* Pushes it to the left */
+
         margin-bottom: 20px;
         color: var(--text-light);
         text-decoration: none;
         font-size: 0.9rem;
         transition: color 0.2s;
     }
-
-    .back-link:hover {
+    .ear-page .back-link:hover {
         color: var(--primary);
+    }
+    @media (max-width: 680px) {
+        .ear-page { padding-top: 24px; }
+        .ear-page .ear-wrapper { padding-top: 24px; }
+        .ear-page .ear-desc { font-size: 15px; line-height: 1.7; }
+        .ear-page .upload-section { padding: 22px 16px; }
+        .ear-page .action-row { gap: 12px; }
+        .ear-page .ear-btn { padding: 12px 16px; min-width: 140px; font-size: 13px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .ear-page .recording-dot { animation: none; }
+        .ear-page .ear-btn,
+        .ear-page .result-card { transition: none; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<main class="page-content" data-high-fidelity="false" style="padding-top: 100px;">
+<main id="main-content" class="page-shell ear-page">
     <div class="ear-wrapper">
         <div class="ear-container">
             <h1 class="ear-title">EAR (Embedding Audio-visual Retrieval)</h1>
@@ -412,7 +395,7 @@
                 }
 
                 const formData = new FormData();
-                // If it's a file upload (blob.name exists), use that name. 
+                // If it's a file upload (blob.name exists), use that name.
                 // Otherwise (recording/camera), generate a name.
                 let fname = fileName;
                 if (!fname) {

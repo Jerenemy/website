@@ -1,17 +1,17 @@
-<section id="home" class="hero">
-  <div class="hero__content glassy hero__content--left">
-    <h1>Jeremy Zay</h1>
-    <p>
-      {{ site_settings.home_description | safe }}
-    </p>
-    <a class="btn glassy" data-no-fluid="true" href="{{ url_for('public.resume') }}" target="_blank"
-      rel="noopener">Resume</a><br>
-    <a class="btn glassy" data-no-fluid="true" href="#contact" target="_blank" rel="noopener">Contact</a>
-  </div>
-
-  <div class="hero__visual">
-    <div class="squircle-box ambient-fluid" data-no-fluid="true" data-fluid-drag="true" data-high-fidelity="true"
-      data-transparent="false" data-bg-color="{{ site_settings.theme.squircle_bg_color | default('#111111') }}">
+<section class="hero page-shell" id="home" aria-labelledby="hero-title">
+  <div class="hero-main">
+    <div class="hero-copy">
+      <p class="eyebrow hero-eyebrow"><span class="status-dot" aria-hidden="true"></span> Jeremy Zay <span class="eyebrow-divider">/</span> Engineer & researcher</p>
+      <h1 id="hero-title"><span class="hero-line">Making complex</span><span class="hero-line hero-line--muted">feel simple<span class="hero-period">.</span></span></h1>
+      <p class="hero-description">Software, mathematics, and machine learning.<br>I build at their intersection—with curiosity and care.</p>
+      <div class="hero-actions"><a class="button button-dark" href="#portfolio">Explore my work <span aria-hidden="true">↘</span></a><a class="text-link" href="{{ url_for('public.resume') }}" target="_blank" rel="noopener">Résumé <span aria-hidden="true">↗</span></a></div>
     </div>
+    <figure class="hero-art" data-sculpture aria-label="An interactive mathematical trefoil sculpture, rendered as a rotating cloud of vermilion points">
+      <canvas aria-hidden="true"></canvas>
+      <div class="sculpture-placeholder" aria-hidden="true"></div>
+      <figcaption class="art-caption"><span><span class="art-cross" aria-hidden="true">+</span> A study in possibility</span><span class="art-instruction">Drag to explore</span></figcaption>
+      <button type="button" class="sculpture-toggle" aria-label="Pause sculpture animation" aria-pressed="false"><svg class="pause-icon" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4 3h2v10H4zm6 0h2v10h-2z"/></svg><svg class="play-icon" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="m5 3 8 5-8 5z"/></svg></button>
+    </figure>
   </div>
+  <div class="hero-bottom"><p><span class="hero-bottom-label">Currently</span><span class="current-item">Studying at Wesleyan</span><span class="separator" aria-hidden="true">·</span><span class="current-item">Researching in the Thayer Lab</span></p><a href="#portfolio" class="scroll-cue"><span>Scroll to discover</span><span class="scroll-arrow" aria-hidden="true">↓</span></a></div>
 </section>

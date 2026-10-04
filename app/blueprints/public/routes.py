@@ -14,7 +14,8 @@ def index():
     store = get_portfolio_store()
     items = store.list_items()
     settings = get_site_settings_store().get_settings()
-    return render_template("index.html", portfolio_items=items, site_settings=settings)
+    posts = get_blog_store().list_posts()[:3]
+    return render_template("index.html", portfolio_items=items, site_settings=settings, recent_posts=posts)
 
 @bp.get("/game")
 def game():

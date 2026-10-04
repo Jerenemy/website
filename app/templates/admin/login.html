@@ -4,7 +4,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/admin.css') }}">
 {% endblock %}
 {% block content %}
-<section id="admin" class="admin">
+<main id="main-content" class="admin">
   <div class="admin__panel glassy">
     <h1 class="admin__title">Admin Login</h1>
     {% include "admin/_flash.html" %}
@@ -19,5 +19,5 @@
       <button class="admin-button" type="submit">Log in</button>
     </form>
   </div>
-</section>
+</main>
 {% endblock %}

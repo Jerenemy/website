@@ -1,67 +1,45 @@
 <!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
-    {% set og_title = "Jeremy Zay" %}
-    {% set og_description = "Personal website and portfolio of Jeremy Zay." %}
-    {% set og_image = url_for('static', filename='img/brand/site-preview.png', _external=True) %}
-    {% set og_url = request.url %}
-
-    <!-- Open Graph / Link Preview Meta Tags -->
-    <meta property="og:title" content="{{ og_title }}" />
-    <meta property="og:description" content="{{ og_description }}" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="{{ og_url }}" />
-    <meta property="og:image" content="{{ og_image }}" />
-    <meta property="og:image:width" content="1340" />
-    <meta property="og:image:height" content="238" />
-    <meta property="og:image:alt" content="Abstract green and blue fluid background from Jeremy Zay's website." />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="{{ og_title }}" />
-    <meta name="twitter:description" content="{{ og_description }}" />
-    <meta name="twitter:image" content="{{ og_image }}" />
-
-    <title>{% block title %}Portfolio{% endblock %}</title>
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/brand/squircle-black.svg') }}">
-    <link rel="shortcut icon" href="{{ url_for('static', filename='img/brand/squircle-black.svg') }}">
-    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/brand/squircle-black.png') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/ambient.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/home.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/contact.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/portfolio.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/blog.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/game.css') }}">
-
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/glightbox/glightbox.min.css') }}">
-    {% block extra_head %}{% endblock %}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f8f5">
+  <meta name="description" content="Jeremy Zay — software engineering, mathematics, and machine learning research. Thoughtful systems, built with care.">
+  <meta property="og:title" content="Jeremy Zay — Engineering & Research">
+  <meta property="og:description" content="Software, mathematics, and machine learning. Making complex ideas tangible.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ request.url }}">
+  <meta property="og:image" content="{{ url_for('static', filename='img/brand/site-preview.png', _external=True) }}">
+  <meta property="og:image:alt" content="Jeremy Zay — Engineering & Research">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>{% block title %}Jeremy Zay — Engineering & Research{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/brand/monogram.svg') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/brand/squircle-black.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;450;500;550;600;650;700;750;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/blog.css') }}">
+  <noscript><style>@media(max-width:600px){.site-header{height:auto}.header-inner{flex-wrap:wrap}.nav{position:static;visibility:visible;opacity:1;transform:none;width:100%;flex-direction:row;gap:18px;padding:14px 0;flex-wrap:wrap;border:0}.nav a,.nav .nav-contact{font-size:12px;padding:5px;margin:0;border:0}.nav-toggle{display:none}}</style></noscript>
+  {% block extra_head %}{% endblock %}
 </head>
-
-{% block ambient_background %}
-<!-- Full-screen WebGL Fluid Background -->
-<div class="ambient-fluid-bg" data-high-fidelity="false"></div>
-{% endblock %}
-
-{% include "_nav.html" %}
-{% block content %}{% endblock %}
-{% block scripts %}
-<script src="{{ url_for('static', filename='js/header_contrast.js') }}"></script>
-<script src="{{ url_for('static', filename='js/nav.js') }}"></script>
-<script src="{{ url_for('static', filename='js/base.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/glightbox/glightbox.min.js') }}"></script>
-<!-- WebGL Fluid Simulation for realistic gas effect -->
-<script src="https://unpkg.com/webgl-fluid"></script>
-<script src="{{ url_for('static', filename='js/ambient.js') }}"></script>
-{% endblock %}
+<body id="top">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  {% include "_nav.html" %}
+  {% block ambient_background %}{% endblock %}
+  {% block content %}{% endblock %}
+  <footer class="site-footer page-shell">
+    <a class="footer-signature" href="{{ url_for('public.index') }}">Jeremy Zay<span aria-hidden="true">.</span></a>
+    <p>Thoughtfully built. Always evolving.</p>
+    <a class="footer-top text-link" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+  </footer>
+  {% block scripts %}
+  <script src="{{ url_for('static', filename='js/nav.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/base.js') }}" defer></script>
+  {% endblock %}
 </body>
-
 </html>

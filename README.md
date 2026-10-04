@@ -16,8 +16,12 @@ poetry run flask --app app:create_app run --debug
 poetry install --no-root
 
 ## Features
-- Dynamic, Apple-style mobile navigation menu with a zero-layout-shift sliding drawer animation and an intelligent breakpoint calculator
-- Responsive sticky header with automatic background lightness detection to adapt its frosted glass contrast
+- Minimal portfolio design with warm white surfaces, Manrope typography, and a vermilion accent
+- Interactive 3D mathematical trefoil, drawn in Canvas without a graphics library; drag to rotate and pause/play
+- Responsive navigation, scroll progress, section indicators, and restrained scroll/hover animations
+- Accessible native project dialogs with keyboard dismissal, focus restoration, and full research posters
+- Editorial blog archive and readable articles with reading time and scroll progress
+- Reduced-motion support; sculpture rendering pauses offscreen and in background tabs
 - Home/portfolio/blog/game pages rendered with Jinja templates
 - Blog posts auto-loaded from Markdown files in `app/blog_posts/`
 - Contact endpoint posts to `/api/contact` and sends email via SMTP
@@ -26,6 +30,12 @@ poetry install --no-root
 - Audio-visual retrieval demo mounted at `/ear` (uses data in `ear_data/`)
 - Password-protected admin area to add/edit/delete portfolio items (JSON-backed) with image uploads, preview, and delete confirmation
 - Admin site settings to update the home description/background, resume PDF, and theme colors
+
+### Design and interactions
+
+The shared layout is in `app/templates/base.html` and `_nav.html`. Homepage sections live in `app/templates/sections/`; the background description and portfolio content still come from the existing admin stores. Known featured projects have custom vector/CSS previews, while new portfolio entries appear in the project list. All entries retain their full images and descriptions in project dialogs. Recent writing is loaded directly from the Markdown blog store.
+
+Shared styles are in `base.css`, `layout.css`, and `components.css`, with page styles under `app/static/css/pages/`. The interactive sculpture is in `app/static/js/sculpture.js`; navigation, project dialogs, and contact handling each have a small independent script. The previous WebGL fluid and lightbox CDN scripts are no longer loaded. Google Fonts loads with `display=swap` and system font fallbacks. Contact still posts to the existing Flask-Mail API, with pending/success/error feedback and duplicate-submit protection.
 
 ## WTT Email Signup
 

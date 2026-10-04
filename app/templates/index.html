@@ -1,26 +1,48 @@
 {% extends "base.html" %}
-{% block title %}JZ{% endblock %}
-{% block ambient_background %}{% endblock %}
+{% block title %}Jeremy Zay — Engineering & Research{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/home.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/portfolio.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/contact.css') }}">
+{% endblock %}
 {% block content %}
+<main id="main-content">
   {% include "sections/_home.html" %}
   {% include "sections/_portfolio.html" %}
+  <section class="about-section page-shell" id="about" aria-labelledby="about-title">
+    <div class="section-heading" data-reveal>
+      <p class="eyebrow"><span class="section-number">02 /</span> The person behind the work</p>
+      <span class="tiny-mark" aria-hidden="true">+</span>
+    </div>
+    <div class="about-grid">
+      <h2 id="about-title" data-reveal>A little rigor.<br>A lot of curiosity.</h2>
+      <div class="about-copy" data-reveal>
+        <p class="about-intro">I like the space where disciplines meet.<br>That’s usually where the interesting problems are.</p>
+        <div class="about-bio">{{ site_settings.home_description | safe }}</div>
+        <p>I bring the same approach to software: understand the problem deeply, make deliberate choices, and keep refining until the details feel right.</p>
+        <a class="text-link" href="{{ url_for('public.resume') }}" target="_blank" rel="noopener">The full picture <span class="link-caption">/ Résumé</span><span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+    <div class="discipline-row" data-reveal>
+      <div><span class="eyebrow">01</span><h3>Computer Science</h3><p>From an idea to a working system.</p></div>
+      <div><span class="eyebrow">02</span><h3>Mathematics</h3><p>A foundation for thinking clearly.</p></div>
+      <div><span class="eyebrow">03</span><h3>Integrative Sciences</h3><p>Connecting ideas across boundaries.</p></div>
+    </div>
+  </section>
+  <section class="writing-section page-shell" aria-labelledby="writing-title">
+    <div class="section-heading" data-reveal><div><p class="eyebrow"><span class="section-number">03 /</span> Thinking out loud</p><h2 id="writing-title">Notes from the work.</h2></div><a class="text-link" href="{{ url_for('public.blog') }}">All writing <span aria-hidden="true">↗</span></a></div>
+    <div class="writing-list">
+      {% for post in recent_posts %}
+      <a class="writing-row" href="{{ url_for('public.blog_post', slug=post.slug) }}" data-reveal><span class="writing-date">{{ post.date_label }}</span><h3>{{ post.title }}</h3><span class="row-arrow" aria-hidden="true">↗</span></a>
+      {% else %}<p class="muted">New notes are on the way.</p>{% endfor %}
+    </div>
+  </section>
   {% include "sections/_contact.html" %}
+</main>
 {% endblock %}
 {% block scripts %}
-  <!-- Optional: page-specific scripts, or leave empty -->
   {{ super() }}
-  <script>
-    document.querySelectorAll('[data-description-id]').forEach((link) => {
-      const desc = document.getElementById(link.dataset.descriptionId);
-      if (desc) {
-        link.setAttribute('data-description', desc.innerHTML.trim());
-      }
-    });
-
-    const lightbox = GLightbox({
-      selector: '.glightbox',
-      touchNavigation: true,
-      zoomable: true
-    });
-  </script>
+  <script src="{{ url_for('static', filename='js/sculpture.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/portfolio.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/contact.js') }}" defer></script>
 {% endblock %}

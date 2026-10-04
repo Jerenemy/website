@@ -5,105 +5,98 @@
 {% block extra_head %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <style>
-    .ear-wrapper {
+    .ear-page {
+        --primary: var(--accent, #f05a36);
+        --text-main: var(--fg, #20221f);
+        --text-light: var(--muted, #777a73);
+        --card-bg: #fff;
+        padding-top: 48px;
+        padding-bottom: 80px;
+    }
+    .ear-page .ear-wrapper {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         min-height: calc(100vh - 140px);
         position: relative;
-        z-index: 10;
+        z-index: auto;
     }
-
-    .container {
+    .ear-page .container {
         background: var(--card-bg);
-        backdrop-filter: blur(10px);
         padding: 2rem;
-        border-radius: 16px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 4px;
+        border: 1px solid var(--line, #dedfd8);
         width: 100%;
         max-width: 800px;
         position: relative;
-        z-index: 10;
+        z-index: auto;
     }
-
-    h1 {
+    .ear-page h1 {
         text-align: center;
         color: var(--text-main);
         margin-bottom: 0.5rem;
     }
-
-    .subtitle {
+    .ear-page .subtitle {
         text-align: center;
         color: var(--text-light);
         margin-bottom: 2rem;
         font-size: 0.9rem;
     }
-
-    .metrics {
+    .ear-page .metrics {
         display: flex;
         justify-content: space-around;
         margin-bottom: 2rem;
         padding: 1rem;
-        background: rgba(0, 0, 0, 0.2);
-        border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.05);
+        background: #f0f0eb;
+        border-radius: 4px;
+        border: 1px solid var(--line, #dedfd8);
     }
-
-    .metric-box {
+    .ear-page .metric-box {
         text-align: center;
     }
-
-    .metric-label {
+    .ear-page .metric-label {
         font-size: 0.85rem;
         text-transform: uppercase;
         letter-spacing: 0.05em;
         color: var(--text-light);
         margin-bottom: 0.5rem;
     }
-
-    .metric-value {
+    .ear-page .metric-value {
         font-size: 2rem;
         font-weight: 700;
         color: var(--text-main);
     }
-
-    .metric-value.loss {
+    .ear-page .metric-value.loss {
         color: #ef4444;
-        /* Red for loss */
-    }
 
-    .metric-value.prob {
+    }
+    .ear-page .metric-value.prob {
         color: var(--primary);
-        /* Blue for probability */
-    }
 
-    .chart-container {
+    }
+    .ear-page .chart-container {
         position: relative;
         height: 400px;
         width: 100%;
         margin-bottom: 2rem;
     }
-
-    .controls {
+    .ear-page .controls {
         display: flex;
         flex-direction: column;
         gap: 10px;
     }
-
-    input[type=range] {
+    .ear-page input[type=range] {
         width: 100%;
         cursor: pointer;
     }
-
-    .labels {
+    .ear-page .labels {
         display: flex;
         justify-content: space-between;
         font-size: 0.8rem;
         color: var(--text-light);
     }
-
-    .back-link {
+    .ear-page .back-link {
         align-self: flex-start;
         margin-bottom: 20px;
         color: var(--text-light);
@@ -112,15 +105,22 @@
         transition: color 0.2s;
         display: block;
     }
-
-    .back-link:hover {
+    .ear-page .back-link:hover {
         color: var(--primary);
+    }
+    @media (max-width: 680px) {
+        .ear-page { padding-top: 24px; }
+        .ear-page .container { padding: 24px 16px; }
+        .ear-page .metrics { gap: 18px; padding: 16px 10px; }
+        .ear-page .metric-label { font-size: 10px; }
+        .ear-page .metric-value { font-size: 25px; }
+        .ear-page .chart-container { height: 320px; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<main class="page-content" style="padding-top: 100px;">
+<main id="main-content" class="page-shell ear-page">
     <div class="ear-wrapper">
         <div class="container">
             <a href="/ear/" class="back-link">

@@ -4,7 +4,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/admin.css') }}">
 {% endblock %}
 {% block content %}
-<section id="admin" class="admin">
+<main id="main-content" class="admin">
   <div class="admin__panel glassy">
     <div class="admin__header">
       <h1 class="admin__title">{{ form_title }}</h1>
@@ -90,7 +90,7 @@
       <div class="admin-preview__lightbox" id="admin-preview-lightbox"></div>
     </div>
   </div>
-</section>
+</main>
 {% endblock %}
 
 {% block scripts %}
