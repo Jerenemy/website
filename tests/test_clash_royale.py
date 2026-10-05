@@ -61,7 +61,7 @@ class ClashTests(unittest.TestCase):
             db.execute('UPDATE scores SET wins=9 WHERE winner=? AND loser=?', (SEEDS[0][1], SEEDS[1][1]))
         self.app.test_cli_runner().invoke(args=['init-clash-db'])
         self.assertEqual(self.wins(), 9)
-        self.assertIn('overflow-x: auto', Path('app/static/css/pages/will_sucks.css').read_text())
+        self.assertIn('overflow-x: auto', Path('app/static/css/margin.css').read_text())
 
     def test_baseline_and_verification_gate(self):
         with patch('app.clash_royale.api', return_value=[battle(timestamp=time.time()-20)]):

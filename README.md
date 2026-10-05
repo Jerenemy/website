@@ -1,5 +1,5 @@
 # Personal Website
-A small Flask app for my personal site, serving static pages and a contact API that emails me via Flask-Mail.
+A Flask portfolio using The Margin: an editorial design with paper and ink, one cobalt accent, and project previews that unfold from a fine rule. The shared design covers every public page, research tool, support policy, and admin screen.
 
 
 ## Run the App
@@ -16,16 +16,26 @@ poetry run flask --app app:create_app run --debug
 poetry install --no-root
 
 ## Features
-- Dynamic, Apple-style mobile navigation menu with a zero-layout-shift sliding drawer animation and an intelligent breakpoint calculator
-- Responsive sticky header with automatic background lightness detection to adapt its frosted glass contrast
-- Home/portfolio/blog/game pages rendered with Jinja templates
+- Responsive site index, native dialog focus handling, and touch/keyboard project previews with reduced-motion support
+- A shared editorial layout, original vector studies, dedicated case studies at `/work/<id>`, and consistent error pages
+- Home, work directory, notes, products, research demos, and game pages rendered with Jinja templates
 - Blog posts auto-loaded from Markdown files in `app/blog_posts/`
 - Contact endpoint posts to `/api/contact` and sends email via SMTP
 - Resume served from `/resume` (backed by `app/static/files/`; filename stored in site settings)
 - Simple stub leaderboard at `/api/leaderboard`
 - Audio-visual retrieval demo mounted at `/ear` (uses data in `ear_data/`)
 - Password-protected admin area to add/edit/delete portfolio items (JSON-backed) with image uploads, preview, and delete confirmation
-- Admin site settings to update the home description/background, resume PDF, and theme colors
+- Admin site settings to update the biography, resume PDF, and paper/ink/accent colors
+
+## The Margin
+
+The shared layout is `app/templates/base.html`, with styling in `app/static/css/margin.css` and interactions in `app/static/js/margin.js`. Product, notes, tools, and admin pages add small stylesheets under `app/static/css/pages/margin-*.css`. All layouts support narrow screens and reduced motion.
+
+Project presentation lives in `app/portfolio/presentation.py`. Stored publication flags and ordering remain authoritative; Polydiff and Curve Explorer also appear when their source notes exist. Dedicated project pages preserve the original descriptions in an expandable section.
+
+Original mathematical artwork lives in `app/static/img/margin/` and the shared `_art.html` macro. Rebuild the SVG artwork with `.venv/bin/python scripts/build_margin_art.py`. The PNGs are raster exports of those studies for social sharing and admin previews.
+
+Run `.venv/bin/python -m unittest discover -s tests -v` for the integration suite. EAR retrieval requires its separate service; its landing page explains service availability, and the cross-entropy study remains usable independently.
 
 ## WTT Email Signup
 
@@ -128,7 +138,7 @@ Run `.venv/bin/python -m unittest discover -s tests -v` for signup, validation, 
 
 ## Portfolio Admin
 - Data lives in `app/data/portfolio.json` (configurable via `PORTFOLIO_DATA_PATH`).
-- Portfolio items are rendered on the homepage from this JSON store.
+- Published portfolio items appear in `/work` and dedicated project pages, with four selected on the homepage.
 - Add/edit/delete items at `/admin/portfolio`.
 - Uploads are saved to `app/static/img/uploads` with auto-thumbnails in `app/static/img/uploads/thumbs`.
 - Allowed upload types: `jpg`, `jpeg`, `png`, `webp` (default limit: 6 MB per file).
@@ -136,7 +146,7 @@ Run `.venv/bin/python -m unittest discover -s tests -v` for signup, validation, 
 - The preview button validates required fields before showing a live card preview.
 - Delete actions require confirmation.
 - Each item includes:
-  - `title`, `short_desc` (card text), `long_desc` (lightbox text)
+  - `title`, `short_desc` (summary), `long_desc` (expandable project description)
   - `image_full`, `image_thumb` (paths relative to `/static`)
   - `image_alt`, `sort_order`, `is_published`
 - HTML is allowed in `short_desc` and `long_desc` (e.g., links). Keep markup minimal.
@@ -144,10 +154,10 @@ Run `.venv/bin/python -m unittest discover -s tests -v` for signup, validation, 
 ## Site Settings Admin
 - Settings live in `app/data/site_settings.json` (configurable via `SITE_SETTINGS_PATH`) and are created on first read.
 - Manage settings at `/admin/settings` (requires admin login).
-- Home description supports minimal HTML (rendered with `| safe`).
-- Home background can be uploaded or set as a path relative to `/static`.
+- The biography supports minimal HTML and appears in the About dialog.
+- The legacy background setting remains compatible with existing data; The Margin uses original vector studies.
 - Resume uploads are stored in `app/static/files/` (override with `SITE_FILES_DIR`); `/resume` serves the current filename with a fallback to `resume.pdf`.
-- Theme colors are validated hex values and written to `app/static/css/theme.css` (override with `SITE_THEME_CSS_PATH`), which loads after `base.css`.
+- Theme colors are validated hex values and written to `app/static/css/theme.css` (override with `SITE_THEME_CSS_PATH`), which supplies paper, ink, and accent values to `margin.css`.
 
 ## Admin Integration
 - The admin UI is a standalone blueprint (`/admin`) that uses the same portfolio + site settings stores as the public site.
@@ -166,33 +176,6 @@ Run `.venv/bin/python -m unittest discover -s tests -v` for signup, validation, 
   summary: One-line summary used on the blog index.
   ---
   ```
-
-### Files Added
-- `app/blueprints/admin/` (routes + blueprint registration)
-- `app/portfolio/` (JSON store + helpers)
-- `app/site_settings/__init__.py` (site settings store accessor)
-- `app/site_settings/store.py` (JSON-backed site settings with defaults + timestamps)
-- `app/templates/admin/` (login, list, form, flash partial)
-- `app/templates/admin/site_settings.html` (admin settings form)
-- `app/static/css/pages/admin.css`
-- `app/static/css/theme.css` (theme variable overrides; updated by admin)
-- `app/data/portfolio.json` (seed data)
-- `app/static/img/uploads/` and `app/static/img/uploads/thumbs/` (runtime upload locations)
-
-### Files Edited
-- `app/__init__.py` (register admin blueprint)
-- `app/config.py` (add site settings paths + theme CSS path)
-- `app/blueprints/admin/routes.py` (add `/admin/settings`, PDF upload validation, theme CSS writer)
-- `app/blueprints/public/routes.py` (load site settings for home; serve resume from settings with fallback)
-- `app/templates/sections/_portfolio.html` (render from data)
-- `app/templates/sections/_home.html` (use settings for background + description)
-- `app/templates/index.html` (lightbox description mapping)
-- `app/templates/base.html` (load `theme.css` after `base.css`)
-- `app/static/css/pages/portfolio.css` (empty-state)
-- `app/templates/admin/portfolio_list.html` (add link to site settings)
-- `app/templates/admin/portfolio_form.html` (add link to site settings)
-- `.gitignore` (track admin templates)
-- `README.md`
 
 ## Project Structure
 - `app/__init__.py` – Flask app factory and blueprint registration

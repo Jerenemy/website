@@ -1,9 +1,14 @@
 import requests
-from flask import Blueprint, request, Response, current_app
+from flask import Blueprint, request, Response, current_app, render_template
 
 bp = Blueprint("ear", __name__)
 
 EAR_SERVICE_URL = "http://localhost:5001"
+
+
+@bp.get('/ce-loss')
+def ce_loss():
+    return render_template('ear/ce_loss.html')
 
 @bp.route('/', defaults={'path': ''}, methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'])
 @bp.route('/<path:path>', methods=['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'])
@@ -51,4 +56,6 @@ def proxy(path):
             headers=headers
         )
     except requests.exceptions.ConnectionError:
-        return {"error": "The secondary ML service (EAR) is currently offline or offline. Please ensure it is running on Port 5001."}, 503
+        if request.method == 'GET' and not path:
+            return render_template('ear/index.html', service_available=False), 503
+        return {"error": "The retrieval service is currently unavailable. Please try again later."}, 503

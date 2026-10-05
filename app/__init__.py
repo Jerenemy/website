@@ -1,5 +1,5 @@
 import os
-from flask import Flask, redirect # <--- Add 'redirect' here
+from flask import Flask, render_template
 from dotenv import load_dotenv
 from .blueprints.public import bp as public_bp
 from .blueprints.api import bp as api_bp
@@ -42,4 +42,32 @@ def create_app():
 
     # initialize extensions
     mail.init_app(app)
+
+    @app.context_processor
+    def margin_site_context():
+        from .portfolio.presentation import presented_work, selected_work
+        try:
+            work = selected_work(presented_work())
+        except Exception:
+            # Navigation is optional when its store is unavailable; error pages
+            # must still render independently of the original failing resource.
+            app.logger.exception("Could not load work navigation")
+            work = []
+        return {"site_work": work}
+
+    error_pages = {
+        404: ("Page not found", "Not found.", "The page you're looking for isn't here. Return to the index to explore the work."),
+        403: ("Access restricted", "Private page.", "You don't have access to this page. Return to the index to explore the public work."),
+        413: ("Upload too large", "A smaller file.", "This upload is larger than the site can accept. Choose a smaller file and try again."),
+        500: ("Something went wrong", "An interruption.", "The page couldn't be completed. Please try again in a moment."),
+    }
+
+    def render_error(error):
+        code = error.code or 500
+        label, title, message = error_pages[code]
+        return render_template("error.html", error_code=code, error_label=label,
+                               error_title=title, error_message=message), code
+
+    for code in error_pages:
+        app.register_error_handler(code, render_error)
     return app

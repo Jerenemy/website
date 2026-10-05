@@ -1,288 +1,47 @@
 {% extends "base.html" %}
-
-{% block title %}Cross-Entropy Loss Visualizer{% endblock %}
-
-{% block extra_head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<style>
-    .ear-wrapper {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        min-height: calc(100vh - 140px);
-        position: relative;
-        z-index: 10;
-    }
-
-    .container {
-        background: var(--card-bg);
-        backdrop-filter: blur(10px);
-        padding: 2rem;
-        border-radius: 16px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        width: 100%;
-        max-width: 800px;
-        position: relative;
-        z-index: 10;
-    }
-
-    h1 {
-        text-align: center;
-        color: var(--text-main);
-        margin-bottom: 0.5rem;
-    }
-
-    .subtitle {
-        text-align: center;
-        color: var(--text-light);
-        margin-bottom: 2rem;
-        font-size: 0.9rem;
-    }
-
-    .metrics {
-        display: flex;
-        justify-content: space-around;
-        margin-bottom: 2rem;
-        padding: 1rem;
-        background: rgba(0, 0, 0, 0.2);
-        border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    .metric-box {
-        text-align: center;
-    }
-
-    .metric-label {
-        font-size: 0.85rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: var(--text-light);
-        margin-bottom: 0.5rem;
-    }
-
-    .metric-value {
-        font-size: 2rem;
-        font-weight: 700;
-        color: var(--text-main);
-    }
-
-    .metric-value.loss {
-        color: #ef4444;
-        /* Red for loss */
-    }
-
-    .metric-value.prob {
-        color: var(--primary);
-        /* Blue for probability */
-    }
-
-    .chart-container {
-        position: relative;
-        height: 400px;
-        width: 100%;
-        margin-bottom: 2rem;
-    }
-
-    .controls {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-    }
-
-    input[type=range] {
-        width: 100%;
-        cursor: pointer;
-    }
-
-    .labels {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.8rem;
-        color: var(--text-light);
-    }
-
-    .back-link {
-        align-self: flex-start;
-        margin-bottom: 20px;
-        color: var(--text-light);
-        text-decoration: none;
-        font-size: 0.9rem;
-        transition: color 0.2s;
-        display: block;
-    }
-
-    .back-link:hover {
-        color: var(--primary);
-    }
-</style>
-{% endblock %}
-
+{% block title %}Cross-entropy · Jeremy Zay{% endblock %}
+{% block description %}An interactive study of confidence and cross-entropy loss.{% endblock %}
+{% block page_class %}page-loss{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/pages/margin-tools.css">{% endblock %}
 {% block content %}
-<main class="page-content" style="padding-top: 100px;">
-    <div class="ear-wrapper">
-        <div class="container">
-            <a href="/ear/" class="back-link">
-                ← Back to EAR Search
-            </a>
-            <h1>Cross-Entropy Loss Visualizer</h1>
-            <p class="subtitle">Formula: L = -ln(Probability of Correct Class)</p>
-
-            <div class="metrics">
-                <div class="metric-box">
-                    <div class="metric-label">Target Probability (p)</div>
-                    <div class="metric-value prob" id="probDisplay">0.10</div>
-                </div>
-                <div class="metric-box">
-                    <div class="metric-label">Cross-Entropy Loss</div>
-                    <div class="metric-value loss" id="lossDisplay">2.3026</div>
-                </div>
-            </div>
-
-            <div class="chart-container">
-                <canvas id="myChart"></canvas>
-            </div>
-
-            <div class="controls">
-                <div class="labels">
-                    <span>High Loss (Confused)</span>
-                    <span>Low Loss (Confident)</span>
-                </div>
-                <input type="range" id="confidenceSlider" min="1" max="99" value="10" step="0.1">
-            </div>
-        </div>
-
-        <script>
-            const ctx = document.getElementById('myChart').getContext('2d');
-            const probDisplay = document.getElementById('probDisplay');
-            const lossDisplay = document.getElementById('lossDisplay');
-            const slider = document.getElementById('confidenceSlider');
-
-            // Configuration
-            const LABELS = ['Class A', 'Class B', 'Target', 'Class D', 'Class E'];
-            const TARGET_INDEX = 2; // "Target" is the correct class
-
-            // Initial State
-            let targetProb = 0.10;
-
-            // Setup Chart
-            const myChart = new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: LABELS,
-                    datasets: [
-                        {
-                            label: 'Ground Truth (y)',
-                            data: [0, 0, 1, 0, 0], // One-hot encoded vector
-                            backgroundColor: 'rgba(0, 0, 0, 0)', // Transparent fill
-                            borderColor: 'rgba(34, 197, 94, 1)', // Green Outline
-                            borderWidth: 2,
-                            borderDash: [5, 5], // Dashed line to signify it's an overlay
-                            barPercentage: 1.0,
-                            categoryPercentage: 0.8,
-                            order: 1 // Draw on top
-                        },
-                        {
-                            label: 'Predicted Distribution (ŷ)',
-                            data: [0.225, 0.225, 0.1, 0.225, 0.225], // Initial dummy data
-                            backgroundColor: [
-                                'rgba(209, 213, 219, 0.8)', // Grey
-                                'rgba(209, 213, 219, 0.8)', // Grey
-                                'rgba(59, 130, 246, 0.8)',  // Blue (Target)
-                                'rgba(209, 213, 219, 0.8)', // Grey
-                                'rgba(209, 213, 219, 0.8)'  // Grey
-                            ],
-                            borderWidth: 0,
-                            barPercentage: 0.8,
-                            categoryPercentage: 0.8,
-                            order: 2
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            max: 1.05,
-                            title: {
-                                display: true,
-                                text: 'Probability'
-                            }
-                        }
-                    },
-                    plugins: {
-                        tooltip: {
-                            mode: 'index',
-                            intersect: false
-                        }
-                    },
-                    animation: {
-                        duration: 100 // Fast animation for smooth slider interaction
-                    }
-                }
-            });
-
-            // Logic to calculate Loss and update Chart
-            function updateVisualization() {
-                // 1. Get Slider Value (0.01 to 0.99)
-                const p = parseFloat(slider.value) / 100;
-
-                // 2. Calculate Cross Entropy Loss
-                // L = -ln(p_target)
-                // Note: In a one-hot scenario, the loss only depends on the probability assigned to the correct class.
-                const loss = -Math.log(p);
-
-                // 3. Update Text UI
-                probDisplay.textContent = p.toFixed(2);
-                lossDisplay.textContent = loss.toFixed(4);
-
-                // 4. Generate the Distribution Logic
-                // We set the target bar to exactly 'p'.
-                // We distribute the remaining probability (1 - p) among the other 4 classes.
-                // To make it look "alive", we add slight randomness to the wrong classes so they aren't perfectly equal.
-
-                const remainingMass = 1 - p;
-                const numOtherClasses = LABELS.length - 1;
-
-                // Generate random weights for other classes
-                let weights = [];
-                let totalWeight = 0;
-                for (let i = 0; i < numOtherClasses; i++) {
-                    let r = Math.random();
-                    weights.push(r);
-                    totalWeight += r;
-                }
-
-                // Calculate actual probabilities based on weights
-                let newDist = [];
-                let weightIndex = 0;
-
-                for (let i = 0; i < LABELS.length; i++) {
-                    if (i === TARGET_INDEX) {
-                        newDist.push(p);
-                    } else {
-                        let share = (weights[weightIndex] / totalWeight) * remainingMass;
-                        newDist.push(share);
-                        weightIndex++;
-                    }
-                }
-
-                // 5. Update Chart Data
-                myChart.data.datasets[1].data = newDist;
-                myChart.update();
-            }
-
-            // Event Listener
-            slider.addEventListener('input', updateVisualization);
-
-            // Initial run
-            updateVisualization();
-
-        </script>
+<article class="page-main loss-main">
+  <header class="page-intro"><p class="eyebrow"><a class="text-link" href="/ear/">EAR</a> / An interactive study</p><h1 class="page-title">Cross-<br>entropy.</h1><p class="page-subtitle">The relationship between confidence and loss.</p></header>
+  <section class="loss-workspace" aria-labelledby="distribution-title">
+    <div class="loss-metrics"><div><label class="eyebrow" for="confidenceSlider">Target probability</label><output class="loss-metric-value" id="probDisplay" for="confidenceSlider">0.10</output></div><div><span class="eyebrow">Cross-entropy loss</span><output class="loss-metric-value" id="lossDisplay" for="confidenceSlider">2.3026</output></div><div class="loss-equation"><span class="eyebrow">One correct class</span><span>L = −ln(p)</span></div></div>
+    <div class="loss-chart-grid">
+      <figure class="loss-distribution"><figcaption class="section-heading"><h2 id="distribution-title">A prediction</h2><span>01 / Distribution</span></figcaption><svg id="distribution-chart" viewBox="0 0 600 360" role="img" aria-labelledby="distribution-svg-title distribution-svg-desc"><title id="distribution-svg-title">Class probability distribution</title><desc id="distribution-svg-desc">The target is Class C. Increase its probability using the slider.</desc><g class="loss-grid"><path d="M45 38H580M45 166H580M45 294H580"/></g><g class="loss-axis-labels"><text x="25" y="42">1</text><text x="10" y="170">.5</text><text x="25" y="298">0</text></g><rect class="loss-truth" x="280" y="38" width="66" height="256"/><g class="loss-bars"><rect data-bar="0" x="70" y="236.4" width="56" height="57.6"/><rect data-bar="1" x="175" y="236.4" width="56" height="57.6"/><rect class="loss-target" data-bar="2" x="285" y="268.4" width="56" height="25.6"/><rect data-bar="3" x="395" y="236.4" width="56" height="57.6"/><rect data-bar="4" x="500" y="236.4" width="56" height="57.6"/></g><g class="loss-class-labels"><text x="98" y="325">Class A</text><text x="203" y="325">Class B</text><text x="313" y="325" class="loss-target-label">Target</text><text x="423" y="325">Class D</text><text x="528" y="325">Class E</text></g></svg><div class="loss-key"><span><i class="loss-key-prediction"></i>Prediction</span><span><i class="loss-key-truth"></i>Correct class</span></div></figure>
+      <figure class="loss-curve"><figcaption class="section-heading"><h2>Its cost</h2><span>02 / −ln(p)</span></figcaption><svg id="loss-curve-chart" viewBox="0 0 600 360" role="img" aria-labelledby="curve-title curve-desc"><title id="curve-title">Cross-entropy loss curve</title><desc id="curve-desc">Loss decreases logarithmically as the probability assigned to the correct class increases.</desc><g class="loss-grid"><path d="M45 38H570M45 166H570M45 294H570"/></g><g class="loss-axis-labels"><text x="16" y="42">4.6</text><text x="16" y="170">2.3</text><text x="30" y="298">0</text><text x="45" y="325">.01</text><text x="305" y="325">.5</text><text x="560" y="325">.99</text></g><path id="loss-line" class="loss-curve-path"/><path id="loss-guide" class="loss-guide"/><circle id="loss-point" class="loss-point" r="5"/></svg><p class="tool-small">Confidence →</p></figure>
     </div>
-    </div>
-</main>
+    <div class="loss-control"><div class="loss-control-labels"><label for="confidenceSlider">Move the probability</label><span>.01 <span aria-hidden="true">—</span> .99</span></div><input type="range" id="confidenceSlider" min="1" max="99" value="10" step="0.1" aria-describedby="loss-explanation"></div>
+    <p class="loss-explanation" id="loss-explanation">Assign more probability to the correct class. The remaining probability is shared equally between the other four classes.</p>
+  </section>
+</article>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const slider = document.getElementById('confidenceSlider');
+  const probability = document.getElementById('probDisplay');
+  const loss = document.getElementById('lossDisplay');
+  const bars = [...document.querySelectorAll('[data-bar]')];
+  const project = p => ({ x: 45 + ((p - .01) / .98) * 525, y: 294 - (-Math.log(p) / Math.log(100)) * 256 });
+  const points = Array.from({length: 240}, (_, i) => project(.01 + (i / 239) * .98));
+  document.getElementById('loss-line').setAttribute('d', points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' '));
+  const update = () => {
+    const p = Number(slider.value) / 100;
+    const value = -Math.log(p);
+    probability.textContent = p.toFixed(2);
+    loss.textContent = value.toFixed(4);
+    slider.setAttribute('aria-valuetext', `${(p * 100).toFixed(1)} percent probability, loss ${value.toFixed(4)}`);
+    document.getElementById('distribution-svg-desc').textContent = `Target probability: ${(p * 100).toFixed(1)} percent. Other classes: ${((1-p) * 25).toFixed(1)} percent each.`;
+    bars.forEach((bar, index) => { const height = (index === 2 ? p : (1 - p) / 4) * 256; bar.setAttribute('height', height); bar.setAttribute('y', 294 - height); });
+    const point = project(p);
+    document.getElementById('loss-point').setAttribute('cx', point.x);
+    document.getElementById('loss-point').setAttribute('cy', point.y);
+    document.getElementById('loss-guide').setAttribute('d', `M45,${point.y}H${point.x}V294`);
+  };
+  slider.addEventListener('input', update);
+  update();
+})();
+</script>
 {% endblock %}

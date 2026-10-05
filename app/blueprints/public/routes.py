@@ -2,7 +2,7 @@ from flask import abort, current_app, render_template, send_from_directory
 from werkzeug.exceptions import NotFound
 
 from ...blog import get_blog_store
-from ...portfolio import get_portfolio_store
+from ...portfolio.presentation import presented_work, selected_work
 from ...site_settings import get_site_settings_store
 from . import bp
 
@@ -11,10 +11,25 @@ ZAYCHESS_MIN_MACOS = "12.0"
 
 @bp.get("/")
 def index():
-    store = get_portfolio_store()
-    items = store.list_items()
+    items = presented_work()
     settings = get_site_settings_store().get_settings()
-    return render_template("index.html", portfolio_items=items, site_settings=settings)
+    return render_template("index.html", portfolio_items=items, selected_items=selected_work(items), site_settings=settings)
+
+
+@bp.get("/work", strict_slashes=False)
+def work():
+    return render_template("work.html", items=presented_work())
+
+
+@bp.get("/work/<slug>")
+def work_detail(slug: str):
+    items = presented_work()
+    project = next((item for item in items if item["id"] == slug), None)
+    if project is None:
+        abort(404)
+    index = items.index(project)
+    following = items[(index + 1) % len(items)] if len(items) > 1 else None
+    return render_template("work_detail.html", project=project, following=following, number=index + 1)
 
 @bp.get("/game")
 def game():

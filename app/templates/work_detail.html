@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% from '_art.html' import artwork %}
+{% block title %}{{ project.title }} — Jeremy Zay{% endblock %}
+{% block description %}{{ project.description }}{% endblock %}
+{% block page_class %}margin-site work-detail{% endblock %}
+{% block content %}
+<article class="page-main">
+  <header class="page-intro"><p class="eyebrow"><a class="text-link" href="/work">Work</a> / {{ '%02d' | format(number) }} / {{ project.category }}</p><h1 class="page-title">{{ project.title }}</h1><p class="page-subtitle">{{ project.summary }}</p></header>
+  <figure class="figure-panel project-hero-figure">{{ artwork(project.art, project.title ~ ' — original visual study') }}</figure><div class="figure-caption"><span>Original visual study</span><span>{{ project.category }}</span></div>
+  <div class="editorial-grid content-section">
+    <div><p class="project-summary">{{ project.description }}</p>
+      {% for chapter in project.chapters %}<section class="project-chapter"><span class="eyebrow">{{ '%02d' | format(loop.index) }} / {{ chapter[0] }}</span><div><h2>{{ chapter[1] }}</h2><p>{{ chapter[2] }}</p></div></section>{% endfor %}
+      {% if project.long_desc %}<details class="project-chapter"><summary class="text-link">Project description <span aria-hidden="true">+</span></summary><div class="prose">{{ project.long_desc | safe }}</div></details>{% endif %}
+    </div>
+    <aside class="margin-note"><dl class="project-facts"><div><dt>Contribution</dt><dd>{{ project.role }}</dd></div><div><dt>Medium</dt><dd>{{ project.medium }}</dd></div><div><dt>Context</dt><dd>{{ project.year }}</dd></div></dl><div class="download-row">{% for link in project.links %}<a class="action-link" href="{{ link[1] }}"{% if link[1].startswith('http') or link[1].startswith('/poster') %} target="_blank" rel="noopener"{% endif %}>{{ link[0] }} <span aria-hidden="true">↗</span></a>{% endfor %}</div></aside>
+  </div>
+  {% if following %}<nav class="project-next" aria-label="Next project"><span class="eyebrow">Next work / {{ following.category }}</span><a href="{{ following.href }}">{{ following.title }} <span class="arrow" aria-hidden="true">↗</span></a></nav>{% endif %}
+</article>
+{% endblock %}

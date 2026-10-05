@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ef">
+  <meta name="color-scheme" content="light">
+  <title>Jeremy Zay — Resonance</title>
+  <style>
+    :root { --paper:#f4f3ef; --ink:#292b28; --muted:#777b74; --line:#d6d8d0; --blue:#354de8; --ease:cubic-bezier(.2,.75,.2,1); }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font-family:Arial,Helvetica,sans-serif; -webkit-font-smoothing:antialiased; }
+    button,input { font:inherit; }
+    button,a { color:inherit; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+    button { border:0; background:none; cursor:pointer; }
+    a { text-decoration:none; }
+    button:focus-visible,a:focus-visible { outline:2px solid var(--blue); outline-offset:5px; }
+    ::selection { background:var(--blue); color:var(--paper); }
+    .mono { font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:.06em; text-transform:uppercase; }
+    .page { min-height:100svh; max-width:1800px; margin:auto; padding:28px 4vw 22px; display:flex; flex-direction:column; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:25px; }
+    .name { font-size:18px; letter-spacing:-.055em; }
+    .nav { display:flex; align-items:center; gap:28px; font-size:12px; }
+    .nav a,.nav button { padding:12px 0; position:relative; }
+    .nav a::after,.nav button::after { content:""; position:absolute; bottom:5px; left:0; width:100%; height:1px; background:var(--blue); transform:scaleX(0); transform-origin:left; transition:transform .3s var(--ease); }
+    .nav a:hover::after,.nav button:hover::after { transform:scaleX(1); }
+    main { flex:1; padding:30px 0 35px; display:flex; flex-direction:column; justify-content:center; }
+    .study-top { display:flex; justify-content:space-between; align-items:center; color:var(--muted); }
+    .sound { font-size:10px; display:flex; gap:8px; align-items:center; padding:12px 0 12px 12px; color:var(--muted); min-height:44px; }
+    .sound svg { width:13px; height:13px; }
+    .sound[aria-pressed=true] { color:var(--blue); }
+    .sound .sound-wave { opacity:0; transition:opacity .2s; }
+    .sound[aria-pressed=true] .sound-wave { opacity:1; }
+    .artwork { height:clamp(340px,53vh,620px); position:relative; min-height:0; }
+    #sculpture { width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
+    #sculpture.dragging { cursor:grabbing; }
+    .artwork::after { content:""; pointer-events:none; position:absolute; left:50%; top:50%; width:7px; height:7px; border:1px solid #7f837a; transform:translate(-50%,-50%); opacity:0; transition:opacity .3s; }
+    .artwork.rotating::after { opacity:.35; }
+    .art-caption { position:absolute; bottom:15px; left:0; font-size:10px; color:var(--muted); pointer-events:none; }
+    .reset { position:absolute; bottom:0; right:0; width:44px; height:44px; font-size:22px; color:#7b8074; transition:color .2s,transform .45s var(--ease); }
+    .reset:hover { color:var(--blue); transform:rotate(-40deg); }
+    .controls { display:grid; grid-template-columns:1fr 150px 1fr; gap:35px; align-items:center; border-top:1px solid var(--line); padding-top:28px; }
+    h1 { font-size:clamp(36px,4vw,60px); font-weight:400; line-height:1; letter-spacing:-.065em; margin:0 0 13px; }
+    .instruction { font-size:12px; color:var(--muted); margin:0; line-height:1.6; }
+    .tuner { position:relative; display:flex; flex-direction:column; align-items:center; }
+    .dial { width:104px; height:104px; touch-action:none; cursor:grab; border-radius:50%; }
+    .dial.dragging { cursor:grabbing; }
+    .dial svg { width:100%; height:100%; overflow:visible; pointer-events:none; }
+    #ratio:focus-visible + .dial { outline:2px solid var(--blue); outline-offset:6px; }
+    #ratio:focus-visible ~ .keyboard-hint { opacity:1; }
+    .keyboard-hint { pointer-events:none; opacity:0; position:absolute; left:50%; top:calc(100% + 6px); white-space:nowrap; transform:translateX(-50%); font-size:9px; color:var(--muted); transition:opacity .2s; }
+    .dial-value { fill:var(--ink); font:15px ui-monospace,SFMono-Regular,Consolas,monospace; font-variant-numeric:tabular-nums; letter-spacing:-.035em; }
+    .dial-word { fill:#81877a; font:5.5px ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:1px; }
+    #dial-progress { stroke:var(--blue); opacity:.25; }
+    #dial-dot { fill:var(--blue); }
+    #dial-halo { fill:var(--blue); opacity:.08; transition:r .25s var(--ease); }
+    .dial:hover #dial-halo { r:9; }
+    .tuner.resolved .dial-value { fill:var(--blue); }
+    .tuner-label { min-height:17px; margin:2px 0 0; color:var(--muted); font:9px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; text-align:center; }
+    .tuner.resolved .tuner-label { color:var(--blue); }
+    .collection { justify-self:end; width:276px; max-width:100%; }
+    .collection-head { display:flex; align-items:center; justify-content:space-between; color:var(--muted); margin-bottom:11px; }
+    .collection-head span:last-child { font-variant-numeric:tabular-nums; }
+    .forms { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; }
+    .form { width:100%; height:44px; border-bottom:1px solid var(--line); padding:3px; position:relative; transition:border-color .3s,background .3s; }
+    .form:disabled { cursor:default; }
+    .form svg { width:100%; height:100%; opacity:0; transform:scale(.5); transition:opacity .7s var(--ease),transform .7s var(--ease); }
+    .form::after { content:""; position:absolute; width:3px; height:3px; background:#b7bcb0; border-radius:50%; top:50%; left:50%; transform:translate(-50%,-50%); transition:opacity .3s; }
+    .form.found svg { opacity:1; transform:scale(1); }
+    .form.found::after { opacity:0; }
+    .form[aria-pressed=true] { border-color:var(--blue); color:var(--blue); }
+    .form.found:hover { background:#e9eae3; }
+    .collection-note { margin:12px 0 0; min-height:15px; font-size:10px; color:var(--muted); }
+    footer { display:flex; justify-content:space-between; gap:24px; padding-top:19px; border-top:1px solid var(--line); color:var(--muted); font-size:9px; }
+    footer a { color:var(--ink); }
+    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    dialog { width:min(650px,calc(100% - 32px)); max-height:calc(100svh - 40px); overflow:auto; border:1px solid var(--line); padding:35px; color:var(--ink); background:var(--paper); }
+    dialog::backdrop { background:#35382d35; backdrop-filter:blur(9px); }
+    .dialog-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; color:var(--muted); }
+    .close { width:40px; height:40px; margin:-12px -12px -12px 0; font-size:24px; }
+    .work-link { display:block; padding:23px 0; border-top:1px solid var(--line); }
+    .work-link h2 { margin:0 0 9px; font-size:27px; letter-spacing:-.045em; font-weight:400; display:flex; justify-content:space-between; }
+    .work-link h2 span { font-size:20px; color:var(--muted); transition:transform .3s,color .3s; }
+    .work-link:hover h2 span { transform:translate(3px,-3px); color:var(--blue); }
+    .work-link p { margin:0; font-size:12px; color:var(--muted); line-height:1.7; max-width:440px; }
+    .work-foot { font-size:10px; line-height:1.7; color:var(--muted); margin:10px 0 0; }
+    @media(min-width:1550px) { .artwork { height:570px; } }
+    @media(max-width:900px) { .controls { gap:20px; grid-template-columns:1fr 120px 1fr; } .collection { width:238px; } .forms { gap:1px; } .instruction { max-width:170px; } }
+    @media(max-width:640px) {
+      .page { padding:20px 24px; }
+      .name { font-size:17px; }
+      .nav { gap:18px; font-size:11px; }
+      main { padding:23px 0 26px; }
+      .study-top { font-size:8px; }
+      .artwork { height:clamp(260px,39svh,350px); }
+      .art-caption { font-size:9px; bottom:14px; }
+      .controls { grid-template-columns:1fr 110px; gap:20px 16px; padding-top:20px; }
+      h1 { font-size:40px; }
+      .instruction { font-size:11px; max-width:185px; }
+      .dial { width:96px; height:96px; }
+      .tuner-label { font-size:8px; }
+      .collection { grid-column:1 / -1; justify-self:stretch; width:auto; display:grid; grid-template-columns:1fr 1fr; align-items:center; column-gap:16px; }
+      .collection-head { grid-column:1 / -1; margin-bottom:5px; font-size:8px; }
+      .forms { grid-column:1 / -1; gap:8px; }
+      .collection-note { grid-column:1 / -1; margin-top:10px; font-size:9px; }
+      footer { font-size:8px; line-height:1.5; }
+      .keyboard-hint { display:none; }
+      dialog { padding:24px; }
+    }
+    @media(max-width:360px) { .page { padding:18px; } .nav { gap:13px; } h1 { font-size:35px; } }
+    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important; animation:none!important; scroll-behavior:auto!important; } }
+  </style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <a class="name" href="index.html">Jeremy Zay</a>
+    <nav class="nav" aria-label="Personal links"><button type="button" id="open-work">Work</button><a href="https://jeremyzay.com/resume" target="_blank" rel="noopener">Résumé ↗</a><a href="https://jeremyzay.com/#contact" target="_blank" rel="noopener">Contact ↗</a></nav>
+  </header>
+  <main>
+    <div class="study-top mono"><span>04 / Harmonic study</span><button type="button" class="sound" id="sound" aria-pressed="false" aria-label="Enable sound"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="M3 8H6L10 4V16L6 12H3Z" stroke-width="1.2"/><path class="sound-wave" d="M13 7Q17 10 13 13M15 4Q21 10 15 16" stroke-width="1"/></svg><span>Sound off</span></button></div>
+    <div class="artwork" id="artwork">
+      <canvas id="sculpture" role="img" aria-label="A woven harmonic sculpture. The dial below changes its shape. Drag the sculpture to rotate it, or tap to pluck it.">An interactive harmonic sculpture. Use the Tune resonance slider below to discover six forms.</canvas>
+      <span class="art-caption">Drag to turn · Tap to pluck</span>
+      <button type="button" class="reset" id="reset-view" aria-label="Reset sculpture orientation" title="Reset view">↺</button>
+    </div>
+    <div class="controls">
+      <div><h1>Resonance</h1><p class="instruction">Turn the dial. Find six forms.</p></div>
+      <div class="tuner" id="tuner">
+        <input class="sr-only" id="ratio" type="range" min="1" max="5" step="0.01" value="2.37" aria-label="Tune resonance" aria-describedby="tune-help">
+        <div class="dial" id="dial" aria-hidden="true">
+          <svg viewBox="0 0 100 100" fill="none">
+            <g id="dial-ticks" stroke="#b7bdb0"></g>
+            <path id="dial-progress" stroke-width="1"/>
+            <text class="dial-value" id="dial-value" x="50" y="51" text-anchor="middle">2.37</text>
+            <text class="dial-word" x="50" y="63" text-anchor="middle">TUNE</text>
+            <circle id="dial-halo" r="7"/><circle id="dial-dot" r="3.2"/>
+          </svg>
+        </div>
+        <p class="tuner-label" id="form-label">Turn to explore</p>
+        <span class="keyboard-hint">← → tune · Shift for larger steps</span>
+        <span class="sr-only" id="tune-help">Drag around the circular dial or use the left and right arrow keys. Hold Shift for larger steps. Pause near a harmonic ratio to discover a form.</span>
+      </div>
+      <section class="collection" aria-label="Discovered harmonic forms">
+        <div class="collection-head mono"><span>Forms</span><span id="form-count">00 / 06</span></div>
+        <div class="forms" id="forms"></div>
+        <p class="collection-note" id="collection-note">Discovered forms appear here.</p>
+      </section>
+    </div>
+  </main>
+  <footer class="mono"><span>04 / Resonance · Interaction sketch</span><a href="index.html">All proposals ↗</a></footer>
+  <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+</div>
+<dialog id="work" aria-labelledby="work-title">
+  <div class="dialog-top"><span id="work-title" class="mono">Selected work / Jeremy Zay</span><button class="close" id="close-work" type="button" aria-label="Close selected work">×</button></div>
+  <a class="work-link" href="https://github.com/Jerenemy/polydiff" target="_blank" rel="noopener"><h2>Polydiff <span aria-hidden="true">↗</span></h2><p>A diffusion model trained to generate two-dimensional polygons.</p></a>
+  <a class="work-link" href="https://jeremyzay.com/blog/chatham-financial-internship" target="_blank" rel="noopener"><h2>Curve Explorer <span aria-hidden="true">↗</span></h2><p>A React and TypeScript workflow built at Chatham Financial, eliminating more than ten manual steps.</p></a>
+  <a class="work-link" href="https://karchive.dad" target="_blank" rel="noopener"><h2>KArchive <span aria-hidden="true">↗</span></h2><p>Hybrid video transcript retrieval with answers that cite their source timestamps.</p></a>
+  <a class="work-link" href="https://jeremyzay.com/zaychess" target="_blank" rel="noopener"><h2>Zaychess <span aria-hidden="true">↗</span></h2><p>A Java chess application with local, AI, and online play. Integrates the Serendipity engine.</p></a>
+  <p class="work-foot">Resonance is a mathematical play study. Its geometry is generated in your browser.</p>
+</dialog>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const canvas = $('sculpture'), ctx = canvas.getContext('2d');
+  const input = $('ratio'), dial = $('dial'), tuner = $('tuner');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const BLUE = '#354de8', STORAGE = 'jeremy-resonance-forms-v1';
+  const harmonics = [
+    { ratio:1, name:'Orbit', fraction:'1 : 1' },
+    { ratio:1.5, name:'Weave', fraction:'3 : 2' },
+    { ratio:2, name:'Fold', fraction:'2 : 1' },
+    { ratio:3, name:'Knot', fraction:'3 : 1' },
+    { ratio:4, name:'Petal', fraction:'4 : 1' },
+    { ratio:5, name:'Bloom', fraction:'5 : 1' }
+  ];
+  let found = new Set();
+  try { const saved = JSON.parse(localStorage.getItem(STORAGE) || '[]'); if (Array.isArray(saved)) found = new Set(saved.filter(v => Number.isInteger(v) && v >= 0 && v < harmonics.length)); } catch {}
+  let ratio = 2.37, targetRatio = ratio, selected = -1, magneticLock = -1;
+  let yaw = -.4, targetYaw = yaw, pitch = .92, targetPitch = pitch;
+  let width = 0, height = 0, dpr = 1, frame = 0, lastFrame = 0;
+  let pulseAt = -Infinity, flashAt = -Infinity, captureTimer = 0;
+  let dialPointer = null, sculpturePointer = null, dragged = false;
+  let soundEnabled = false, audioContext = null;
+  const point = (angle, r = 39) => [50 + Math.sin(angle) * r, 50 - Math.cos(angle) * r];
+  const rad = degrees => degrees * Math.PI / 180;
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const dialAngle = value => rad(-140 + (value - 1) / 4 * 280);
+
+  // A bundle of toroidal paths. Whole and half windings close after two turns.
+  // The art is procedural geometry; it is not a recorded research result.
+  function geometry(t, q, strand, wave = 0) {
+    const tube = .245 + strand * .09;
+    const a = q * t + strand * .15;
+    const radius = .62 + tube * Math.cos(a);
+    return [radius * Math.cos(2 * t), radius * Math.sin(2 * t), (.32 + strand * .1) * Math.sin(a) + wave];
+  }
+  function project(x, y, z, spin = yaw, tilt = pitch) {
+    const a = x * Math.cos(spin) - y * Math.sin(spin);
+    const b = x * Math.sin(spin) + y * Math.cos(spin);
+    const c = b * Math.cos(tilt) - z * Math.sin(tilt);
+    const depth = b * Math.sin(tilt) + z * Math.cos(tilt);
+    const perspective = 3.8 / (3.8 + depth);
+    return [a * perspective, c * perspective, depth];
+  }
+  function glyph(q) {
+    const points = [];
+    const turns = Number.isInteger(q) ? Math.PI * 2 : Math.PI * 4;
+    for (let i = 0; i <= 180; i++) {
+      const v = geometry(i / 180 * turns, q, 0), p = project(...v, -.4, .82);
+      points.push(`${(24 + p[0] * 24).toFixed(2)},${(24 + p[1] * 24).toFixed(2)}`);
+    }
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><polyline points="${points.join(' ')}" fill="none" stroke="currentColor" stroke-width=".65" stroke-linejoin="round"/></svg>`;
+  }
+  const formButtons = harmonics.map((form, i) => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'form'; button.innerHTML = glyph(form.ratio);
+    button.addEventListener('click', () => { setRatio(form.ratio, true); capture(i, true); });
+    $('forms').append(button); return button;
+  });
+  for (let i = 0; i <= 40; i++) {
+    const a = rad(-140 + i * 7), outer = point(a, 43), inner = point(a, i % 5 === 0 ? 38 : 41);
+    const tick = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    ['x1','y1','x2','y2'].forEach((attr, j) => tick.setAttribute(attr, [inner[0],inner[1],outer[0],outer[1]][j]));
+    tick.setAttribute('stroke-width', i % 5 === 0 ? '.8' : '.5'); $('dial-ticks').append(tick);
+  }
+  function updateCollection() {
+    formButtons.forEach((button, i) => {
+      const known = found.has(i), active = selected === i;
+      button.disabled = !known; button.classList.toggle('found', known);
+      button.setAttribute('aria-pressed', String(active));
+      button.setAttribute('aria-label', known ? `Recall ${harmonics[i].name}, ${harmonics[i].fraction}` : `Form ${i + 1}, undiscovered`);
+      button.title = known ? `${harmonics[i].name} · ${harmonics[i].fraction}` : 'Undiscovered';
+    });
+    $('form-count').textContent = `${String(found.size).padStart(2, '0')} / 06`;
+    $('collection-note').textContent = found.size === 6 ? 'All six found. Keep exploring.' : found.size ? 'Select a form to return to it.' : 'Discovered forms appear here.';
+  }
+  function updateDial() {
+    input.value = targetRatio.toFixed(2);
+    const a = dialAngle(targetRatio), p = point(a), start = point(rad(-140));
+    ['dial-dot','dial-halo'].forEach(id => { $(id).setAttribute('cx', p[0]); $(id).setAttribute('cy', p[1]); });
+    $('dial-progress').setAttribute('d', `M${start[0]} ${start[1]} A39 39 0 ${a - rad(-140) > Math.PI ? 1 : 0} 1 ${p[0]} ${p[1]}`);
+    $('dial-value').textContent = targetRatio.toFixed(2);
+    tuner.classList.toggle('resolved', selected !== -1);
+    $('form-label').textContent = selected !== -1 ? `${harmonics[selected].name} / ${harmonics[selected].fraction}` : 'Turn to explore';
+    input.setAttribute('aria-valuetext', selected !== -1 ? `${harmonics[selected].name}, ${harmonics[selected].fraction}` : `${targetRatio.toFixed(2)}, tuning`);
+  }
+  function nearest(value) {
+    let index = 0;
+    harmonics.forEach((h, i) => { if (Math.abs(h.ratio - value) < Math.abs(harmonics[index].ratio - value)) index = i; });
+    return index;
+  }
+  function setRatio(value, recall = false) {
+    clearTimeout(captureTimer);
+    targetRatio = clamp(value, 1, 5);
+    // A captured detent releases freely, including with slow single key presses.
+    // Rearm it only after leaving its neighborhood, so tuning cannot get trapped.
+    if (magneticLock !== -1 && Math.abs(targetRatio - harmonics[magneticLock].ratio) > .12) magneticLock = -1;
+    const near = nearest(targetRatio);
+    selected = Math.abs(targetRatio - harmonics[near].ratio) < .001 && found.has(near) ? near : -1;
+    updateDial(); updateCollection(); wake();
+    if (!recall && near !== magneticLock && Math.abs(targetRatio - harmonics[near].ratio) <= .075) {
+      captureTimer = setTimeout(() => capture(near), 340);
+    }
+  }
+  function capture(index, recall = false) {
+    clearTimeout(captureTimer);
+    const fresh = !found.has(index);
+    selected = index; magneticLock = index; targetRatio = harmonics[index].ratio; found.add(index);
+    try { localStorage.setItem(STORAGE, JSON.stringify([...found])); } catch {}
+    updateDial(); updateCollection();
+    if (fresh || recall) {
+      flashAt = performance.now(); pluck();
+      $('announcement').textContent = `${fresh ? 'Discovered' : 'Recalled'} ${harmonics[index].name}, ${harmonics[index].fraction}. ${found.size} of six forms found.`;
+      if (soundEnabled) tone(index);
+    }
+    wake();
+  }
+
+  function draw(now) {
+    if (!ctx || !width || !height) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, width, height);
+    let scale = Math.min(width * .38, height * .53);
+    const cx = width / 2, cy = height * .46;
+    // Keep every strand inside the frame as the visitor turns the sculpture.
+    // Sampling the two outer ribbons gives a gentle, continuous camera fit.
+    for (const strand of [-1, 1]) {
+      for (let i = 0; i <= 240; i++) {
+        const p = project(...geometry(i / 240 * Math.PI * 4, ratio, strand));
+        scale = Math.min(scale, width * .46 / Math.max(.01, Math.abs(p[0])), height * .42 / Math.max(.01, Math.abs(p[1])));
+      }
+    }
+    const age = (now - pulseAt) / 1000;
+    const vibration = !reduced.matches && age < 1.8 ? Math.exp(-age * 3.5) * .035 : 0;
+    const segments = width < 600 ? 420 : 600;
+    const strands = width < 600 ? 32 : 46;
+    const turns = Math.abs(ratio - Math.round(ratio)) < .0002 ? Math.PI * 2 : Math.PI * 4;
+    const angles = Array.from({ length:segments + 1 }, (_, i) => i / segments * turns);
+    // Cache shared trigonometry once per frame instead of once per strand.
+    const cosT = angles.map(t => Math.cos(2*t)), sinT = angles.map(t => Math.sin(2*t));
+    const cosQ = angles.map(t => Math.cos(ratio*t)), sinQ = angles.map(t => Math.sin(ratio*t));
+    const sinYaw = Math.sin(yaw), cosYaw = Math.cos(yaw), sinPitch = Math.sin(pitch), cosPitch = Math.cos(pitch);
+    const shadow = ctx.createRadialGradient(cx, height*.8, 0, cx, height*.8, scale*.66);
+    shadow.addColorStop(0, 'rgba(46,52,33,.045)'); shadow.addColorStop(1, 'rgba(46,52,33,0)');
+    ctx.save(); ctx.translate(0, height*.8); ctx.scale(1,.1); ctx.translate(0,-height*.8);
+    ctx.fillStyle = shadow; ctx.fillRect(cx-scale, height*.8-scale, scale*2, scale*2); ctx.restore();
+    function trace(strand) {
+      const tube = .245 + strand*.09, c = Math.cos(strand*.15), s = Math.sin(strand*.15);
+      ctx.beginPath();
+      for (let i=0; i<=segments; i++) {
+        const cr = cosQ[i]*c - sinQ[i]*s, sn = sinQ[i]*c + cosQ[i]*s;
+        const radius = .62 + tube*cr;
+        const x = radius*cosT[i], y = radius*sinT[i];
+        const z = (.32+strand*.1)*sn + (vibration ? Math.sin(angles[i]*7-age*16)*vibration : 0);
+        const a = x*cosYaw-y*sinYaw, b = x*sinYaw+y*cosYaw;
+        const depth = b*sinPitch+z*cosPitch, perspective = 3.8/(3.8+depth);
+        const px = cx+a*perspective*scale, py = cy+(b*cosPitch-z*sinPitch)*perspective*scale;
+        if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+      }
+      ctx.stroke();
+    }
+    ctx.lineWidth = width<600 ? .6 : .65;
+    for (let j=0; j<strands; j++) {
+      const offset = j/(strands-1)*2-1;
+      const alpha = .18 + .2*Math.sin(j/(strands-1)*Math.PI);
+      ctx.strokeStyle = `rgba(36,42,31,${alpha})`; trace(offset);
+    }
+    const flash = Math.max(0, 1-(now-flashAt)/1500);
+    if (selected !== -1 || flash > 0) {
+      ctx.strokeStyle = `rgba(53,77,232,${.48+flash*.25})`; ctx.lineWidth = .85; trace(0);
+    }
+    const beacon = project(...geometry(.48, ratio, 0));
+    ctx.fillStyle = BLUE; ctx.beginPath(); ctx.arc(cx+beacon[0]*scale,cy+beacon[1]*scale,2.5,0,Math.PI*2); ctx.fill();
+  }
+  function animate(now) {
+    frame = 0;
+    if (document.hidden) return;
+    const dt = Math.min(50, now-(lastFrame || now-16)); lastFrame = now;
+    const ease = reduced.matches ? 1 : 1-Math.exp(-dt/95);
+    ratio += (targetRatio-ratio)*ease; yaw += (targetYaw-yaw)*ease; pitch += (targetPitch-pitch)*ease;
+    const unsettled = Math.abs(targetRatio-ratio)>.00008 || Math.abs(targetYaw-yaw)>.00008 || Math.abs(targetPitch-pitch)>.00008;
+    if (!unsettled) { ratio = targetRatio; yaw = targetYaw; pitch = targetPitch; }
+    draw(now);
+    const transient = !reduced.matches && (now-pulseAt<1800 || now-flashAt<1600);
+    if (unsettled || transient) frame = requestAnimationFrame(animate);
+  }
+  function wake() { if (!frame && !document.hidden) { lastFrame = 0; frame = requestAnimationFrame(animate); } }
+  function pluck() { if (!reduced.matches) pulseAt = performance.now(); wake(); }
+  function resize() {
+    const box = canvas.getBoundingClientRect(); width = box.width; height = box.height;
+    dpr = Math.min(window.devicePixelRatio || 1, 2); canvas.width = Math.round(width*dpr); canvas.height = Math.round(height*dpr); wake();
+  }
+  function tunePointer(event) {
+    const box = dial.getBoundingClientRect();
+    const dx = event.clientX-box.left-box.width/2, dy = event.clientY-box.top-box.height/2;
+    if (Math.hypot(dx,dy)<12) return;
+    const degrees = Math.atan2(dx,-dy)*180/Math.PI;
+    setRatio(1 + (clamp(degrees,-140,140)+140)/280*4);
+  }
+  dial.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || dialPointer !== null) return;
+    event.preventDefault(); dialPointer = event.pointerId; dial.setPointerCapture(event.pointerId);
+    input.focus({preventScroll:true}); dial.classList.add('dragging'); tunePointer(event);
+  });
+  dial.addEventListener('pointermove', event => { if (event.pointerId===dialPointer) tunePointer(event); });
+  function releaseDial(event) {
+    if (event.pointerId!==dialPointer) return;
+    dialPointer=null; dial.classList.remove('dragging');
+    if (dial.hasPointerCapture(event.pointerId)) dial.releasePointerCapture(event.pointerId);
+  }
+  dial.addEventListener('pointerup',releaseDial); dial.addEventListener('pointercancel',releaseDial); dial.addEventListener('lostpointercapture',releaseDial);
+  input.addEventListener('input', () => setRatio(Number(input.value)));
+  input.addEventListener('keydown', event => {
+    if (event.shiftKey && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
+      event.preventDefault(); setRatio(targetRatio + (['ArrowRight','ArrowUp'].includes(event.key) ? .1 : -.1));
+    }
+  });
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || sculpturePointer) return;
+    sculpturePointer = {id:event.pointerId,x:event.clientX,y:event.clientY,yaw:targetYaw,pitch:targetPitch}; dragged=false;
+    canvas.setPointerCapture(event.pointerId); canvas.classList.add('dragging'); $('artwork').classList.add('rotating');
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!sculpturePointer || event.pointerId!==sculpturePointer.id) return;
+    const dx = event.clientX-sculpturePointer.x, dy = event.clientY-sculpturePointer.y;
+    if (Math.hypot(dx,dy)>4) dragged=true;
+    targetYaw = sculpturePointer.yaw+dx*.007; targetPitch=clamp(sculpturePointer.pitch+dy*.006,-1.4,1.4); wake();
+  });
+  function releaseSculpture(event) {
+    if (!sculpturePointer || event.pointerId!==sculpturePointer.id) return;
+    if (!dragged && event.type==='pointerup') { pluck(); if (soundEnabled) tone(selected===-1?nearest(targetRatio):selected); }
+    sculpturePointer=null; canvas.classList.remove('dragging'); $('artwork').classList.remove('rotating');
+    if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+  }
+  canvas.addEventListener('pointerup',releaseSculpture); canvas.addEventListener('pointercancel',releaseSculpture); canvas.addEventListener('lostpointercapture',releaseSculpture);
+  $('reset-view').addEventListener('click', () => { targetYaw=-.4; targetPitch=.92; wake(); });
+
+  function tone(index) {
+    if (!audioContext || audioContext.state!=='running') return;
+    const notes=[174.61,220,261.63,293.66,349.23,440], t=audioContext.currentTime;
+    [1,2].forEach((harmonic,i) => {
+      const oscillator=audioContext.createOscillator(), gain=audioContext.createGain();
+      oscillator.type='sine'; oscillator.frequency.value=notes[index]*harmonic;
+      gain.gain.setValueAtTime(0,t); gain.gain.linearRampToValueAtTime(i?.012:.035,t+.012); gain.gain.exponentialRampToValueAtTime(.0001,t+.75);
+      oscillator.connect(gain); gain.connect(audioContext.destination); oscillator.start(t); oscillator.stop(t+.8);
+      oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
+    });
+  }
+  $('sound').addEventListener('click', async () => {
+    const button=$('sound');
+    try {
+      if (!soundEnabled) {
+        const Audio=window.AudioContext || window.webkitAudioContext;
+        if (!Audio) throw new Error('Audio unavailable');
+        if (!audioContext) audioContext=new Audio(); await audioContext.resume(); soundEnabled=true; tone(nearest(targetRatio));
+      } else { soundEnabled=false; await audioContext.suspend(); }
+      button.setAttribute('aria-pressed',String(soundEnabled)); button.setAttribute('aria-label',soundEnabled?'Mute sound':'Enable sound'); button.querySelector('span').textContent=soundEnabled?'Sound on':'Sound off';
+    } catch { soundEnabled=false; button.setAttribute('aria-pressed','false'); button.querySelector('span').textContent='Sound unavailable'; }
+  });
+  const dialog=$('work');
+  $('open-work').addEventListener('click',()=>dialog.showModal());
+  $('close-work').addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=0;clearTimeout(captureTimer);}else wake();});
+  reduced.addEventListener('change',()=>{pulseAt=-Infinity;flashAt=-Infinity;wake();});
+  new ResizeObserver(resize).observe(canvas);
+  updateCollection(); updateDial(); resize();
+})();
+</script>
+</body>
+</html>

@@ -1,67 +1,37 @@
 <!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
-    {% set og_title = "Jeremy Zay" %}
-    {% set og_description = "Personal website and portfolio of Jeremy Zay." %}
-    {% set og_image = url_for('static', filename='img/brand/site-preview.png', _external=True) %}
-    {% set og_url = request.url %}
-
-    <!-- Open Graph / Link Preview Meta Tags -->
-    <meta property="og:title" content="{{ og_title }}" />
-    <meta property="og:description" content="{{ og_description }}" />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="{{ og_url }}" />
-    <meta property="og:image" content="{{ og_image }}" />
-    <meta property="og:image:width" content="1340" />
-    <meta property="og:image:height" content="238" />
-    <meta property="og:image:alt" content="Abstract green and blue fluid background from Jeremy Zay's website." />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="{{ og_title }}" />
-    <meta name="twitter:description" content="{{ og_description }}" />
-    <meta name="twitter:image" content="{{ og_image }}" />
-
-    <title>{% block title %}Portfolio{% endblock %}</title>
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/brand/squircle-black.svg') }}">
-    <link rel="shortcut icon" href="{{ url_for('static', filename='img/brand/squircle-black.svg') }}">
-    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/brand/squircle-black.png') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/ambient.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/home.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/contact.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/portfolio.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/blog.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/game.css') }}">
-
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/glightbox/glightbox.min.css') }}">
-    {% block extra_head %}{% endblock %}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ef">
+  <meta name="color-scheme" content="light">
+  {% set document_title = self.title() | striptags | trim %}
+  {% set raw_description %}{% block description %}Selected work by Jeremy Zay in software, mathematics, and research.{% endblock %}{% endset %}
+  {% set document_description = raw_description | striptags | trim %}
+  <title>{% block title %}Jeremy Zay{% endblock %}</title>
+  <meta name="description" content="{{ document_description }}">
+  <meta property="og:title" content="{{ document_title }}">
+  <meta property="og:description" content="{{ document_description }}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ request.url }}">
+  <meta property="og:image" content="{{ request.url_root.rstrip('/') }}/static/img/margin/social.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Jeremy Zay. Selected work in software, mathematics, and research.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="/static/img/margin/mark.svg">
+  <link rel="stylesheet" href="/static/css/theme.css">
+  <link rel="stylesheet" href="/static/css/margin.css">
+  {% block extra_head %}{% endblock %}
+  <script defer src="/static/js/margin.js"></script>
 </head>
-
-{% block ambient_background %}
-<!-- Full-screen WebGL Fluid Background -->
-<div class="ambient-fluid-bg" data-high-fidelity="false"></div>
-{% endblock %}
-
-{% include "_nav.html" %}
-{% block content %}{% endblock %}
-{% block scripts %}
-<script src="{{ url_for('static', filename='js/header_contrast.js') }}"></script>
-<script src="{{ url_for('static', filename='js/nav.js') }}"></script>
-<script src="{{ url_for('static', filename='js/base.js') }}"></script>
-<script src="{{ url_for('static', filename='vendor/glightbox/glightbox.min.js') }}"></script>
-<!-- WebGL Fluid Simulation for realistic gas effect -->
-<script src="https://unpkg.com/webgl-fluid"></script>
-<script src="{{ url_for('static', filename='js/ambient.js') }}"></script>
-{% endblock %}
+<body class="{% block page_class %}margin-site{% endblock %}">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div class="site-shell">
+    {% block navigation %}{% include '_nav.html' %}{% endblock %}
+    <main id="main-content" tabindex="-1">{% block content %}{% endblock %}</main>
+    {% block footer %}{% include '_footer.html' %}{% endblock %}
+  </div>
+  {% block scripts %}{% endblock %}
 </body>
-
 </html>

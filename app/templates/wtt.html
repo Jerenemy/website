@@ -1,32 +1,16 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>WTT</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/wtt.css') }}">
-</head>
-<body>
-  <main>
-    <h1>WTT</h1>
-    {% if success %}
-      <p role="status">Thanks—you’re on the list!</p>
-    {% else %}
-      <p>Leave your email to stay updated</p>
-      <form method="post" action="{{ url_for('wtt.signup') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="honeypot" aria-hidden="true">
-          <label for="website">Website</label>
-          <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
-        </div>
-        <label for="email">Email</label>
-        <input id="email" name="email" type="email" autocomplete="email" inputmode="email"
-               maxlength="254" required value="{{ email }}" placeholder="you@example.com"
-               {% if error %}aria-invalid="true" aria-describedby="error"{% endif %}>
-        {% if error %}<p id="error" class="error" role="alert">{{ error }}</p>{% endif %}
-        <button type="submit">Sign up</button>
-      </form>
+{% extends "base.html" %}
+{% block title %}WTT · Jeremy Zay{% endblock %}
+{% block description %}Leave your email to receive WTT updates.{% endblock %}
+{% block page_class %}page-wtt{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/pages/margin-tools.css">{% endblock %}
+{% block content %}
+<article class="page-main wtt-main">
+  <header class="page-intro"><p class="eyebrow">A work in progress</p><h1 class="page-title">WTT<span class="wtt-period">.</span></h1></header>
+  <section class="wtt-envelope" aria-labelledby="wtt-label"><div class="wtt-line" aria-hidden="true"><span></span></div><div class="wtt-form-area">
+    {% if success %}<p class="eyebrow">Received</p><h2 id="wtt-label" class="wtt-success" role="status">Thanks—you’re on the list!</h2><p class="tool-small">You’ll hear from me when there’s something to share.</p><a class="text-link" href="/">Back to the work <span aria-hidden="true">↗</span></a>
+    {% else %}<h2 id="wtt-label">Updates.</h2><p class="tool-small">Leave your email for updates.</p>
+    <form class="wtt-form" method="post" action="{{ url_for('wtt.signup') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="honeypot" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div><div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required value="{{ email }}" placeholder="you@example.com" {% if error %}aria-invalid="true" aria-describedby="error"{% endif %}></div>{% if error %}<p id="error" class="form-status" role="alert">{{ error }}</p>{% endif %}<button class="button" type="submit">Join the list <span aria-hidden="true">↗</span></button></form>
     {% endif %}
-  </main>
-</body>
-</html>
+  </div></section>
+</article>
+{% endblock %}

@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e4e5e3">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%23252922' stroke-width='2' d='M16 3 30 27H6L18 7M30 27H2L14 6l11 19M2 27 16 3l11 19H6'/%3E%3C/svg%3E">
+  <meta name="description" content="Jeremy Zay. Selected work in an impossible space.">
+  <title>Jeremy Zay — Liminal</title>
+  <style>
+    :root{--paper:#e4e5e3;--ink:#272826;--muted:#60635e;--accent:#f14b2b;--line:#272e2529;--ease:cubic-bezier(.2,.75,.2,1)}
+    *{box-sizing:border-box}html{background:var(--paper);color:var(--ink)}body{margin:0;font:14px/1.5 Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;cursor:pointer}button:disabled{cursor:default}button,a,input{outline-offset:6px}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent)}button{border:0;background:none}::selection{background:var(--accent);color:#fff}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:9px;line-height:1.6;letter-spacing:.1em;text-transform:uppercase}
+    .page{position:relative;min-height:830px;height:100svh;max-height:1500px;isolation:isolate;overflow:hidden;padding:32px 44px 0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 52% 34%,#f3f3f1 0%,#e5e6e4 45%,#d9dad8 100%)}
+    .page:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.095;z-index:8;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' opacity='.55' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E")}
+    .masthead{position:relative;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:24px;height:44px;flex-shrink:0}.identity{display:flex;align-items:center;gap:13px}.identity svg{width:27px;height:30px}.identity h1{font-size:20px;letter-spacing:-.8px;font-weight:500;margin:0}.nav{display:flex;gap:33px;align-items:center;font-size:11px}.nav a,.nav button{padding:10px 0;position:relative}.nav a:after,.nav button:after{content:"";position:absolute;bottom:5px;left:0;width:100%;height:1px;transform:scaleX(0);transform-origin:left;background:currentColor;transition:transform .35s var(--ease)}.nav a:hover:after,.nav button:hover:after{transform:scaleX(1)}.nav button{font-size:11px}.nav .out{font-size:13px;margin-left:5px}.nav .contact{display:flex;gap:9px;align-items:center}.contact:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--accent)}
+    .environment{flex:1;min-height:510px;position:relative;margin:0 -44px;isolation:isolate}.scene{position:absolute;inset:0;overflow:hidden;touch-action:pan-y;cursor:grab;outline-offset:-8px}.scene:active{cursor:grabbing}.scene svg{display:block;width:100%;height:100%;overflow:visible}.scene svg *{pointer-events:none}.scene .station-hit{pointer-events:all;cursor:pointer}.scene .station-hit .target-area{pointer-events:all}.scene .station-hit:focus{outline:none}.scene .station-hit:focus-visible .station-ring{stroke:var(--accent);stroke-width:2}.scene .station-hit:focus-visible .station-label{fill:var(--accent)}
+    .scene-caption{position:absolute;z-index:3;left:44px;top:55px;pointer-events:none}.scene-caption span{display:block}.scene-caption .edition{color:var(--muted);margin-top:5px;font-size:8px}.scene-caption .dash{width:21px;height:1px;background:var(--ink);margin-bottom:13px}.scene-title{position:absolute;z-index:-1;top:18%;left:6.5%;margin:0;color:#4a504711;font-size:clamp(80px,11.5vw,180px);font-weight:500;letter-spacing:-.075em;line-height:.85;user-select:none;pointer-events:none}
+    .scene-side{position:absolute;right:44px;top:55px;z-index:4;display:flex;align-items:center;gap:17px;color:var(--muted)}.motion-button{width:34px;height:34px;padding:10px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;transition:background .2s,border-color .2s}.motion-button:disabled{opacity:.45}.motion-button:hover{border-color:var(--ink);background:#ffffff40}.pause-icon{width:10px;height:11px;border-left:2px solid currentColor;border-right:2px solid currentColor}.is-paused .pause-icon{width:0;height:0;border:none;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:7px solid currentColor;margin-left:2px}.motion-caption{font-size:8px}
+    .scene-instruction{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;white-space:nowrap;color:var(--muted);font-size:8px;pointer-events:none;transition:opacity .6s}.drag-icon{width:29px;height:12px;display:block}.coordinates{position:absolute;bottom:9px;left:44px;color:var(--muted);font-size:8px;font-variant-numeric:tabular-nums}.perspective{position:absolute;bottom:0;right:44px;display:flex;align-items:center;gap:10px;padding:8px 0;font-size:9px}.perspective .glyph{display:grid;place-items:center;width:20px;height:20px;transition:transform 1s var(--ease)}.perspective:hover .glyph{transform:rotate(90deg)}.perspective[aria-pressed=true] .glyph{transform:rotate(135deg)}.perspective .label{position:relative}.perspective .label:after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:1px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .4s}.perspective:hover .label:after{transform:scaleX(1)}
+    .work{position:relative;z-index:10;padding:15px 0 24px;border-top:1px solid var(--line);flex-shrink:0}.work-heading{display:flex;justify-content:space-between;color:var(--muted);margin-bottom:15px;font-size:8px}.work-heading h2{font:inherit;letter-spacing:inherit;text-transform:inherit;margin:0}.work-heading a{position:relative}.work-heading a:hover{color:var(--ink)}.work-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}.project{display:flex;align-items:center;gap:15px;text-align:left;padding:12px 0 16px;border-top:1px solid #25292218;position:relative;width:100%;min-width:0}.project:after{content:"";position:absolute;top:-1px;left:0;height:1px;width:100%;background:var(--ink);transform:scaleX(0);transform-origin:left;transition:transform .55s var(--ease)}.project:hover:after,.project:focus-visible:after,.project.is-active:after{transform:scaleX(1)}.project-number{color:var(--muted);font-size:8px;align-self:flex-start;margin-top:3px;transition:color .3s}.project.is-active .project-number{color:var(--accent)}.project-name{display:block;font-size:19px;letter-spacing:-.7px;line-height:1.2}.project-type{display:block;color:var(--muted);font-size:8px;margin-top:7px;letter-spacing:.03em}.project-arrow{margin-left:auto;font-size:19px;opacity:.35;transition:transform .5s var(--ease),opacity .5s;padding-left:5px}.project:hover .project-arrow,.project:focus-visible .project-arrow{transform:translate(3px,-3px);opacity:1}.project.is-active .project-arrow{opacity:.9}
+    .footer{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);min-height:49px;position:relative;z-index:10;color:var(--muted);font-size:8px;flex-shrink:0}.footer .local-time{font-variant-numeric:tabular-nums}.footer .folio{display:flex;align-items:center;gap:12px}.footer .square{width:4px;height:4px;background:var(--ink)}.footer a:hover{color:var(--ink)}
+    .station-ring{fill:var(--paper);stroke:#7d7f7c;stroke-width:.6;transition:fill .35s,stroke .35s}.station-core{fill:#565955;transition:fill .35s}.station-label{font:8px "SFMono-Regular",Consolas,monospace;fill:#545753;letter-spacing:.08em}.station-hit:hover .station-ring{stroke:var(--accent)}.station-hit.is-active .station-core{fill:var(--accent)}.station-hit.is-active .station-ring{stroke:var(--accent)}.station-leader{fill:none;stroke:#6b6d68;stroke-width:.55;opacity:.65}.station-hit{transition:opacity .4s}.station-hit .target-area{fill:transparent}
+    dialog{border:1px solid #ffffff80;color:var(--ink);padding:0;background:#e8e8e7;box-shadow:0 30px 100px #171d2440;max-width:calc(100vw - 32px);max-height:calc(100svh - 40px);overflow:auto}.project-dialog{width:790px}.about-dialog{width:530px}dialog::backdrop{background:#222a234a;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}dialog[open]{animation:panel-enter .65s var(--ease)}dialog[open]::backdrop{animation:backdrop-enter .5s var(--ease)}@keyframes panel-enter{from{opacity:0;transform:translateY(22px) scale(.975)}to{opacity:1;transform:none}}@keyframes backdrop-enter{from{opacity:0}to{opacity:1}}
+    .dialog-top{padding:24px 29px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);color:var(--muted)}.close{width:32px;height:32px;display:grid;place-items:center;font-size:25px;font-weight:300;line-height:1;border:1px solid var(--line);border-radius:50%;transition:transform .4s var(--ease),background .3s}.close:hover{transform:rotate(90deg);background:#fff5}.dialog-body{display:grid;grid-template-columns:1fr 1.1fr;min-height:330px}.detail-art{position:relative;display:grid;place-items:center;min-height:270px;background:#dbdcd9;overflow:hidden}.detail-art svg{width:82%;max-width:300px;height:auto;aspect-ratio:1}.detail-art-label{position:absolute;left:24px;bottom:20px;color:var(--muted);font-size:7px}.detail-copy{padding:37px 32px;display:flex;flex-direction:column;align-items:flex-start}.detail-category{color:var(--muted);font-size:8px}.detail-copy h2{font-size:39px;letter-spacing:-1.9px;line-height:1.1;margin:18px 0}.detail-copy p{font-size:13px;line-height:1.8;max-width:300px;margin:0 0 27px;color:#5f625c}.detail-link{margin-top:auto;padding-bottom:6px;border-bottom:1px solid var(--ink);font-size:11px;display:flex;gap:40px;align-items:center}.detail-link span{font-size:17px;transition:transform .3s}.detail-link:hover span{transform:translate(2px,-2px)}.dialog-bottom{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:16px 28px;color:var(--muted)}.dialog-bottom button{font-size:9px;padding:8px 0}.dialog-bottom button:hover{color:var(--ink)}.dialog-bottom .project-position{font-size:8px}.about-copy{padding:36px}.about-copy h2{font-size:44px;letter-spacing:-2px;font-weight:400;margin:0 0 25px}.about-copy p{color:#5f625c;font-size:14px;line-height:1.9;margin:0 0 22px}.about-links{display:flex;gap:24px;margin-top:35px;font-size:11px}.about-links a{border-bottom:1px solid var(--line);padding-bottom:5px}.fallback{max-width:440px;margin:150px auto;padding:24px;position:relative;z-index:5;background:var(--paper)}
+    .scene-object{transform-origin:0 0}.scene-object,.scene-shadow{will-change:transform}.architecture-face{stroke-width:.4;stroke-linejoin:round}.intro-ready .work,.intro-ready .masthead{animation:ui-enter 1.1s var(--ease) both}.intro-ready .work{animation-delay:.12s}@keyframes ui-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    @media(min-width:1700px){.page{padding-left:65px;padding-right:65px}.environment{margin-left:-65px;margin-right:-65px}.scene-caption,.coordinates{left:65px}.scene-side,.perspective{right:65px}.work{padding-bottom:32px}.project-name{font-size:23px}}
+    @media(max-height:790px) and (min-width:761px){.page{min-height:680px;padding-top:24px}.environment{min-height:420px}.scene-caption,.scene-side{top:34px}.work{padding-bottom:14px}.work-heading{margin-bottom:9px}.project{padding-bottom:10px}.footer{min-height:43px}}
+    @media(max-width:1000px){.page{padding-left:28px;padding-right:28px}.environment{margin-left:-28px;margin-right:-28px}.scene-caption,.coordinates{left:28px}.scene-side,.perspective{right:28px}.project-name{font-size:16px}.project{gap:10px}.work-grid{gap:17px}.project-type{font-size:7px}.nav{gap:24px}}
+    @media(max-width:760px){.page{padding:20px 23px 0;min-height:830px;max-height:none}.masthead{height:40px}.identity{gap:9px}.identity h1{font-size:18px}.identity svg{width:22px;height:25px}.nav{gap:20px;font-size:10px}.nav button{font-size:10px}.nav .resume{display:none}.nav .contact{gap:6px}.nav .out{margin-left:0}.environment{margin:0 -23px;min-height:430px}.scene-caption{top:32px;left:23px}.scene-caption .edition{font-size:7px}.scene-caption .dash{margin-bottom:10px}.scene-caption .mono{font-size:8px}.scene-side{top:29px;right:23px}.motion-caption{display:none}.scene-title{top:26%;font-size:22vw;left:5%}.coordinates{display:none}.scene-instruction{left:23px;transform:none;bottom:15px;font-size:7px;gap:6px}.perspective{right:23px;bottom:8px;font-size:8px;gap:5px}.work{padding:15px 0 13px}.work-heading{font-size:7px;margin-bottom:15px}.work-grid{grid-template-columns:1fr 1fr;gap:0 23px}.project{padding:15px 0 17px;gap:9px}.project-name{font-size:18px}.project-number{font-size:7px;margin-top:4px}.project-type{font-size:7px;margin-top:6px}.project-arrow{font-size:16px}.footer{min-height:49px;font-size:7px}.footer .folio{gap:8px}.footer .footer-middle{display:none}.dialog-top{padding:17px 20px}.dialog-body{grid-template-columns:1fr}.detail-art{min-height:180px;height:180px}.detail-art svg{height:170px;width:190px}.detail-art-label{left:20px;bottom:13px}.detail-copy{padding:26px}.detail-copy h2{font-size:32px;margin:12px 0 15px}.detail-copy p{max-width:none;margin-bottom:24px}.dialog-bottom{padding:12px 22px}.about-copy{padding:27px}.about-copy h2{font-size:38px}.about-copy p{font-size:13px}}
+    @media(max-width:360px){.page{padding-left:17px;padding-right:17px}.environment{margin-left:-17px;margin-right:-17px}.identity h1{font-size:16px}.nav{gap:14px}.scene-instruction{left:17px;font-size:6px}.perspective{right:17px;font-size:7px}.project-name{font-size:16px}.work-grid{gap:0 15px}.footer{font-size:6px}}
+    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.scene-object,.scene-shadow{will-change:auto}}
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <a class="identity" href="liminal.html" aria-label="Jeremy Zay, home">
+        <svg viewBox="0 0 30 32" fill="none" aria-hidden="true"><path d="M15 2 29 26H6L17 7M29 26H1L13 5l11 19M1 26 15 2l11 19H5" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>
+        <h1>Jeremy Zay</h1>
+      </a>
+      <nav class="nav" aria-label="Main navigation">
+        <button type="button" id="about-trigger" aria-haspopup="dialog">About</button>
+        <a class="resume" href="https://jeremyzay.com/resume" target="_blank" rel="noopener">Résumé <span class="out" aria-hidden="true">↗</span></a>
+        <a class="contact" href="https://jeremyzay.com/#contact" target="_blank" rel="noopener">Contact <span class="out" aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+    <main class="environment" aria-label="Interactive impossible architecture">
+      <div class="scene-caption"><div class="dash"></div><span class="mono">Selected works, 01—04</span></div>
+      <div class="scene-side"><span class="motion-caption mono" id="motion-caption">Motion on</span><button class="motion-button" type="button" id="motion-toggle" aria-label="Pause ambient motion" aria-pressed="false"><span class="pause-icon" aria-hidden="true"></span></button></div>
+      <div class="scene" id="scene" aria-label="Drag horizontally to shift the architecture. Use the Unfold control for a keyboard-accessible alternative.">
+        <svg id="architecture" viewBox="0 0 1300 780" preserveAspectRatio="xMidYMid meet" role="group" aria-label="A suspended, impossible stone staircase. Four numbered stations open selected projects.">
+          <defs>
+            <linearGradient id="stone-top" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#fafaf8"/><stop offset="1" stop-color="#cbccc9"/></linearGradient>
+            <linearGradient id="stone-light" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#e9eae6"/><stop offset=".5" stop-color="#caccc7"/><stop offset="1" stop-color="#b8bab5"/></linearGradient>
+            <linearGradient id="stone-mid" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#abaea8"/><stop offset=".65" stop-color="#989b95"/><stop offset="1" stop-color="#83867f"/></linearGradient>
+            <linearGradient id="stone-dark" x1="0" y1="0" x2="1" y2=".7"><stop stop-color="#73766f"/><stop offset=".6" stop-color="#585b54"/><stop offset="1" stop-color="#434640"/></linearGradient>
+            <linearGradient id="stone-void" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#252824"/><stop offset="1" stop-color="#51544f"/></linearGradient>
+            <linearGradient id="red-front" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff6740"/><stop offset=".55" stop-color="#f34b29"/><stop offset="1" stop-color="#d92e14"/></linearGradient>
+            <linearGradient id="red-side"><stop stop-color="#b72b13"/><stop offset="1" stop-color="#d9371b"/></linearGradient>
+            <radialGradient id="floor-shadow"><stop stop-color="#575b53" stop-opacity=".2"/><stop offset=".45" stop-color="#70736b" stop-opacity=".11"/><stop offset="1" stop-color="#6a6d65" stop-opacity="0"/></radialGradient>
+            <linearGradient id="cut-shadow"><stop stop-color="#2c2f29" stop-opacity=".24"/><stop offset="1" stop-color="#2c2f29" stop-opacity="0"/></linearGradient>
+            <filter id="shadow-blur" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="16"/></filter>
+            <filter id="contact-shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+          </defs>
+          <g id="ground" aria-hidden="true"></g>
+          <g id="scene-shadow" class="scene-shadow" aria-hidden="true"><ellipse cx="675" cy="681" rx="360" ry="72" fill="url(#floor-shadow)"/><path d="m380 678 288-109 318 130-270 42Z" fill="#7b7f76" opacity=".065" filter="url(#shadow-blur)"/></g>
+          <g id="scene-object" class="scene-object"><g id="sculpture" aria-hidden="true"></g><g id="stations"></g></g>
+        </svg>
+        <noscript><p class="fallback">Explore Jeremy’s work using the project links below. Enable JavaScript to experience the interactive architecture.</p></noscript>
+      </div>
+      <div class="coordinates mono" aria-hidden="true"><span id="coordinate-x">035</span>° / <span id="coordinate-y">045</span>° &nbsp; — &nbsp; ∞</div>
+      <div class="scene-instruction mono" id="scene-instruction"><svg class="drag-icon" viewBox="0 0 29 12" fill="none" aria-hidden="true"><path d="M1 6h27M4 3 1 6l3 3M25 3l3 3-3 3" stroke="currentColor" stroke-width=".7"/><circle cx="14.5" cy="6" r="3.5" fill="var(--paper)" stroke="currentColor" stroke-width=".7"/></svg><span>Drag to shift perspective</span></div>
+      <button type="button" id="unfold" class="perspective mono" aria-pressed="false"><span class="glyph" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="m9 1 7 4v8l-7 4-7-4V5Zm0 0v8m7-4-7 4-7-4m7 4v8" stroke="currentColor" stroke-width=".8"/></svg></span><span class="label">Unfold space</span></button>
+    </main>
+    <section class="work" aria-labelledby="work-heading">
+      <div class="work-heading mono"><h2 id="work-heading">Selected work</h2><a href="https://jeremyzay.com/work" target="_blank" rel="noopener">View index <span aria-hidden="true">↗</span></a></div>
+      <div class="work-grid">
+        <a class="project is-active" href="https://jeremyzay.com/work/polydiff" data-project="0" aria-haspopup="dialog"><span class="project-number mono">01</span><span><span class="project-name">Polydiff</span><span class="project-type mono">Generative models</span></span><span class="project-arrow" aria-hidden="true">↗</span></a>
+        <a class="project" href="https://jeremyzay.com/work/curve-explorer" data-project="1" aria-haspopup="dialog"><span class="project-number mono">02</span><span><span class="project-name">Curve Explorer</span><span class="project-type mono">Financial systems</span></span><span class="project-arrow" aria-hidden="true">↗</span></a>
+        <a class="project" href="https://jeremyzay.com/work/karchive" data-project="2" aria-haspopup="dialog"><span class="project-number mono">03</span><span><span class="project-name">KArchive</span><span class="project-type mono">Search & retrieval</span></span><span class="project-arrow" aria-hidden="true">↗</span></a>
+        <a class="project" href="https://jeremyzay.com/work/zaychess" data-project="3" aria-haspopup="dialog"><span class="project-number mono">04</span><span><span class="project-name">Zaychess</span><span class="project-type mono">Rules & interaction</span></span><span class="project-arrow" aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+    <footer class="footer mono"><span class="folio"><span class="square" aria-hidden="true"></span>JZ / Portfolio 2026</span><span class="footer-middle" aria-hidden="true">∞</span><a href="index.html">05 — Liminal <span aria-hidden="true">↗</span></a></footer>
+  </div>
+  <dialog class="project-dialog" id="project-dialog" aria-labelledby="detail-title">
+    <div class="dialog-top"><span class="mono" id="detail-location">Space 01 / Selected work</span><button class="close" type="button" data-close aria-label="Close project">×</button></div>
+    <div class="dialog-body"><div class="detail-art"><svg id="detail-art" viewBox="0 0 300 300" aria-hidden="true"></svg><span class="detail-art-label mono">Geometric study / <span id="art-number">01</span></span></div><div class="detail-copy"><span class="detail-category mono" id="detail-category">Generative models</span><h2 id="detail-title">Polydiff</h2><p id="detail-description"></p><a class="detail-link" id="detail-link" href="https://jeremyzay.com/work/polydiff" target="_blank" rel="noopener">Explore project <span aria-hidden="true">↗</span></a></div></div>
+    <div class="dialog-bottom"><button type="button" id="previous-project">← &nbsp; Previous</button><span class="project-position mono" id="project-position">01 / 04</span><button type="button" id="next-project">Next &nbsp; →</button></div>
+  </dialog>
+  <dialog class="about-dialog" id="about-dialog" aria-labelledby="about-title"><div class="dialog-top"><span class="mono">Behind the work</span><button class="close" type="button" data-close aria-label="Close about">×</button></div><div class="about-copy"><h2 id="about-title">Jeremy Zay</h2><p>I study computer science, mathematics, and integrative sciences at Wesleyan University.</p><p>My research in the Thayer Lab applies machine learning to molecular design. My projects span generative models, search systems, and application engineering.</p><div class="about-links"><a href="https://jeremyzay.com/resume" target="_blank" rel="noopener">Résumé ↗</a><a href="https://github.com/Jerenemy" target="_blank" rel="noopener">GitHub ↗</a><a href="https://www.linkedin.com/in/jeremy-zay/" target="_blank" rel="noopener">LinkedIn ↗</a></div></div></dialog>
+  <p class="sr-only" role="status" aria-live="polite" id="status"></p>
+  <script>
+  (() => {
+    'use strict';
+    const NS='http://www.w3.org/2000/svg';
+    const $=s=>document.querySelector(s);
+    const svg=$('#architecture'), sculpture=$('#sculpture'), stationRoot=$('#stations'), object=$('#scene-object');
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    const projects=[
+      {name:'Polydiff',category:'Generative models',description:'A diffusion model that learns to recover polygon geometry from noise. Built in PyTorch, with an MLP denoiser and a complete training and sampling pipeline.',url:'https://jeremyzay.com/work/polydiff'},
+      {name:'Curve Explorer',category:'Chatham Financial · 2026',description:'Curve visualization, comparison, and rebuilding in one workflow. A React and TypeScript interface integrated with .NET APIs, eliminating more than ten manual steps.',url:'https://jeremyzay.com/work/curve-explorer'},
+      {name:'KArchive',category:'Search & retrieval',description:'A searchable video archive. Hybrid semantic and keyword retrieval connects answers to timestamped moments in the original sources.',url:'https://jeremyzay.com/work/karchive'},
+      {name:'Zaychess',category:'Application engineering',description:'A complete chess application in Java. Local play, saved games, online matchmaking, and computer opponents through an integrated chess engine.',url:'https://jeremyzay.com/work/zaychess'}
+    ];
+    function el(tag,attrs,parent){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs||{}))n.setAttribute(k,v);if(parent)parent.append(n);return n;}
+    function poly(points,fill,parent,attrs={}){return el('polygon',{points:points.map(p=>p.join(',')).join(' '),fill,...attrs},parent);}
+    function path(d,fill,parent,attrs={}){return el('path',{d,fill,...attrs},parent);}
+    function line(a,b,parent,attrs={}){return el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'#5f625b','stroke-width':.55,...attrs},parent);}
+    // Orthographic stonework. Faces are built as individual surfaces, allowing
+    // the disconnected sections to separate while preserving the fixed-view illusion.
+    function point(x,y,z){return [650+(x-z)*.866,405+(x+z)*.5-y];}
+    function box(parent,x,y,z,w,h,d,options={}){
+      const p=(dx,dy,dz)=>point(x+dx,y+dy,z+dz), a=p(0,h,0),b=p(w,h,0),c=p(w,h,d),e=p(0,h,d);
+      const g=el('g',{},parent);
+      poly([e,c,p(w,0,d),p(0,0,d)],options.front||'url(#stone-mid)',g,{stroke:options.stroke||'#91948e','stroke-width':.35});
+      poly([b,c,p(w,0,d),p(w,0,0)],options.side||'url(#stone-dark)',g,{stroke:options.stroke||'#757971','stroke-width':.35});
+      poly([a,b,c,e],options.top||'url(#stone-top)',g,{stroke:options.stroke||'#e5e6e2','stroke-width':.45});
+      line(a,b,g,{stroke:'#fff','stroke-width':.7,opacity:.5});line(a,e,g,{stroke:'#f6f6f4','stroke-width':.7,opacity:.6});
+      if(options.seams){
+        for(let i=1;i<options.seams;i++){
+          const xx=w*i/options.seams;
+          line(p(xx,h,0),p(xx,h,d),g,{opacity:.3});
+          line(p(xx,h,d),p(xx,0,d),g,{opacity:.22});
+        }
+      }
+      return g;
+    }
+    const sections=[];
+    function section(name,vector){const g=el('g',{'data-section':name},sculpture);sections.push({g,vector});return g;}
+
+    // Floor registration lines remain deliberately faint: the object carries the page.
+    const ground=$('#ground');
+    for(let i=-3;i<=3;i++){
+      line([325+i*49,690-i*23],[864+i*49,441-i*23],ground,{stroke:'#7a7d77',opacity:.055});
+      line([335+i*49,500+i*23],[880+i*49,753+i*23],ground,{stroke:'#7a7d77',opacity:.055});
+    }
+    [[265,570],[1019,570],[650,733]].forEach(([x,y])=>{line([x-4,y],[x+4,y],ground,{opacity:.25});line([x,y-4],[x,y+4],ground,{opacity:.25});});
+
+    // The architectural model is populated below. No textures, models, or libraries
+    // are fetched; the illustration stays available when this file is opened locally.
+    const back=section('rear-foundation',[0,-25]);
+    box(back,-172,-95,-172,344,32,82,{seams:8});
+    box(back,-172,-95,-90,78,32,240,{seams:2});
+    const rear=section('ascending-gallery',[-26,-43]);
+    box(rear,-177,-42,-168,90,70,80,{seams:3});
+    for(let i=0;i<22;i++)box(rear,-88+i*11.5,-42,-168,11.5,72+i*5.2,80,{top:'url(#stone-top)',front:'url(#stone-light)',side:'url(#stone-mid)'});
+    box(rear,165,-42,-168,85,184,80,{seams:3});
+
+    const far=section('upper-landing',[23,-49]);
+    box(far,171,-60,-82,79,152,192,{seams:3});
+    for(let i=0;i<17;i++)box(far,171,92,-82+i*11.3,79,52-i*2.8,11.3,{top:'url(#stone-top)',front:'url(#stone-mid)',side:'url(#stone-dark)'});
+
+    const core=section('inner-void',[0,15]);
+    box(core,-85,-63,-81,194,21,195,{top:'url(#stone-void)',front:'url(#stone-dark)',side:'url(#stone-void)'});
+    // Recessed inner walkway and its very fine expansion joints.
+    box(core,-83,-42,-72,25,43,182,{top:'url(#stone-light)',front:'url(#stone-mid)',side:'url(#stone-void)'});
+    box(core,-58,-42,84,168,43,26,{top:'url(#stone-light)',front:'url(#stone-mid)',side:'url(#stone-dark)',seams:12});
+    for(let i=0;i<12;i++){
+      box(core,-42+i*11,0,84,7,1.4,18,{top:'#91948e',front:'#757871',side:'#686c65'});
+    }
+    // Deep openings and lintels turn the center into an inhabitable space.
+    box(core,83,-41,-76,25,66,164,{top:'url(#stone-top)',front:'url(#stone-mid)',side:'url(#stone-dark)'});
+    for(let i=0;i<3;i++){
+      const z=-53+i*49;
+      poly([point(108,10,z),point(108,10,z+26),point(108,-40,z+26),point(108,-40,z)],'#393c36',core);
+      line(point(108,10,z),point(108,-40,z),core,{stroke:'#232622',opacity:.6});
+    }
+    // Three shared concave faces establish the cyclic depth of a true tribar.
+    // It has no coherent 3D counterpart. Its coordinates stay in the same plane
+    // while the surrounding, physically modeled stair flights pull apart.
+    const gate=el('g',{id:'penrose-gate'},core),gateShape=el('g',{},gate);
+    const r=Math.sqrt(3),gateScale=21.5,gateX=574,gateY=271;
+    const gateFaces=[
+      {points:[[0,4*r],[4,0],[7.5,3.5*r],[6.5,3.5*r],[4,r],[.5,4.5*r]],fill:'url(#stone-light)'},
+      {points:[[4,0],[5,0],[9,4*r],[2,4*r],[2.5,3.5*r],[7.5,3.5*r]],fill:'url(#stone-top)'},
+      {points:[[4,r],[4.5,1.5*r],[2,4*r],[9,4*r],[8.5,4.5*r],[.5,4.5*r]],fill:'url(#stone-dark)'}
+    ];
+    const gp=p=>[gateX+p[0]*gateScale,gateY+p[1]*gateScale];
+    gateFaces.forEach(f=>poly(f.points.map(gp),f.fill,gateShape,{stroke:'#8a8d86','stroke-width':.35}));
+    for(let i=0;i<11;i++){
+      const yy=(1.65+i*.255)*r;
+      line(gp([4-yy/r,yy]),gp([5-yy/r,yy]),gateShape,{stroke:'#6d7069',opacity:.26,'stroke-width':.6});
+    }
+    line(gp([4,0]),gp([5,0]),gateShape,{stroke:'#fff',opacity:.9});
+    line(gp([5,0]),gp([9,4*r]),gateShape,{stroke:'#fdfefb',opacity:.7});
+    line(gp([2,4*r]),gp([9,4*r]),gateShape,{stroke:'#f7f8f5',opacity:.7});
+
+    const left=section('descending-gallery',[-40,11]);
+    box(left,-177,-95,-82,78,31,277,{seams:2});
+    for(let i=0;i<23;i++)box(left,-177,-63,-82+i*12,78,93-i*3.7,12,{top:'url(#stone-top)',front:'url(#stone-mid)',side:'url(#stone-dark)'});
+    box(left,-177,-95,194,78,38,63,{seams:3});
+
+    const front=section('lower-landing',[0,41]);
+    box(front,-96,-95,178,268,38,79,{seams:14});
+    for(let i=0;i<21;i++)box(front,-95+i*12.7,-57,178,12.7,3+i*4.2,79,{top:'url(#stone-top)',front:'url(#stone-light)',side:'url(#stone-mid)'});
+    box(front,171,-95,112,79,126,145,{seams:3});
+    // A lower cantilever crosses a stair that returns above its own starting point.
+    const bridge=section('impossible-return',[37,24]);
+    box(bridge,171,31,39,79,15,74,{top:'url(#stone-top)',front:'url(#stone-light)',side:'url(#stone-dark)',seams:6});
+    for(let i=0;i<9;i++)box(bridge,171,46,39+i*8.1,79,3+i*3.2,8.1,{top:'url(#stone-top)',front:'url(#stone-mid)',side:'url(#stone-dark)'});
+    // Slender parapet on the long edge, complete with a recessed shadow joint.
+    box(front,-92,-70,258,263,8,3,{top:'#b9bbb5',front:'#72766e',side:'#4f524b'});
+    line(point(-95,-79,261),point(169,-79,261),front,{stroke:'#41453d',opacity:.3});
+
+    const spire=section('portal-tower',[14,-37]);
+    box(spire,155,142,-163,55,116,55,{front:'url(#stone-light)',side:'url(#stone-dark)',seams:2});
+    // A split monolith frames a single signal-red door.
+    box(spire,158,142,-109,12,102,8,{top:'url(#stone-top)',front:'url(#stone-light)',side:'url(#stone-mid)'});
+    box(spire,198,142,-109,12,102,8,{top:'url(#stone-top)',front:'url(#stone-light)',side:'url(#stone-dark)'});
+    box(spire,170,230,-109,28,14,8,{top:'url(#stone-top)',front:'url(#stone-light)',side:'url(#stone-dark)'});
+    const portal=el('g',{id:'portal'},spire);
+    box(portal,170,143,-107,28,86,5,{top:'#ff875b',front:'url(#red-front)',side:'url(#red-side)',stroke:'#e14524'});
+    line(point(192,179,-101.8),point(192,189,-101.8),portal,{stroke:'#ffb39b','stroke-width':1.5});
+    const threshold=poly([point(170,143,-100),point(198,143,-100),point(198,143,-68),point(170,143,-68)],'#f0522d',spire,{opacity:.13});
+    // Small side apertures, board-form seams, and casting pin impressions.
+    for(let i=0;i<5;i++)line(point(210,155+i*18,-163),point(210,155+i*18,-108),spire,{opacity:.2,stroke:'#cdcfc9'});
+    for(let i=0;i<3;i++)for(let j=0;j<2;j++){const p=point(166+j*30,167+i*30,-107.6);el('circle',{cx:p[0],cy:p[1],r:.8,fill:'#787c74',opacity:.35},spire);}
+
+    // Freestanding fragments recede into the same orthographic field.
+    const fragment=section('detached-fragment',[-63,20]);
+    for(let i=0;i<7;i++)box(fragment,-314+i*12,-46,116,12,16+i*6,43,{top:'url(#stone-top)',front:'url(#stone-light)',side:'url(#stone-mid)'});
+    const floating=section('suspended-fragment',[55,-27]);
+    box(floating,324,27,-65,54,29,54,{seams:3});
+    box(floating,335,56,-54,32,3,32,{top:'url(#stone-top)',front:'url(#stone-light)',side:'url(#stone-mid)'});
+
+    // Tiny construction marks give the stone an intentional, machined scale.
+    const marks=el('g',{'aria-hidden':'true'},sculpture);
+    const p0=point(-143,-76,258);el('text',{x:p0[0],y:p0[1],fill:'#63675f','font-size':5,'font-family':'monospace',transform:`rotate(30 ${p0[0]} ${p0[1]})`},front).textContent='JZ — 001 / ∞';
+
+    const locations=[{x:912,y:315,anchor:point(214,146,-105),label:'01'},{x:902,y:514,anchor:point(225,34,198),label:'02'},{x:472,y:625,anchor:point(-28,-11,245),label:'03'},{x:317,y:414,anchor:point(-156,15,30),label:'04'}];
+    const stations=locations.map((s,i)=>{
+      const g=el('a',{href:projects[i].url,role:'button',tabindex:'0','aria-label':`Open ${projects[i].name}`,'aria-haspopup':'dialog',class:'station-hit'+(i===0?' is-active':''),'data-station':i},stationRoot);
+      path(`M${s.anchor[0]} ${s.anchor[1]} L${s.x-21} ${s.y} H${s.x}`, 'none',g,{class:'station-leader'});
+      el('circle',{cx:s.anchor[0],cy:s.anchor[1],r:1.5,fill:'#6c7068'},g);
+      el('rect',{x:s.x-42,y:s.y-48,width:106,height:96,class:'target-area'},g);
+      el('circle',{cx:s.x,cy:s.y,r:10,class:'station-ring'},g);
+      el('circle',{cx:s.x,cy:s.y,r:2,class:'station-core'},g);
+      el('text',{x:s.x+18,y:s.y+3,class:'station-label'},g).textContent=s.label;
+      g.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();openProject(i,g);});
+      g.addEventListener('keydown',e=>{if(e.key===' '){e.preventDefault();openProject(i,g);}});
+      g.addEventListener('pointerenter',()=>select(i));g.addEventListener('focus',()=>select(i));
+      return g;
+    });
+
+    const doorTop=point(170,229,-102),doorBottom=point(198,143,-102);
+    el('rect',{x:doorTop[0]-9,y:doorTop[1]-10,width:doorBottom[0]-doorTop[0]+18,height:doorBottom[1]-doorTop[1]+20,class:'target-area'},stations[0]);
+
+    let selected=0,paused=reduced.matches,unfolded=false,explode=0,explodeTarget=0;
+    const selectionLift=[1,0,0,0];
+    let pointerX=0,pointerY=0,currentX=0,currentY=0,rotation=0,rotationTarget=0;
+    let dragging=false,dragged=false,startX=0,startRotation=0,ambient=0,lastTime=0,raf=0;
+    let origin=null;
+    const projectLinks=[...document.querySelectorAll('[data-project]')],dialog=$('#project-dialog');
+    function select(i){selected=i;projectLinks.forEach((b,j)=>b.classList.toggle('is-active',i===j));stations.forEach((b,j)=>b.classList.toggle('is-active',i===j));requestFrame();}
+    function projectArt(i){
+      const root=$('#detail-art');root.replaceChildren();
+      if(i===0){for(let k=0;k<10;k++){const points=[];for(let j=0;j<6;j++){const angle=j/6*Math.PI*2-.5,rad=90-k*4+Math.sin(j*13)*18;points.push([150+Math.cos(angle+k*.023)*rad,145+Math.sin(angle+k*.023)*rad]);}poly(points,'none',root,{stroke:k===9?'#f14b2b':'#61655d','stroke-width':k===9?1.4:.55,opacity:.3+k*.07});}}
+      if(i===1){for(let j=0;j<5;j++)line([45,65+j*39],[255,65+j*39],root,{opacity:.14});for(let k=0;k<8;k++){let d='';for(let j=0;j<=70;j++){const x=45+j*3,y=211-Math.pow(j/70,.7)*120+Math.sin(j/12+k*.2)*18+k*5;d+=(j?' L':'M')+x+' '+y;}path(d,'none',root,{stroke:k===0?'#f14b2b':'#60645c','stroke-width':k===0?1.7:.65,opacity:1-k*.09});}}
+      if(i===2){for(let i=0;i<9;i++){const y=62+i*21;line([55,y],[245-(i*37)%72,y],root,{opacity:.2,'stroke-width':3});}el('rect',{x:48,y:137,width:203,height:32,fill:'#f14b2b',opacity:.1},root);line([48,136],[251,136],root,{stroke:'#f14b2b','stroke-width':1});el('circle',{cx:234,cy:151,r:3,fill:'#f14b2b'},root);}
+      if(i===3){for(let i=0;i<8;i++)for(let j=0;j<8;j++){const x=150+(i-j)*12,y=64+(i+j)*7;poly([[x,y],[x+12,y+7],[x,y+14],[x-12,y+7]],(i+j)%2?'#898c85':'#e9eae7',root,{stroke:'#697b5830','stroke-width':.4});}path('M150 151v-29m-8 29h16m-12-32h8l-2-13h-4Z','#f14b2b',root,{stroke:'#f14b2b','stroke-width':3});}
+    }
+    function updateDetails(){const p=projects[selected],n=String(selected+1).padStart(2,'0');$('#detail-title').textContent=p.name;$('#detail-category').textContent=p.category;$('#detail-description').textContent=p.description;$('#detail-link').href=p.url;$('#detail-location').textContent=`Space ${n} / Selected work`;$('#project-position').textContent=`${n} / 04`;$('#art-number').textContent=n;projectArt(selected);}
+    function openProject(i,trigger){select(i);origin=trigger;updateDetails();dialog.showModal();$('#status').textContent=projects[i].name+' opened.';requestFrame();}
+    function closeDialog(d){d.close();}
+    projectLinks.forEach((a,i)=>{
+      a.addEventListener('pointerenter',()=>select(i));a.addEventListener('focus',()=>select(i));
+      a.addEventListener('click',e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();openProject(i,a);});
+      a.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?3:(i+(e.key==='ArrowRight'?1:3))%4;projectLinks[n].focus();});
+    });
+    document.querySelectorAll('dialog').forEach(d=>{
+      d.querySelector('[data-close]').addEventListener('click',()=>closeDialog(d));
+      d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog(d);}});
+      d.addEventListener('close',()=>{if(d===dialog&&origin)origin.focus();requestFrame();});
+    });
+    $('#previous-project').addEventListener('click',()=>{select((selected+3)%4);updateDetails();$('#status').textContent=projects[selected].name;});
+    $('#next-project').addEventListener('click',()=>{select((selected+1)%4);updateDetails();$('#status').textContent=projects[selected].name;});
+    $('#about-trigger').addEventListener('click',()=>$('#about-dialog').showModal());
+
+    function updatePause(){const b=$('#motion-toggle');b.disabled=reduced.matches;b.classList.toggle('is-paused',paused);b.setAttribute('aria-pressed',String(paused));b.setAttribute('aria-label',reduced.matches?'Ambient motion disabled by reduced-motion preference':paused?'Resume ambient motion':'Pause ambient motion');b.title=reduced.matches?'Your reduced-motion preference is enabled':'';$('#motion-caption').textContent=reduced.matches?'Still mode':paused?'Motion off':'Motion on';}
+    $('#motion-toggle').addEventListener('click',()=>{paused=!paused;updatePause();requestFrame();});
+    function setUnfold(value){unfolded=value;explodeTarget=value?1:0;$('#unfold').setAttribute('aria-pressed',String(value));$('#unfold .label').textContent=value?'Reassemble':'Unfold space';$('#status').textContent=value?'Architecture unfolded. Select a project to explore.':'Architecture reassembled.';requestFrame();}
+    $('#unfold').addEventListener('click',()=>setUnfold(!unfolded));
+    const scene=$('#scene');
+    scene.addEventListener('pointermove',e=>{const r=scene.getBoundingClientRect();if(e.pointerType!=='touch'){pointerX=(e.clientX-r.left)/r.width-.5;pointerY=(e.clientY-r.top)/r.height-.5;}if(dragging){const distance=e.clientX-startX;if(Math.abs(distance)>5)dragged=true;rotationTarget=Math.max(-1,Math.min(1,startRotation+distance/240));explodeTarget=Math.max(unfolded?1:0,Math.abs(rotationTarget)*.65);}requestFrame();});
+    scene.addEventListener('pointerleave',()=>{pointerX=0;pointerY=0;requestFrame();});
+    scene.addEventListener('pointerdown',e=>{if(e.button!==0)return;dragged=false;if(e.target.closest('.station-hit'))return;dragging=true;startX=e.clientX;startRotation=rotationTarget;scene.setPointerCapture(e.pointerId);});
+    function endDrag(){if(!dragging)return;dragging=false;rotationTarget=0;explodeTarget=unfolded?1:0;requestFrame();}
+    scene.addEventListener('pointerup',endDrag);scene.addEventListener('pointercancel',endDrag);scene.addEventListener('lostpointercapture',endDrag);
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open&&!$('#about-dialog').open&&unfolded)setUnfold(false);});
+    reduced.addEventListener('change',()=>{paused=reduced.matches;pointerX=pointerY=0;updatePause();requestFrame();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);raf=0;lastTime=0;}else requestFrame();});
+    let mobile=innerWidth<761;
+    function resize(){mobile=innerWidth<761;svg.setAttribute('viewBox',mobile?'210 95 880 690':'0 0 1300 780');requestFrame();}
+    addEventListener('resize',resize,{passive:true});
+    function requestFrame(){if(!raf&&!document.hidden)raf=requestAnimationFrame(frame);}
+    function frame(time){
+      raf=0;const dt=lastTime?Math.min((time-lastTime)/1000,.05):1/60;lastTime=time;
+      const modal=dialog.open||$('#about-dialog').open;
+      const animate=!paused&&!reduced.matches&&!modal;
+      if(animate)ambient+=dt;
+      const lerp=reduced.matches?1:1-Math.exp(-dt*5);
+      explode+=(explodeTarget-explode)*lerp;rotation+=(rotationTarget-rotation)*lerp;
+      currentX+=((reduced.matches?0:pointerX)-currentX)*lerp;currentY+=((reduced.matches?0:pointerY)-currentY)*lerp;
+      const breath=reduced.matches?0:Math.sin(ambient*.55)*3.1;
+      object.setAttribute('transform',`translate(${currentX*8+rotation*14} ${currentY*5+breath-explode*10}) rotate(${rotation*3.2+currentX*.55} 650 390) translate(650 390) scale(${1-explode*.08}) translate(-650 -390)`);
+      selectionLift.forEach((v,i)=>{selectionLift[i]+=(Number(i===selected)-v)*lerp;});
+      const sectionProject={'portal-tower':0,'upper-landing':0,'impossible-return':1,'lower-landing':2,'descending-gallery':3};
+      sections.forEach((s,i)=>{
+        const name=s.g.dataset.section;
+        const drift=reduced.matches?0:Math.sin(ambient*.6+i*.48)*(name.includes('fragment')?6:1.15);
+        const lift=selectionLift[sectionProject[name]]||0;
+        s.g.setAttribute('transform',`translate(${s.vector[0]*explode} ${s.vector[1]*explode+drift-lift*5})`);
+      });
+      gate.setAttribute('transform',`translate(0 ${reduced.matches?0:Math.sin(ambient*.62)*6})`);
+      threshold.setAttribute('opacity',String(.10+selectionLift[0]*.13));
+      $('#scene-shadow').setAttribute('opacity',String(.9-breath*.015-explode*.1));
+      stationRoot.setAttribute('opacity',String(1-explode*.4));
+      $('#scene-instruction').style.opacity=String(1-explode);
+      $('#coordinate-x').textContent=String(Math.round(35+rotation*13+currentX*2)).padStart(3,'0');
+      $('#coordinate-y').textContent=String(Math.round(45+currentY*4)).padStart(3,'0');
+      const settling=Math.abs(explode-explodeTarget)+Math.abs(rotation-rotationTarget)+Math.abs(currentX-(reduced.matches?0:pointerX))+Math.abs(currentY-(reduced.matches?0:pointerY))+selectionLift.reduce((sum,v,i)=>sum+Math.abs(Number(i===selected)-v),0)>.001;
+      if(animate||settling)requestFrame();else lastTime=0;
+    }
+    updatePause();resize();document.body.classList.add('intro-ready');
+  })();
+  </script>
+</body>
+</html>

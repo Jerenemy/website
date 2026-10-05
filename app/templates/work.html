@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Work — Jeremy Zay{% endblock %}
+{% block page_class %}margin-site work-page{% endblock %}
+{% block content %}
+<section class="page-main">
+  <header class="page-intro"><p class="eyebrow">Selected work / {{ '%02d' | format(items | length) }} studies</p><h1 class="page-title">Work.</h1><p class="page-subtitle">Software, mathematics, and research.</p></header>
+  <div class="work-directory">
+    {% for project in items %}<a class="directory-row" href="{{ project.href }}"><span class="eyebrow">{{ '%02d' | format(loop.index) }}</span><h2>{{ project.title }}</h2><span class="directory-tag">{{ project.category }}</span><span class="arrow" aria-hidden="true">↗</span></a>{% else %}<p class="margin-note">Work will appear here as it is published.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

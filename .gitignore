@@ -56,6 +56,7 @@
 !/app/static/js/*
 # static game
 !app/static/game
+!app/static/game/index.html
 # static images
 !app/static/img
 !app/static/img/*
@@ -118,3 +119,20 @@ app/blog/*.pyc
 !app/data/
 !app/data/.gitignore
 !app/data/portfolio.json
+
+# Standalone website redesign proposals
+!design/
+!design/proposals/
+!design/proposals/*.html
+!design/proposals/*.md
+!design/proposals/previews/
+!design/proposals/previews/*.png
+
+# Margin source and code-generated brand assets
+!app/static/img/margin/
+!app/static/img/margin/*.svg
+!app/static/img/margin/*.png
+!scripts/
+!scripts/build_margin_art.py
+!app/portfolio/
+!tests/test_margin.py

@@ -5,6 +5,8 @@
   const ui = {
     imageInput: document.getElementById("imageInput"),
     audioInput: document.getElementById("audioInput"),
+    btnImageUpload: document.getElementById("btn-image-upload"),
+    btnAudioUpload: document.getElementById("btn-audio-upload"),
     preview: document.getElementById("preview-area"),
     previewContent: document.getElementById("preview-content"),
     loader: document.getElementById("loader"),
@@ -35,6 +37,9 @@
     supportedMimeType: "audio/webm",
     audioExtension: "webm",
     discardRecording: false,
+    previewUrl: null,
+    previousFocus: null,
+    pending: false,
   };
 
   const toggleHidden = (el, hidden) => {
@@ -53,6 +58,8 @@
     [
       ui.imageInput,
       ui.audioInput,
+      ui.btnImageUpload,
+      ui.btnAudioUpload,
       ui.btnCamera,
       ui.btnMic,
       ui.btnCapture,
@@ -72,15 +79,13 @@
 
   // Hard failure states: missing endpoint or backend not available.
   if (!QUERY_URL) {
-    showBanner("Missing query endpoint.");
-    setError("Query endpoint missing.");
+    showBanner("Search is currently unavailable. Please try again later.");
     disableControls();
     return;
   }
 
   if (config.engineError) {
-    showBanner(`Backend unavailable: ${config.engineError}`);
-    setError("Ear backend is unavailable right now.");
+    if (!config.statusShown) showBanner("Search is currently unavailable. Please try again later.");
     disableControls();
     return;
   }
@@ -95,13 +100,19 @@
   const hideOverlay = () => {
     toggleHidden(ui.overlay, true);
     ui.overlay?.setAttribute("aria-hidden", "true");
+    document.documentElement.classList.remove("has-dialog");
+    state.previousFocus?.focus();
   };
 
   const showOverlay = (mode) => {
+    state.previousFocus = document.activeElement;
     toggleHidden(ui.overlay, false);
     ui.overlay?.setAttribute("aria-hidden", "false");
     toggleHidden(ui.overlayCamera, mode !== "camera");
     toggleHidden(ui.overlayMic, mode !== "mic");
+    const initialControl = mode === "camera" ? (ui.btnCapture?.disabled ? ui.btnCancelCamera : ui.btnCapture) : ui.btnStop;
+    initialControl?.focus();
+    document.documentElement.classList.add("has-dialog");
   };
 
   const closeOverlay = () => {
@@ -113,11 +124,14 @@
     if (!ui.preview || !ui.previewContent) return;
     toggleHidden(ui.preview, false);
     ui.previewContent.innerHTML = "";
+    if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
     const url = URL.createObjectURL(blob);
+    state.previewUrl = url;
     if (type === "image") {
       const img = document.createElement("img");
       img.src = url;
       img.className = "preview-media";
+      img.alt = "Your image query";
       ui.previewContent.appendChild(img);
     } else {
       const audio = document.createElement("audio");
@@ -140,25 +154,44 @@
     });
 
     if (validItems.length === 0) {
-      container.innerHTML = '<div style="color:#94a3b8;">No matches found</div>';
+      const empty = document.createElement("p");
+      empty.className = "tool-small";
+      empty.textContent = "No matches found.";
+      container.appendChild(empty);
       return;
     }
 
     validItems.forEach((item) => {
-      const card = document.createElement("div");
+      const card = document.createElement("article");
       card.className = "result-card";
 
       const mediaDiv = document.createElement("div");
       mediaDiv.className = "card-media";
       if (item.type === "image") {
-        mediaDiv.innerHTML = `<img src="${item.url}" alt="${item.label}">`;
+        const img = document.createElement("img");
+        img.src = item.url;
+        img.alt = item.label || "Image result";
+        img.loading = "lazy";
+        mediaDiv.appendChild(img);
       } else {
-        mediaDiv.innerHTML = `<audio src="${item.url}" controls></audio>`;
+        const audio = document.createElement("audio");
+        audio.src = item.url;
+        audio.controls = true;
+        audio.preload = "none";
+        audio.setAttribute("aria-label", item.label || "Audio result");
+        mediaDiv.appendChild(audio);
+        card.classList.add("result-card--audio");
       }
 
       const info = document.createElement("div");
       info.className = "card-info";
-      info.innerHTML = `<div class="card-label">${item.label}</div><div class="card-score">Score: ${item.score}</div>`;
+      const label = document.createElement("h4");
+      label.className = "card-label";
+      label.textContent = item.label || "Untitled result";
+      const score = document.createElement("span");
+      score.className = "card-score";
+      score.textContent = `Similarity / ${item.score ?? "—"}`;
+      info.append(label, score);
 
       card.append(mediaDiv, info);
       container.appendChild(card);
@@ -175,10 +208,14 @@
 
     populateList(ui.colSame, data.same_modality);
     populateList(ui.colCross, data.cross_modality);
+    ui.results.setAttribute("tabindex", "-1");
+    ui.results.focus({ preventScroll: true });
   };
 
   const handleFile = async (blob, type, fileName) => {
-    if (!blob) return;
+    if (!blob || state.pending) return;
+    state.pending = true;
+    [ui.btnImageUpload, ui.btnAudioUpload, ui.btnCamera, ui.btnMic].forEach((el) => { if (el) el.disabled = true; });
     closeOverlay();
     toggleHidden(ui.results, true);
     setError("");
@@ -187,7 +224,7 @@
     toggleHidden(ui.loader, false);
 
     const formData = new FormData();
-    const fname = fileName || (type === "image" ? "capture.jpg" : `recording.${state.audioExtension}`);
+    const fname = fileName || blob.name || (type === "image" ? "capture.jpg" : `recording.${state.audioExtension}`);
     formData.append("file", blob, fname);
 
     try {
@@ -202,11 +239,16 @@
       setError(err.message || "Unknown error");
     } finally {
       toggleHidden(ui.loader, true);
+      state.pending = false;
+      [ui.btnImageUpload, ui.btnAudioUpload, ui.btnCamera, ui.btnMic].forEach((el) => { if (el) el.disabled = false; });
+      if (ui.imageInput) ui.imageInput.value = "";
+      if (ui.audioInput) ui.audioInput.value = "";
     }
   };
 
   const startCamera = async () => {
     try {
+      if (ui.btnCapture) ui.btnCapture.disabled = true;
       state.mediaStream = await navigator.mediaDevices.getUserMedia({ video: true });
       if (ui.cameraStream) {
         ui.cameraStream.srcObject = state.mediaStream;
@@ -218,7 +260,7 @@
   };
 
   const capturePhoto = () => {
-    if (!state.mediaStream || !ui.cameraStream) return;
+    if (!state.mediaStream || !ui.cameraStream || !ui.cameraStream.videoWidth || !ui.cameraStream.videoHeight) return;
     const canvas = document.createElement("canvas");
     canvas.width = ui.cameraStream.videoWidth;
     canvas.height = ui.cameraStream.videoHeight;
@@ -286,12 +328,15 @@
   // --- Events ---
   ui.imageInput?.addEventListener("change", (e) => handleFile(e.target.files[0], "image"));
   ui.audioInput?.addEventListener("change", (e) => handleFile(e.target.files[0], "audio"));
+  ui.btnImageUpload?.addEventListener("click", () => ui.imageInput?.click());
+  ui.btnAudioUpload?.addEventListener("click", () => ui.audioInput?.click());
   ui.btnCamera?.addEventListener("click", startCamera);
   ui.btnMic?.addEventListener("click", startMic);
   ui.btnCapture?.addEventListener("click", capturePhoto);
   ui.btnStop?.addEventListener("click", stopRecording);
   ui.btnCancelCamera?.addEventListener("click", closeOverlay);
   ui.btnCancelMic?.addEventListener("click", cancelRecording);
+  ui.cameraStream?.addEventListener("loadedmetadata", () => { if (ui.btnCapture) ui.btnCapture.disabled = false; });
   ui.overlay?.addEventListener("click", (e) => {
     if (e.target === ui.overlay) {
       if (!ui.overlayMic?.classList.contains("hidden")) {
@@ -300,5 +345,26 @@
         closeOverlay();
       }
     }
+  });
+  ui.overlay?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (!ui.overlayMic?.classList.contains("hidden")) cancelRecording();
+      else closeOverlay();
+    }
+    if (event.key === "Tab") {
+      const activePanel = ui.overlayMic?.classList.contains("hidden") ? ui.overlayCamera : ui.overlayMic;
+      const controls = [...activePanel.querySelectorAll("button:not([disabled])")];
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    state.discardRecording = true;
+    if (state.mediaRecorder?.state === "recording") state.mediaRecorder.stop();
+    stopTracks();
+    if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
   });
 })();

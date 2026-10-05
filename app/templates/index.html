@@ -1,26 +1,13 @@
-{% extends "base.html" %}
-{% block title %}JZ{% endblock %}
-{% block ambient_background %}{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Jeremy Zay — Selected work{% endblock %}
+{% block page_class %}margin-site home-page{% endblock %}
 {% block content %}
-  {% include "sections/_home.html" %}
-  {% include "sections/_portfolio.html" %}
-  {% include "sections/_contact.html" %}
-{% endblock %}
-{% block scripts %}
-  <!-- Optional: page-specific scripts, or leave empty -->
-  {{ super() }}
-  <script>
-    document.querySelectorAll('[data-description-id]').forEach((link) => {
-      const desc = document.getElementById(link.dataset.descriptionId);
-      if (desc) {
-        link.setAttribute('data-description', desc.innerHTML.trim());
-      }
-    });
-
-    const lightbox = GLightbox({
-      selector: '.glightbox',
-      touchNavigation: true,
-      zoomable: true
-    });
-  </script>
+  {% include 'sections/_home.html' %}
+  {% include 'sections/_contact.html' %}
+  <dialog class="about-dialog" id="about" aria-labelledby="about-title">
+    <div class="dialog-heading"><span class="eyebrow">A little context</span><button type="button" class="close-button" data-close-dialog aria-label="Close about"><span aria-hidden="true">×</span></button></div>
+    <h2 id="about-title">Jeremy Zay.</h2>
+    <div>{{ site_settings.home_description | safe }}</div>
+    <div class="dialog-links"><a class="text-link" href="/resume" target="_blank" rel="noopener">Résumé ↗</a><a class="text-link" href="/blog">Notes ↗</a><a class="text-link" href="https://github.com/Jerenemy" target="_blank" rel="noopener">GitHub ↗</a></div>
+  </dialog>
 {% endblock %}

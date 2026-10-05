@@ -1,98 +1,41 @@
 {% extends "base.html" %}
-{% block title %}{{ form_title }}{% endblock %}
-{% block extra_head %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/admin.css') }}">
-{% endblock %}
+{% block page_class %}admin-page{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="{{ url_for('static', filename='css/pages/margin-admin.css') }}">{% endblock %}
+{% block navigation %}{% include "admin/_nav.html" %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block title %}{{ form_title }} — Site editor{% endblock %}
 {% block content %}
-<section id="admin" class="admin">
-  <div class="admin__panel glassy">
-    <div class="admin__header">
-      <h1 class="admin__title">{{ form_title }}</h1>
-      <div class="admin__actions">
-        <a class="admin-link" href="{{ url_for('admin.portfolio_list') }}">Back to list</a>
-        <a class="admin-link" href="{{ url_for('admin.site_settings') }}">Site Settings</a>
-      </div>
-    </div>
-
-    {% include "admin/_flash.html" %}
-
-    <form method="post" action="{{ form_action }}" class="admin-form" enctype="multipart/form-data">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-      <label class="admin-form__label" for="title">Title</label>
-      <input class="admin-form__input" type="text" id="title" name="title" value="{{ item.title | e }}" required>
-
-      <label class="admin-form__label" for="short_desc">Card Description</label>
-      <textarea class="admin-form__input admin-form__textarea" id="short_desc" name="short_desc" rows="4" required>{{ item.short_desc | safe }}</textarea>
-      <div class="admin-form__hint">HTML is allowed for links in the card description.</div>
-
-      <label class="admin-form__label" for="long_desc">Lightbox Description</label>
-      <textarea class="admin-form__input admin-form__textarea" id="long_desc" name="long_desc" rows="6" required>{{ item.long_desc | safe }}</textarea>
-      <div class="admin-form__hint">HTML is allowed. Keep markup simple for best results.</div>
-
-      <div class="admin-form__section">
-        <h2 class="admin-form__subtitle">Images</h2>
-        <div class="admin-form__hint">
-          Allowed types: {{ allowed_extensions | join(", ") }}. Max {{ max_upload_mb }} MB per file.
-        </div>
-      </div>
-
-      <label class="admin-form__label" for="image_full_file">Upload Full Image</label>
-      <input class="admin-form__input" type="file" id="image_full_file" name="image_full_file" accept=".jpg,.jpeg,.png,.webp,image/*">
-      <div class="admin-form__hint">Optional. If provided, the path field below will be replaced.</div>
-
-      <label class="admin-form__label" for="image_full">Full Image Path</label>
-      <input class="admin-form__input" type="text" id="image_full" name="image_full" value="{{ item.image_full | e }}">
-      <div class="admin-form__hint">Relative to /static, e.g. img/projects/poster-full.png</div>
-
-      <label class="admin-form__checkbox" for="auto_thumbnail">
-        <input type="checkbox" id="auto_thumbnail" name="auto_thumbnail" {% if auto_thumbnail_default %}checked{% endif %}>
-        Auto-generate thumbnail from full image
-      </label>
-      <div class="admin-form__hint">When on, thumbnail uploads are ignored; existing thumbnail paths are kept unless you upload a new full image.</div>
-
-      <label class="admin-form__label" for="image_thumb_file">Upload Thumbnail</label>
-      <input class="admin-form__input" type="file" id="image_thumb_file" name="image_thumb_file" accept=".jpg,.jpeg,.png,.webp,image/*">
-
-      <label class="admin-form__label" for="image_thumb">Thumbnail Image Path</label>
-      <input class="admin-form__input" type="text" id="image_thumb" name="image_thumb" value="{{ item.image_thumb | e }}">
-
-      <label class="admin-form__label" for="image_alt">Image Alt Text</label>
-      <input class="admin-form__input" type="text" id="image_alt" name="image_alt" value="{{ item.image_alt | e }}" required>
-
-      <label class="admin-form__label" for="sort_order">Sort Order</label>
-      <input class="admin-form__input" type="number" id="sort_order" name="sort_order" value="{{ item.sort_order | e }}">
-      <div class="admin-form__hint">Lower numbers appear first.</div>
-
-      <label class="admin-form__checkbox">
-        <input type="checkbox" name="is_published" {% if item.is_published %}checked{% endif %}>
-        Published
-      </label>
-
-      <div class="admin-form__row">
-        <button class="admin-button" type="button" id="preview-button">Show Preview</button>
-        <button class="admin-button" type="submit">{{ submit_label }}</button>
-      </div>
-    </form>
-
-    <div class="admin-preview" id="admin-preview" hidden>
-      <h2 class="admin-form__subtitle">Preview</h2>
-      <div id="admin-preview-errors" class="admin-preview__errors"></div>
-      <article class="project-card glassy">
-        <a href="#" id="admin-preview-link">
-          <img id="admin-preview-image" src="" alt="" class="project-card__img" />
-        </a>
-        <div class="project-card__body">
-          <h3 class="project-card__title" id="admin-preview-title"></h3>
-          <p class="project-card__desc" id="admin-preview-desc"></p>
-        </div>
-      </article>
-      <div class="admin-preview__lightbox" id="admin-preview-lightbox"></div>
-    </div>
-  </div>
-</section>
+<div class="page-main admin-shell">
+  <header class="admin-page-heading admin-page-heading--editor"><div><p class="eyebrow">Portfolio / Editor</p><h1 class="page-title">{{ 'Edit project' if item.id is defined else 'New project' }}<span class="admin-dot">.</span></h1></div><a class="text-link" href="{{ url_for('admin.portfolio_list') }}"><span aria-hidden="true">←</span> All work</a></header>
+  {% include "admin/_flash.html" %}
+  <form method="post" action="{{ form_action }}" class="admin-form admin-editor" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <section class="admin-form-section" aria-labelledby="project-copy-heading"><div class="admin-section-label"><span class="admin-kicker">01 / Content</span><h2 id="project-copy-heading">The work</h2><p>A name, a short introduction, and the details.</p></div><div class="admin-fields">
+      <div class="field"><label for="title">Project title</label><input type="text" id="title" name="title" value="{{ item.title }}" required></div>
+      <div class="field"><label for="short_desc">Short description</label><textarea id="short_desc" name="short_desc" rows="4" aria-describedby="short-desc-help" required>{{ item.short_desc }}</textarea><p class="admin-help" id="short-desc-help">HTML links and emphasis are supported.</p></div>
+      <div class="field"><label for="long_desc">Detailed description</label><textarea id="long_desc" name="long_desc" rows="7" aria-describedby="long-desc-help" required>{{ item.long_desc }}</textarea><p class="admin-help" id="long-desc-help">Use simple HTML for paragraphs, lists, and links.</p></div>
+    </div></section>
+    <section class="admin-form-section" aria-labelledby="project-media-heading"><div class="admin-section-label"><span class="admin-kicker">02 / Media library</span><h2 id="project-media-heading">Project assets</h2><p>{{ allowed_extensions | join(', ') | upper }}{% if max_upload_mb %}<br>Up to {{ max_upload_mb }} MB per file.{% endif %}</p></div><div class="admin-fields">
+      <div class="field"><label for="image_full_file">Upload full image</label><input type="file" id="image_full_file" name="image_full_file" accept=".jpg,.jpeg,.png,.webp,image/*" aria-describedby="full-image-help"><p class="admin-help" id="full-image-help">Optional. A new upload replaces the path below.</p></div>
+      <div class="field"><label for="image_full">Full image path</label><input type="text" id="image_full" name="image_full" value="{{ item.image_full }}" aria-describedby="image-path-help"><p class="admin-help" id="image-path-help">Relative to /static, such as img/uploads/project.png.</p></div>
+      <div class="admin-check-field"><label for="auto_thumbnail"><input type="checkbox" id="auto_thumbnail" name="auto_thumbnail" {% if auto_thumbnail_default %}checked{% endif %} aria-describedby="thumbnail-help"><span>Generate thumbnail automatically</span></label><p class="admin-help" id="thumbnail-help">Uses a new full image upload. Otherwise, keeps an existing thumbnail or creates one if needed.</p></div>
+      <div class="field"><label for="image_thumb_file">Upload thumbnail</label><input type="file" id="image_thumb_file" name="image_thumb_file" accept=".jpg,.jpeg,.png,.webp,image/*"></div>
+      <div class="field"><label for="image_thumb">Thumbnail path</label><input type="text" id="image_thumb" name="image_thumb" value="{{ item.image_thumb }}"></div>
+      <div class="field"><label for="image_alt">Image description</label><input type="text" id="image_alt" name="image_alt" value="{{ item.image_alt }}" aria-describedby="image-alt-help" required><p class="admin-help" id="image-alt-help">A brief description for people using screen readers.</p></div>
+    </div></section>
+    <section class="admin-form-section" aria-labelledby="project-publish-heading"><div class="admin-section-label"><span class="admin-kicker">03 / Publishing</span><h2 id="project-publish-heading">On the site</h2></div><div class="admin-fields">
+      <div class="field admin-order-field"><label for="sort_order">Display order</label><input type="number" id="sort_order" name="sort_order" value="{{ item.sort_order }}" aria-describedby="sort-help"><p class="admin-help" id="sort-help">Lower numbers appear first.</p></div>
+      <div class="admin-check-field"><label for="is_published"><input type="checkbox" id="is_published" name="is_published" {% if item.is_published %}checked{% endif %}><span>Published</span></label><p class="admin-help">Turn off to keep this project as a private draft.</p></div>
+    </div></section>
+    <div class="admin-form-actions"><button class="button button--quiet" type="button" id="preview-button" aria-expanded="false" aria-controls="admin-preview">Preview content <span aria-hidden="true">↓</span></button><button class="button" type="submit">{{ submit_label }} project <span aria-hidden="true">↗</span></button></div>
+  </form>
+  <section class="admin-preview" id="admin-preview" tabindex="-1" aria-labelledby="preview-heading" hidden>
+    <div class="admin-preview-heading"><p class="admin-kicker">Content &amp; uploaded asset</p><h2 id="preview-heading">Preview</h2></div>
+    <div id="admin-preview-errors" class="admin-message admin-message--error" role="alert" hidden></div>
+    <div class="admin-preview-grid"><a id="admin-preview-link" class="admin-preview-asset" target="_blank" rel="noopener"><img id="admin-preview-image" alt=""></a><article><h3 id="admin-preview-title"></h3><div class="prose" id="admin-preview-desc"></div><div class="prose admin-preview-detail" id="admin-preview-lightbox"></div></article></div>
+  </section>
+</div>
 {% endblock %}
-
 {% block scripts %}
   {{ super() }}
   <script>
@@ -125,14 +68,18 @@
       return `${staticBase}${value}`;
     };
 
+    const objectUrls = new Set();
     const getFileUrl = (fileInput) => {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return '';
-      return URL.createObjectURL(file);
+      const url = URL.createObjectURL(file);
+      objectUrls.add(url);
+      return url;
     };
 
     const showErrors = (messages) => {
       previewErrors.textContent = '';
+      previewErrors.hidden = messages.length === 0;
       if (!messages.length) return;
       const list = document.createElement('ul');
       messages.forEach((message) => {
@@ -155,6 +102,9 @@
     };
 
     previewButton.addEventListener('click', () => {
+      objectUrls.forEach(url => URL.revokeObjectURL(url));
+      objectUrls.clear();
+      previewButton.setAttribute('aria-expanded', 'true');
       const errors = [];
       const title = titleInput.value.trim();
       const shortDesc = shortDescInput.value.trim();
@@ -166,8 +116,8 @@
       const thumbFile = thumbFileInput.files && thumbFileInput.files[0];
 
       if (!title) errors.push('Title is required.');
-      if (!shortDesc) errors.push('Card description is required.');
-      if (!longDesc) errors.push('Lightbox description is required.');
+      if (!shortDesc) errors.push('Short description is required.');
+      if (!longDesc) errors.push('Detailed description is required.');
       if (!altText) errors.push('Image alt text is required.');
 
       if (!fullFile && !fullPath) {
@@ -181,6 +131,7 @@
       if (errors.length) {
         showErrors(errors);
         previewContainer.hidden = false;
+        previewContainer.focus({preventScroll:true});
         return;
       }
 
@@ -190,10 +141,12 @@
       previewImage.alt = altText;
       previewImage.src = gatherPreviewImage();
       previewLink.href = fullFile ? getFileUrl(fullFileInput) : toStaticUrl(fullPath);
-      previewLightbox.innerHTML = `<strong>Lightbox description:</strong> ${longDesc}`;
+      previewLightbox.innerHTML = `<strong>Detailed description</strong><br> ${longDesc}`;
 
       previewContainer.hidden = false;
+      previewContainer.focus({preventScroll:true});
     });
+    window.addEventListener('pagehide', () => objectUrls.forEach(url => URL.revokeObjectURL(url)));
 
     const toggleThumbInputs = () => {
       const disabled = autoThumbnail.checked;

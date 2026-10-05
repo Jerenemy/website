@@ -1,0 +1,11 @@
+<header class="admin-masthead">
+  <a class="admin-brand" href="{{ url_for('admin.portfolio_list') }}"><span>JZ</span><span>Site editor</span></a>
+  <nav aria-label="Administration">
+    {% if session.get('admin_authenticated') %}
+    <a href="{{ url_for('admin.portfolio_list') }}" {% if request.endpoint in ['admin.portfolio_list','admin.portfolio_new','admin.portfolio_edit'] %}aria-current="page"{% endif %}>Work</a>
+    <a href="{{ url_for('admin.site_settings') }}" {% if request.endpoint == 'admin.site_settings' %}aria-current="page"{% endif %}>Settings</a>
+    <a href="{{ url_for('wtt.signups') }}" {% if request.endpoint == 'wtt.signups' %}aria-current="page"{% endif %}>Signups</a>
+    <form action="{{ url_for('admin.logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token|default(session.get('csrf_token', ''), true) }}"><button type="submit">Log out <span aria-hidden="true">↗</span></button></form>
+    {% else %}<a href="{{ url_for('public.index') }}">View site <span aria-hidden="true">↗</span></a>{% endif %}
+  </nav>
+</header>

@@ -1,30 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Game{% endblock %}
+{% from "_art.html" import artwork %}
+{% block title %}Asteroids · Jeremy Zay{% endblock %}
+{% block description %}A small arcade experiment by Jeremy Zay. Play Asteroids in your browser.{% endblock %}
+{% block page_class %}page-game{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="/static/css/pages/margin-tools.css">{% endblock %}
 {% block content %}
-
-<div class="heading glassy">
-  <div class="heading__title glassy" data-no-fluid="true">Game</div>
-</div>
-
-<section class="blog-text-container glassy" style="text-align: center;">
-  <p>Click below to play the game in a new tab.</p>
-  <button id="startGameBtn" class="btn glassy">Start Game</button>
-</section>
-
-<section id="leaderboard">
-  <div class="heading glassy">
-    <div class="heading__title glassy" data-no-fluid="true">Leaderboard</div>
+<article class="page-main">
+  <header class="page-intro"><p class="eyebrow">Play / 01</p><h1 class="page-title">Asteroids.</h1><p class="page-subtitle">A browser arcade experiment.</p></header>
+  <div class="editorial-grid game-workspace">
+    <figure class="figure-panel game-figure">{{ artwork('asteroids', 'A precise orbital drawing of a spacecraft and asteroids') }}<figcaption><span>01 / Asteroids</span><span>Python · WebAssembly</span></figcaption></figure>
+    <aside class="margin-note game-invitation"><span class="eyebrow">Enter the field</span><p>Play.</p><a class="action-link" id="startGameBtn" href="/static/game/index.html" target="_blank" rel="noopener">Play Asteroids <span aria-hidden="true">↗</span></a><span class="tool-small">Opens a dedicated game window.<br>The runtime may take a moment to load.<br>Keyboard recommended.</span></aside>
   </div>
-  <pre id="lb">Loading…</pre>
-</section>
-
-<script src="{{ url_for('static', filename='js/leaderboard.js') }}"></script>
-
-<script>
-  document.getElementById("startGameBtn").addEventListener("click", () => {
-    // open the WebAssembly game in a new tab
-    window.open("{{ url_for('static', filename='game/index.html') }}", "_blank");
-  });
-</script>
-
+  <section class="content-section leaderboard-section" id="leaderboard" aria-labelledby="leaderboard-title"><div class="section-heading"><h2 id="leaderboard-title">Leaderboard</h2><span>Current standings</span></div><div id="lb" class="leaderboard" aria-live="polite"><p class="tool-small">Loading standings…</p></div></section>
+</article>
 {% endblock %}
+{% block scripts %}<script src="/static/js/leaderboard.js" defer></script>{% endblock %}

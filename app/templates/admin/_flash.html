@@ -1,9 +1,3 @@
 {% with messages = get_flashed_messages(with_categories=True) %}
-  {% if messages %}
-    <ul class="admin-flash">
-      {% for category, message in messages %}
-        <li class="admin-flash__item admin-flash__item--{{ category }}">{{ message }}</li>
-      {% endfor %}
-    </ul>
-  {% endif %}
+{% if messages %}<div class="admin-messages" aria-live="polite">{% for category, message in messages %}<p class="admin-message admin-message--{{ category }}" {% if category == 'error' %}role="alert"{% endif %}><span class="admin-message-mark" aria-hidden="true">{{ '!' if category == 'error' else '↳' }}</span>{{ message }}</p>{% endfor %}</div>{% endif %}
 {% endwith %}

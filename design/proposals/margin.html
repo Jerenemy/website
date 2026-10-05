@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ef">
+  <title>Jeremy Zay — The Margin</title>
+  <style>
+    :root { --paper:#f4f3ef; --ink:#20201e; --muted:#777670; --line:#cccac3; --blue:#254df2; --wash:#eae9e3; --gutter:clamp(24px,3.6vw,60px); --ease:cubic-bezier(.22,.8,.24,1); }
+    * { box-sizing:border-box; }
+    html { background:var(--paper); }
+    body { margin:0; color:var(--ink); font-family:Arial,Helvetica,sans-serif; -webkit-font-smoothing:antialiased; }
+    button,a { -webkit-tap-highlight-color:transparent; }
+    button { color:inherit; font:inherit; }
+    a { color:inherit; text-decoration:none; }
+    a:focus-visible,button:focus-visible { outline:2px solid var(--blue); outline-offset:6px; }
+    ::selection { color:var(--paper); background:var(--blue); }
+    .page { min-height:100svh; padding:34px var(--gutter) 24px; display:flex; flex-direction:column; }
+    .masthead { display:flex; justify-content:space-between; align-items:center; min-height:30px; }
+    .identity { display:flex; gap:36px; align-items:center; }
+    .monogram { font-size:20px; font-weight:600; letter-spacing:-1.5px; }
+    .discipline { color:var(--muted); font-size:11px; line-height:1.4; }
+    .links { display:flex; gap:30px; font-size:12px; }
+    .text-link { position:relative; padding:5px 0; }
+    .text-link::after { content:""; position:absolute; left:0; right:0; bottom:0; height:1px; background:var(--blue); transform:scaleX(0); transform-origin:left; transition:transform .35s var(--ease); }
+    .text-link:hover::after,.text-link:focus-visible::after { transform:scaleX(1); }
+    .arrow { display:inline-block; padding-left:8px; color:var(--muted); transition:transform .3s var(--ease),color .3s; }
+    .text-link:hover .arrow { color:var(--blue); transform:translate(2px,-2px); }
+    main { flex:1; display:flex; flex-direction:column; gap:clamp(30px,5vh,55px); padding-top:clamp(56px,9vh,100px); }
+    .workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(290px,29%); gap:clamp(40px,6vw,110px); height:clamp(310px,37vh,430px); position:relative; }
+    .canvas { position:relative; min-width:0; --slice-y:75px; }
+    .thread { position:absolute; top:var(--slice-y); left:0; width:calc(100% + clamp(40px,6vw,110px)); height:1px; background:var(--line); pointer-events:none; transition:top .58s var(--ease),opacity .4s; }
+    .thread::before { content:""; position:absolute; width:5px; height:5px; top:-2px; left:0; border:1px solid var(--muted); background:var(--paper); transition:background .25s,border-color .25s; }
+    .canvas.is-preview .thread::before { background:var(--blue); border-color:var(--blue); }
+    .canvas.is-open .thread { opacity:0; }
+    .folio { position:absolute; bottom:3px; left:0; color:var(--muted); font-size:10px; letter-spacing:.025em; transition:opacity .25s; }
+    .folio span { padding-right:20px; color:var(--ink); }
+    .canvas.is-open .folio { opacity:0; }
+    .panel { display:grid; grid-template-columns:1.17fr 1fr; width:100%; height:100%; background:var(--wash); position:relative; overflow:hidden; clip-path:inset(var(--slice-y) 0 calc(100% - var(--slice-y) - 1px) 0); transition:clip-path .85s var(--ease); }
+    .canvas.is-preview .panel { clip-path:inset(calc(var(--slice-y) - 18px) 0 calc(100% - var(--slice-y) - 19px) 0); }
+    .canvas.is-open .panel { clip-path:inset(0 0 0 0); }
+    .figure { position:relative; min-width:0; min-height:0; overflow:hidden; border-right:1px solid #d8d6cf; }
+    .art { position:absolute; width:100%; height:100%; inset:0; padding:25px 9px 35px; transform:scale(.96); transition:transform 1.2s var(--ease); }
+    .canvas.is-open .art { transform:scale(1); }
+    .art[hidden] { display:none; }
+    .figure-label { position:absolute; left:20px; bottom:16px; font-size:9px; letter-spacing:.025em; color:var(--muted); }
+    .detail { align-self:end; padding:52px 26px 25px; opacity:0; transform:translateY(12px); transition:opacity .25s,transform .55s var(--ease); }
+    .canvas.is-open .detail { opacity:1; transform:translateY(0); transition-delay:.2s; }
+    .category { color:var(--muted); font-size:9px; letter-spacing:.04em; margin:0 0 18px; }
+    h2 { font-size:clamp(26px,2.25vw,37px); font-weight:400; letter-spacing:-.055em; line-height:1.05; margin:0 0 17px; }
+    .description { font-size:12px; line-height:1.65; margin:0 0 23px; max-width:31ch; }
+    .project-link { color:var(--blue); font-size:11px; display:inline-block; padding:7px 0; }
+    .project-link .arrow { color:inherit; }
+    .close { position:absolute; top:12px; right:12px; z-index:2; width:32px; height:32px; border:0; padding:0; background:transparent; cursor:pointer; opacity:0; transition:opacity .25s,transform .4s var(--ease); }
+    .close::before,.close::after { position:absolute; content:""; width:16px; height:1px; left:8px; top:15px; background:var(--ink); transform:rotate(45deg); }
+    .close::after { transform:rotate(-45deg); }
+    .close:hover { transform:rotate(90deg); }
+    .canvas.is-open .close { opacity:1; transition-delay:.2s; }
+    .index { position:relative; z-index:3; }
+    .index-heading { margin:0 0 25px; display:flex; align-items:center; justify-content:space-between; font-size:10px; font-weight:400; color:var(--muted); }
+    .index-heading span:last-child { font-variant-numeric:tabular-nums; }
+    .project { width:100%; min-height:66px; display:grid; grid-template-columns:27px 1fr 22px; gap:8px; align-items:center; text-align:left; border:0; border-top:1px solid var(--line); background:var(--paper); padding:11px 0; cursor:pointer; }
+    .project:last-of-type { border-bottom:1px solid var(--line); }
+    .number { position:relative; color:var(--muted); font-size:9px; font-variant-numeric:tabular-nums; transition:color .2s; }
+    .number::before { content:""; position:absolute; top:50%; width:14px; height:2px; background:var(--blue); opacity:0; transform:translateX(-10px); transition:opacity .25s,transform .35s var(--ease); }
+    .project-name { font-size:clamp(23px,2.1vw,34px); font-weight:400; letter-spacing:-.055em; transition:transform .45s var(--ease),color .25s; }
+    .open-mark { font-size:19px; line-height:1; font-weight:300; color:var(--muted); transition:transform .5s var(--ease),color .25s; }
+    .project:hover .project-name,.project:focus-visible .project-name { transform:translateX(5px); }
+    .project:hover .open-mark,.project:focus-visible .open-mark { color:var(--blue); transform:rotate(90deg); }
+    .project[aria-expanded="true"] .project-name { color:var(--blue); transform:translateX(5px); }
+    .project[aria-expanded="true"] .number { color:transparent; }
+    .project[aria-expanded="true"] .number::before { opacity:1; transform:translateX(0); }
+    .project[aria-expanded="true"] .open-mark { color:var(--blue); transform:rotate(45deg); }
+    .index-note { display:flex; align-items:center; justify-content:space-between; margin:20px 0 0; font-size:9px; color:var(--muted); }
+    .index-note i { width:4px; height:4px; border-radius:50%; background:var(--blue); }
+    .signature { margin:auto 0 0 -.065em; font-size:min(14.3vw,23.5vh,225px); line-height:.84; font-weight:400; letter-spacing:-.083em; white-space:nowrap; }
+    .signature .surname { color:var(--ink); }
+    .bottom { display:flex; justify-content:space-between; align-items:center; padding-top:clamp(30px,5vh,56px); font-size:10px; color:var(--muted); line-height:1.5; gap:20px; }
+    .bottom strong { font-weight:400; color:var(--ink); }
+    .bottom .text-link { white-space:nowrap; }
+    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    @media (min-width:1600px) { .workspace { grid-template-columns:minmax(0,1fr) 380px; } .description { font-size:14px; } .detail { padding:55px 35px 32px; } }
+    @media (max-width:1000px) and (min-width:721px) { .workspace { gap:36px; grid-template-columns:minmax(0,1fr) 265px; height:360px; } .thread { width:calc(100% + 36px); } .panel { grid-template-columns:1fr; } .figure { border-right:0; position:absolute; inset:0 0 35%; opacity:.25; } .detail { position:relative; padding:40px 25px 24px; } .description { max-width:34ch; } .figure-label { display:none; } }
+    @media (max-width:720px) {
+      .page { padding-top:22px; padding-bottom:20px; }
+      .identity { gap:18px; }
+      .discipline { font-size:9px; }
+      .links { gap:20px; font-size:11px; }
+      main { gap:45px; padding-top:75px; }
+      .signature { order:0; font-size:16vw; line-height:.9; margin:0 0 0 -.05em; }
+      .workspace { order:1; display:flex; flex-direction:column; height:auto; gap:0; }
+      .index { order:0; }
+      .index-heading { margin-bottom:20px; font-size:9px; }
+      .project { min-height:64px; grid-template-columns:31px 1fr 22px; }
+      .project-name { font-size:29px; }
+      .index-note { margin-top:17px; }
+      .canvas { order:1; height:0; opacity:0; overflow:hidden; margin-top:0; transition:height .8s var(--ease),margin-top .8s var(--ease),opacity .4s; }
+      .canvas.is-open { height:495px; opacity:1; margin-top:28px; }
+      .thread,.folio { display:none; }
+      .panel { grid-template-columns:1fr; grid-template-rows:255px 240px; }
+      .figure { border-right:0; border-bottom:1px solid #d8d6cf; }
+      .art { padding:5px 45px 24px; }
+      .detail { padding:22px 25px 24px; align-self:start; }
+      .category { margin-bottom:12px; }
+      h2 { font-size:30px; margin-bottom:11px; }
+      .description { font-size:12px; max-width:35ch; margin-bottom:12px; }
+      .close { background:var(--wash); }
+      .bottom { margin-top:auto; padding-top:70px; font-size:9px; }
+    }
+    @media (max-width:370px) { .discipline { display:none; } .project-name { font-size:27px; } .bottom { align-items:flex-end; } .bottom .concept-label { max-width:155px; } }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; } }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <div class="identity"><a class="monogram" href="index.html" aria-label="Jeremy Zay, all proposals">JZ</a><span class="discipline">Software<br>Research</span></div>
+      <nav class="links" aria-label="Personal links"><a class="text-link" href="https://jeremyzay.com/resume" target="_blank" rel="noopener">Resume<span class="arrow" aria-hidden="true">↗</span></a><a class="text-link" href="https://jeremyzay.com/#contact" target="_blank" rel="noopener">Contact<span class="arrow" aria-hidden="true">↗</span></a></nav>
+    </header>
+    <main>
+      <div class="workspace">
+        <div class="canvas" id="canvas">
+          <div class="thread" aria-hidden="true"></div>
+          <div class="folio" aria-hidden="true"><span>JZ / 026</span>Selected work</div>
+          <section class="panel" id="project-panel" aria-labelledby="detail-title" aria-hidden="true" inert>
+            <button class="close" aria-label="Close project" type="button"></button>
+            <div class="figure" aria-hidden="true">
+              <svg class="art" data-art="polydiff" viewBox="0 0 320 320" fill="none">
+                <path d="M35 160H285M160 35V285" stroke="#d0cec7" stroke-width=".7"/>
+                <circle cx="160" cy="160" r="101" stroke="#ceccc5" stroke-width=".7" stroke-dasharray="2 5"/>
+                <path d="M123 66L222 77L258 166L200 259L104 246L57 149Z" stroke="#bcbab3" stroke-width=".8"/>
+                <path d="M125 63L227 88L250 173L194 251L95 236L64 139Z" stroke="#aeaca5" stroke-width=".8"/>
+                <path d="M136 62L232 100L245 186L179 253L87 223L73 125Z" stroke="#908e88" stroke-width=".8"/>
+                <path d="M145 66L239 115L231 204L163 254L75 208L80 114Z" stroke="#77756f" stroke-width=".8"/>
+                <path d="M161 69L243 124L219 219L145 250L73 191L92 96Z" stroke="#20201e" stroke-width="1.2"/>
+                <path d="M173 66L242 146L205 238L118 237L70 170L108 81Z" stroke="#254df2" stroke-width="1.6"/>
+                <g fill="#254df2"><circle cx="173" cy="66" r="3"/><circle cx="242" cy="146" r="3"/><circle cx="205" cy="238" r="3"/><circle cx="118" cy="237" r="3"/><circle cx="70" cy="170" r="3"/><circle cx="108" cy="81" r="3"/></g>
+                <path d="M29 33H39M34 28V38M281 287H291M286 282V292" stroke="#9c9991" stroke-width=".8"/>
+              </svg>
+              <svg class="art" data-art="curves" viewBox="0 0 320 320" fill="none" hidden>
+                <path d="M43 57V266H281" stroke="#aaa79f" stroke-width=".8"/>
+                <path d="M43 96H281M43 151H281M43 207H281M96 57V266M151 57V266M206 57V266M261 57V266" stroke="#d2d0c8" stroke-width=".65"/>
+                <path d="M44 222C78 222 84 126 111 119C138 112 157 159 182 149C208 139 221 87 280 81" stroke="#a19e96" stroke-width="1.2"/>
+                <path d="M44 236C75 227 93 168 119 156C150 140 163 141 186 123C220 96 235 105 280 92" stroke="#20201e" stroke-width="1.25"/>
+                <path d="M44 244C79 207 97 183 125 162C157 137 199 119 280 110" stroke="#254df2" stroke-width="1.8"/>
+                <path d="M186 57V267" stroke="#254df2" stroke-width=".7" stroke-dasharray="2 4"/>
+                <circle cx="186" cy="127" r="4" fill="#254df2"/>
+              </svg>
+              <svg class="art" data-art="archive" viewBox="0 0 320 320" fill="none" hidden>
+                <g stroke="#d0cec6" stroke-width=".7"><path d="M35 74H285M35 118H285M35 162H285M35 206H285M35 250H285"/><path d="M35 58V266M85 58V266M135 58V266M185 58V266M235 58V266M285 58V266"/></g>
+                <g fill="#bebbb2"><rect x="36" y="66" width="29" height="16"/><rect x="69" y="66" width="65" height="16"/><rect x="138" y="66" width="40" height="16"/><rect x="196" y="66" width="88" height="16"/><rect x="36" y="110" width="62" height="16"/><rect x="102" y="110" width="46" height="16"/><rect x="152" y="110" width="43" height="16"/><rect x="203" y="110" width="81" height="16"/><rect x="36" y="154" width="45" height="16"/><rect x="87" y="154" width="72" height="16"/><rect x="36" y="198" width="79" height="16"/><rect x="120" y="198" width="50" height="16"/><rect x="177" y="198" width="107" height="16"/><rect x="36" y="242" width="33" height="16"/><rect x="74" y="242" width="94" height="16"/><rect x="173" y="242" width="70" height="16"/><rect x="247" y="242" width="37" height="16"/></g>
+                <rect x="167" y="154" width="76" height="16" fill="#254df2"/><rect x="248" y="154" width="36" height="16" fill="#bebbb2"/>
+                <path d="M205 148V125H273" stroke="#254df2" stroke-width=".8"/><circle cx="273" cy="125" r="2" fill="#254df2"/>
+                <path d="M167 176V181H243V176" stroke="#254df2" stroke-width=".8"/>
+              </svg>
+              <svg class="art" data-art="chess" viewBox="0 0 320 320" fill="none" hidden>
+                <defs><pattern id="squares" width="60" height="60" patternUnits="userSpaceOnUse" x="40" y="40"><rect width="30" height="30" fill="#d4d1c9"/><rect x="30" y="30" width="30" height="30" fill="#d4d1c9"/></pattern></defs>
+                <rect x="40" y="40" width="240" height="240" fill="url(#squares)"/>
+                <rect x="40" y="40" width="240" height="240" stroke="#a7a39a" stroke-width=".75"/>
+                <rect x="160" y="130" width="30" height="30" fill="#254df2"/>
+                <path d="M115 205V145H169" stroke="#254df2" stroke-width="1.2" stroke-dasharray="3 4"/>
+                <circle cx="115" cy="205" r="3" fill="#254df2"/>
+                <path d="M170 150V147L177 140L174 138L169 141L167 138L173 132L173 129L177 131C184 134 184 142 181 147V150Z" fill="#f4f3ef"/>
+                <path d="M168 152H184" stroke="#f4f3ef" stroke-width="2"/>
+                <g fill="#77736a" font-family="Arial, sans-serif" font-size="8"><text x="51" y="296">a</text><text x="111" y="296">c</text><text x="171" y="296">e</text><text x="231" y="296">g</text><text x="25" y="59">8</text><text x="25" y="119">6</text><text x="25" y="179">4</text><text x="25" y="239">2</text></g>
+              </svg>
+              <span class="figure-label">Illustrative schematic</span>
+            </div>
+            <div class="detail">
+              <p class="category" id="detail-category">01 / Machine learning</p>
+              <h2 id="detail-title" tabindex="-1">Polydiff</h2>
+              <p class="description" id="detail-description">A diffusion model trained to generate two-dimensional polygons from noise.</p>
+              <a class="project-link text-link" id="detail-link" href="https://github.com/Jerenemy/polydiff" target="_blank" rel="noopener"><span id="detail-link-label">View source</span><span class="arrow" aria-hidden="true">↗</span></a>
+            </div>
+          </section>
+        </div>
+        <section class="index" aria-labelledby="index-title">
+          <h2 class="index-heading" id="index-title"><span>Selected work</span><span>01 — 04</span></h2>
+          <button class="project" data-project="polydiff" aria-expanded="false" aria-controls="project-panel" type="button"><span class="number" aria-hidden="true">01</span><span class="project-name">Polydiff</span><span class="open-mark" aria-hidden="true">+</span></button>
+          <button class="project" data-project="curves" aria-expanded="false" aria-controls="project-panel" type="button"><span class="number" aria-hidden="true">02</span><span class="project-name">Curve Explorer</span><span class="open-mark" aria-hidden="true">+</span></button>
+          <button class="project" data-project="archive" aria-expanded="false" aria-controls="project-panel" type="button"><span class="number" aria-hidden="true">03</span><span class="project-name">KArchive</span><span class="open-mark" aria-hidden="true">+</span></button>
+          <button class="project" data-project="chess" aria-expanded="false" aria-controls="project-panel" type="button"><span class="number" aria-hidden="true">04</span><span class="project-name">Zaychess</span><span class="open-mark" aria-hidden="true">+</span></button>
+          <p class="index-note"><span>Select a project to unfold</span><i aria-hidden="true"></i></p>
+        </section>
+      </div>
+      <h1 class="signature">Jeremy <span class="surname">Zay</span></h1>
+    </main>
+    <footer class="bottom"><span class="concept-label"><strong>02 / The Margin</strong> · Interaction sketch</span><a class="text-link" href="index.html">All proposals<span class="arrow" aria-hidden="true">↗</span></a></footer>
+    <p class="sr-only" id="announcement" role="status" aria-live="polite"></p>
+  </div>
+  <script>
+    (() => {
+      const projects = {
+        polydiff:{title:'Polydiff',category:'01 / Machine learning',description:'A diffusion model trained to generate two-dimensional polygons from noise.',link:'https://github.com/Jerenemy/polydiff',label:'View source'},
+        curves:{title:'Curve Explorer',category:'02 / Chatham Financial · 2026',description:'A unified curve workflow in ONYX Pro. Built with React and TypeScript; eliminated more than ten manual steps.',link:'https://jeremyzay.com/blog/chatham-financial-internship',label:'Read the work'},
+        archive:{title:'KArchive',category:'03 / Search & retrieval',description:'A searchable video archive. Hybrid transcript retrieval, summaries, and answers with timestamped citations.',link:'https://karchive.dad',label:'Visit KArchive'},
+        chess:{title:'Zaychess',category:'04 / Desktop software',description:'A desktop chess application with human and computer play, integrating the Serendipity engine.',link:'https://jeremyzay.com/zaychess',label:'Explore Zaychess'}
+      };
+      const canvas = document.getElementById('canvas');
+      const panel = document.getElementById('project-panel');
+      const buttons = [...document.querySelectorAll('.project')];
+      const arts = [...document.querySelectorAll('.art')];
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const mobile = window.matchMedia('(max-width: 720px)');
+      let current = null;
+      let lastButton = null;
+      let clearTimer;
+
+      function alignSlit(button) {
+        if (mobile.matches) return;
+        const row = button.getBoundingClientRect();
+        const box = canvas.getBoundingClientRect();
+        const y = Math.max(20,Math.min(box.height-20,row.top+row.height/2-box.top));
+        canvas.style.setProperty('--slice-y',y+'px');
+      }
+      function setContent(key) {
+        const item = projects[key];
+        document.getElementById('detail-title').textContent = item.title;
+        document.getElementById('detail-category').textContent = item.category;
+        document.getElementById('detail-description').textContent = item.description;
+        document.getElementById('detail-link').href = item.link;
+        document.getElementById('detail-link-label').textContent = item.label;
+        arts.forEach(art => art.toggleAttribute('hidden',art.dataset.art !== key));
+      }
+      function preview(button) {
+        clearTimeout(clearTimer);
+        if (current || mobile.matches) return;
+        alignSlit(button);
+        setContent(button.dataset.project);
+        canvas.classList.add('is-preview');
+      }
+      function endPreview() {
+        clearTimer = setTimeout(() => {
+          if (!current) canvas.classList.remove('is-preview');
+        },100);
+      }
+      function closeProject(restoreFocus = true) {
+        if (!current) return;
+        current = null;
+        canvas.classList.remove('is-open','is-preview');
+        panel.setAttribute('aria-hidden','true');
+        panel.inert = true;
+        buttons.forEach(button => button.setAttribute('aria-expanded','false'));
+        document.getElementById('announcement').textContent = 'Project closed.';
+        if (restoreFocus && lastButton) lastButton.focus({preventScroll:true});
+      }
+      buttons.forEach(button => {
+        button.addEventListener('pointerenter',() => preview(button));
+        button.addEventListener('pointerleave',endPreview);
+        button.addEventListener('focus',() => preview(button));
+        button.addEventListener('blur',endPreview);
+        button.addEventListener('click',event => {
+          const key = button.dataset.project;
+          if (current === key) { closeProject(false); return; }
+          clearTimeout(clearTimer);
+          current = key;
+          lastButton = button;
+          alignSlit(button);
+          setContent(key);
+          buttons.forEach(row => row.setAttribute('aria-expanded',String(row === button)));
+          panel.inert = false;
+          panel.setAttribute('aria-hidden','false');
+          canvas.classList.remove('is-preview');
+          canvas.classList.add('is-open');
+          document.getElementById('announcement').textContent = projects[key].title+' opened.';
+          if (event.detail === 0) document.getElementById('detail-title').focus({preventScroll:true});
+          if (mobile.matches) requestAnimationFrame(() => canvas.scrollIntoView({behavior:reduced.matches?'auto':'smooth',block:'nearest'}));
+        });
+      });
+      document.querySelector('.close').addEventListener('click',() => closeProject());
+      document.addEventListener('keydown',event => {
+        if (event.key === 'Escape' && current) { event.preventDefault(); closeProject(); }
+      });
+      window.addEventListener('resize',() => alignSlit(lastButton || buttons[0]));
+      alignSlit(buttons[0]);
+    })();
+  </script>
+</body>
+</html>

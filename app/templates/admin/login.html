@@ -1,23 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Admin Login{% endblock %}
-{% block extra_head %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/admin.css') }}">
-{% endblock %}
+{% block page_class %}admin-page{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="{{ url_for('static', filename='css/pages/margin-admin.css') }}">{% endblock %}
+{% block navigation %}{% include "admin/_nav.html" %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block title %}Sign in — Site editor{% endblock %}
 {% block content %}
-<section id="admin" class="admin">
-  <div class="admin__panel glassy">
-    <h1 class="admin__title">Admin Login</h1>
-    {% include "admin/_flash.html" %}
-    <form method="post" class="admin-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <label class="admin-form__label" for="username">Username</label>
-      <input class="admin-form__input" type="text" id="username" name="username" autocomplete="username" required>
-
-      <label class="admin-form__label" for="password">Password</label>
-      <input class="admin-form__input" type="password" id="password" name="password" autocomplete="current-password" required>
-
-      <button class="admin-button" type="submit">Log in</button>
+<div class="page-main admin-shell admin-login">
+  <header><p class="eyebrow">Private workspace</p><h1 class="page-title">Sign in<span class="admin-dot">.</span></h1></header>
+  <div class="admin-login-form"><p class="admin-kicker">01 / Account access</p>{% include "admin/_flash.html" %}
+    <form method="post" class="admin-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field"><label for="username">Username</label><input type="text" id="username" name="username" autocomplete="username" value="{{ request.form.get('username', '') }}" required></div>
+      <div class="field"><label for="password">Password</label><input type="password" id="password" name="password" autocomplete="current-password" required></div>
+      <button class="button admin-submit" type="submit">Sign in <span aria-hidden="true">↗</span></button>
     </form>
   </div>
-</section>
+</div>
 {% endblock %}
