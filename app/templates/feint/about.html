@@ -1,0 +1,96 @@
+{% extends "feint/_base.html" %}
+{% block title %}Feint: Bluff Tactics, a 1v1 strategy game for iPhone{% endblock %}
+{% block description %}A turn-based 1v1 strategy game for iPhone. Your opponent's units stay sealed until you attack them, so you win by reading them and bluffing.{% endblock %}
+{% block body_class %}is-home{% endblock %}
+{% block head %}
+  <link rel="preload" as="image" href="{{ url_for('static', filename='feint/img/hero-wide.webp') }}" media="(min-width: 760px)" fetchpriority="high">
+  <link rel="preload" as="image" href="{{ url_for('static', filename='feint/img/hero-tall.webp') }}" media="(max-width: 759px)" fetchpriority="high">
+{% endblock %}
+{% block content %}
+  <section class="hero" aria-labelledby="hero-title">
+    <picture class="hero__art">
+      <source media="(min-width: 760px)" srcset="{{ url_for('static', filename='feint/img/hero-wide.webp') }}" width="1920" height="1080">
+      <img src="{{ url_for('static', filename='feint/img/hero-tall.webp') }}" width="900" height="1400" alt="" fetchpriority="high" decoding="async">
+    </picture>
+    <div class="hero__copy">
+      <p class="kicker">Strategy for iPhone · 1v1</p>
+      <h1 id="hero-title" class="hero__title">Feint</h1>
+      <p class="hero__line">A turn-based 1v1 strategy game for iPhone. Your opponent's units stay sealed until you attack one, and every fight reveals both ranks.</p>
+      <div class="hero__act">
+        {%- if store_url %}
+        <a class="btn btn--primary" href="{{ store_url }}">Get it on the App Store</a>
+        {%- else %}
+        <p class="btn btn--still">Coming to the App Store</p>
+        {%- endif %}
+        <a class="btn btn--ghost" href="#how">How it plays</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="shots" aria-label="Screenshots">
+    <ol class="shots__strip">
+      {%- for stem, alt in shots %}
+      <li><img src="{{ url_for('static', filename='feint/img/shots/' ~ stem ~ '.webp') }}" width="440" height="956" alt="{{ alt }}" loading="lazy" decoding="async"></li>
+      {%- endfor %}
+    </ol>
+  </section>
+
+  <section class="feat" id="how" aria-labelledby="f1">
+    <div class="feat__text">
+      <p class="kicker"><span class="num">01</span> Hidden ranks</p>
+      <h2 id="f1">Every enemy unit is a sealed pod</h2>
+      <p>Each unit has a rank, from the Ghost up to the Overlord. Yours show. The other player's stand on the board as identical pods, the same from every angle, and a pod only opens when something attacks it. Both ranks are revealed, the higher one wins, and the loser leaves the board.</p>
+      <p>So most of a match is reading. The unit charging up the middle might be their best. It might also be a Runner sent to pull your Commander out of place, while the real threat waits two squares away.</p>
+    </div>
+    <figure class="feat__art feat__art--phone">
+      <img src="{{ url_for('static', filename='feint/img/feat-duel.webp') }}" width="660" height="1434" alt="Two figures on the board with their ranks stamped above them: a Ghost and an Overlord." loading="lazy" decoding="async">
+    </figure>
+  </section>
+
+  <section class="feat feat--flip" aria-labelledby="f2">
+    <div class="feat__text">
+      <p class="kicker"><span class="num">02</span> The board</p>
+      <h2 id="f2">Get down among the pieces</h2>
+      <p>The units are 3D characters standing three to four metres tall on the board, painted to look inked by hand. Press and hold one of yours and the camera drops to its eye height. Drag along a lit path and you ride with it into the move.</p>
+      <p>Duels play out on the board between the two figures. When one is over, the camera pulls back up to the overview, where the planning happens.</p>
+    </div>
+    <figure class="feat__art feat__art--phone">
+      <img src="{{ url_for('static', filename='feint/img/feat-ride.webp') }}" width="660" height="1434" alt="On the board at eye height: a Juggernaut beside the enemy unit it just attacked, both ranks stamped above them." loading="lazy" decoding="async">
+    </figure>
+  </section>
+
+  <section class="feat" aria-labelledby="f3">
+    <div class="feat__text">
+      <p class="kicker"><span class="num">03</span> Crews</p>
+      <h2 id="f3">Specialists with one trick each</h2>
+      <p>Next to the standard ranks are specialists from two factions, the Syndicate and the Directorate. Cass Moreau reads as a Commander to enemy scans, and Aurelia Voss can swap two of her own hidden pods once a match.</p>
+      <p>You build a crew for each board, save formations, and adjust them in secret in the seconds before a match starts. The other player only sees that you're ready.</p>
+    </div>
+    <figure class="feat__art feat__art--phone">
+      <img src="{{ url_for('static', filename='feint/img/feat-crew.webp') }}" width="660" height="1434" alt="Cass Ninth Moreau on the showcase stage, with her ability: enemy scans read her as a Commander." loading="lazy" decoding="async">
+    </figure>
+  </section>
+
+  <section class="facts" aria-labelledby="facts-title">
+    <h2 id="facts-title" class="sr-only">The game at a glance</h2>
+    <dl class="facts__grid">
+      <div><dt>Boards</dt><dd>Skirmish 6×6, about five minutes. Standard 8×8. Classic 10×10, forty units a side.</dd></div>
+      <div><dt>Opponents</dt><dd>Ranked seasons after three wins, casual matches, and friendly battles by friend code. The Sims, the game's computer players, are always labelled.</dd></div>
+      <div><dt>Offline</dt><dd>Training against the Sims and an optional story through the city. Skip the story and you still unlock everything.</dd></div>
+      <div><dt>For sale</dt><dd>Only cosmetics are sold; specialists are earned by playing. The one paid crate shows its odds first, won't repeat an item until you own its whole rarity, and can be switched off. There are no ads.</dd></div>
+    </dl>
+  </section>
+
+  <section class="close" aria-labelledby="close-title">
+    <h2 id="close-title">Feint</h2>
+    <p>Free on iPhone, iOS 17 or later.</p>
+    <div class="hero__act">
+      {%- if store_url %}
+      <a class="btn btn--primary" href="{{ store_url }}">Get it on the App Store</a>
+      {%- else %}
+      <p class="btn btn--still">Coming to the App Store</p>
+      {%- endif %}
+      <a class="btn btn--ghost" href="{{ url_for('feint.support') }}">Questions</a>
+    </div>
+  </section>
+{% endblock %}

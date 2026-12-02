@@ -1,0 +1,61 @@
+{#- Feint's pages (/feint, /feint/support, /feint/privacy) wear the game's look, not the site's frame: ink black,
+    bone type, the two faction colours used sparingly, the game's own typefaces. Everything is local (no fonts,
+    scripts or trackers from elsewhere). Look: static/feint/feint.css. -#}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0a0d">
+  <title>{% block title %}Feint{% endblock %}</title>
+  <meta name="description" content="{% block description %}{% endblock %}">
+  <link rel="canonical" href="https://jeremyzay.com{{ request.path }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Feint">
+  <meta property="og:title" content="{{ self.title() }}">
+  <meta property="og:description" content="{{ self.description() }}">
+  <meta property="og:url" content="https://jeremyzay.com{{ request.path }}">
+  <meta property="og:image" content="https://jeremyzay.com{{ url_for('static', filename='feint/img/og.jpg') }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Feint: a soldier on a dark game board facing sealed enemy pods, the word Feint beside him.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ self.title() }}">
+  <meta name="twitter:description" content="{{ self.description() }}">
+  <meta name="twitter:image" content="https://jeremyzay.com{{ url_for('static', filename='feint/img/og.jpg') }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='feint/img/icon-32.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='feint/img/icon-180.png') }}">
+  <link rel="preload" href="{{ url_for('static', filename='feint/fonts/BigShoulders-ExtraBold.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{ url_for('static', filename='feint/fonts/IBMPlexSansCondensed-Medium.woff2') }}" as="font" type="font/woff2" crossorigin>
+  {%- block head %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='feint/feint.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="bar">
+    <a class="bar__mark" href="{{ url_for('feint.about') }}" aria-label="Feint, home">Feint</a>
+    <nav aria-label="Feint pages"><ul>
+      {%- for href, name, current in pages[1:] %}
+      <li><a href="{{ href }}"{% if current %} aria-current="page"{% endif %}>{{ name }}</a></li>
+      {%- endfor %}
+    </ul></nav>
+  </header>
+
+  <main id="main">
+    {%- block content %}{% endblock %}
+  </main>
+
+  <footer class="foot">
+    <div class="foot__row">
+      <p class="foot__made">Made by <a href="{{ url_for('public.index') }}">Jeremy Zay</a>, on an engine he wrote for it.</p>
+      <ul class="foot__links">
+        <li><a href="{{ url_for('feint.support') }}">Support</a></li>
+        <li><a href="{{ url_for('feint.privacy') }}">Privacy</a></li>
+        <li><a href="{{ url_for('public.contact') }}">Contact</a></li>
+      </ul>
+    </div>
+    <p class="foot__fine">© {{ year }} Jeremy Zay. Apple, iPhone and App Store are trademarks of Apple Inc.</p>
+  </footer>
+</body>
+</html>
