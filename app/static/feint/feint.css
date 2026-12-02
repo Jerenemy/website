@@ -88,35 +88,63 @@ a:hover { color: #fff; }
 .btn--ghost:hover { border-color: var(--bone); }
 .btn--still { background: var(--ink-2); color: var(--bone); border-color: rgba(237, 230, 216, .18); }
 
-/* ---- hero: the game's own frame, edge to edge ---- */
-.hero { position: relative; min-height: 100svh; display: grid; align-items: end; isolation: isolate; }
-.hero__art { position: absolute; inset: 0; z-index: -1; }
-.hero__art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
-.hero__art::after { /* ink pooling at the bottom so the type sits on black, not on the scene */
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgba(11, 10, 13, .55) 0%, rgba(11, 10, 13, 0) 18%, rgba(11, 10, 13, 0) 45%, rgba(11, 10, 13, .92) 78%, var(--ink) 100%);
+/* ---- painted bands: the game's own banner paintings, with a wet ink-brush lower edge ---- */
+.band { position: relative; overflow: hidden; }
+.band__art { display: block; height: 100%; }
+.hero .kicker { color: var(--bone); text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+.band__art img, .band > picture img { width: 100%; height: 100%; object-fit: cover; }
+.band {
+  height: clamp(220px, 33vw, 500px);
+  -webkit-mask: url("img/brush-edge.svg") bottom / 100% 70px no-repeat, linear-gradient(#000 0 0) top / 100% calc(100% - 69px) no-repeat;
+          mask: url("img/brush-edge.svg") bottom / 100% 70px no-repeat, linear-gradient(#000 0 0) top / 100% calc(100% - 69px) no-repeat;
 }
-.hero__copy { padding: 0 var(--gutter) clamp(40px, 9vh, 96px); max-width: 44rem; }
+.band::after { /* ink pooling into the page under the painting */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(11, 10, 13, 0) 55%, rgba(11, 10, 13, .55) 100%);
+}
+
+/* ---- hero: a painting, full bleed, the wordmark over its sky ---- */
+.hero { position: relative; min-height: min(100svh, 900px); display: grid; align-items: end; isolation: isolate; overflow: hidden; }
+.hero__art { position: absolute; inset: 0; z-index: -1; }
+.hero__art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; transform-origin: 50% 0; }
+.hero__art::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(11, 10, 13, .35) 0%, rgba(11, 10, 13, 0) 22%, rgba(11, 10, 13, .1) 48%, rgba(11, 10, 13, .88) 80%, var(--ink) 100%);
+}
+.hero__copy { padding: 0 var(--gutter) clamp(32px, 7vh, 72px); max-width: 44rem; }
 .hero__title {
   margin: 0; font: 800 clamp(5.5rem, 22vw, 13rem)/.82 var(--display); letter-spacing: -.01em;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, .4);
+  text-shadow: 0 3px 0 rgba(0, 0, 0, .45), 0 0 40px rgba(0, 0, 0, .35);
 }
-.hero__line { margin: 18px 0 0; max-width: 30rem; font-size: clamp(1.15rem, 2.4vw, 1.35rem); color: var(--bone); }
+.hero__line { margin: 18px 0 0; max-width: 30rem; font-size: clamp(1.15rem, 2.4vw, 1.35rem); color: var(--bone); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
 
 @media (min-width: 760px) {
+  .hero { align-items: center; }
+  .hero__art img { object-position: 30% 35%; }
+  /* The painting's subject stands on the left; the copy sits over the storm on the right. */
+  .hero__copy { justify-self: end; padding: 0 var(--gutter); margin-right: clamp(0px, 4vw, 64px); }
   .hero__art::after {
     background:
-      linear-gradient(90deg, rgba(11, 10, 13, .9) 0%, rgba(11, 10, 13, .55) 32%, rgba(11, 10, 13, 0) 58%),
-      linear-gradient(180deg, rgba(11, 10, 13, .5) 0%, rgba(11, 10, 13, 0) 20%, rgba(11, 10, 13, 0) 70%, var(--ink) 100%);
+      linear-gradient(270deg, rgba(11, 10, 13, .78) 0%, rgba(11, 10, 13, .45) 38%, rgba(11, 10, 13, 0) 62%),
+      linear-gradient(180deg, rgba(11, 10, 13, .3) 0%, rgba(11, 10, 13, 0) 20%, rgba(11, 10, 13, 0) 75%, var(--ink) 100%);
   }
-  .hero { align-items: center; }
-  .hero__copy { padding-bottom: 0; }
+}
+
+/* Scroll-driven, CSS only: the painting drifts slower than the page; phone frames rise into their band. Skipped
+   when the browser lacks scroll timelines or the reader prefers less motion. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .hero__art img { animation: feint-drift linear both; animation-timeline: scroll(root); animation-range: 0 100vh; }
+    .feat__art { animation: feint-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 35%; }
+    @keyframes feint-drift { to { transform: translateY(14%) scale(1.06); } }
+    @keyframes feint-rise { from { transform: translateY(48px); opacity: .25; } to { transform: none; opacity: 1; } }
+  }
 }
 
 /* ---- screenshot strip: scroll-snap, no script ---- */
-.shots { padding: clamp(24px, 6vw, 72px) 0; }
+.shots { padding: clamp(12px, 3vw, 32px) 0 clamp(24px, 4vw, 48px); }
 .shots__strip {
-  display: grid; grid-auto-flow: column; grid-auto-columns: min(62vw, 300px); gap: 14px;
+  display: grid; grid-auto-flow: column; grid-auto-columns: min(58vw, 280px); gap: 14px;
   list-style: none; margin: 0; padding: 4px var(--gutter) 18px;
   overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter);
   scrollbar-color: var(--ink-3) transparent;
@@ -124,41 +152,48 @@ a:hover { color: #fff; }
 .shots__strip li { scroll-snap-align: start; }
 .shots__strip img { width: 100%; aspect-ratio: 1320 / 2868; object-fit: cover; background: var(--ink-2); }
 
-/* ---- the three features ---- */
-.feat {
-  display: grid; gap: clamp(28px, 5vw, 72px); align-items: center;
-  padding: clamp(48px, 9vw, 120px) var(--gutter);
+/* ---- the three features: a painted band, then the words and a real frame that sits up in the band ---- */
+.feat { position: relative; }
+.feat__body {
+  display: grid; gap: clamp(24px, 4vw, 56px); align-items: start;
+  padding: 0 var(--gutter) clamp(40px, 6vw, 80px);
   max-width: 72rem; margin: 0 auto;
-  border-top: 1px solid var(--ink-3);
 }
-.feat h2 {
-  margin: 0 0 18px; font: 800 clamp(2.4rem, 6vw, 3.8rem)/.95 var(--display); letter-spacing: .005em; max-width: 14ch;
-}
+.feat h2 { margin: 0 0 16px; font: 800 clamp(2.4rem, 6vw, 3.8rem)/.95 var(--display); letter-spacing: .005em; max-width: 14ch; }
 .feat p { max-width: var(--measure); margin: 0 0 1em; color: var(--bone-dim); }
 .feat p:last-child { margin-bottom: 0; }
-.feat__art { margin: 0; justify-self: center; width: min(78vw, 360px); position: relative; }
+.feat__text { padding-top: clamp(16px, 3vw, 40px); }
+.feat__art { margin: calc(-1 * clamp(120px, 18vw, 300px)) 0 0; justify-self: center; width: min(66vw, 320px); position: relative; z-index: 1; order: -1; }
 .feat__art img { width: 100%; box-shadow: 10px 10px 0 #000; }
-.feat__art::before { /* a faction-colour brush mark behind the frame: the only colour on the section */
-  content: ""; position: absolute; left: -14px; top: 12%; bottom: 12%; width: 4px; background: var(--syn);
-}
+.feat__art::before { content: ""; position: absolute; left: -14px; top: 12%; bottom: 12%; width: 4px; background: var(--syn); }
 .feat--flip .feat__art::before { background: var(--dir); left: auto; right: -14px; }
 @media (min-width: 860px) {
-  .feat { grid-template-columns: 1.1fr .9fr; }
+  .feat__body { grid-template-columns: 1.15fr .85fr; }
+  .feat__art { order: 0; }
   .feat--flip .feat__text { order: 2; }
+  .feat--flip .feat__art { order: 1; }
 }
 
-/* ---- facts ---- */
-.facts { padding: clamp(48px, 8vw, 104px) var(--gutter); background: var(--ink-2); }
-.facts__grid { display: grid; gap: 28px 40px; max-width: 72rem; margin: 0 auto; }
-.facts__grid div { border-top: 2px solid var(--ink-3); padding-top: 16px; }
+/* ---- facts, under a calm painted interlude ---- */
+.facts { padding: 0 0 clamp(40px, 6vw, 80px); background: var(--ink-2); }
+.facts .band { height: clamp(200px, 30vw, 460px); }
+.facts .band::after { background: linear-gradient(180deg, rgba(20, 18, 24, 0) 55%, rgba(20, 18, 24, .7) 100%); }
+.facts__grid { display: grid; gap: 24px 40px; max-width: 72rem; margin: 0 auto; padding: clamp(8px, 2vw, 24px) var(--gutter) 0; }
+.facts__grid div { border-top: 2px solid var(--ink-3); padding-top: 14px; }
 .facts__grid dt { font: 500 .8rem/1.3 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); margin-bottom: 8px; }
 .facts__grid dd { margin: 0; color: var(--bone); }
 @media (min-width: 760px) { .facts__grid { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 1100px) { .facts__grid { grid-template-columns: repeat(4, 1fr); } }
 
-.close { padding: clamp(64px, 10vw, 128px) var(--gutter); text-align: left; max-width: 72rem; margin: 0 auto; }
-.close h2 { margin: 0; font: 800 clamp(4rem, 14vw, 8rem)/.85 var(--display); }
-.close p { margin: 12px 0 0; color: var(--bone-dim); }
+/* ---- close: the last painting with the name over it ---- */
+.close { position: relative; isolation: isolate; min-height: clamp(360px, 42vw, 620px); display: grid; align-items: end; overflow: hidden; }
+.close > picture { position: absolute; inset: 0; z-index: -1; }
+.close > picture img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.close::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, var(--ink) 0%, rgba(11, 10, 13, .15) 30%, rgba(11, 10, 13, .25) 60%, rgba(11, 10, 13, .92) 100%); }
+.close__copy { padding: 0 var(--gutter) clamp(40px, 6vw, 72px); max-width: 72rem; width: 100%; margin: 0 auto; }
+.close h2 { margin: 0; font: 800 clamp(4rem, 14vw, 8rem)/.85 var(--display); text-shadow: 0 3px 0 rgba(0, 0, 0, .45); }
+.close p { margin: 12px 0 0; color: var(--bone); }
 
 /* ---- text pages: support, privacy ---- */
 .doc { max-width: 46rem; margin: 0 auto; padding: calc(96px + env(safe-area-inset-top)) var(--gutter) 72px; }
