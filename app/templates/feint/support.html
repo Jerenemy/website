@@ -1,0 +1,43 @@
+{% extends "feint/_base.html" %}
+{% block title %}Feint support{% endblock %}
+{% block description %}Answers to common questions about Feint, and how to reach its developer.{% endblock %}
+{% block content %}
+  <article class="doc">
+    <p class="kicker">Feint</p>
+    <h1>Support</h1>
+    <p class="lede">Answers to the questions people ask most. For anything else, write to me through the <a href="{{ url_for('public.contact') }}">contact page</a> and mention Feint.</p>
+
+    <h2><span class="num">01</span>Playing</h2>
+    <h3>Do I need an account?</h3>
+    <p>No. Offline play needs nothing. The first time you go online the game makes an account and a friend code for you, with no sign-up.</p>
+    <h3>How do I play a friend?</h3>
+    <p>Swipe to the Social page and share your friend code, or type theirs. Once you're friends, tap their name and send a friendly battle. You choose the board and the rules.</p>
+    <h3>How do I open Ranked?</h3>
+    <p>Win three matches. Ranked then appears on the mode button above Battle.</p>
+    <h3>Who are the Sims?</h3>
+    <p>The game's computer players. They're always labelled, both in Training and on the rare occasion one fills in when no player is free at your level. A match against a Sim never changes your rating.</p>
+    <h3>Which iPhones does it run on?</h3>
+    <p>Any iPhone with iOS 17 or later. Newer iPhones run it at higher frame rates.</p>
+
+    <h2><span class="num">02</span>Progress and purchases</h2>
+    <h3>Is my progress backed up?</h3>
+    <p>Progress is saved on your iPhone and comes along when you restore an iCloud or computer backup onto a new one. There's no sync between two devices yet.</p>
+    <h3>I bought Flux and it didn't arrive.</h3>
+    <p>Open the Shop and tap Restore, with a working connection. If it still hasn't arrived, write to me with the date of the purchase. Apple's receipt email has it.</p>
+    <h3>How do I get a refund?</h3>
+    <p>Apple handles refunds. Go to <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a> and sign in with the Apple ID you paid with.</p>
+    <h3>What's in the Black Market Crate?</h3>
+    <p>Cosmetics only: skins, pod finishes, frames. The odds are shown before you buy. You won't get the same item twice until you own every item of that rarity, and a repeat after that pays back Flux. Every item is also sold on its own. To hide the crate, turn on Hide crates in Settings.</p>
+    <h3>Is there a spending limit?</h3>
+    <p>Yes, a monthly one, lower for players under 18. You can raise it once from the Shop. The higher limit starts a day after you ask.</p>
+
+    <h2><span class="num">03</span>Players and your account</h2>
+    <h3>Someone is using an offensive name or harassing me.</h3>
+    <p>Block them from your friends list, which also stops their invites. Then write to me with their player name and friend code if you have it, and I'll look into it.</p>
+    <h3>How do I delete my account?</h3>
+    <p>In the game, tap your avatar on Home, open Settings and tap Delete account. It erases your online account, friends and match history from the server at once. If you no longer have the app, write to me with your friend code. The <a href="{{ url_for('feint.privacy') }}">privacy policy</a> lists exactly what's stored.</p>
+
+    <h2><span class="num">04</span>Contact</h2>
+    <p>For bugs, questions or a match that went wrong, use the <a href="{{ url_for('public.contact') }}">contact page</a>. Say it's about Feint, and include your iPhone model, iOS version and, for anything online, your friend code (Social page).</p>
+  </article>
+{% endblock %}

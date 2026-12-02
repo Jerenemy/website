@@ -45,10 +45,16 @@
 # Skylight's page, support page and privacy policy (App Store Connect links to the last two)
 !app/blueprints/skylight/
 !app/blueprints/skylight/__init__.py
+# Feint, my iPhone strategy game: its page, support and privacy policy (/feint; /feint/ itself is the game server's)
+!app/blueprints/feint/
+!app/blueprints/feint/__init__.py
 # Don't Fret's guitar listening test: the page, its answers API and admin results. The clips and
 # manifest are public static files; which clip is which lives in instance/ and is never committed
 !app/blueprints/dont_fret/
 !app/blueprints/dont_fret/__init__.py
+# Feint's page: its stylesheet, self-hosted fonts (SIL OFL, licence files beside them) and images
+!app/static/feint/
+!app/static/feint/**
 !app/static/dont-fret/
 !app/static/dont-fret/listening-test/
 !app/static/dont-fret/listening-test/manifest.json
@@ -186,6 +192,7 @@ app/blog/*.pyc
 !tests/test_sonar_moved.py
 !tests/test_blink.py
 !tests/test_skylight.py
+!tests/test_feint.py
 !tests/test_outreach.py
 !tests/test_scic_reviews.py
 !tests/test_dont_fret.py

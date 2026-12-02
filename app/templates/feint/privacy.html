@@ -1,0 +1,46 @@
+{% extends "feint/_base.html" %}
+{#- Written against what the app and its server actually store (Jerenemy/kiln: games/feint/client/online,
+    services/feint-server/src/storage). Change it when they change, and move `updated` in the blueprint. -#}
+{% block title %}Feint privacy policy{% endblock %}
+{% block description %}What Feint keeps on your iPhone, what its server keeps when you play online, and how to delete it.{% endblock %}
+{% block content %}
+  <article class="doc">
+    <p class="kicker">Feint</p>
+    <h1>Privacy policy</h1>
+    <p class="updated">Updated {{ updated }}</p>
+    <p class="lede">Feint has no ads, no analytics and no third-party tracking. It never asks for your name, email address or contacts. Offline play stays on your iPhone. Online play uses an account the game makes for you, which you can delete from Settings.</p>
+
+    <h2><span class="num">01</span>On your iPhone</h2>
+    <p>Your progress, crews, formations, cosmetics and settings are saved on your iPhone. So is the age range you pick before the Black Market opens, which the game uses to hide paid crates from players under 18, and the record of your purchases. None of this is sent anywhere. Deleting the app deletes it.</p>
+
+    <h2><span class="num">02</span>When you play online</h2>
+    <p>The first time the game connects, the server makes an account for you. You don't sign up and nothing identifies you as a person. The server keeps:</p>
+    <table>
+      <tr><th scope="row">Account</th><td>An account number, a friend code, and the date the account was made.</td></tr>
+      <tr><th scope="row">Player name</th><td>The name you chose in the game, or one it picked for you. Other players see it.</td></tr>
+      <tr><th scope="row">Sign-in key</th><td>On first launch your iPhone makes a random key that signs this install in. The server stores only a one-way hash of it, plus hashes of session tokens that expire after 30 days.</td></tr>
+      <tr><th scope="row">Online profile</th><td>Your wins, ranked rating and season standing, and the rewards you earned in online matches.</td></tr>
+      <tr><th scope="row">Friends</th><td>Your friends, friend requests and blocks, and your recent opponents.</td></tr>
+      <tr><th scope="row">Matches</th><td>For each online match: both crews, every move, the result and when it was played. This lets a match survive a server restart and makes results count.</td></tr>
+    </table>
+    <p>The server uses this only to run online play. It isn't sold, shared or used for advertising. While a match is on, the server never sends you the other player's hidden units, and never sends them yours.</p>
+    <p><strong>Who sees what.</strong> Opponents see your player name, faction and, in ranked, your rating. Friends see your name and whether you're online or in a match. After a match ends, both players see both crews.</p>
+    <p><strong>Your connection.</strong> Traffic to the server passes through Cloudflare, which protects jeremyzay.com. Cloudflare and the server see your IP address while you're connected, as any website does. The game server doesn't store it with your account.</p>
+
+    <h2><span class="num">03</span>Purchases</h2>
+    <p>Apple handles every purchase. The game checks Apple's signed receipt on your iPhone and adds what you bought. I never see your payment details or your Apple ID, and the game server isn't told about purchases.</p>
+
+    <h2><span class="num">04</span>Crash reports and diagnostics</h2>
+    <p>Feint includes no analytics or crash-reporting code. If you've chosen in iOS Settings to share analytics with app developers, Apple may send me crash reports, which don't identify you. If you report a performance problem, you may be asked to share a performance trace from the game's Settings. It holds your iPhone model, iOS version, the game's build and frame timings, and it goes only where you send it.</p>
+
+    <h2><span class="num">05</span>Deleting your account</h2>
+    <p>In the game, tap your avatar on Home, open Settings and tap <strong>Delete account</strong>, then confirm. The server erases your account, player name, sign-in key, online profile, friends, recent opponents and every match you played, right away. Your friends' lists drop you. Progress saved on your iPhone stays until you delete the app. Copies in the server's backups are overwritten within three weeks.</p>
+    <p>If you no longer have the app, write to me through the <a href="{{ url_for('public.contact') }}">contact page</a> with your friend code and I'll delete the account by hand.</p>
+
+    <h2><span class="num">06</span>Children</h2>
+    <p>Feint isn't made for children under 13 and doesn't knowingly collect anything from them. Paid crates are hidden from players who say they're under 18.</p>
+
+    <h2><span class="num">07</span>Changes and contact</h2>
+    <p>If this policy changes, the date at the top changes with it, and anything that changes what is collected will be described in the app's release notes. Questions go through my <a href="{{ url_for('public.contact') }}">contact page</a>. Feint is made by Jeremy Zay.</p>
+  </article>
+{% endblock %}
