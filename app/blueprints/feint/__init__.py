@@ -16,11 +16,11 @@ UPDATED = 'December 2, 2026'
 
 # The screenshot strip on the page, in App Store order: (file stem in static/feint/img/shots/, alt text).
 SHOTS = [
-    ('01', "You can't see their army: a row of identical sealed enemy pods facing your units, each marked with its rank."),
-    ('02', 'Every fight is a reveal: a Ghost and an Overlord on the board, their ranks stamped above them.'),
-    ('03', 'Make them guess wrong: a Juggernaut beside the enemy unit it just revealed, ranks 7 and 5.'),
+    ('01', 'The Ghost takes the Overlord: a duel on the board, the Ghost cutting down the Overlord under a painted skyline.'),
+    ('02', "You can't see their army: a row of identical sealed enemy pods facing your units, each marked with its rank."),
+    ('03', 'Every fight is a reveal: a Juggernaut beside the enemy unit it just revealed, ranks 7 and 5.'),
     ('04', 'She reads as a Commander: Cass "Ninth" Moreau on a lit turntable, her ability written below.'),
-    ('05', "Get down on the board: eye height over a unit's shoulder, looking across at the enemy pods."),
+    ('05', 'Make them guess wrong: a Ghost and an Overlord facing off, their ranks stamped above them.'),
     ('06', 'Pick your crew: specialists standing on a rooftop table at night.'),
     ('07', 'Open a cache every match: a sealed cache glowing violet between rows of figures.'),
     ('08', 'New faces join the fight: a new specialist, Mother Sorrel, out of a cache in gold light.'),
