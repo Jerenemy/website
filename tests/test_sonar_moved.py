@@ -19,6 +19,37 @@ class FakeResponse:
         ]}
 
 
+USAGE_REPORT = {
+    "days": 28,
+    "since": "2026-11-08",
+    "actives_7d": 4,
+    "daily": [{"day": "2026-12-03", "installs": 2}, {"day": "2026-12-04", "installs": 3}, {"day": "2026-12-05", "installs": 4}],
+    "events": [
+        {"event": "screen.home", "total": 40, "installs": 4, "installs_7d": 4},
+        {"event": "screen.discover", "total": 3, "installs": 1, "installs_7d": 1},
+        {"event": "action.rate", "total": 6, "installs": 2, "installs_7d": 2},
+    ],
+    "weekly": [{"week": "2026-11-23", "actives": 0, "raters": 0}, {"week": "2026-11-30", "actives": 4, "raters": 1}],
+}
+
+
+class UsageResponse:
+    def __init__(self, body):
+        self.body = body
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.body
+
+
+def _by_url(usage_body):
+    def get(url, **kwargs):
+        return UsageResponse(usage_body) if url.endswith("/internal/usage") else FakeResponse()
+    return get
+
+
 class SonarMovedTests(unittest.TestCase):
     def setUp(self):
         self.app = create_app()
@@ -62,8 +93,10 @@ class SonarMovedTests(unittest.TestCase):
     def test_stats_page_reads_the_sonar_site_with_the_token(self):
         with mock.patch.object(sonar_share.requests, "get", return_value=FakeResponse()) as get:
             response = self._admin_get()
-        self.assertEqual(get.call_args.args[0], "http://127.0.0.1:8002/internal/stats")
-        self.assertEqual(get.call_args.kwargs["headers"]["Authorization"], "Bearer secret")
+        stats_call = get.call_args_list[0]
+        self.assertEqual(stats_call.args[0], "http://127.0.0.1:8002/internal/stats")
+        self.assertEqual(stats_call.kwargs["headers"]["Authorization"], "Bearer secret")
+        self.assertTrue(all(call.kwargs["headers"]["Authorization"] == "Bearer secret" for call in get.call_args_list))
         html = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.headers["Cache-Control"], "no-store")
@@ -75,6 +108,45 @@ class SonarMovedTests(unittest.TestCase):
             response = self._admin_get()
         self.assertEqual(response.status_code, 200)
         self.assertIn("couldn't be read", response.get_data(as_text=True))
+
+    def test_usage_section_draws_the_report(self):
+        with mock.patch.object(sonar_share.requests, "get", side_effect=_by_url({"status": "ok", "report": USAGE_REPORT})) as get:
+            response = self._admin_get()
+        urls = [call.args[0] for call in get.call_args_list]
+        self.assertIn("http://127.0.0.1:8002/internal/usage", urls)
+        html = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("App usage", html)
+        self.assertIn('<td data-label="Screen" class="admin-table__lead">Home</td>', html)
+        self.assertIn('<span style="width: 25.0%"></span></span>25%', html)  # Discover: 1 of 4
+        self.assertIn('<td data-label="Action" class="admin-table__lead">Rated an episode</td>', html)
+        self.assertIn("<dd>25%</dd>", html)  # rated this week: 1 of 4
+        self.assertIn('data-tip="Dec 5: 4"', html)
+        # A week with nobody active leaves a gap rather than a zero.
+        self.assertIn("<td>– (0 of 0)</td>", html)
+
+    def test_usage_section_explains_when_not_configured(self):
+        with mock.patch.object(sonar_share.requests, "get", side_effect=_by_url({"status": "not_configured"})):
+            html = self._admin_get().get_data(as_text=True)
+        self.assertIn("SONAR_SUPABASE_SERVICE_KEY", html)
+
+    def test_usage_section_survives_a_bad_answer(self):
+        for body in ({"status": "unavailable"}, {"status": "ok", "report": {"days": 1}}, ["nope"]):
+            with mock.patch.object(sonar_share.requests, "get", side_effect=_by_url(body)):
+                response = self._admin_get()
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("usage counts couldn't be read", response.get_data(as_text=True))
+
+
+class UsageViewTests(unittest.TestCase):
+    def test_line_scales_to_a_round_top(self):
+        chart = sonar_share.usage._line([{"label": "a", "value": 3}, {"label": "b", "value": 7}], unit="")
+        self.assertEqual(chart["top"], "10")
+        self.assertEqual(chart["paths"], ["M0.0,111.6 L640.0,52.4"])
+
+    def test_percent_line_never_tops_100(self):
+        chart = sonar_share.usage._line([{"label": "a", "value": 100.0}], unit="%", ceiling=100)
+        self.assertEqual(chart["top"], "100%")
 
 
 if __name__ == "__main__":

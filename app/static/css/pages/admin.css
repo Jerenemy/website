@@ -153,3 +153,38 @@
 .outreach-make-resume button { padding: 0; background: none; border: 0; color: var(--ink); font: inherit; font-size: var(--small-size); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .outreach-make-resume button:hover, .outreach-make-resume button:focus-visible { color: var(--ink-2); }
 .outreach-resume__or { margin-top: var(--s5); }
+/* the Sonar tab's App usage: two headline numbers, two one-series line charts, ranked tables.
+   One ink (--accent) for every mark; text stays in the text inks. */
+.usage-stats { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s6); margin: 0 0 var(--s5); }
+.usage-stats dt { color: var(--ink-3); font-size: var(--small-size); line-height: var(--small-lead); }
+.usage-stats dd { margin: 0; color: var(--ink); font-size: 32px; line-height: 40px; font-variant-numeric: tabular-nums; }
+.usage-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s5); }
+.usage-chart { margin: 0; }
+.usage-chart__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); margin-bottom: var(--s2); }
+.usage-chart__title { color: var(--ink); }
+.usage-chart__latest { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.usage-chart__latest span { color: var(--ink-3); font-size: var(--small-size); }
+.usage-chart__plot { position: relative; height: 160px; }
+.usage-chart__plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.usage-chart__grid { stroke: var(--rule); stroke-width: 1; }
+.usage-chart__base { stroke: var(--ink-3); stroke-width: 1; }
+.usage-chart__line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.usage-chart__tick { position: absolute; left: 0; transform: translateY(-120%); color: var(--ink-3); font-size: var(--small-size); line-height: 1; font-variant-numeric: tabular-nums; }
+/* Each point is a 20px hit target around an 8px dot, shown on hover or focus with its value. */
+.usage-chart__mark { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; outline: none; }
+.usage-chart__mark::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); opacity: 0; }
+.usage-chart__mark:last-of-type::before { opacity: 1; }
+.usage-chart__mark:hover::before, .usage-chart__mark:focus-visible::before { opacity: 1; }
+.usage-chart__mark:hover::after, .usage-chart__mark:focus-visible::after {
+  content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; z-index: 2; transform: translateX(-50%);
+  margin-bottom: 4px; padding: 4px var(--s1); white-space: nowrap; background: var(--bg); border: 1px solid var(--rule);
+  color: var(--ink); font-size: var(--small-size); line-height: var(--small-lead); font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.usage-chart__axis { display: flex; justify-content: space-between; margin-top: var(--s1); color: var(--ink-3); font-size: var(--small-size); }
+.usage-chart__table { margin-top: var(--s2); color: var(--ink-3); font-size: var(--small-size); }
+.usage-chart__table summary { cursor: pointer; }
+.usage-chart__table summary:hover, .usage-chart__table summary:focus-visible { color: var(--ink); }
+.usage-heading { margin: var(--s6) 0 var(--s2); font-size: inherit; font-weight: inherit; color: var(--ink); }
+.usage-table td { font-variant-numeric: tabular-nums; }
+.usage-bar { display: inline-block; width: 96px; height: 8px; margin-right: var(--s1); vertical-align: middle; background: var(--rule); border-radius: 4px; overflow: hidden; }
+.usage-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }

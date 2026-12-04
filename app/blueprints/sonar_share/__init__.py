@@ -7,6 +7,7 @@ import requests
 from flask import Blueprint, current_app, jsonify, redirect, render_template, request
 
 from ..admin.routes import _csrf_token, admin_required
+from . import usage
 
 bp = Blueprint("sonar_share", __name__)
 
@@ -67,6 +68,21 @@ def _share_stats():
         return None
 
 
+def _usage_stats():
+    """The app's anonymous usage counts, ready to draw (see usage.build)."""
+    try:
+        response = requests.get(
+            f"{current_app.config['SONAR_SITE_URL']}/internal/usage",
+            headers={"Authorization": f"Bearer {current_app.config.get('SONAR_STATS_TOKEN') or ''}"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        return usage.build(response.json())
+    except (requests.RequestException, ValueError):
+        current_app.logger.exception("Could not read Sonar's app usage counts")
+        return {"state": "unavailable"}
+
+
 @bp.get("/admin/sonar")
 @admin_required
 def share_stats():
@@ -75,6 +91,7 @@ def share_stats():
         "admin/sonar_stats.html",
         periods=stats["periods"],
         sources=stats["sources"],
+        usage=_usage_stats(),
         csrf_token=_csrf_token(),
     ))
     response.headers["Cache-Control"] = "no-store"
