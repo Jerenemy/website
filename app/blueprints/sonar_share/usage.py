@@ -44,7 +44,7 @@ def build(payload):
     report = payload.get("report")
     try:
         return {"state": "ok", **_view(report)}
-    except (TypeError, KeyError, ValueError, AttributeError):
+    except (TypeError, KeyError, ValueError, AttributeError, ArithmeticError):
         return {"state": "unavailable"}
 
 
@@ -85,7 +85,7 @@ def _ranked(events, prefix, names, actives_7d):
             "total": int(event["total"]),
             "installs": int(event["installs"]),
             "installs_7d": installs_7d,
-            "share": round(100 * installs_7d / actives_7d, 1) if actives_7d else 0.0,
+            "share": min(100.0, round(100 * installs_7d / actives_7d, 1)) if actives_7d else 0.0,
         })
     rows.sort(key=lambda row: (-row["share"], -row["total"], row["name"]))
     return rows

@@ -114,7 +114,7 @@
     {% else %}
       <dl class="usage-stats">
         <div><dt>People using Sonar, last 7 days</dt><dd>{{ usage.actives_7d }}</dd></div>
-        <div><dt>Of them, rated an episode this week</dt><dd>{{ "%g%%" % usage.rated_share if usage.rated_share is not none else "–" }}</dd></div>
+        <div><dt>Active this week (since Monday) who rated an episode</dt><dd>{{ "%g%%" % usage.rated_share if usage.rated_share is not none else "–" }}</dd></div>
       </dl>
       <div class="usage-charts">
         {{ line_chart(usage.daily, "People using Sonar each day", "Daily active installs over the last %d days" % usage.days) }}
