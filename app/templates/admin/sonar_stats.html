@@ -1,13 +1,70 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {% import "admin/_admin.html" as admin with context %}
-{% block title %}Sonar shares · Admin{% endblock %}
+{% block title %}Sonar · Admin{% endblock %}
 {% block head %}
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/admin.css') }}">
 {% endblock %}
+{% macro line_chart(chart, title, desc) -%}
+<figure class="usage-chart">
+  <figcaption class="usage-chart__head">
+    <span class="usage-chart__title">{{ title }}</span>
+    {%- if chart.latest %}<span class="usage-chart__latest">{{ chart.latest.value }} <span>{{ chart.latest.label }}</span></span>{% endif %}
+  </figcaption>
+  <div class="usage-chart__plot">
+    <span class="usage-chart__tick" style="top: {{ (chart.top_y / chart.height * 100) | round(2) }}%">{{ chart.top }}</span>
+    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" preserveAspectRatio="none" role="img" aria-label="{{ desc }}">
+      <line class="usage-chart__grid" x1="0" x2="{{ chart.width }}" y1="{{ chart.top_y }}" y2="{{ chart.top_y }}" vector-effect="non-scaling-stroke"/>
+      <line class="usage-chart__grid" x1="0" x2="{{ chart.width }}" y1="{{ chart.mid_y }}" y2="{{ chart.mid_y }}" vector-effect="non-scaling-stroke"/>
+      <line class="usage-chart__base" x1="0" x2="{{ chart.width }}" y1="{{ chart.base_y }}" y2="{{ chart.base_y }}" vector-effect="non-scaling-stroke"/>
+      {%- for d in chart.paths %}
+      <path class="usage-chart__line" d="{{ d }}" vector-effect="non-scaling-stroke"/>
+      {%- endfor %}
+    </svg>
+    {%- for mark in chart.marks %}
+    <span class="usage-chart__mark" tabindex="0" style="left: {{ (mark.x / chart.width * 100) | round(2) }}%; top: {{ (mark.y / chart.height * 100) | round(2) }}%"
+          data-tip="{{ mark.label }}: {{ mark.value }}{% if mark.detail %} ({{ mark.detail }}){% endif %}" aria-label="{{ mark.label }}: {{ mark.value }}"></span>
+    {%- endfor %}
+  </div>
+  <div class="usage-chart__axis"><span>{{ chart.first }}</span><span>{{ chart.last }}</span></div>
+  <details class="usage-chart__table">
+    <summary>Show as a table</summary>
+    <div class="table admin-table">
+      <table>
+        <tbody>
+          {%- for row in chart.rows %}
+          <tr><td class="admin-table__lead">{{ row.label }}</td><td>{{ row.value }}{% if row.detail %} ({{ row.detail }}){% endif %}</td></tr>
+          {%- endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</figure>
+{%- endmacro %}
+
+{% macro ranked_table(rows, what, empty) -%}
+<div class="table admin-table usage-table">
+  <table>
+    <thead><tr><th>{{ what }}</th><th>Share of weekly users</th><th>People, 7 days</th><th>Times, all days</th></tr></thead>
+    <tbody>
+      {%- for row in rows %}
+      <tr>
+        <td data-label="{{ what }}" class="admin-table__lead">{{ row.name }}</td>
+        <td data-label="Share of weekly users"><span class="usage-bar"><span style="width: {{ row.share }}%"></span></span>{{ "%g" % row.share }}%</td>
+        <td data-label="People, 7 days">{{ row.installs_7d }}</td>
+        <td data-label="Times, all days">{{ row.total }}</td>
+      </tr>
+      {%- else %}
+      <tr><td colspan="4">{{ empty }}</td></tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+{%- endmacro %}
+
 {% block content %}
-  {{ ui.head("Sonar shares", where="Admin", line="Share-link page views and taps on Open in Sonar / App Store, by link kind and where it was shared from. Counts only; previews and crawlers are skipped.") }}
+  {{ ui.head("Sonar", where="Admin", line="How people use the app, from anonymous daily counts, and how share links do: page views and taps on Open in Sonar or the App Store. Counts only; previews and crawlers are skipped.") }}
   {{ admin.nav("sonar") }}
 
   {% for period in periods %}
@@ -48,4 +105,28 @@
   {% endcall %}
   {% endfor %}
   <p class="note">Sources: {{ sources | join(", ") }}, or unknown (no or unrecognised <code>?s=</code>). Days are UTC. Click-through is all taps over views.</p>
+
+  {% call ui.sect("%02d" % (periods | length + 1), "App usage", wide=True) %}
+    {% if usage.state == "not_configured" %}
+      <p>App usage isn't set up on the Sonar site yet. Add <code>SONAR_SUPABASE_SERVICE_KEY</code> to its <code>.env</code> and run the <code>20261205_app_usage.sql</code> migration in Supabase.</p>
+    {% elif usage.state != "ok" %}
+      <p>The usage counts couldn't be read. Check that the Sonar site is running, that <code>SONAR_STATS_TOKEN</code> matches, and that the <code>20261205_app_usage.sql</code> migration has run.</p>
+    {% else %}
+      <dl class="usage-stats">
+        <div><dt>People using Sonar, last 7 days</dt><dd>{{ usage.actives_7d }}</dd></div>
+        <div><dt>Active this week (since Monday) who rated an episode</dt><dd>{{ "%g%%" % usage.rated_share if usage.rated_share is not none else "–" }}</dd></div>
+      </dl>
+      <div class="usage-charts">
+        {{ line_chart(usage.daily, "People using Sonar each day", "Daily active installs over the last %d days" % usage.days) }}
+        {{ line_chart(usage.weekly, "Share who rated an episode, by week", "Percent of each week's active installs that rated at least one episode") }}
+      </div>
+      <h3 class="usage-heading">Screens</h3>
+      {{ ranked_table(usage.screens, "Screen", "No screens counted yet.") }}
+      <h3 class="usage-heading">Actions</h3>
+      {{ ranked_table(usage.actions, "Action", "No actions counted yet.") }}
+    {% endif %}
+  {% endcall %}
+  {% if usage.state == "ok" %}
+  <p class="note">"People" means app installs: each install sends a random ID that isn't linked to an account, so one person on two devices counts twice. Days are UTC and weeks start on Monday. Share of weekly users is the people who opened a screen or took an action in the last 7 days, out of everyone active then. Editing a saved rating counts again under "Times", but not under "People". Counts cover the last {{ usage.days }} days, since {{ usage.since }}.</p>
+  {% endif %}
 {% endblock %}
