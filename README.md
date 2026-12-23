@@ -25,7 +25,7 @@ poetry install --no-root
 - Blog posts auto-loaded from Markdown files in `app/blog_posts/`
 - Contact endpoint posts to `/api/contact` and sends email via SMTP
 - Resume served from `/resume` (backed by `app/static/files/`; filename stored in site settings)
-- Simple stub leaderboard at `/api/leaderboard`
+- Asteroids at `/game/play`, with its high scores at `/api/leaderboard` and on `/game` (see "Asteroids")
 - Audio-visual retrieval demo mounted at `/ear` (uses data in `ear_data/`)
 - Password-protected admin area to add/edit/delete portfolio items (JSON-backed) with image uploads, preview, and delete confirmation
 - Admin site settings to update the home description/background, resume PDF, and theme colors
@@ -270,6 +270,32 @@ Restore with the app stopped, placing the backup at `WTT_DATABASE_PATH` with own
 
 Run `.venv/bin/python -m unittest discover -s tests -v` for signup, validation, concurrent duplicate, persistence, storage failure, CSRF, spam-trap, and admin/export checks. After deploying, scan the QR code on a phone, submit a test signup, verify it under `/admin/wtt`, and download the CSV. Check `/var/log/personal_website/personal_website.err.log` for storage errors if a signup fails.
 
+## Asteroids
+
+My PyGame game, [asteroids_](https://github.com/Jerenemy/asteroids_), running in the browser as it is: the page loads Python and
+PyGame (Pyodide, from jsDelivr) and starts the unedited game. The page is
+[asteroids_web](https://github.com/Jerenemy/asteroids_web), and `app/static/asteroids/` is a copy of that repo's `game/`.
+`/game/play` redirects to it. Change it there, then copy it here:
+
+```bash
+rsync -a --delete ../asteroids_web/game/ app/static/asteroids/
+```
+
+The high scores are the game's `high_scores.json`, shared by everyone who plays: the best points and the best level of each set of
+initials, ten of each. They live in `instance/asteroids.sqlite3` (`ASTEROIDS_DATABASE_PATH`), which is created on the first
+request with the scores from the game's repo in it, and the nightly backup includes it. As on a desktop, the game asks for initials
+only when a run beats the top points or the top level.
+
+A run asks for a signed ticket (`POST /api/leaderboard/run`) when it starts and hands its score in with it
+(`POST /api/leaderboard`). A ticket works once, and a score has to be reachable in the time since it was issued. The game runs in
+the player's browser, so this stops casual cheating and not a determined cheater. To take a player off the board, on the server:
+
+```bash
+.venv/bin/flask --app app leaderboard-remove ABC
+```
+
+`python -m unittest tests.test_asteroids` checks the API and that the page's files are all here.
+
 ## Tech Stack
 - Python 3.13
 - Flask 3
@@ -388,7 +414,8 @@ app/
     site/                the design system: tokens.css, site.css, site.js, themes/, works/ (see its README)
     home/                the homepage scene: src/ (ES modules), styles.css, vendor/three-r186/
     css/pages/           admin.css, jobs.css (the admin pages)
-    js/                  contact.js (contact + support forms), leaderboard.js (game)
+    js/                  contact.js (contact + support forms), leaderboard.js (/game)
+    asteroids/           the game at /game/play, copied from Jerenemy/asteroids_web
     img/  files/  vendor/pdfjs-*/  zaychess/
 projects/                services deployed beside the site (ear, attack_target_network)
 deploy/                  nginx, supervisor and systemd configs
