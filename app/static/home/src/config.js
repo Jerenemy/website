@@ -15,7 +15,7 @@ export const DIM = {
   cornerInset: 0.3,   // how far before/after a corner the light leaves the straight line
   minSteps: 3,        // a tribar needs one block per side
   liftReach: 0.7,     // beams: more than any block ever stands proud (a selection 0.4 landing on
-                      // a step the idle life has lifted 0.26, or the arrival settle 0.55)
+                      // a step the idle life has lifted 0.26)
   sinkReach: 0.05,    // beams: more than any block ever sinks below its bearing (the idle lift's
                       // settle); the seam's phantom set is proven complete over both ranges
 };
@@ -111,6 +111,9 @@ export const SHADING = {
   lanternLetGo: [0.012, 0.02],   // ...and from wherever it is, it lets such a face go as that share falls through this
   moteRed: [1.0, 1.8],           // beams from the light on screen: a mote of dust carries its hue within the first and
                                  // none beyond the second (src/dust.js)
+  jointGlow: 0.9,                // the light runs inside the loop: a joint the splay opens shows it, strongest beside the
+                                 // light and gone jointReach blocks round (0: the joints open dark)
+  jointReach: 4.5,
   // The door (src/door.js, src/monument.js): a slot in the presented step's riser, its leading face,
   // with a box cavity behind it. The slot sits low enough that a seated step hides it behind the
   // next step; the selection lift (0.4) reveals it. Its inside is lit by the light alone, and only
@@ -176,6 +179,23 @@ export const MOTION = {
   tiltRest: 0.06,         // s without a pointer move before the pointer counts as resting: pointer events
                           // are not synced to frames (a 90 Hz trackpad on a 120 Hz display skips some)
   tiltZeta: 0.82,
+  // The splay (src/splay.js): the pointer parts the blocks, and at rest they pull shut.
+  splayGap: 0.3,          // beams: a joint wide open, right under the hand...
+  splayFar: 0.4,          // ...and this share of it on the far side of the loop
+  splayReach: 2.4,        // beams from the pointer over which that falls off
+  splayGain: 0.0022,      // share of a full splay per CSS px of pointer travel: a slow hand parts them, a sweep opens them wide
+  splayHold: 0.5,         // s: the request fades over this, so how far they part follows how fast the hand goes
+  splayRest: 0.14,        // s without a pointer move before they let go
+  splayOmega: 9,          // rad/s: how eagerly a joint opens...
+  splayZeta: 0.6,         // ...a little past its mark and back: they float
+  splayPull: 26,          // beams/s²: what shuts a joint: 0.15 s from wide open, fastest at the contact
+  splayCascade: 0.24,     // s: along a side, the last joint lets go this much before the first
+  splayTurn: 0.34,        // radians per beam of opening: how far a loose block turns (0.71 would touch: tools/check-splay.mjs)
+  splayAskew: 0.9,        // how much of that is the block's own way of hanging, not the hand's
+  splayTurnOmega: 6.5,    // rad/s, a different one per block round this, under-damped: no two swing together
+  splayTurnZeta: 0.42,
+  splayRoll: 0.45,        // the stone turning at splayRollFull throws its blocks out this share of a full splay
+  splayRollFull: 5,       // stations/s
   // Wheel and trackpad (src/input.js). A notched mouse is one station per notch; a trackpad
   // scrubs the light in proportion to the finger and snaps to a station on release.
   wheelPerStation: 170,   // trackpad deltaY (CSS px) per station
@@ -233,31 +253,38 @@ export const MOTION = {
 };
 
 export const INTRO = {
-  duration: 2.6,          // s: the whole arrival, settle of the blocks included
+  // The arrival (src/intro.js). The visitor starts inside: real perspective, blocks coming past from
+  // behind them, tumbling, and falling into a loose ring; the lens lengthens until depth is gone;
+  // the joints slam shut round the loop, faster and faster; the seam is the last.
+  duration: 2.76,         // s: the whole arrival
   hurry: 8,               // time scale when the visitor acts during the intro
-  fadeIn: [0.0, 0.8],
-  converge: [0.1, 1.8],   // sides drift home, staggered
-  stagger: 0.16,
-  swing: [0.0, 1.85],     // camera swings toward the true angle...
-  snap: [1.85, 1.98],     // ...and the last three degrees fall shut
+  fadeIn: [0.0, 0.45],   // the stone comes up out of the dark (the air is there from the first frame)
+  flight: [-0.35, 1.9],   // the first block set off a moment before the eyes open, the last one is in the ring...
+  flightSpan: 1.55,       // ...each taking this long, braking all the way
+  farAcross: [1.6, 4.2],  // beams: how far out from its place a block starts, the least and the most...
+  farNear: [6, 13],       // ...and how far toward the viewer (they stand 1 / lens beams away: most start behind them)
+  farDeep: [7, 16],       // or away from them: every other one comes up out of the distance, in view from the first frame
+  tumble: 2.4,            // radians a block turns through on the way in, at most
+  lens: 0.115,            // 1/beams: the viewer stands 8.7 beams from the monument, among the blocks...
+  lensOut: [0.2, 1.64],   // ...and draws back to infinity over this: done before a joint has shut, while the ends still stand apart on screen
+  ringGap: 0.34,          // beams: how far apart the joints hang in the ring
+  lock: [1.62, 2.52],      // the first joint is shut, the seam is shut...
+  lockSpan: 0.16,         // s: ...each falling shut over this, fastest at the contact
+  lockHurry: 0.72,        // the contacts come faster and faster (1: evenly)
+  swing: [0.0, 2.3],      // camera swings toward the true angle...
+  snap: [2.4, 2.52],      // ...and the last three degrees fall shut with the seam
   snapFrom: 0.055,
   // The swing, as seen landing on the first work docked at the left. It is a line of sight fixed
-  // to the monument (src/intro.js), from the side that keeps the seam's two ends apart while
-  // the corners join: they meet once, late, the far start sliding in front, and stay met
-  // through the snap. Landing elsewhere it is turned about the true axis, by at most turnRange,
-  // so the tear lies along the screen's long side; tools/check-geometry.mjs proves the whole range.
+  // to the monument (src/intro.js). Landing elsewhere it is turned about the true axis, by at most
+  // turnRange, so the tear lies along the screen's long side; tools/check-splay.mjs covers the range.
   startYaw: 0.46,
   startPitch: -0.2,
-  turnRange: [-1.571, 1.222],   // radians, -90 to +70 degrees: inside the range where the seam's ends still meet once
-  startRoll: -0.32,
-  ignite: 1.98,           // the seam shuts: the light is struck, input is accepted, ready resolves
-  uiIn: 2.12,             // the interface fades in (and stops being inert)
-  settle: [0.5, 0.035, 0.9], // s: first block settles from here, next ones this much later, each over this long
-  settleLift: 0.55,       // beams: how far the blocks hang above their bearings before settling
-  startZoom: 0.84,        // the view pushes in slowly while the pieces come home
-  sideDrift: 1.4,         // beams: how far apart the three sides hang
-  sideDepth: 2.8,
-  sideTwist: 0.2,
+  turnRange: [-0.873, 0.175],   // radians, -50 to +10 degrees: beyond, the ends would share pixels before the lens is out
+  startRoll: -0.55,
+  ignite: 2.52,           // the seam shuts: the light is struck, input is accepted, ready resolves
+  breath: 0.42,           // the blow goes through the stone: the joints jump open this share of a splay, and lock
+  uiIn: 2.68,             // the interface fades in (and stops being inert)
+  startZoom: 1.3,         // the view starts close and draws back
 };
 
 export const LAYOUT = {

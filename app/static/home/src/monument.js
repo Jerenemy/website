@@ -30,6 +30,7 @@ import { PALETTE, SHADING, MOTION } from './config.js';
 import { GRADE } from './glsl.js';
 import { DOOR_GLSL, LIGHT_RADIUS } from './door.js';
 import { hook, VOID_SURFACE } from './theme.js';
+import { matrixOf } from './splay.js';
 
 // The slab test divides by each component of the view; one exactly zero (never near, in
 // practice) would make it 0/0 on a face, so it is nudged off zero.
@@ -44,6 +45,13 @@ const transformChunk = /* glsl */ `
   uniform mat3 uSideRot[3];
   uniform vec3 uSidePivot[3];
   uniform vec3 uSideOff[3];
+  // The splay (src/splay.js): how far each block stands off its bearing, and its turn about its own centre.
+  uniform vec3 uSplay[COUNT];
+  uniform vec4 uTwist[COUNT];
+  // The arrival's lens (src/intro.js): 1 / the viewer's distance, 0 at infinity; the point it looks along.
+  uniform float uLens;
+  uniform vec2 uLensAt;
+  vec3 turned(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
   vec3 toStage(vec3 p, int side) {
     vec3 g = uSideRot[side] * (p - uSidePivot[side]) + uSidePivot[side] + uSideOff[side];
     return uStageRot * (g - uPivot);
@@ -73,7 +81,8 @@ const varyingsChunk = /* glsl */ `
 `;
 
 /** @param pass 'stone' or 'behind' (the near end, moved back along the view: see the header) */
-const blockVertexShader = (pass) => /* glsl */ `
+const blockVertexShader = (pass, count) => /* glsl */ `
+  #define COUNT ${count}
   ${transformChunk}
   attribute vec3 aCenter;
   attribute vec3 aHalf;
@@ -84,7 +93,7 @@ const blockVertexShader = (pass) => /* glsl */ `
   attribute vec3 aJointNeg;
   attribute vec3 aJointPos;
   attribute vec4 aMeta;     // side, flags (1 = the near end, behind the far start where a phantom hides it; 2 = step), tread axis, block index
-  attribute vec4 aOcc;      // per occluder: tread axis, +10 if it belongs to another side (x, y); +1 / -1 if it is
+  attribute vec4 aOcc;      // per occluder: tread axis, +10 if it belongs to another side, +100 x its index (x, y); +1 / -1 if it is
                             // across the seam (one gap on / back), else 0 (z, w)
   attribute vec4 aDyn;      // own lift, occluder lifts, emphasis
   attribute vec3 aLight;    // the light as this block sees it (src/frame.js lights)
@@ -98,28 +107,37 @@ const blockVertexShader = (pass) => /* glsl */ `
   void main() {
     vec3 box = position * 2.0 * aHalf;
     vec3 rest = aCenter + box;
-    vec3 p = rest + axisVec(aMeta.z) * aDyn.x;
+    int self = int(aMeta.w + 0.5);
+    vec4 q = uTwist[self];
+    // As lit: off its bearing but square to it, so its shading keeps to its own axes. As drawn: turned too.
+    vec3 p = rest + axisVec(aMeta.z) * aDyn.x + uSplay[self];
     int side = int(aMeta.x + 0.5);
-    vec3 st = toStage(p, side);
+    vec3 st = toStage(p - box + turned(q, box), side);
 
     vStruct = p; vRest = rest; vBox = box;
     vScreen = (modelMatrix * vec4(st, 1.0)).xy;
     vNormalStruct = normal;
-    vNormalMon = uSideRot[side] * normal;
+    vNormalMon = uSideRot[side] * turned(q, normal);
     vNormalWorld = mat3(modelMatrix) * (uStageRot * vNormalMon);
     vHalf = aHalf;
     // A neighbour across the seam stands where the far start stands now, beside the near end:
     // a gap away at rest, wherever the phantoms are once the view leaves the true angle.
-    vOccAC = aOccAC + aOcc.z * uSeamCarry + axisVec(mod(aOcc.x, 10.0)) * aDyn.y; vOccAH = aOccAH;
-    vOccBC = aOccBC + aOcc.w * uSeamCarry + axisVec(mod(aOcc.y, 10.0)) * aDyn.z; vOccBH = aOccBH;
+    vOccAC = aOccAC + aOcc.z * uSeamCarry + axisVec(mod(aOcc.x, 10.0)) * aDyn.y + uSplay[int(aOcc.x / 100.0)]; vOccAH = aOccAH;
+    vOccBC = aOccBC + aOcc.w * uSeamCarry + axisVec(mod(aOcc.y, 10.0)) * aDyn.z + uSplay[int(aOcc.y / 100.0)]; vOccBH = aOccBH;
     vJointNeg = aJointNeg; vJointPos = aJointPos;
     vMeta = aMeta;
-    vExtra = vec3(step(9.5, aOcc.x), step(9.5, aOcc.y), aDyn.w);
+    vExtra = vec3(step(9.5, mod(aOcc.x, 100.0)), step(9.5, mod(aOcc.y, 100.0)), aDyn.w);
     vLight = aLight;
     vOwn = dot(aOwn, max(normal, 0.0));   // the visible faces are the + ones; a - face is never held
     // The eye is world +z (an orthographic camera): back through the rig, the roll and the side's twist.
-    vToEye = normalize(((vec3(0.0, 0.0, 1.0) * mat3(modelMatrix)) * uStageRot) * uSideRot[side]);
+    vToEye = turned(vec4(-q.xyz, q.w), normalize(((vec3(0.0, 0.0, 1.0) * mat3(modelMatrix)) * uStageRot) * uSideRot[side]));
     gl_Position = projectionMatrix * modelViewMatrix * vec4(st, 1.0);
+    if (uLens > 0.0) {
+      // Through the lens: the picture grows toward the viewer about the principal point, its depth kept linear.
+      float w = 1.0 - uLens * (modelMatrix * vec4(st, 1.0)).z;
+      vec4 c = projectionMatrix * viewMatrix * vec4(uLensAt, 0.0, 1.0);
+      gl_Position = vec4(c.xy * w + gl_Position.xy - c.xy, gl_Position.z - c.z * (1.0 - w), w);
+    }
     ${pass === 'behind' ? 'gl_Position.z += 2.0 * uSeamDepth;   // NDC spans two depth units' : ''}
   }
 `;
@@ -128,6 +146,12 @@ const blockVertexShader = (pass) => /* glsl */ `
  *  (only that: the near-end fragments within a pixel of a phantom's shadow, stood back). */
 const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
   precision highp float;
+  uniform mat3 uPhR[${phantoms}];  // ...each turned about its centre (its columns the block's own axes)
+  uniform vec4 uTwist[${count}];   // every block's turn (as the vertex shader's), and how shut each joint is (src/splay.js):
+  uniform float uShut[${count}];   // 1 while its two blocks touch
+  uniform float uGlow[${count}];   // the light inside it, as far as it is open (src/frame.js)
+  uniform float uLens;             // the arrival's lens: while it is on, the ends share no pixel and the seam asks nothing
+  vec3 turned(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
   uniform vec3 uPhC[${phantoms}];  // the far start's blocks, lifted, in side 0's own frame
   uniform vec3 uPhH[${phantoms}];
   uniform mat3 uSeamRot;     // a near-end point into side 0's frame (src/seam.js rot, origin)...
@@ -172,8 +196,10 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
   // sight from a near-end point that runs through a phantom, > 0 inside one's shadow, and
   // falling through zero, one pixel per fwidth, across its silhouette.
   float shadowOf(vec3 o, vec3 d, int i) {
-    vec3 t0 = (uPhC[i] - uPhH[i] - o) / d;
-    vec3 t1 = (uPhC[i] + uPhH[i] - o) / d;
+    vec3 ob = (o - uPhC[i]) * uPhR[i], db = d * uPhR[i];   // the line in the phantom's own axes
+    db = mix(db, vec3(1.0e-6), vec3(lessThan(abs(db), vec3(1.0e-6))));
+    vec3 t0 = (-uPhH[i] - ob) / db;
+    vec3 t1 = (uPhH[i] - ob) / db;
     vec3 enter = min(t0, t1), leave = max(t0, t1);
     float near = max(max(enter.x, enter.y), max(enter.z, 0.0));
     float far = min(min(leave.x, leave.y), leave.z);
@@ -217,8 +243,8 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
       // still the nearest thing there. Per sample, so the far block keeps its own antialiased
       // arris; nothing is cut, so the void never shows through. (Nothing else stands between
       // the two: tools/check-geometry.mjs proves only phantoms share pixels with the near end.)
-      float f = phantomChord(vStruct);
-      bool hidden = f > -max(fwidth(f), 1.0e-5);
+      float f = phantomChord(vStruct - vBox + turned(uTwist[int(blockIndex + 0.5)], vBox));
+      bool hidden = f > -max(fwidth(f), 1.0e-5) && uLens <= 0.0;
       ${pass === 'stone' ? 'if (hidden) discard;' : 'if (!hidden) discard;'}
     }
 
@@ -237,7 +263,7 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
     float cover = surfaceCover(sIn);
     if (cover <= 0.0) discard;
     int side = int(vMeta.x + 0.5);
-    vec3 bumpM = uSideRot[side] * sf.bump;
+    vec3 bumpM = uSideRot[side] * turned(uTwist[int(blockIndex + 0.5)], sf.bump);
     vec3 nM = normalize(normalize(vNormalMon) + bumpM);                           // monument space: the key's
     vec3 N = normalize(normalize(vNormalWorld) + uRigRot * (uStageRot * bumpM));  // world space: the screen's
     vec3 nSb = normalize(nS + sf.bump);                                          // structure space: the light's
@@ -260,6 +286,9 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
     vec3 line = 1.0 - smoothstep(${(SHADING.lineWidthPx - 0.5).toFixed(2)}, ${(SHADING.lineWidthPx + 0.5).toFixed(2)}, px);
     vec3 joint = mix(vJointNeg, vJointPos, step(0.0, vBox));
     joint = vec3(shut(joint.x), shut(joint.y), shut(joint.z));
+    // Splayed, a joint is two free edges: a block's lower faces meet the one before it, its upper ones the next.
+    int self = int(blockIndex + 0.5);
+    joint *= mix(vec3(uShut[(self + ${count - 1}) % ${count}]), vec3(uShut[self]), step(0.0, vBox));
     if (isStep) {
       // The leading edge of a tread is a nosing, not a joint: the next step is lower.
       float onTread = step(0.5, dot(nS, tread));
@@ -344,6 +373,18 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
       glow += uAccent * (redOn * spilled) + vec3(${LIFT}) * (keyOn * spilled);
     }
 
+    // --- the light inside ----------------------------------------------------------------------
+    // The light runs in the loop. A block's leading face is hidden while its joint is shut; parted, it
+    // shows the light that was in there, deep in the joint bright, at the arris only a warmth. Where it
+    // falls the key's grey gives way first (as everywhere: red never lies over grey, or it reads as rose).
+    float inJoint = uGlow[self];
+    if (inJoint > 0.0 && dot(nS, travel) > 0.5) {
+      float deep = min(min(toEdge.x, toEdge.y), toEdge.z);
+      float inner = inJoint * (0.3 + 1.5 * smoothstep(0.0, 0.42, deep));
+      tone *= 1.0 - 0.95 * smoothstep(0.0, 0.3, inner);
+      glow = glow * (1.0 - smoothstep(0.0, 0.3, inner)) + shoulder(uAccent * (inner * uExposure));
+    }
+
     vec3 lin = tone + glow + sf.emit * dim * uExposure;
     // --- the door ---------------------------------------------------------------------------
     // The door's riser has a real recess: inside the opening the line of sight is cast into the
@@ -396,6 +437,7 @@ export function createMonument(tribar) {
   const { blocks, gap, phantomSources, seamBlocks, sideCentre } = tribar;
   const count = blocks.length;
   const phantoms = phantomSources.length;
+  const turn = new Float64Array(9);
   const cube = new THREE.BoxGeometry(1, 1, 1);
   const seamSet = new Set(seamBlocks);
 
@@ -426,7 +468,7 @@ export function createMonument(tribar) {
         // Across the seam the shift is +/- the gap; the shader adds where the far start stands now.
         occ[slot][0].setXYZ(n, ...other.center);
         occ[slot][1].setXYZ(n, ...other.half);
-        aOcc.array[n * 4 + slot] = other.tread + (o.cross ? 10 : 0);
+        aOcc.array[n * 4 + slot] = other.tread + (o.cross ? 10 : 0) + 100 * o.index + 0.01;
         aOcc.array[n * 4 + 2 + slot] = Math.sign(o.shift[0] * gap[0] + o.shift[1] * gap[1] + o.shift[2] * gap[2]);
       });
       aJointNeg.setXYZ(n, blk.joints[0], blk.joints[1], blk.joints[2]);
@@ -437,7 +479,7 @@ export function createMonument(tribar) {
   }
   const sets = [instances(blocks.map((_, i) => i)), instances(seamBlocks)];
   // What setDynamics last handed the GPU.
-  const uploaded = { lifts: false, lift: new Float32Array(blocks.length), emphasis: new Float32Array(blocks.length), seam: -1, light: new Float32Array(blocks.length * 3), own: new Float32Array(blocks.length * 3) };
+  const uploaded = { lifts: false, splayed: false, lift: new Float32Array(blocks.length), emphasis: new Float32Array(blocks.length), seam: -1, light: new Float32Array(blocks.length * 3), own: new Float32Array(blocks.length * 3) };
 
   const uniforms = {
     uStageRot: { value: new THREE.Matrix3() },
@@ -447,6 +489,13 @@ export function createMonument(tribar) {
     uSideOff: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
     uPhC: { value: phantomSources.map((i) => new THREE.Vector3(...blocks[i].center)) },
     uPhH: { value: phantomSources.map((i) => new THREE.Vector3(...blocks[i].half)) },
+    uPhR: { value: phantomSources.map(() => new THREE.Matrix3()) },
+    uSplay: { value: blocks.map(() => new THREE.Vector3()) },
+    uTwist: { value: blocks.map(() => new THREE.Vector4(0, 0, 0, 1)) },
+    uShut: { value: new Float32Array(count).fill(1) },
+    uGlow: { value: new Float32Array(count) },
+    uLens: { value: 0 },
+    uLensAt: { value: new THREE.Vector2() },
     uSeamRot: { value: new THREE.Matrix3() },
     uSeamOrigin: { value: new THREE.Vector3(-gap[0], -gap[1], -gap[2]) },
     uSeamDir: { value: new THREE.Vector3(1, 1, 1).normalize() },
@@ -476,7 +525,7 @@ export function createMonument(tribar) {
     uDoorBounce: { value: 0 },
   };
   const materials = ['stone', 'behind'].map((pass) => new THREE.ShaderMaterial({
-    uniforms, vertexShader: blockVertexShader(pass), fragmentShader: fragmentShader({ phantoms, count, pass }),
+    uniforms, vertexShader: blockVertexShader(pass, count), fragmentShader: fragmentShader({ phantoms, count, pass }),
     alphaToCoverage: true,   // a theme's carved outline (surfaceCover) is antialiased by the multisampling
   }));
   const meshes = sets.map((set, k) => {
@@ -491,12 +540,23 @@ export function createMonument(tribar) {
     /**
      * @param {Float32Array} lift per block  @param {Float32Array} emphasis per block
      * @param seam the seam solved for this frame (src/seam.js), with the same lifts
+     * @param splay per block (3 each): how far it stands off its bearing (src/splay.js offset)
+     * @param _velocity how fast that changes: nothing to stone; a theme's softer bodies read it
+     * @param twist per block (4 each): its turn about its own centre, a unit quaternion
      */
-    setDynamics(lift, emphasis, seam) {
+    setDynamics(lift, emphasis, seam, splay, _velocity, twist) {
       // Uploaded only when something moved: a settled monument costs no buffer traffic.
       let moved = !uploaded.lifts;
       for (let i = 0; i < blocks.length && !moved; i++) moved = lift[i] !== uploaded.lift[i] || emphasis[i] !== uploaded.emphasis[i];
-      if (moved) {
+      // The splay is uniforms: nothing to upload by hand, and nothing to do while the blocks are home.
+      const apart = !!splay && (splay.some((v) => v !== 0) || twist.some((v, k) => k % 4 !== 3 && v !== 0));
+      if (apart || uploaded.splayed) {
+        for (let i = 0; i < blocks.length; i++) {
+          uniforms.uSplay.value[i].fromArray(splay, i * 3);
+          uniforms.uTwist.value[i].fromArray(twist, i * 4);
+        }
+      }
+      if (moved || apart || uploaded.splayed) {
         uploaded.lifts = true;
         uploaded.lift.set(lift); uploaded.emphasis.set(emphasis);
         for (let k = 0; k < sets.length; k++) {
@@ -516,8 +576,14 @@ export function createMonument(tribar) {
             blk.center[1] + (blk.tread === 1 ? l : 0),
             blk.center[2] + (blk.tread === 2 ? l : 0),
           );
+          if (apart) {
+            uniforms.uPhC.value[slot].add(uniforms.uSplay.value[i]);
+            matrixOf(twist, i * 4, turn);
+            uniforms.uPhR.value[slot].set(...turn);
+          } else uniforms.uPhR.value[slot].identity();
         }
       }
+      uploaded.splayed = apart;
       if (seam.version === uploaded.seam) return;
       uploaded.seam = seam.version;
       const r = seam.rot;

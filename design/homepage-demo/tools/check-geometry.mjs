@@ -1,5 +1,6 @@
 // Proofs for the impossible geometry: `node tools/check-geometry.mjs` exits 1 on any failure.
-// Pure node: the tribar, the seam solver and the arrival are plain arithmetic.
+// Pure node: the tribar and the seam solver are plain arithmetic. `--only 1-16` proves a range of
+// counts, so ranges can run side by side.
 //
 // For every step count from 1 to 40 (works beyond that are a content problem, not a geometry
 // one) this checks:
@@ -13,15 +14,10 @@
 //     standing in front, and no third block shares those pixels (the near end is stood behind
 //     the far start there in depth); the same along the spring's open and shut, with the phantom offset
 //     continuous in time (its steepest change per unit of pose does not grow with finer sampling);
-//   - the arrival: no two real blocks ever intersect while the sides drift home (600 instants);
-//     from the strike on (when the pointer may tilt) it is assembled at the true view;
-//     over the swing's whole range of turns (src/intro.js, every 5 degrees, 130 instants each)
-//     no phantom enters the near end, the far start and near end only share pixels in their
-//     final order (far in front), and they meet once and stay met through the lock; every dock
-//     turns the swing inside that range; the offset is continuous;
+//   (the arrival and the pointer's splay, which move every block on its own: tools/check-splay.mjs)
 //   - picking: lines of sight through the near end, across the cone, pick the block the
 //     arrangement shows (the far start standing in front at its phantoms);
-//   - lifts: every lift, sink and the arrival's settle leave every pair of real blocks apart;
+//   - lifts: every lift and sink leave every pair of real blocks apart;
 //   - the door (src/door.js): the light as a door sees it is exactly its dock when docked, moves
 //     continuously as the light comes and goes, and lands on the light as drawn for every view of
 //     the tilt cone (its depth across the seam resolved by the carry, along the view); the light's
@@ -32,20 +28,20 @@
 // "Intersect" means a common volume deeper than TOL beams; shared faces are allowed.
 // The box and image tests here are independent of src/seam.js (corners, hulls, polygon
 // clipping and slab chords), so they check the solver rather than restate it.
-import { DIM, MOTION, INTRO, LAYOUT, SHADING } from '../src/config.js';
-import { buildTribar, toImage, shadowInterval, liftedBox, viewDirection, tiltToward, VIEW_AXIS, IMAGE_RIGHT, IMAGE_UP, TILT_CONE } from '../src/tribar.js';
+import { DIM, MOTION, LAYOUT, SHADING } from '../src/config.js';
+import { buildTribar, toImage, shadowInterval, liftedBox, viewDirection, VIEW_AXIS, IMAGE_RIGHT, IMAGE_UP, TILT_CONE } from '../src/tribar.js';
 import { createSeam } from '../src/seam.js';
-import { createIntro } from '../src/intro.js';
 import { Spring } from '../src/spring.js';
 import { newFrame, doorFrame, toDoor, lightFor, createPath, slideProgress, slideOn, LIGHT_RADIUS } from '../src/door.js';
 import { probeModel } from '../src/probe.js';
 
 const MAX_STEPS = 40;
+const [ONLY_FROM, ONLY_TO] = (process.argv[process.argv.indexOf('--only') + 1 || 1e3] || `1-${MAX_STEPS}`).split('-').map(Number);
 const TOL = 1e-6;
 const AREA_TOL = 1e-6;    // beams²: images sharing less than this only touch
 const failures = [];
 const check = (ok, what) => { if (!ok) failures.push(what); };
-const stats = { tiltPoses: 0, introPoses: 0, pairsInFront: 0, thirdTests: 0, pushed: 0, maxPush: 0, maxIntroPush: 0, picks: 0, firstMeet: Infinity, lastMeet: 0 };
+const stats = { tiltPoses: 0, pairsInFront: 0, thirdTests: 0, pushed: 0, maxPush: 0, picks: 0 };
 
 // ---- small linear algebra (row-major 3x3) -------------------------------------------------
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -217,11 +213,11 @@ function checkSolid(t, tag, lift, sides) {
 }
 
 // Deterministic pseudo-random lifts in each block's real range: steps sink or rise, corner cubes
-// only ever rise (the arrival's settle) and never sink.
+// only ever rise and never sink.
 let seed = 7;
 const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 function liftStates(t) {
-  const range = (b, u) => (b.step >= 0 ? -DIM.sinkReach + u * (DIM.liftReach + DIM.sinkReach) : u * INTRO.settleLift);
+  const range = (b, u) => (b.step >= 0 ? -DIM.sinkReach + u * (DIM.liftReach + DIM.sinkReach) : u * MOTION.passLift);
   const n = t.blocks.length;
   const states = [
     new Float32Array(n),
@@ -271,7 +267,7 @@ function steepness(at, from, to, samples) {
 }
 const continuous = ([coarse, fine]) => fine <= 1.5 * coarse + 1e-6;
 
-for (let n = 1; n <= MAX_STEPS; n++) {
+for (let n = ONLY_FROM; n <= ONLY_TO; n++) {
   const t = buildTribar(n);
   const { blocks, gap, phantomSources, seamBlocks } = t;
   const seam = createSeam(t);
@@ -392,75 +388,7 @@ for (let n = 1; n <= MAX_STEPS; n++) {
     check(continuous(ratios), `${tag}: phantom offset jumps along the tilt spring (steepest ${ratios[0].toFixed(3)} beams per unit of pose zoomed in, ${ratios[1].toFixed(3)} zoomed in 64 times further)`);
   }
 
-  // ---- the arrival ----------------------------------------------------------------------------------
-  // The swing is fixed to the monument and turned per dock within INTRO.turnRange
-  // (src/intro.js), so the whole range is swept, every 5 degrees, 130 instants each: no
-  // phantom enters the near end, the far start / near end only share pixels in their final
-  // order, and they meet once and stay met through the lock. No two real blocks intersect at
-  // 600 instants (the sides' paths do not depend on the swing). Every dock (each station, both
-  // layouts) gets a turn inside the range, along the screen's long side within 10 degrees, and
-  // the tilt the frame makes of it shows exactly the swing's line of sight. The offset is
-  // continuous over the timeline, and the arrival ends closed.
-  const intro = createIntro(t);
-  for (let i = 0; i <= 600; i++) { const time = (intro.duration * i) / 600, s = intro.sample(time); checkSolid(t, `${tag} arrival t=${time.toFixed(3)} s`, s.lift, s); }
-  const [turnMin, turnMax] = INTRO.turnRange;
-  const turns = [];
-  for (let k = 0; turnMin + (k * Math.PI) / 36 < turnMax; k++) turns.push(turnMin + (k * Math.PI) / 36);
-  turns.push(turnMax);
-  for (const turn of turns) {
-    intro.turn = turn;
-    let met = -1, parted = -1;
-    for (let i = 0; i <= 130; i++) {
-      const time = (intro.duration * i) / 130;
-      const s = intro.sample(time);
-      const tg = `${tag} arrival t=${time.toFixed(3)} s turned ${((turn * 180) / Math.PI).toFixed(0)}°`;
-      // The seam's ends meet once: from the first instant they share pixels to the end.
-      if (checkPose(t, seam, tg, s.view, s.lift, s)) { if (met < 0) met = time; } else if (met >= 0 && parted < 0) parted = time;
-      stats.introPoses++;
-      stats.maxIntroPush = Math.max(stats.maxIntroPush, seam.offset - dot(gap, s.view));
-    }
-    check(met >= 0 && parted < 0, `${tag} turned ${((turn * 180) / Math.PI).toFixed(0)}°: during the arrival the seam's ends ${met < 0 ? 'never meet' : `meet at ${met.toFixed(3)} s, then part at ${parted.toFixed(3)} s`}`);
-    stats.firstMeet = Math.min(stats.firstMeet, met); stats.lastMeet = Math.max(stats.lastMeet, met);
-    if (turn === turnMin || turn === turnMax || turn === turns[18]) {
-      const ratios = steepness((time) => {
-        const s = intro.sample(time);
-        seam.solve(s.view, s, s.lift);
-        return [seam.offset, [...s.view, ...s.sideOff.flat(), ...s.sideRot.flatMap((r) => [...r]), ...s.lift]];
-      }, 0, intro.duration, 1600);
-      check(continuous(ratios), `${tag}: phantom offset jumps during the arrival (steepest ${ratios[0].toFixed(3)} beams per unit of pose zoomed in, ${ratios[1].toFixed(3)} zoomed in 64 times further)`);
-    }
-    const end = intro.sample(intro.duration);
-    seam.solve(end.view, end, end.lift);
-    check(Math.abs(seam.offset - reach) < 1e-9, `${tag}: the arrival does not end with the phantoms closed (${seam.offset})`);
-  }
-  // The pointer tilts the picture only from the strike on (src/intents.js ignores it while the
-  // arrival is under way): by then every side is home and the swing has closed onto the true
-  // axis, so what the pointer adds is a tilt of the assembled monument, the cone proven above
-  // (its lift states span the settle that is still landing).
-  for (const turn of [turnMin, 0, turnMax]) {
-    intro.turn = turn;
-    for (let i = 0; i <= 64; i++) {
-      const time = INTRO.ignite + ((intro.duration - INTRO.ignite) * i) / 64, s = intro.sample(time);
-      const home = s.sideOff.every((o) => o.every((x) => x === 0)) && s.sideRot.every((r) => r.every((x, k) => Math.abs(x - IDENTITY[k]) < 1e-15));
-      const trueView = Math.hypot(s.view[0] - VIEW_AXIS[0], s.view[1] - VIEW_AXIS[1], s.view[2] - VIEW_AXIS[2]) < 1e-12;
-      check(home && trueView, `${tag}: at ${time.toFixed(3)} s, after the strike, the arrival is ${home ? '' : 'not assembled'}${home || trueView ? '' : ' and '}${trueView ? '' : 'off the true view'}: the pointer's tilt would add to an unproven pose`);
-    }
-  }
-  for (let station = 0; station < t.stepCount; station++) {
-    for (const [rest, portrait] of [[LAYOUT.wide.restAngle, false], [LAYOUT.tall.restAngle, true]]) {
-      const turn = intro.dock(station, rest, portrait);
-      check(turn >= turnMin - 1e-12 && turn <= turnMax + 1e-12, `${tag}: station ${station} ${portrait ? 'tall' : 'wide'} turns the arrival by ${turn}, outside the proven range`);
-      // On screen the authored swing appears turned by (turn - roll from the authored dock): a
-      // multiple of a half turn (wide) or a quarter turn off it (tall), within 10 degrees.
-      const off = turn - (rest - t.thetaAt(station) - (LAYOUT.wide.restAngle - t.thetaAt(0))) - (portrait ? Math.PI / 2 : 0);
-      const miss = Math.abs(off - Math.PI * Math.round(off / Math.PI));
-      check(miss <= (10 * Math.PI) / 180 + 1e-9, `${tag}: station ${station} ${portrait ? 'tall' : 'wide'}: the arrival's tear is ${((miss * 180) / Math.PI).toFixed(1)}° off the screen's long side`);
-      const s = intro.sample(0.3), phi = rest - t.thetaAt(station) + s.roll;
-      const [yaw, pitch] = tiltToward(s.view, phi);
-      const v = viewDirection(phi, yaw, pitch);
-      check(Math.hypot(v[0] - s.view[0], v[1] - s.view[1], v[2] - s.view[2]) < 1e-9, `${tag}: the frame's tilt does not show the arrival's line of sight at station ${station}`);
-    }
-  }
+  // (The arrival and the pointer's splay move every block on its own: tools/check-splay.mjs.)
 
   // ---- the light's path -------------------------------------------------------------------------------
   // The roll table must be monotonic and the light's path continuous on screen.
@@ -485,12 +413,8 @@ for (let n = 1; n <= MAX_STEPS; n++) {
 
 // The worst stacks: a selection landing on a step the idle life has lifted (the beat lets it
 // down at once, but the two overlap while it falls), or a hovered step under the passing
-// light while the idle life lets it down; the arrival's settle, which hangs every block
-// above its bearing with nothing else stacked (input is only taken once the seam shuts, and
-// the settle is gone before the first lift could land: no stack); and the idle sink is the
-// only way below the bearing.
+// light while the idle life lets it down; and the idle sink is the only way below the bearing.
 check(DIM.liftReach >= Math.max(MOTION.selectLift, MOTION.hoverLift + MOTION.passLift) + MOTION.liftHeight, 'liftReach is smaller than the lifts can stack to');
-check(DIM.liftReach >= INTRO.settleLift, 'liftReach is smaller than the arrival settle');
 // Every stop sinks by stepSink of its travel; a step let down by the idle life while its own
 // lift drops can sink by both at once.
 check(DIM.sinkReach >= MOTION.stepSink * (Math.max(MOTION.selectLift, MOTION.hoverLift + MOTION.passLift) + MOTION.liftHeight), 'sinkReach is smaller than the sinks can stack to');
@@ -499,7 +423,7 @@ check(DIM.sinkReach >= MOTION.stepSink * (Math.max(MOTION.selectLift, MOTION.hov
 const doorStats = { stations: 0, pathPoints: 0, minClear: Infinity, clearAt: null, depths: new Set(), transportPairs: 0, porches: 0 };
 /** Distance from point q to an axis-aligned box (centre c, half h); 0 inside. */
 const boxDistance = (q, c, h) => Math.hypot(...[0, 1, 2].map((i) => Math.max(Math.abs(q[i] - c[i]) - h[i], 0)));
-for (let n = 1; n <= MAX_STEPS; n++) {
+for (let n = ONLY_FROM; n <= ONLY_TO; n++) {
   const t = buildTribar(n), N = t.stepCount, seam = createSeam(t);
   const rest = new Float64Array(t.blocks.length);
   // (a) the light as a door sees it
@@ -626,10 +550,10 @@ for (const n of [3, 4, 10, 24, 40]) {
   console.log(`n=${n} counts=${t.counts} blocks=${t.blocks.length} phantoms=[${t.phantomSources}] seam=${t.seamBlocks.length} radius=${t.radius.toFixed(3)} rho=[${t.rhoMin.toFixed(2)},${t.rhoMax.toFixed(2)}]`);
 }
 console.log(`door: ${doorStats.stations} steps, the light's way in clear of stone at ${doorStats.pathPoints} points (least clearance ${doorStats.minClear.toFixed(4)} beams, light radius ${LIGHT_RADIUS}, at n=${doorStats.clearAt?.[0]}), leaning and sliding on from the lean never turning back, ${doorStats.porches} porches clear of stone at every lift, ${doorStats.depths.size} cavity depths, ${doorStats.transportPairs} point-light pairs zero exactly without line of sight`);
-console.log(`tilt: ${stats.tiltPoses} poses (cone ${TILT_CONE.toFixed(4)} rad), ${stats.pushed} needed a push toward the eye (at most ${stats.maxPush.toFixed(3)} beams); arrival: ${stats.introPoses} poses (push at most ${stats.maxIntroPush.toFixed(3)}; the seam's ends meet once, between ${stats.firstMeet.toFixed(2)} and ${stats.lastMeet.toFixed(2)} s); ${stats.pairsInFront} shared-pixel pairs, all phantom in front, ${stats.thirdTests} third blocks near them, none sharing their pixels; ${stats.picks} lines of sight picked as drawn`);
+console.log(`tilt: ${stats.tiltPoses} poses (cone ${TILT_CONE.toFixed(4)} rad), ${stats.pushed} needed a push toward the eye (at most ${stats.maxPush.toFixed(3)} beams); ${stats.pairsInFront} shared-pixel pairs, all phantom in front, ${stats.thirdTests} third blocks near them, none sharing their pixels; ${stats.picks} lines of sight picked as drawn`);
 if (failures.length) {
   console.error(`\nFAIL (${failures.length}):`);
   failures.slice(0, 30).forEach((f) => console.error('  ' + f));
   process.exit(1);
 }
-console.log(`\nPASS: geometry holds for n = 1..${MAX_STEPS}: closed at rest, no block ever inside another (lifts, tilt cone, arrival), the far start always in front where it meets the near end, the phantom offset continuous.`);
+console.log(`\nPASS: geometry holds for n = ${ONLY_FROM}..${ONLY_TO}: closed at rest, no block ever inside another (lifts, tilt cone), the far start always in front where it meets the near end, the phantom offset continuous.`);

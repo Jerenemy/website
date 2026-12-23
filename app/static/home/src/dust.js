@@ -38,6 +38,8 @@ export function createDust() {
     uBurstDir: { value: new THREE.Vector2(0, 1) },
     uBurstGain: { value: 1 },                       // how much dust: a small drop raises less
     uFade: { value: 0 },
+    uParallax: { value: new THREE.Vector2() },
+    uLens: { value: 0 }, uLensAt: { value: new THREE.Vector2() }, uDolly: { value: 0 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -54,6 +56,10 @@ export function createDust() {
       uniform vec2 uBurstDir;
       uniform float uBurstGain;
       uniform float uFade;
+      uniform vec2 uParallax;   // the tilt: a mote nearer the viewer slides further
+      uniform float uLens;      // the arrival's lens (src/intro.js), its principal point, and the way still to draw back
+      uniform vec2 uLensAt;
+      uniform float uDolly;
       attribute vec4 aSeed;
       attribute float aKind;
       varying float vAlpha;
@@ -72,6 +78,8 @@ export function createDust() {
           q.y = fract(q.y * 0.5 + 0.5 - uTime * speed) * 2.0 - 1.0;
           q.x += ${f(DUST.wander)} * sin(uTime * (0.11 + aSeed.z * 0.13) + aSeed.w * 40.0);
           p = vec3(q * uExtent * 1.05, (aSeed.z - 0.5) * ${f(DUST.depth)});
+          p.xy += uParallax * p.z;
+          p.z += uDolly * (0.4 + aSeed.x);
           float twinkle = ${f(1 - DUST.twinkle)} + ${f(DUST.twinkle)} * sin(uTime * (0.4 + aSeed.x) + aSeed.y * 30.0);
           alpha = (${f(DUST.alpha[0])} + ${f(DUST.alpha[1])} * aSeed.w * aSeed.w) * twinkle * smoothstep(1.0, 0.8, abs(q.y));
           size = ${f(DUST.size[0])} + ${f(DUST.size[1])} * aSeed.z * aSeed.z;
@@ -94,6 +102,13 @@ export function createDust() {
         vSeed = aSeed; vKind = aKind;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         gl_PointSize = size * uPixelRatio;
+        if (uLens > 0.0) {
+          float w = 1.0 - uLens * p.z;
+          vec4 c = projectionMatrix * viewMatrix * vec4(uLensAt, 0.0, 1.0);
+          gl_Position = vec4(c.xy * w + gl_Position.xy - c.xy, gl_Position.z - c.z * (1.0 - w), w);
+          gl_PointSize = min(size / max(w, 0.05), 9.0) * uPixelRatio;
+          vAlpha *= smoothstep(0.08, 0.35, w);   // one about to pass the viewer dissolves
+        }
       }
     `,
     fragmentShader: /* glsl */ `
