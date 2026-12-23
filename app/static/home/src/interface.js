@@ -24,6 +24,7 @@
 // without the page kept alive lands where the visitor was. Every DOM write of the scene
 // (cursor, the canvas classes, the departure) goes through here.
 import { UI, MOTION } from './config.js';
+import { permute } from './trade.js';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const KIND = { about: 'About', research: 'Research', engineering: 'Engineering', product: 'Product', play: 'Play' };
@@ -114,12 +115,23 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
   // ---- the rail as one pointer target --------------------------------------------------------
   let centres = null;     // tick centres along the rail's axis; measured when first needed after a layout change
   let stripRoom = Infinity;   // portrait: CSS px a presented caption needs below the light to keep the strip (portraitReserve)
+  const drift = new Float32Array(n), drawnTick = new Array(n).fill('');   // per station: rows its tick stands from its own (src/trade.js), and its style as written
+  /** The ticks' rows (layout, whatever their transforms). @returns the way from one to the next, px */
+  function measureTicks() {
+    if (!centres) {
+      const r = rail.getBoundingClientRect(), first = anchors[0].parentElement;
+      centres = anchors.map((a) => {
+        const li = a.parentElement;
+        return tall() ? r.left + li.offsetLeft - first.offsetLeft + li.offsetWidth / 2 : r.top + li.offsetTop - first.offsetTop + li.offsetHeight / 2;
+      });
+    }
+    return centres.length > 1 ? Math.abs(centres[1] - centres[0]) : 0;
+  }
   function nearest(x, y) {
-    if (!centres) centres = anchors.map((a) => { const r = a.getBoundingClientRect(); return tall() ? (r.left + r.right) / 2 : (r.top + r.bottom) / 2; });
-    const v = tall() ? x : y;
-    const spacing = centres.length > 1 ? Math.abs(centres[1] - centres[0]) : 0;
+    const v = tall() ? x : y, spacing = measureTicks();
     let best = -1, bd = Math.max(UI.hitRadius, spacing / 2);
-    for (let i = 0; i < centres.length; i++) { const d = Math.abs(centres[i] - v); if (d < bd) { bd = d; best = i; } }
+    // A tick on its way to another row is where it is drawn.
+    for (let i = 0; i < centres.length; i++) { const d = Math.abs(centres[i] + drift[i] * spacing - v); if (d < bd) { bd = d; best = i; } }
     return best;
   }
   const down = { id: -1, x: 0, y: 0, moved: false, endedAt: -1e9 };
@@ -184,15 +196,19 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
     }, UI.hashDelay);
   }
 
-  // The furniture a hover tag must not land on (the dock, the leader, the caption's head), as
+  // The furniture a hover tag must not land on (the dock, the leader, the caption's head, and, now that
+  // a block may be anywhere, the rail and the page's own links), as
   // rects, measured when first asked for after a change of layout or caption.
   let furniture = null;
   const PAD = 6;   // px of air kept round the furniture
   function measureFurniture() {
-    furniture = [dock, leader, layers[front].el].map((node) => {
+    furniture = [dock, leader, layers[front].el, ...document.querySelectorAll('.masthead, .links, .themes, .sound')].map((node) => {
       const r = node.getBoundingClientRect();
       return [r.left - PAD, r.top - PAD, r.right + PAD, r.bottom + PAD];
     });
+    const spacing = measureTicks(), r = rail.getBoundingClientRect(), half = spacing / 2 + PAD;   // the ticks' own rows, whatever each is doing
+    if (centres.length) furniture.push(tall() ? [centres[0] - half, r.top - PAD, centres[n - 1] + half, r.bottom + PAD]
+      : [r.right - 44 - PAD, centres[0] - half, r.right + PAD, centres[n - 1] + half]);
   }
   let furnitureTimer = 0;
   function measureLeader() {
@@ -268,6 +284,45 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
       root.style.setProperty('--hit', `${Math.max(UI.hitRow, row)}px`);   // the anchor: never under the hit row, overlapping if it must
       centres = null;
       measureLeader();
+    },
+    /**
+     * The works have changed places: the one at station i now stands at map[i] (src/intents.js traded, which has
+     * put `works` in the new order). The rail's anchors go with their works, in the document too, renumbered;
+     * the caption names whichever work now stands at the light, or stays with the presented one.
+     */
+    reorder(map) {
+      const focused = document.activeElement, was = current >= 0 ? anchors[current] : null;
+      permute(anchors, map);
+      permute(drawnTick, map);
+      if (selected >= 0) selected = map[selected];
+      anchors.forEach((a, i) => {
+        a.dataset.index = String(i);
+        a.querySelector('.no').textContent = pad2(i + 1);
+        if (rail.children[i] !== a.parentElement) rail.insertBefore(a.parentElement, rail.children[i] ?? null);
+      });
+      if (focused !== document.activeElement && anchors.includes(focused)) focused.focus({ preventScroll: true });
+      delete tag.dataset.index;   // the tag's number is stale
+      if (current < 0) return;
+      const now = anchors.indexOf(was);
+      if (now === current) return;
+      if (selected === now) current = pending = now;
+      clearTimeout(swapTimer); swapTimer = 0;
+      pending = current;
+      writeHash(current);
+      swap(current, false);
+    },
+    /** A tick on its way: station i's stands `rows` from its row and `out` (0..1) out of the rail; `heat`: how it glows. */
+    driftTick(i, rows, out, heat) {
+      const li = anchors[i]?.parentElement;
+      if (!li) return;
+      drift[i] = rows;
+      let style = '';
+      if (rows || out > 0.001) {
+        const along = rows * measureTicks(), aside = -out * UI.tickOut * (rows < 0 ? 1 : 0.55);
+        style = tall() ? `translate(${along.toFixed(1)}px, ${aside.toFixed(1)}px)` : `translate(${aside.toFixed(1)}px, ${along.toFixed(1)}px)`;
+      }
+      if (style !== drawnTick[i]) { drawnTick[i] = style; li.style.transform = style; }
+      li.classList.toggle('is-trading', heat > 0.35);
     },
     setCurrent(i, instant) {
       if (i === current) return;
@@ -366,6 +421,7 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
     onFurniture(x, y, w, h) {
       if (!furniture) measureFurniture();
       const l = x - w / 2, t = y - h / 2, r = x + w / 2, b = y + h / 2;
+      if (l < PAD || t < PAD || r > innerWidth - PAD || b > innerHeight - PAD) return true;
       for (const f of furniture) if (l < f[2] && r > f[0] && t < f[3] && b > f[1]) return true;
       return false;
     },

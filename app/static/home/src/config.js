@@ -252,6 +252,53 @@ export const MOTION = {
                           // near end to the far start, so a tilt never makes it jump across the gap
 };
 
+export const TRADE = {
+  // The works changing places (src/trade.js): on their own now and then, and when one is thrown.
+  first: 5,               // s of the loop at rest before the first trade...
+  every: [7, 12],         // ...and between trades, at least and at most
+  threes: 0.27,           // share of trades that are three blocks round a ring...
+  pairs: 0.2,             // ...and that are two pairs at once; the rest are one pair
+  stagger: 0.11,          // s between the blocks of one trade setting off
+  // The rise, out of the slot along its tread.
+  rise: 0.62,             // s
+  height: 1.3,            // beams: clear of both neighbours (1.17) before it goes anywhere else
+  gather: 2.6,            // the power of time it rises by: it hangs in its slot, glowing, then goes
+  // The cruise.
+  cruise: 1.15,           // s, and...
+  cruisePerBeam: 0.045,   // ...this much more per beam of way
+  returns: 0.55,          // s: one let go near nothing goes back this fast
+  swing: 0.3,             // how far to the side it swings, as a share of its way...
+  swingMin: 0.95, swingMax: 2.3,   // ...and in beams, at least and at most
+  near: 0.13,             // it grows by this much as it comes past: an orthographic world's only nearness
+  depth: 12, layer: 2.4,  // beams toward the eye (unseen): beyond the seam's gap (9), each flight on its own layer
+  // The drop, and the lock.
+  hover: 1.1,             // beams over its new slot it comes to rest for an instant
+  drop: 0.2,              // s from there into it, fastest at the contact
+  sink: 0.045, sinkRate: 22,   // beams, 1/s: once into its bearing
+  jolt: 0.1,              // the contact, as a share of the arrival's strike
+  breath: 0.42,           // the joints stand this open (share of a splay) while blocks are away, and lock behind them
+  // How it glows.
+  warm: 7, cool: 3.2,     // 1/s: its edges catch light as it leaves, and lose it once it is home
+  waveSpeed: 13, waveFade: 2.1,   // blocks/s, 1/s: the light a landing sends both ways round the loop
+  echoes: 9, echoEvery: 0.045, echoGain: 0.34,   // the outlines it leaves in the air: how many, how far apart (s), how bright
+  // In the hand.
+  handOmega: 27, handZeta: 0.78,   // it follows the hand tautly, a little behind and a little past
+  lean: 0.045, leanMost: 0.6, leanOmega: 13,   // radians per beam/s it leans into its way, at most, and on what spring
+  offerWithin: 0.75,      // beams (on screen): let go this near another's slot, it takes it
+  // Thrown.
+  throwFrom: 5,           // beams/s: let go slower than this it is put down, not thrown
+  throwMost: 24,
+  drag: 2.3,              // 1/s
+  roll: 0.55, tumble: 9,  // radians per beam it rolls as it flies; rad/s at most
+  loose: 0.62,            // s it flies free before it is called to a slot...
+  strikes: 0.5,           // ...and for how much of that it knocks others loose
+  touch: 0.95,            // beams (on screen) from another's centre: struck
+  passOn: 0.4, keep: 0.86, kick: 4.2,   // the share of its speed the other takes, the share it keeps, beams/s straight out
+  loosen: 13,             // 1/s: how fast one that is pulled or knocked out counts as clear of its slot
+  beamsPerJoin: 6,        // a throw stirs up one more block for every so many beams/s...
+  most: 7,                // ...up to this many in all
+};
+
 export const INTRO = {
   // The arrival (src/intro.js). The visitor starts inside: real perspective, blocks coming past from
   // behind them, tumbling, and falling into a loose ring; the lens lengthens until depth is gone;
@@ -386,6 +433,10 @@ export const UI = {
   tagRetreat: [1, 1.5, 2.1], // multiples of that reach tried, in four directions each, when the tag would run onto stone
                           // or onto the dock, the leader or the caption's head
   stripGap: 8,            // px: in portrait, OPEN (its whole 44 px target) stays this far above the strip's numeral zone
+  grabHold: 0.2,          // s: a finger rests on a block this long before it takes it (a swipe is still a swipe)
+  throwOver: 0.07,        // s: the hand's speed when it lets go is measured over this
+  fence: 46,              // px: a thrown block turns back this far from the screen's edge
+  tickOut: 14,            // px: a tick trading places swings this far out of the rail
   armDelay: 350,          // ms: the second action (through the door) is accepted once the presentation is
                           // readable; a second click or Enter sooner is the first one's own double
   hashDelay: 250,         // ms: the station is written to the URL's hash this long after it last changed
@@ -421,6 +472,8 @@ export const SOUND = {
   seat: 0.045,            // the note of the work the light settles on
   ignite: 0.03,           // each note of the chord the struck light blooms with
   swell: 0.03,            // each note of the swell's run round the loop
+  lift: 0.03,             // a block leaving its slot: a rising breath and a note
+  land: 0.05,             // and locking into another: that place's note, and a knock
   door: 0.05,             // the slot's soft slide
   enter: 0.05,            // the falling pair as the light goes in
   noteAttack: 0.03,       // s

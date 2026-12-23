@@ -175,11 +175,19 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
   /** @param seam the seam solved this frame with the same lifts (src/seam.js)
    *  @param at    as drawn (`tilted`): how far each block stands off its bearing (src/splay.js offset) */
   function pick(px, py, lift, seam, tilted = false, at = undefined) {
+    // A block out of its slot is in front of the rest, and always met where it is drawn (src/trade.js).
+    if (stage.flights?.airborne) {
+      sight(px, py, true, o, d);
+      const hit = stage.flights.pick(o.toArray(), d.toArray());
+      if (hit >= 0) return hit;
+    }
     sight(px, py, tilted, o, d);
     return seam.pick(o.x, o.y, o.z, d.x, d.y, d.z, lift, tilted ? seam.offset : seam.restOffset, tilted ? at : undefined);
   }
 
-  return {
+  const stage = {
+    /** The blocks out of their slots (src/trade.js), once there are any to ask. */
+    flights: null,
     renderer, scene, camera, rig, base, layout, stageRot, view,
     resize, setPose, structToStage, stageToWorld, worldToPx, pick, sight,
     /** True while the picture is tilted enough for the drawn and the untilted poses to differ by a pixel. */
@@ -216,4 +224,5 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
       renderer.dispose();
     },
   };
+  return stage;
 }

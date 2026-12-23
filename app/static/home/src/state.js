@@ -21,6 +21,7 @@ export function createState({ calm, skipArrival, arrivalDuration }) {
     // it last went and how many links have been followed (QA).
     departure: { t: -1, href: null, gone: false, left: null, leaves: 0, byKeyboard: false },
     impact: { age: 1e3, scale: 0 },    // the last strike: seconds since, and its size
+    held: false,                       // a block is in the visitor's hand (src/trade.js)
     pointer: { x: -1, y: -1, inside: false, dragging: false },
     clock: 0,                          // s of motion time (frozen under reduced motion)
     dirty: true, settled: false, renders: 0,
