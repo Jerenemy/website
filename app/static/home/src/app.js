@@ -28,6 +28,8 @@ import { createVoyage } from './voyage.js';
 import { createTilt } from './tilt.js';
 import { createSplay } from './splay.js';
 import { createLifts } from './lifts.js';
+import { createTrade, permute } from './trade.js';
+import { createEcho } from './echo.js';
 import { createIdle } from './idle.js';
 import { createState } from './state.js';
 import { createFrame } from './frame.js';
@@ -56,6 +58,19 @@ try {
   leftByKeyboard = returningTo >= 0 && sessionStorage.getItem('tribar:left-by') === 'keyboard';
   sessionStorage.removeItem('tribar:left'); sessionStorage.removeItem('tribar:left-by');
 } catch { /* storage may be off */ }
+if (returningTo >= 0) {
+  // Works that had changed places when the visitor left stand where they were left.
+  try {
+    const order = JSON.parse(sessionStorage.getItem('tribar:order') || '[]');
+    const map = works.map((w) => order.indexOf(w.id));
+    if (order.length === works.length && new Set(map).size === map.length && !map.includes(-1) && map.some((v, i) => v !== i)) {
+      const left = works[returningTo];
+      permute(works, map); ui.reorder(map);
+      returningTo = works.indexOf(left);
+    }
+  } catch { /* storage may be off, or hold something else */ }
+}
+try { sessionStorage.removeItem('tribar:order'); } catch { /* storage may be off */ }
 let named = '';
 try { named = decodeURIComponent(location.hash.slice(1)); } catch { /* a malformed hash names no work */ }
 const revisit = performance.getEntriesByType?.('navigation')?.[0]?.type === 'back_forward';
@@ -86,16 +101,20 @@ function createApp(canvas, context) {
   const monument = createMonument(tribar), lantern = createLantern(), dust = createDust(), backdrop = createBackdrop();
   stage.scene.add(backdrop.mesh, dust.points, ...lantern.sprites);
   stage.rig.add(...monument.meshes);
+  const splay = createSplay(tribar), trade = createTrade(tribar, splay), echo = createEcho(tribar, trade);
+  stage.rig.add(echo.mesh);
+  stage.flights = trade;
   const voyage = createVoyage(tribar, () => intents.moved(), start);
   const sound = createSound(document.getElementById('sound'));   // off until the visitor turns it on
   const parts = {
     canvas, tribar, seam: createSeam(tribar), stage, monument, lantern, dust, backdrop, voyage, ui, sound, state, works, flags,
-    intro: createIntro(tribar), tilt: createTilt(), splay: createSplay(tribar), lifts: createLifts(tribar), idle: createIdle(tribar),
+    intro: createIntro(tribar), tilt: createTilt(), splay, trade, echo, lifts: createLifts(tribar), idle: createIdle(tribar),
   };
   const frame = createFrame(parts, {
     pickStation: (x, y) => intents.pickStation(x, y),
     setFocus: (i, source) => intents.setFocus(i, source),
     leave: () => intents.leave(),
+    traded: (map) => intents.traded(map),
     ready: () => { resolveReady(true); intents.ignited(); },
     abandon: recoverScene,
   });
@@ -151,6 +170,8 @@ window.__demo = {
     ...(app ? app.frame.snapshot() : { current: null, selected: null, focus: null, phase: 'static', settled: true, renders: 0, context: 'none' }),
     markup: ui.adopted ? 'adopted' : 'built',
   }),
+  /** Have the works change places now (`size`: how many blocks, else as the dice fall). */
+  trade: (size) => (app ? app.frame.trade(size) : false),
   facePoints: () => (app ? app.frame.facePoints() : []),
   /** Drop and recover the WebGL context (WEBGL_lose_context); the page must survive both. */
   loseContext: () => { app?.frame.loseContext(); return !!app; },

@@ -103,7 +103,7 @@ html.gl .sound:focus-visible { outline: 1px solid var(--stone); outline-offset: 
 /* ---------------------------------------------------------------- the scene */
 html.gl, html.gl body { overflow: hidden; overscroll-behavior: none; }
 html.gl body { padding: 0; max-width: none; }
-html.gl #stage { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
+html.gl #stage { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* The canvas is kept out of sight until its first real frame exists, then fades up from
    the void: never an empty canvas, never a half-built frame. */
 html.gl #stage { opacity: 0; transition: opacity 0.24s linear; }
@@ -144,6 +144,9 @@ html.gl .rail a::before {
   transition: width 0.35s var(--ease), background-color 0.35s var(--ease);
 }
 html.gl .rail a:focus-visible::before, html.gl .rail a.is-focus::before { width: 22px; background: var(--stone-mid); }
+/* A work changing places: its tick, on its way to another row, reaches out and brightens. */
+html.gl .rail li.is-trading { z-index: 1; }
+html.gl .rail li.is-trading a::before { width: 24px; background: var(--stone); }
 html.gl .rail a[aria-current="true"]::before { width: 32px; background: var(--stone); }
 html.gl .rail .label {
   position: absolute; right: 56px; top: 50%; transform: translateY(-50%);
@@ -234,6 +237,7 @@ html.gl.is-tall .rail li { flex: 1 1 0; height: 44px; }
 html.gl.is-tall .rail a { inset: 0; top: -24px; width: auto; height: auto; margin: 0; }   /* the numeral above the tick is part of it */
 html.gl.is-tall .rail a::before { right: auto; left: 50%; top: auto; bottom: 8px; width: 1px; height: 8px; margin: 0 0 0 -0.5px; transition: height 0.35s var(--ease), background-color 0.35s var(--ease); }
 html.gl.is-tall .rail a:focus-visible::before, html.gl.is-tall .rail a.is-focus::before { width: 1px; height: 13px; }
+html.gl.is-tall .rail li.is-trading a::before { width: 1px; height: 15px; }
 html.gl.is-tall .rail a[aria-current="true"]::before { width: 1px; height: 20px; }
 html.gl.is-tall .rail .label { right: auto; left: 50%; top: auto; bottom: 30px; transform: translateX(-50%); }
 html.gl.is-tall .rail .t { display: none; }
