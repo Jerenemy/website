@@ -128,10 +128,11 @@ work, add a function to `FORMS`, and its `REACH` if it is wider than it is tall.
 
 /me is built from the same field (`exhibit.css`, `exhibit.js`): dark `.room`s with one work in each, and
 pale `.wall`s that slide over them. Its words are all in `templates/me.html`, so it reads whole without
-WebGL, scripts or motion. The hall never moves: browsers scroll without waiting for scripts, so a drawing
-that followed the scroll would jerk. Rooms are pinned (`.is-pinned`) and the scroll only chooses which one
-shows; keep it that way. The name can be read at once. The timelapse plays from Replay only, stops at any
-key, click or scroll, and must never change picture more than three times a second. The big lettering is Archivo (SIL Open
+WebGL, scripts or motion. The drawing's one canvas lives inside the room it draws for and
+moves from room to room (`enter` in `exhibit.js`): browsers scroll without waiting for scripts, so a drawing
+that script moved after the scroll would jerk. Keep it that way, and keep the words travelling with the
+scroll. The timelapse on the way in plays once a visit and stops at any key, click or scroll; it must never
+change picture more than three times a second. The big lettering is Archivo (SIL Open
 Font License, `fonts/`); `--em` on each word is its width in ems, which is how it fills the line.
 
 ## Motion
