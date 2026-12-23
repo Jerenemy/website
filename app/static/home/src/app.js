@@ -12,11 +12,11 @@
 // Forward) to this page from anywhere else, not kept alive, also skips the arrival and
 // presents again the work that was presented (the history entry's state, src/interface.js).
 // A departure by keyboard returns focus to OPEN.
-import { INTRO } from './config.js';
+import { INTRO, RECOVERY } from './config.js';
 import { works, person, flags } from './content.js';
 import { buildTribar } from './tribar.js';
 import { createSeam } from './seam.js';
-import { createStage } from './stage.js';
+import { createStage, openContext } from './stage.js';
 import { createMonument } from './monument.js';
 import { createLantern } from './lantern.js';
 import { createDust } from './dust.js';
@@ -63,10 +63,6 @@ const kept = revisit && history.state && typeof history.state === 'object' ? ind
 const start = Math.max(0, returningTo >= 0 ? returningTo : indexOf(named));
 const represent = returningTo >= 0 ? returningTo : (kept === start ? kept : -1);
 
-function hasWebGL2() {
-  try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
-}
-
 /** The scene is gone for good: the DOM index, which was always complete, stands alone. */
 function abandonScene() {
   const gone = app;
@@ -76,16 +72,17 @@ function abandonScene() {
   ui.reveal();
   resolveReady(true);
 }
+/** The scene has stopped: the page is loaded afresh once (templates/home.html), else the index stands. */
+function recoverScene() { if (window.__retry) window.__retry(abandonScene); else abandonScene(); }
 
-function createApp() {
-  const canvas = document.getElementById('stage');
+function createApp(canvas, context) {
   root.classList.add('gl');
   ui.withhold();
 
   const tribar = buildTribar(works.length);
   const calm = reducedMotion.matches;
   const state = createState({ calm, skipArrival: flags.skipIntro || calm || represent >= 0 || revisit, arrivalDuration: INTRO.duration });
-  const stage = createStage(canvas, tribar, { onContextLost: () => frame.contextLost(), onContextRestored: () => frame.contextRestored() });
+  const stage = createStage(canvas, context, tribar, { onContextLost: () => frame.contextLost(), onContextRestored: () => frame.contextRestored() });
   const monument = createMonument(tribar), lantern = createLantern(), dust = createDust(), backdrop = createBackdrop();
   stage.scene.add(backdrop.mesh, dust.points, ...lantern.sprites);
   stage.rig.add(...monument.meshes);
@@ -100,23 +97,35 @@ function createApp() {
     setFocus: (i, source) => intents.setFocus(i, source),
     leave: () => intents.leave(),
     ready: () => { resolveReady(true); intents.ignited(); },
-    abandon: abandonScene,
+    abandon: recoverScene,
   });
   const intents = createIntents(parts, frame);
-  const unbind = bindInput(canvas, intents.input);
+  let unbind = () => {};
   ui.setCurrent(start, true);
   // Back to a page the browser kept alive: the scene is still here, at the work it was leaving.
   const onPageShow = (e) => { if (e.persisted) intents.returned(); };
   window.addEventListener('pageshow', onPageShow);
-  frame.start();
   if (represent >= 0) ready.then(() => intents.activate(represent, leftByKeyboard));
-  return { intents, frame, dispose() { unbind(); window.removeEventListener('pageshow', onPageShow); frame.dispose(); sound.dispose(); } };
+  return {
+    intents, frame,
+    warm: () => stage.warm(RECOVERY.warmLimit),
+    start() { unbind = bindInput(canvas, intents.input); frame.start(); },
+    dispose() { unbind(); window.removeEventListener('pageshow', onPageShow); frame.dispose(); sound.dispose(); },
+  };
 }
 
-if (!flags.noGL && works.length && hasWebGL2()) {
-  try { app = createApp(); } catch (err) { console.error('the scene could not be built; the list stands', err); abandonScene(); }
+/** Context, parts, shaders, then the first frame: nothing is shown until it can move. */
+async function openScene() {
+  const canvas = document.getElementById('stage');
+  const context = await openContext(canvas);
+  if (!context) { abandonScene(); return; }   // no WebGL here: loading again would not help
+  try {
+    const made = app = createApp(canvas, context);
+    await made.warm();
+    if (app === made) made.start();   // the context may have been lost for good meanwhile
+  } catch (err) { console.error('the scene could not be built', err); recoverScene(); }
 }
-if (!app) { root.classList.remove('gl'); resolveReady(true); }   // index.html adopted the scene's layout early
+if (!flags.noGL && works.length) openScene(); else abandonScene();
 
 // Test hooks.
 const qa = () => import('./probe.js');

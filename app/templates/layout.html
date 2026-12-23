@@ -15,7 +15,13 @@
   {%- block preview %}{% endblock %}
   {%- with page_title = self.title(), page_description = self.description(), page_preview = self.preview() %}{% include "partials/_seo.html" %}{% endwith %}
   {%- include "partials/_theme.html" %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='site/site.css') }}">
+  <link rel="stylesheet" href="{{ asset_url('site/site.css') if asset_url is defined else url_for('static', filename='site/site.css') }}">
+  {#- From app/design.py; EAR (projects/ear/service.py) renders this page without them. #}
+  {%- if module_map is defined %}
+  {#- The point-drawn figures' modules import each other by plain name; the map gives each its version. #}
+  <script type="importmap">{{ {"imports": module_map("site/field")} | tojson }}</script>
+  {%- include "partials/_prefetch.html" %}
+  {%- endif %}
   {%- block head %}{% endblock %}
   <script>
     // Before first paint: arriving pieces may be hidden (static/site/site.js reveals them), and a
@@ -29,7 +35,8 @@
       } catch (e) { /* no referrer, no veil */ }
     })();
   </script>
-  <script src="{{ url_for('static', filename='site/site.js') }}" defer></script>
+  {#- Without site.js nothing would reveal the arriving pieces: then nothing is hidden. #}
+  <script src="{{ asset_url('site/site.js') if asset_url is defined else url_for('static', filename='site/site.js') }}" defer onerror="document.documentElement.classList.remove('js')"></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <div class="page">

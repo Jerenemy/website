@@ -29,6 +29,7 @@ import { Spring, easeOutCubic, smoothstep } from './spring.js';
 import { tiltToward } from './tribar.js';
 import { newFrame, doorFrame, toDoor, fromDoor, lightFor, insideness, createPath, slideOn, cavityLight } from './door.js';
 import { createHold } from './hold.js';
+import { createPace } from './pace.js';
 
 const LANTERN_Z = 150;   // world z of the drawn light: in front of everything (it has no depth test anyway)
 const SEAM_BEHIND = 0.05; // beams: how far behind the far start a hidden near-end fragment stands (clear of depth precision)
@@ -47,7 +48,7 @@ export function createFrame(parts, hooks) {
   const dim = new Spring(0, MOTION.dimOmega, 1);
   let arrivedAt = voyage.position, stoneMoving = false;
   let lastStamp = 0, raf = 0, ticks = 0, drawn = false;
-  let contextDown = false, restoreTimer = 0;
+  let started = false, contextDown = false, restoreTimer = 0, drew = false;
   // The last hit test, reused while neither the pointer nor the stone has moved (the pose, the
   // tilt, every lift and the shake all still, this frame and the last): the idle life's swell
   // and grain change the picture, not what is under the pointer.
@@ -152,6 +153,7 @@ export function createFrame(parts, hooks) {
     mark();
   }
   const resizeObserver = new ResizeObserver(resize);
+  const pace = createPace({ dpr: () => stage.layout.dpr, draw: (dpr) => { stage.setSharpest(dpr); resize(); } });
 
   // ---- the frame, in order ---------------------------------------------------------------
   function advanceArrival(dt) {
@@ -509,8 +511,9 @@ export function createFrame(parts, hooks) {
     raf = requestAnimationFrame(tick);
     // ?slow=k scales the clock here, before anything integrates.
     const dt = Math.min(MOTION.maxFrame, lastStamp ? (stamp - lastStamp) / 1000 : 1 / 60) / flags.slow;
+    if (drew && lastStamp) pace.frame(stamp - lastStamp);   // only frames in a row: at rest most are skipped
     lastStamp = stamp;
-    advance(dt);
+    drew = advance(dt);
   }
   /** One step of everything, then a render when the picture can have changed. @returns whether it rendered */
   function advance(dt) {
@@ -583,10 +586,16 @@ export function createFrame(parts, hooks) {
   }
   function setRunning(run) {
     cancelAnimationFrame(raf);
-    lastStamp = 0;
-    if (run) raf = requestAnimationFrame(tick);
+    lastStamp = 0; drew = false;
+    pace.rest();
+    if (run && started && !contextDown) raf = requestAnimationFrame(tick);
   }
-  const onVisibility = () => { mark(); setRunning(!document.hidden && !contextDown); };
+  const onVisibility = () => { mark(); setRunning(!document.hidden); awaitContext(); };
+  /** A lost context has this long to come back, counted only in view: a hidden page may get it back when shown. */
+  function awaitContext() {
+    clearTimeout(restoreTimer);
+    if (contextDown && !document.hidden) restoreTimer = setTimeout(() => { if (contextDown) hooks.abandon(); }, RECOVERY.restoreTimeout * 1000);
+  }
   const onMotionPreference = () => { state.calm = reducedMotion.matches; mark(); };
 
   return {
@@ -596,9 +605,10 @@ export function createFrame(parts, hooks) {
     /** The link has been followed: no more frames until the page is shown again. */
     pause() { setRunning(false); sound.hush(); },
     /** The page is here again after a departure: the loop runs on. */
-    resume() { mark(); setRunning(!document.hidden && !contextDown); },
+    resume() { mark(); setRunning(!document.hidden); },
     /** Attach to the page and start the loop. */
     start() {
+      started = true;
       resizeObserver.observe(canvas);
       resize();
       document.addEventListener('visibilitychange', onVisibility);
@@ -609,8 +619,8 @@ export function createFrame(parts, hooks) {
     contextLost() {
       contextDown = true;
       setRunning(false);
-      clearTimeout(restoreTimer);
-      restoreTimer = setTimeout(() => { if (contextDown) hooks.abandon(); }, RECOVERY.restoreTimeout * 1000);
+      drawn = false; ui.drawn(false);   // a lost canvas is blank: it fades up again with its next frame
+      awaitContext();
     },
     contextRestored() {
       contextDown = false;

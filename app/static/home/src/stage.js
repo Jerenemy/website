@@ -9,13 +9,34 @@
 // tilt pivots about the point the light rests on, so however far the seam is torn open the
 // light never leaves the dock ring, the leader and the caption that hang on it.
 import * as THREE from 'three';
-import { LAYOUT, SHADING } from './config.js';
+import { LAYOUT, RECOVERY, SHADING } from './config.js';
 import { IMAGE_RIGHT, IMAGE_UP, VIEW_AXIS, viewDirection } from './tribar.js';
 
 const CAMERA_DISTANCE = 200;
 
-export function createStage(canvas, tribar, { onContextLost, onContextRestored } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' });
+// The drawing context is made here, not by three.js, so it can be asked for again: a browser may
+// refuse one for a moment (a GPU process restarting, the last page's context not yet let go).
+// three.js takes the context as it is: any buffer a renderer option would ask for is asked for here.
+const CONTEXT = { alpha: true, depth: true, stencil: false, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false };
+const REFUSED = 'tribar:refused';   // sessionStorage: this browser gave none, so ask once from now on
+
+/** The canvas's WebGL 2 context, or null when the browser will not give one. */
+export async function openContext(canvas) {
+  let waits = RECOVERY.contextWaits;
+  try { if (sessionStorage.getItem(REFUSED)) waits = []; } catch { /* storage may be off */ }
+  for (let i = 0; ; i++) {
+    let context = null;
+    try { context = canvas.getContext('webgl2', { ...CONTEXT, powerPreference: i === 0 ? 'high-performance' : 'default' }); } catch { /* refused */ }
+    if (context && !context.isContextLost()) { try { sessionStorage.removeItem(REFUSED); } catch { /* storage may be off */ } return context; }
+    if (i >= waits.length) break;
+    await new Promise((resolve) => { setTimeout(resolve, waits[i] * 1000); });
+  }
+  try { sessionStorage.setItem(REFUSED, '1'); } catch { /* storage may be off */ }
+  return null;
+}
+
+export function createStage(canvas, context, tribar, { onContextLost, onContextRestored } = {}) {
+  const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: false });
   renderer.setClearColor(0x000000, 1);
   // three.js already prevents the default on loss (so the browser may restore) and rebuilds
   // its GL state on restore; programs, buffers and attributes are re-created lazily by the
@@ -43,6 +64,7 @@ export function createStage(canvas, tribar, { onContextLost, onContextRestored }
   const base = new THREE.Vector3();      // the rig's untilted position: where the picture rests
   const view = VIEW_AXIS.slice();        // toward the eye, structure space, tilt included
   const pivot = tribar.pivot;
+  let sharpest = LAYOUT.maxDpr;          // device pixels per CSS pixel, at most (src/pace.js lowers it on a slow machine)
 
   /**
    * @param reserve portrait: CSS px the interface needs below the light (at least LAYOUT.tall.below)
@@ -50,7 +72,7 @@ export function createStage(canvas, tribar, { onContextLost, onContextRestored }
    */
   function resize(reserve = 0, ceiling = 0) {
     const width = canvas.clientWidth || window.innerWidth, height = canvas.clientHeight || window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, LAYOUT.maxDpr);
+    const dpr = Math.min(window.devicePixelRatio || 1, sharpest);
     const portrait = width / height < LAYOUT.portraitBelow;
     const bound = tribar.radius + LAYOUT.roamPad;
     let ppu, restX, restY;
@@ -174,6 +196,17 @@ export function createStage(canvas, tribar, { onContextLost, onContextRestored }
     /** CSS pixel position of a structure-space point (test hook and tag placement). */
     project(p, out) { return worldToPx(stageToWorld(structToStage(p, o), d), out); },
     render() { renderer.render(scene, camera); },
+    /** The resolution's ceiling from the next resize on. */
+    setSharpest(dpr) { sharpest = dpr; },
+    /** Builds every shader off the main thread before the first frame needs one, where the browser
+     *  can (elsewhere the first frame builds them). Resolves either way, within `limit` seconds. */
+    warm(limit) {
+      if (!renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
+      return Promise.race([
+        renderer.compileAsync(scene, camera).catch(() => {}),
+        new Promise((resolve) => { setTimeout(resolve, limit * 1000); }),
+      ]);
+    },
     /** Test hooks: drop and recover the GL context through WEBGL_lose_context. */
     loseContext() { renderer.forceContextLoss(); },
     restoreContext() { renderer.forceContextRestore(); },

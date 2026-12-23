@@ -394,8 +394,10 @@ export const UI = {
 };
 
 export const RECOVERY = {
-  restoreTimeout: 4,      // seconds to wait for a lost WebGL context to come back before the
-                          // scene is abandoned and the DOM index stands alone
+  restoreTimeout: 4,      // seconds, in view, to wait for a lost WebGL context to come back before
+                          // the page is loaded afresh (or, if that was just done, the DOM index stands alone)
+  contextWaits: [0.15, 0.35, 0.7],   // seconds between asking again for a context the browser refused
+  warmLimit: 6,           // seconds at most for the shaders to be built before the arrival starts
   // A followed link has no timeout: a page still here after its navigation was stopped comes
   // back at the visitor's next click, key or wheel (src/intents.js), never while it may be loading.
 };

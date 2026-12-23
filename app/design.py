@@ -12,6 +12,7 @@ making, previewable by its URL.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from datetime import date
 from functools import lru_cache
@@ -76,6 +77,38 @@ def theme_meta(static_folder: str, theme: str) -> dict:
             continue
         scheme, bg = own_scheme or scheme, own_bg or bg
     return {"scheme": scheme, "bg": bg}
+
+
+@lru_cache(maxsize=512)
+def _digest(path: str, mtime_ns: int, size: int) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:10]
+
+
+def asset_url(filename: str) -> str:
+    """A stylesheet's or script's URL with its content in it (?v=<hash>), so a page never runs a
+    file from another deploy: Cloudflare lets browsers keep /static/ for hours whatever nginx says,
+    and one old module beside a new one stops the homepage's scene."""
+    file = Path(current_app.static_folder) / filename
+    try:
+        stat = file.stat()
+        return url_for("static", filename=filename, v=_digest(str(file), stat.st_mtime_ns, stat.st_size))
+    except OSError:
+        return url_for("static", filename=filename)
+
+
+def module_map(folder: str) -> dict[str, str]:
+    """Import map entries for the modules of a static folder: `import './x.js'` inside them
+    resolves to the plain URL, which the map turns into the versioned one."""
+    names = sorted(p.name for p in (Path(current_app.static_folder) / folder).glob("*.js"))
+    return {url_for("static", filename=f"{folder}/{name}"): asset_url(f"{folder}/{name}") for name in names}
+
+
+def prefetch_paths(works: list[dict], links: list[dict]) -> list[str]:
+    """This site's own pages a visitor can go to next, for the browser to fetch when one is pointed
+    at (templates/partials/_prefetch.html): never a file (the résumé) or another site."""
+    hrefs = ["/", *(w["href"] for w in works), *(l["href"] for l in links if l["id"] != "resume")]
+    own = [h for h in hrefs if h.startswith("/") and not h.startswith(("//", "/static/"))]
+    return list(dict.fromkeys([*own, "/blog/*", "/me/*"]))
 
 
 def _settings() -> dict:
@@ -153,14 +186,18 @@ def init_app(app: Flask) -> None:
             works = []
         static_folder = current_app.static_folder
         settings = _settings()
+        frame = _home_person()
         return {
+            "asset_url": asset_url,
+            "module_map": module_map,
+            "prefetch_paths": prefetch_paths(works, frame["links"]),
             "site_theme": theme,
-            "site_theme_css": None if theme == DEFAULT_THEME else url_for("static", filename=f"site/themes/{theme}/theme.css"),
+            "site_theme_css": None if theme == DEFAULT_THEME else asset_url(f"site/themes/{theme}/theme.css"),
             # The scene's side of the theme (static/home/src/theme.js loads it); None: the scene's own world.
-            "site_theme_scene": url_for("static", filename=f"site/themes/{theme}/scene.js") if theme != DEFAULT_THEME and _has_scene(static_folder, theme) else None,
+            "site_theme_scene": asset_url(f"site/themes/{theme}/scene.js") if theme != DEFAULT_THEME and _has_scene(static_folder, theme) else None,
             "site_themes": theme_choices(static_folder, theme, settings.get("theme_order") or ()),
             "site_theme_meta": theme_meta(static_folder, theme),
-            "frame": _home_person(),
+            "frame": frame,
             "work_nav": _work_nav(works),
             "year": date.today().year,
         }

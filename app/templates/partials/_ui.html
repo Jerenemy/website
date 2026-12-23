@@ -19,7 +19,7 @@
 <header class="head{% if title | length > 32 %} head--long{% endif %}{% if form %} head--form{% endif %}">
   {%- if form %}
   <canvas class="head__form" data-form="{{ form }}" aria-hidden="true"></canvas>
-  <script type="module" src="{{ url_for('static', filename='site/field/figure.js') }}"></script>
+  <script type="module" src="{{ asset_url('site/field/figure.js') if asset_url is defined else url_for('static', filename='site/field/figure.js') }}"></script>
   {%- endif %}
   {%- if mark %}
   <div class="head__mark" data-reveal><img src="{{ mark }}" alt="{{ mark_alt }}" width="72" height="72"></div>

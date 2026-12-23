@@ -11,31 +11,56 @@
   {%- include "partials/_preview_meta.html" %}
   {%- include "partials/_seo.html" %}
   {%- include "partials/_theme.html" %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='home/styles.css') }}">
+  <link rel="stylesheet" href="{{ asset_url('home/styles.css') }}">
   <script>
     // Before first paint. An old link to the contact section goes to the contact page. The scene's
     // layout is adopted as soon as the scene can run (WebGL 2, import maps), so the index never
-    // flashes; main.js withdraws it if the context cannot be made. And if the scene's modules fail
-    // before they have started (a file that did not load, one they cannot resolve, an error while
-    // they evaluate), the layout is withdrawn too: the server-rendered list is then the page.
+    // flashes. What stops the scene goes to __retry: the page is loaded afresh, once a minute at
+    // most, and only when the site answers; failing again, the server-rendered list is the page.
+    // Errors that are not the scene's (an extension, a blocked script, an image) change nothing.
     (function () {
       if (location.hash === '#contact') { location.replace({{ url_for('public.contact') | tojson }}); return; }
-      var root = document.documentElement, S = window.HTMLScriptElement;
+      var root = document.documentElement, S = window.HTMLScriptElement, retrying = false;
       if (/[?&]nogl=1(&|$)/.test(location.search) || !('WebGL2RenderingContext' in window) || !(S && S.supports && S.supports('importmap'))) return;
       root.classList.add('gl');
-      addEventListener('error', function () { if (!window.__demo) root.classList.remove('gl'); }, true);
+      window.__retry = function (stand) {
+        if (retrying) return;
+        retrying = true;
+        var settle = function () { root.classList.remove('gl'); if (stand) stand(); };
+        try {
+          var last = +sessionStorage.getItem('tribar:retry') || 0;
+          sessionStorage.setItem('tribar:retry', Date.now());
+          if (Date.now() - last < 60000 || navigator.onLine === false) return settle();
+        } catch (e) { return settle(); }   // no storage: nothing would stop a second retry
+        var late = setTimeout(function () { late = 0; settle(); }, 3000);
+        fetch(location.href, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+          if (!late) return;
+          clearTimeout(late);
+          if (r.ok) location.reload(); else settle();
+        }, function () { if (late) { clearTimeout(late); settle(); } });
+      };
+      addEventListener('error', function (e) {
+        if (window.__demo) return;
+        var own = e.target && e.target !== window ? e.target.id === 'scene' : /\/static\/(home|site\/themes)\//.test(e.filename || '');
+        if (own) window.__retry();
+      }, true);
     })();
   </script>
   {%- set three = url_for('static', filename='home/vendor/three-r186/three.module.min.js') %}
-  <script type="importmap">{ "imports": { "three": {{ three | tojson }} } }</script>
+  {#- The modules import each other by plain name; the map gives each its version (app/design.py). #}
+  <script type="importmap">{{ {"imports": dict({"three": three}, **module_map("home/src"))} | tojson }}</script>
   {#- Every module up front, so the browser fetches them together instead of one import depth at a time. #}
   <link rel="modulepreload" href="{{ three }}">
   {%- for module in home_modules %}
-  <link rel="modulepreload" href="{{ url_for('static', filename='home/src/' ~ module) }}">
+  <link rel="modulepreload" href="{{ asset_url('home/src/' ~ module) }}">
   {%- endfor %}
   {%- if site_theme_scene %}
   <link rel="modulepreload" href="{{ site_theme_scene }}">
   {%- endif %}
+  {%- include "partials/_prefetch.html" %}
+  {#- What every other page is styled and moved by, fetched when the browser is idle. #}
+  <link rel="prefetch" href="{{ asset_url('site/site.css') }}" as="style">
+  <link rel="prefetch" href="{{ asset_url('site/site.js') }}" as="script">
 </head>
 <body>
   {#- Everything below is server-rendered from the portfolio store; static/home/src/interface.js
@@ -85,6 +110,6 @@
 
   {#- The scene's data: the same works as the rail above, read by static/home/src/content.js. #}
   <script type="application/json" id="site-data">{{ site_data | tojson }}</script>
-  <script type="module" src="{{ url_for('static', filename='home/src/main.js') }}"></script>
+  <script type="module" id="scene" src="{{ asset_url('home/src/main.js') }}"></script>
 </body>
 </html>
