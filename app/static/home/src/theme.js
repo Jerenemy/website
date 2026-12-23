@@ -67,7 +67,8 @@
 //   mesh     (kit, block) => void, called per block with { index, count, side, step (-1: a corner), steps,
 //            half: [along, up, across] }; kit.box({ at, half, r, seg, part }) and kit.stud({ at, radius,
 //            height, r, seg, part }) add rounded pieces, in beams from the block's centre, [along the
-//            travel, up the tread, across]. `part`, four numbers, comes back as BodyIn.part.
+//            travel, up the tread, across]; kit.carve({ half, field, r, seg, grid, part }) a box no machine made, its
+//            surface wherever field(p), a signed distance near a rounded box's, is 0. `part`, four numbers, comes back as BodyIn.part.
 //
 //   echo     false: a flight leaves no outlines of its box in the air (src/echo.js); a form that is no box wants none
 //

@@ -102,6 +102,35 @@ function createKit(out, index) {
         }
       }
     },
+    /**
+     * A box no machine made: `field(p)` is the signed distance of its surface, close to that of a box of half
+     * extents `half` rounded by r (its points start there and go down the field's own slope).
+     * grid: cells across a face between its rounds, enough for the field's own bends.
+     */
+    carve({ half, field, r = 0.1, seg = 4, grid = 8, ...o }) {
+      use(o);
+      const stops = [];
+      for (let i = 0; i <= seg; i++) stops.push([-1, i / seg]);
+      for (let i = 1; i < grid; i++) stops.push([2 * i / grid - 1, 1]);
+      for (let i = seg; i >= 0; i--) stops.push([1, i / seg]);
+      const e = 1e-3, n = stops.length;
+      for (let face = 0; face < 6; face++) {
+        const x = face >> 1, s = face & 1 ? 1 : -1, y = (x + 1) % 3, z = (x + 2) % 3, at0 = out.block.length;
+        for (const [sv, fv] of stops) for (const [su, fu] of stops) {
+          const au = fu === 1 ? 0 : Math.tan((1 - fu) * Math.PI / 4) * su, av = fv === 1 ? 0 : Math.tan((1 - fv) * Math.PI / 4) * sv;
+          const l = Math.hypot(1, au, av), nrm = [0, 0, 0], p = [0, 0, 0];
+          nrm[x] = s / l; nrm[y] = au / l; nrm[z] = av / l;
+          p[x] = s * (half[x] - r) + r * nrm[x]; p[y] = su * (half[y] - r) + r * nrm[y]; p[z] = sv * (half[z] - r) + r * nrm[z];
+          const slope = () => { const here = field(p), g = [0, 1, 2].map((j) => { const q = p.slice(); q[j] += e; return field(q) - here; }), m = Math.hypot(...g) || 1; return g.map((c) => c / m); };
+          for (let k = 0; k < 2; k++) { const g = slope(), d = field(p); for (let j = 0; j < 3; j++) p[j] -= g[j] * d; }
+          vertex(p, slope(), p[0]);   // drawn longer or shorter, it is stretched evenly
+        }
+        for (let v = 0; v < n - 1; v++) for (let u = 0; u < n - 1; u++) {
+          const i = at0 + v * n + u;
+          if (s > 0) quad(i, i + 1, i + n + 1, i + n); else quad(i + 1, i, i + n, i + n + 1);
+        }
+      }
+    },
     /** A cylinder standing up from `at` (the centre of its foot), its top edge rounded by r. */
     stud({ at, radius, height, r = 0.02, seg = 40, round = 4, ...o }) {
       use(o);

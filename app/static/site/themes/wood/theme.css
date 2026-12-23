@@ -1,5 +1,5 @@
-/* THEME: wood. The monument is a child's set of wooden blocks (sanded maple, soft grain) in a
-   warm, bright playroom: afternoon light on a cream wall, honey toward the floor. Loaded after
+/* THEME: wood. The monument is a child's set of old building blocks (pale maple, beech and pine,
+   sawn and sanded by hand) against a faded grey-green nursery wall in window light. Loaded after
    static/site/tokens.css, it overrides only what it changes; see that file for the contract.
    Switch to it on any page with ?theme=wood (the switcher in the frame); make it the default
    with SITE_THEME=wood.
@@ -25,12 +25,12 @@
   /* The one hue: lantern light. The homepage's light is a small paper lantern, and this is its glow. */
   --accent: #ffac55;
 
-  /* The homepage's world: the air is the playroom's cream and honey, so the interface is ink. */
-  --world-bg: #c8b69c;
-  --world-ink: #2b1f14;
-  --world-ink-2: #4a3a29;
-  --world-ink-3: #58472f;
-  --world-tick: #7a6749;
+  /* The homepage's world: the air is the nursery's faded paint, so the interface is ink. */
+  --world-bg: #a3aca4;
+  --world-ink: #22190f;
+  --world-ink-2: #32281b;
+  --world-ink-3: #3d3223;
+  --world-tick: #5d5340;
   --world-hair: rgba(43, 31, 20, 0.4);
   --world-rule: rgba(43, 31, 20, 0.16);
 
