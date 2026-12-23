@@ -12,7 +12,7 @@ Far start shifted forward along the view, never cut; tones keyed to the stone | 
 One step per work; sides grow with the count | Index and building are one
 Vermilion once, as the light, alone on faces it reaches whole; DOM grey | One colour, one meaning: here; light only adds
 The current step rolls to a fixed dock | Light, leader and caption share one line
-Pointer motion tilts about the light; rest snaps shut, jolting after real tears; picking untilted, then as drawn | Felt at any speed; the light keeps its ring; targets hold
+Pointer motion tilts about the light and splays the blocks: every joint opens along its own axis, most near the hand, the light inside showing; at rest the joints fall shut round the loop, dead; picking as drawn | Solid blocks parting, never through one another; the step under the light stays put; targets hold
 Light fast, stone heavy: minimum-jerk, sized by angle | Weight at every scale
 Steps rise, stop dead, sink, raise dust | Every step seats itself
 Idle: a step lifts; a crest laps the loop | Intent and scroll direction, wordlessly
@@ -26,12 +26,13 @@ Caption on the dock's line, cross-faded | Where you are, never blank
 Rail: bare ticks, current numbered, pointed-at named; 24 px rows, 44 px phone strip | No words at rest, no missed clicks
 Phone: the monument fills the width, sized by its true reach; on short phones the strip steps aside for a presented work | Every step a finger target; the world, not the chrome
 Server markup adopted; normal-case names; one live region | Real links first
-Arrival usable at 2 s, inert until seen, untiltable; early taps count | No lost gesture
-Reduced motion: no intro, tilt, travel, beats; no WebGL: the list | Degrades to its own index
+Arrival starts inside it: true perspective, blocks tumbling past into a loose ring; the lens lengthens to none; the joints slam shut round the loop, the seam last | How the figure is really made, seen from within
+Usable at 2.5 s, inert until seen, untiltable; acting early hurries it, early taps count | No lost gesture
+Reduced motion: no intro, tilt, splay, travel, beats; no WebGL: the list | Degrades to its own index
 
 ## Interaction
 
-Scrub: wheel, swipe, rail. Step: arrows, Home, End. Click presents; Enter, Open or a second click enters. Proofs: `tools/check-geometry.mjs`, `tools/regress.sh`.
+Scrub: wheel, swipe, rail. Step: arrows, Home, End. Click presents; Enter, Open or a second click enters. Proofs: `tools/check-geometry.mjs`, `tools/check-splay.mjs`, `tools/regress.sh`.
 
 ## Known gaps
 

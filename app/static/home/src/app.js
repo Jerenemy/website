@@ -26,6 +26,7 @@ import { bindInput } from './input.js';
 import { createIntro } from './intro.js';
 import { createVoyage } from './voyage.js';
 import { createTilt } from './tilt.js';
+import { createSplay } from './splay.js';
 import { createLifts } from './lifts.js';
 import { createIdle } from './idle.js';
 import { createState } from './state.js';
@@ -92,7 +93,7 @@ function createApp() {
   const sound = createSound(document.getElementById('sound'));   // off until the visitor turns it on
   const parts = {
     canvas, tribar, seam: createSeam(tribar), stage, monument, lantern, dust, backdrop, voyage, ui, sound, state, works, flags,
-    intro: createIntro(tribar), tilt: createTilt(), lifts: createLifts(tribar), idle: createIdle(tribar),
+    intro: createIntro(tribar), tilt: createTilt(), splay: createSplay(tribar), lifts: createLifts(tribar), idle: createIdle(tribar),
   };
   const frame = createFrame(parts, {
     pickStation: (x, y) => intents.pickStation(x, y),
