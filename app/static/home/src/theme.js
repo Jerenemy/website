@@ -7,6 +7,7 @@
 //   export default {
 //     config: { PALETTE: {…}, PLACE: {…}, SHADING: {…}, MOTION: {…}, LANTERN: {…}, DUST: {…}, … },
 //     glsl: { surface: `…`, air: `…`, light: `…`, mote: `…` },
+//     body: { kind: 'soft' | 'mesh', … },   // only when the blocks are not boxes (THE BODY, below)
 //   };
 //
 // `config` is laid over src/config.js before the scene is built (deep-merged; arrays, such as a
@@ -41,6 +42,41 @@
 // Mind GLSL's reserved words when naming variables: `half`, `patch`, `filter`, `input`, `output`,
 // `sample`, `fixed`, `long`, `short`, `double` are among the ones that fail to compile.
 //
+// THE BODY. Without one the blocks are the boxes of src/monument.js and `surface` is their stuff. A
+// theme whose blocks have another form gives a `body` instead (its `surface` is then moot), and
+// src/body.js draws it, with the seam, the lens, the splay, the door's frame and the light already
+// solved. Both kinds hand their fragments to one function, `look`:
+//
+//   look     Lit lookAt(BodyIn b)             the stuff, and how it is lit (the structs: BODY_GLSL below)
+//
+//   kind 'soft': one smooth body per block, melting into its neighbours where they touch.
+//   shape    float shapeAt(vec3 q, ShapeIn s) the signed distance of one body, in the block's own
+//            coordinates; it must be star-shaped about its centre. The scene stretches, squashes,
+//            trails and ripples it as the block moves (`motion` overrides MOTION_SOFT, src/body.js).
+//   merge    beams: how far apart two skins feel each other and neck (0.3)
+//   mingle   beams: how wide their colours run together there (0.24)
+//   detail   the grid across one of a body's six faces (32; coarser with many works, and on phones)
+//
+//   kind 'mesh': a rigid body per block, built once.
+//   mesh     (kit, block) => void, called per block with { index, count, side, step (-1: a corner), steps,
+//            half: [along, up, across] }; kit.box({ at, half, r, seg, part }) and kit.stud({ at, radius,
+//            height, r, seg, part }) add rounded pieces, in beams from the block's centre, [along the
+//            travel, up the tread, across]. `part`, four numbers, comes back as BodyIn.part.
+//
+//   echo     false: a flight leaves no outlines of its box in the air (src/echo.js); a form that is no box wants none
+//
+//   door     how the light goes in: 'round' (the ellipse within the slot; draw the hole in `look` from
+//            b.door and b.doorAt) or 'swallow' (no opening hides it: a clear body it is seen inside). Left out,
+//            the light is masked by the stone's own slot, which the look must then draw.
+//
+// Beside its own functions a look may call keyTone(n) (the key's tone for a normal), toScreen(v) and
+// fromScreen(v), neighbourShade(box, nBox) (sky the neighbours hide), and, soft, fieldAt(p) and
+// fieldNormal(p), the melted field about b.p, to look through the body. LITE is defined on a touch
+// device: do less there. Works change places in mid-air (src/trade.js), from one side of the loop to another:
+// mark a body by b.block and its own axes [dot(b.box, b.travel), dot(b.box, b.up), across], never by structure
+// x, y, z or b.rest, or the marks jump on the way. Keep a body near its box: pointing at a work and the arrival's proofs
+// (tools/check-splay.mjs) use the boxes.
+//
 // What a theme must keep, so the paradox still reads and the interface still works:
 //   * The paradox rule. Nothing in a surface may depend on distance along the view: a block's
 //     look is a function of the block itself (rest position, face, index, time), the air of
@@ -66,11 +102,12 @@ import * as CONFIG from './config.js';
 export const THEME = {
   name: 'void',
   glsl: { surface: '', air: '', light: '', mote: '' },
+  body: null,   // the blocks' real form, when the theme gives one (THE BODY, below)
 };
 
 // ---------------------------------------------------------------- the shared GLSL
 // Declared before every hook: the structs the hooks take and give, and noise for materials.
-export const THEME_GLSL = /* glsl */ `
+export const NOISE_GLSL = /* glsl */ `
   float hash13(vec3 p) {
     p = fract(p * 0.1031);
     p += dot(p, p.zyx + 31.32);
@@ -90,7 +127,8 @@ export const THEME_GLSL = /* glsl */ `
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash12(i), hash12(i + vec2(1, 0)), f.x), mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), f.x), f.y);
   }
-
+`;
+export const THEME_GLSL = NOISE_GLSL + /* glsl */ `
   // A point of a block's surface, as the material sees it. Structure space: the blocks' own
   // axes, before any roll or tilt; one beam is the block's cross-section.
   struct SurfaceIn {
@@ -203,6 +241,81 @@ export const THEME_GLSL = /* glsl */ `
   }
 `;
 
+// ---------------------------------------------------------------- the body
+// Declared before a body's `shape` and `look` (src/body.js), after the noise above and src/glsl.js.
+export const BODY_GLSL = /* glsl */ `
+  // One soft body, as its shape is asked for its signed distance: the block's own coordinates, from
+  // its centre, the squash, the stretch and the lag of its springs already undone.
+  struct ShapeIn {
+    vec3 ext;       // the block's half extents (keep the body close to them: pointing uses the box)
+    vec3 travel;    // the unit axis the block's side runs along: its neighbours stand at both ends of it
+    vec3 up;        // the unit axis of its tread: the light hovers above it
+    float block;    // which body it is: its index round the loop at first, and still its own when works change places
+    float isStep;   // 1 on a step (one per work), 0 on a corner
+    float time;     // seconds (frozen under reduced motion)
+    float ripple;   // beams: the height of the waves a contact has sent over its skin, dying away...
+    float phase;    // ...how far they have run (radians)...
+    vec3 from;      // ...and the unit direction from its centre to where it was struck
+    float door;     // 0 unless this is the presented step: how far its door is open (0..1)
+    vec3 doorAt;    // the point in the door's frame (x out of the riser, y up, z across), while door > 0
+  };
+
+  // A point of a body's surface, as its look is asked to light it. Structure space, unless said.
+  struct BodyIn {
+    vec3 p;         // from the body's centre as it stands
+    vec3 box;       // the same in the block's own coordinates (its twist undone)
+    vec3 rest;      // where that point rests: texture sticks to the block
+    vec3 ext;       // the block's half extents
+    vec3 n;         // the surface normal
+    vec3 nBox;      // the same in the block's own coordinates
+    vec3 view;      // toward the eye: a direction only
+    vec3 travel;    // the block's own axes: its side's direction...
+    vec3 up;        // ...and its tread's normal
+    vec2 screen;    // beams on screen from the picture's clearest air: a place, never a depth
+    float block;    // which body it is (ShapeIn.block): what its colour and its marks hang on
+    float other;    // soft: the one it is melting into here...
+    float blend;    // ...and by how much (0: all itself; 0.5: half and half, at the middle of the neck)
+    float isStep, count;
+    vec3 toLight;   // from the point to the light, as this block sees it
+    float power;    // the light's power now
+    vec3 hold;      // per face (+x, +y, +z): how far the light holds it (src/hold.js)
+    float emphasis; // 0..1: the pointer is on this block
+    float selected; // 1 on the presented block
+    float crest;    // the idle swell's crest passing (0..1)
+    float time;
+    float heat;     // how it glows: leaving its slot and in flight (0..1), and as a landing's light passes
+    float away;     // 0 in its slot .. 1 clear of it, in flight
+    float made;     // half the length it was built with: ext may be another side's, or on its way there
+    vec4 part;      // mesh: the four numbers its piece was built with
+    vec2 joint;     // the light inside the joint before this block (x) and after it (y), as far as each is open
+    float door;     // how far this block's door is open (0..1; 0 on every other block)
+    vec3 doorAt, doorView;   // the point, and the direction toward the eye, in the door's frame
+    float doorDepth;         // beams: how deep its recess runs
+    vec4 doorLight;          // the light in the door's frame, and its power
+  };
+  // What it gives back, in linear light. The scene dims the tone when another work is presented, never the glow.
+  struct Lit {
+    vec3 tone;      // the body in the hall's own light
+    vec3 glow;      // what the light (you) adds
+  };
+
+  // Forms to build a shape from: signed distances, near enough true ones close to the surface.
+  // A cushion: the superellipsoid |x|^4 + |y|^4 + |z|^4 = 1 stretched over the half extents h. Its
+  // curvature never jumps, so a reflection runs over it unbroken.
+  float cushion(vec3 q, vec3 h) {
+    vec3 u = q / h, u2 = u * u;
+    float s = sqrt(dot(u2, u2)), k = sqrt(s);                 // the 4-norm
+    vec3 g = u2 * u / h / max(k * s, 1.0e-6);                  // its gradient
+    return k < 0.05 ? -min(h.x, min(h.y, h.z)) * (1.0 - k) : (k - 1.0) / max(length(g), 1.0e-3);
+  }
+  float roundBox(vec3 q, vec3 h, float r) {
+    vec3 d = abs(q) - h + r;
+    return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0) - r;
+  }
+  float smoothMin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * h * k / 6.0; }
+  float smoothMax(float a, float b, float k) { return -smoothMin(-a, -b, k); }
+`;
+
 // ---------------------------------------------------------------- the void: the scene's own world
 // The default of each hook, reproducing exactly what the scene drew before themes existed.
 
@@ -312,6 +425,14 @@ export function applyTheme(theme, name = 'theme') {
     if (!(key in THEME.glsl)) throw new Error(`unknown shader hook ${key}`);
     if (typeof glsl[key] !== 'string') throw new Error(`glsl.${key} must be a string`);
     THEME.glsl[key] = glsl[key];
+  }
+  if (theme.body) {
+    const { kind, look, shape, mesh } = theme.body;
+    if (kind !== 'soft' && kind !== 'mesh') throw new Error('body.kind is soft or mesh');
+    if (typeof look !== 'string') throw new Error('body.look must be a string');
+    if (kind === 'soft' && typeof shape !== 'string') throw new Error('a soft body needs a shape (a string)');
+    if (kind === 'mesh' && typeof mesh !== 'function') throw new Error('a mesh body needs a mesh (a function)');
+    THEME.body = theme.body;
   }
   THEME.name = name;
   return THEME;

@@ -10,6 +10,7 @@
 // light never leaves the dock ring, the leader and the caption that hang on it.
 import * as THREE from 'three';
 import { LAYOUT, RECOVERY, SHADING } from './config.js';
+import { THEME } from './theme.js';
 import { IMAGE_RIGHT, IMAGE_UP, VIEW_AXIS, viewDirection } from './tribar.js';
 
 const CAMERA_DISTANCE = 200;
@@ -17,7 +18,7 @@ const CAMERA_DISTANCE = 200;
 // The drawing context is made here, not by three.js, so it can be asked for again: a browser may
 // refuse one for a moment (a GPU process restarting, the last page's context not yet let go).
 // three.js takes the context as it is: any buffer a renderer option would ask for is asked for here.
-const CONTEXT = { alpha: true, depth: true, stencil: false, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false };
+const CONTEXT = { alpha: true, depth: true, stencil: !!THEME.body, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false };
 const REFUSED = 'tribar:refused';   // sessionStorage: this browser gave none, so ask once from now on
 
 /** The canvas's WebGL 2 context, or null when the browser will not give one. */
