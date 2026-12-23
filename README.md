@@ -400,7 +400,8 @@ app/
     wtt/                 /wtt email signup + /admin/wtt export
     jobbot/              /admin/jobs: redirects to Sisyphus, and the texts route
     clash_royale/        /scic/clash table + its sync CLI commands
-    scic/                /scic hub: lists the SCIC pages (PAGES) and gives them their tabs
+    scic/                /scic hub: lists the SCIC pages (PAGES) and gives them their tabs; history.py is
+                         the SCIC's record (rosters by semester, events, sources) the hub is drawn from
   blog/  portfolio/  site_settings/    the stores (markdown posts, JSON files)
   blog_posts/            the posts, one .md each
   data/portfolio.seed.json  the works' seed (the live portfolio.json is untracked)
