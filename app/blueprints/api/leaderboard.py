@@ -1,4 +1,7 @@
-"""Asteroids' high scores: what /game lists and the game itself (static/asteroids/scores.js) reads and writes.
+"""Asteroids' high scores: what /game lists, and what the game (static/asteroids/player.js) reads and writes.
+
+They are the game's own high_scores.json, shared: each player's best points and best level, as two
+lists. It starts from the scores that file held in the game's repo.
 
 A run gets a signed ticket when it starts and hands its score in with it. The ticket works once, and
 the score has to be one that could be reached in the time since it was issued. The game runs in the
@@ -19,10 +22,12 @@ from itsdangerous import BadSignature, URLSafeSerializer
 
 from . import bp
 
-PLACES = 20
-KEEP = 2000                       # rows; the lowest scores go first
+PLACES = 10                       # as the game's get_top_scores
 RUN_SECONDS = 12 * 60 * 60
-POINTS_A_SECOND = 800             # well above what a chain of the best hits keeps up
+POINTS_A_SECOND = 800             # well above what the best shooting keeps up
+# high_scores.json as committed in Jerenemy/asteroids_: player, points, level
+ORIGINAL = [("JTZ", 0, 9), ("PVV", 10, None), ("PSR", 310, None), ("CTN", 440, None), ("TCD", 700, None), ("QQQ", 1260, 6),
+            ("TRG", 1970, 8), ("TNN", 2000, None), ("TNC", 2850, None), ("TOI", 3600, None), ("PRS", None, 5)]
 _INITIALS = re.compile(r"[A-Z]{3}")
 _REFUSED = {"ASS", "CUM", "FAG", "FUC", "FUK", "FUX", "JAP", "KKK", "KYS", "NGR", "NIG", "TIT"}
 
@@ -35,26 +40,33 @@ def database():
     connection.row_factory = sqlite3.Row
     try:
         with connection:
-            connection.execute("""CREATE TABLE IF NOT EXISTS scores (
-                id INTEGER PRIMARY KEY,
-                run TEXT NOT NULL UNIQUE,
-                player TEXT NOT NULL,
-                score INTEGER NOT NULL,
-                level INTEGER NOT NULL,
-                created_at TEXT NOT NULL
-            )""")
+            if not connection.execute("SELECT 1 FROM sqlite_master WHERE name = 'scores'").fetchone():
+                connection.execute("BEGIN IMMEDIATE")     # one worker makes the table, with the original's scores in it
+                connection.execute("""CREATE TABLE IF NOT EXISTS scores (
+                    id INTEGER PRIMARY KEY,
+                    run TEXT NOT NULL UNIQUE,
+                    player TEXT NOT NULL,
+                    score INTEGER,
+                    level INTEGER,
+                    created_at TEXT NOT NULL
+                )""")
+                connection.executemany("INSERT OR IGNORE INTO scores (run, player, score, level, created_at) VALUES (?, ?, ?, ?, '')",
+                                       [(f"original-{player}", player, score, level) for player, score, level in ORIGINAL])
             yield connection
     finally:
         connection.close()
 
 
-def top_scores(connection):
-    """Each player's best, as the original kept them; a tie goes to whoever got there first."""
-    rows = connection.execute(
-        """SELECT player, score, level, created_at FROM (
-               SELECT *, ROW_NUMBER() OVER (PARTITION BY player ORDER BY score DESC, id) AS place FROM scores)
-           WHERE place = 1 ORDER BY score DESC, id LIMIT ?""", (PLACES,)).fetchall()
-    return [{"player": r["player"], "score": r["score"], "level": r["level"], "date": r["created_at"][:10]} for r in rows]
+def high_scores(connection):
+    """Each player's best, in points and in level; a tie goes to whoever got there first."""
+    def best(kind):
+        rows = connection.execute(
+            f"""SELECT player, {kind}, created_at FROM (
+                    SELECT *, ROW_NUMBER() OVER (PARTITION BY player ORDER BY {kind} DESC, id) AS place
+                    FROM scores WHERE {kind} IS NOT NULL)
+                WHERE place = 1 ORDER BY {kind} DESC, id LIMIT ?""", (PLACES,)).fetchall()
+        return [{"player": r["player"], kind: r[kind], "date": r["created_at"][:10]} for r in rows]
+    return {"points": best("score"), "level": best("level")}
 
 
 def _tickets():
@@ -70,7 +82,7 @@ def _ticket(token):
     return run, time.time() - issued
 
 
-def _seconds_to_level(level):     # sim.js, secondsToLevel: level n lasts 2 + 4n seconds at least
+def _seconds_to_level(level):     # level_manager.py: level n lasts 2 + 4n seconds at least
     return 2 * (level - 1) * (level + 1)
 
 
@@ -98,7 +110,7 @@ def readable_elsewhere(response):
 def api_leaderboard():
     try:
         with database() as connection:
-            return jsonify(top_scores(connection))
+            return jsonify(high_scores(connection))
     except (sqlite3.Error, OSError):
         return _unavailable()
 
@@ -119,7 +131,7 @@ def submit_score():
     if ticket is None:
         return jsonify({"error": "Unknown run."}), 400
     run, seconds = ticket
-    if (not _whole(score) or not _whole(level) or score <= 0 or score % 10 or level < 1 or seconds > RUN_SECONDS
+    if (not _whole(score) or not _whole(level) or score < 0 or score % 10 or level < 1 or seconds > RUN_SECONDS
             or score > POINTS_A_SECOND * seconds or _seconds_to_level(level) > seconds + 1):
         return jsonify({"error": "That score doesn't fit the run."}), 400
     try:
@@ -131,14 +143,9 @@ def submit_score():
             saved = connection.execute("SELECT player, score FROM scores WHERE run = ?", (run,)).fetchone()
             if (saved["player"], saved["score"]) != (player, score):
                 return jsonify({"error": "That run is already on the board."}), 409
-            connection.execute(
-                "DELETE FROM scores WHERE id NOT IN (SELECT id FROM scores ORDER BY score DESC, id LIMIT ?)", (KEEP,))
-            scores = top_scores(connection)
+            return jsonify(high_scores(connection)), 201
     except (sqlite3.Error, OSError):
         return _unavailable()
-    # No rank when these initials already hold a better score, or the score is below the board.
-    rank = next((i for i, row in enumerate(scores, 1) if (row["player"], row["score"]) == (player, score)), None)
-    return jsonify({"rank": rank, "scores": scores}), 201
 
 
 @click.command("leaderboard-remove")

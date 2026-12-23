@@ -272,19 +272,23 @@ Run `.venv/bin/python -m unittest discover -s tests -v` for signup, validation, 
 
 ## Asteroids
 
-The browser version of [asteroids_](https://github.com/Jerenemy/asteroids_), my PyGame original. Its source is
-[asteroids_web](https://github.com/Jerenemy/asteroids_web), and `app/static/asteroids/` is a copy of that repo's `game/`: plain ES
-modules, no build step. `/game/play` redirects to it. Change the game there, then copy it here:
+My PyGame game, [asteroids_](https://github.com/Jerenemy/asteroids_), running in the browser as it is: the page loads Python and
+PyGame (Pyodide, from jsDelivr) and starts the unedited game. The page is
+[asteroids_web](https://github.com/Jerenemy/asteroids_web), and `app/static/asteroids/` is a copy of that repo's `game/`.
+`/game/play` redirects to it. Change it there, then copy it here:
 
 ```bash
 rsync -a --delete ../asteroids_web/game/ app/static/asteroids/
 ```
 
-High scores live in `instance/asteroids.sqlite3` (`ASTEROIDS_DATABASE_PATH`), created on the first request and included in the
-nightly backup. `GET /api/leaderboard` answers the best score of each set of initials, 20 at most. A run asks for a signed ticket
-(`POST /api/leaderboard/run`) when it starts and hands its score in with it (`POST /api/leaderboard`). A ticket works once, and a
-score has to be reachable in the time since it was issued. The game runs in the player's browser, so this stops casual cheating
-and not a determined cheater. To take a player off the board, on the server:
+The high scores are the game's `high_scores.json`, shared by everyone who plays: the best points and the best level of each set of
+initials, ten of each. They live in `instance/asteroids.sqlite3` (`ASTEROIDS_DATABASE_PATH`), which is created on the first
+request with the scores from the game's repo in it, and the nightly backup includes it. As on a desktop, the game asks for initials
+only when a run beats the top points or the top level.
+
+A run asks for a signed ticket (`POST /api/leaderboard/run`) when it starts and hands its score in with it
+(`POST /api/leaderboard`). A ticket works once, and a score has to be reachable in the time since it was issued. The game runs in
+the player's browser, so this stops casual cheating and not a determined cheater. To take a player off the board, on the server:
 
 ```bash
 .venv/bin/flask --app app leaderboard-remove ABC

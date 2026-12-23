@@ -1,39 +1,28 @@
 <!doctype html>
 <html lang="en">
-<!-- The page around the game: the canvas is the game (main.js), the bar is for the mouse and thumbs, and the
-     hidden field takes initials, so a phone brings up its keyboard. -->
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#030409">
+  <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark">
   <title>Play Asteroids · Jeremy Zay</title>
-  <meta name="description" content="Play Asteroids in your browser and put your initials on the high score board.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23030409'/%3E%3Cpath d='M16 5l8 22-4-4h-8l-4 4z' fill='none' stroke='%23e8f0ff' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="description" content="Play Asteroids in your browser and get your initials on the high score board.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32'/%3E%3Cpath d='M16 4 8.5 28M16 4l7.5 24M10.5 22h11' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="style.css">
-  <link rel="modulepreload" href="main.js">
-  <link rel="modulepreload" href="sim.js">
-  <link rel="modulepreload" href="gl.js">
-  <link rel="modulepreload" href="canvas2d.js">
-  <link rel="modulepreload" href="scene.js">
-  <link rel="modulepreload" href="text.js">
-  <link rel="modulepreload" href="signature.js">
-  <link rel="modulepreload" href="fx.js">
-  <link rel="modulepreload" href="audio.js">
-  <link rel="modulepreload" href="scores.js">
 </head>
 <body>
   <h1 class="sr">Asteroids</h1>
-  <canvas id="game" aria-label="Asteroids. Arrow keys or W, A and D fly the ship, Space fires, P pauses."></canvas>
-  <nav class="bar" aria-label="Game">
-    <a href="https://jeremyzay.com/game" aria-label="Leave the game" title="Leave"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
-    <button id="pause" type="button" aria-label="Pause" aria-pressed="false" title="Pause (P)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M9 6v12M15 6v12"/><path class="on" d="M8 5.5v13L18.5 12z"/></svg></button>
-    <button id="mute" type="button" aria-label="Mute" aria-pressed="false" title="Mute (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="off" d="M15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10"/><path class="on" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg></button>
-    <button id="full" type="button" aria-label="Full screen" title="Full screen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4"/></svg></button>
-  </nav>
-  <form id="initials" hidden><input id="letters" aria-label="Your initials, three letters" maxlength="3" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"></form>
-  <p id="say" class="sr" role="status"></p>
+  <canvas id="canvas" tabindex="0" aria-label="Asteroids. The arrow keys fly the ship, Space fires, P pauses."></canvas>
+  <p id="wait" role="status">Loading…</p>
+  <p id="note" role="status" hidden></p>
+  <div class="pad" aria-hidden="true">
+    <span><button type="button" tabindex="-1" data-key="ArrowLeft">◀</button><button type="button" tabindex="-1" data-key="ArrowRight">▶</button></span>
+    <button type="button" tabindex="-1" data-key="KeyP" class="pause">II</button>
+    <span><button type="button" tabindex="-1" data-key="ArrowUp">▲</button><button type="button" tabindex="-1" data-key="Space">●</button></span>
+  </div>
+  <input id="letters" aria-label="Your initials" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Tap to type">
   <noscript><p class="wait">Asteroids needs JavaScript.</p></noscript>
-  <script type="module" src="main.js"></script>
+  <script type="module" src="player.js"></script>
 </body>
 </html>

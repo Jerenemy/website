@@ -1,34 +1,34 @@
-// The leaderboard on /game: reads /api/leaderboard ([{player, score, level, date}, …]) and writes it into #lb
-// as a table (static/site/site.css styles `.table table`).
+// The high scores on /game: reads /api/leaderboard ({points: [{player, score, date}, …], level: [{player,
+// level, date}, …]}) and writes each list into its box as a table (static/site/site.css styles `.table table`).
 (async function () {
-  const box = document.getElementById('lb');
-  if (!box) return;
+  const boxes = { points: ['lb-points', 'Points', 'score'], level: ['lb-level', 'Level', 'level'] };
+  const note = text => Object.assign(document.createElement('p'), { className: 'note', textContent: text });
+  let data = null;
   try {
     const r = await fetch('/api/leaderboard');
-    if (!r.ok) throw new Error(r.status);
-    const rows = await r.json();
+    if (r.ok) data = await r.json();
+  } catch (e) { /* said below */ }
+  for (const [kind, [id, name, field]] of Object.entries(boxes)) {
+    const box = document.getElementById(id);
+    if (!box) continue;
+    if (!data) { box.replaceChildren(note('The high scores are unavailable.')); continue; }
     const table = document.createElement('table');
     const head = table.createTHead().insertRow();
-    ['Rank', 'Player', 'Score', 'Level', 'Date'].forEach(function (name) {
+    ['Rank', 'Player', name, 'Date'].forEach(function (text) {
       const th = document.createElement('th');
       th.scope = 'col';
-      th.textContent = name;
+      th.textContent = text;
       head.appendChild(th);
     });
     const body = table.createTBody();
-    rows.forEach(function (row, i) {
+    data[kind].forEach(function (row, i) {
       const tr = body.insertRow();
       const rank = document.createElement('th');
       rank.scope = 'row';
       rank.textContent = String(i + 1).padStart(2, '0');
       tr.appendChild(rank);
-      tr.insertCell().textContent = row.player;
-      tr.insertCell().textContent = row.score.toLocaleString();
-      tr.insertCell().textContent = row.level;
-      tr.insertCell().textContent = row.date;
+      [row.player, row[field].toLocaleString(), row.date].forEach(text => { tr.insertCell().textContent = text; });
     });
-    box.replaceChildren(rows.length ? table : Object.assign(document.createElement('p'), { className: 'note', textContent: 'No scores yet. The first one could be yours.' }));
-  } catch (e) {
-    box.replaceChildren(Object.assign(document.createElement('p'), { className: 'note', textContent: 'The leaderboard is unavailable.' }));
+    box.replaceChildren(table);
   }
 })();
