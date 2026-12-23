@@ -64,6 +64,9 @@ button { font: inherit; color: inherit; }
 .head__actions { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin-top: var(--s5); }
 /* A long title (a post's) steps down a size so it still reads as one thought. */
 .head--long .head__title { font-size: calc(var(--title-size) * 0.66); line-height: 1.1; letter-spacing: -0.015em; }
+/* The work drawn in points (field/figure.js) stands to the right of its title; on a phone, above it. */
+.head--form { position: relative; max-width: none; min-height: 400px; padding-right: 500px; }
+.head__form { position: absolute; right: 0; top: -40px; width: 480px; height: 480px; touch-action: pan-y; -webkit-mask: radial-gradient(closest-side, #000 80%, transparent); mask: radial-gradient(closest-side, #000 80%, transparent); }
 /* Whatever follows the head stands clear of it (sections and tabs set their own distance). */
 .head + * { margin-top: var(--s12); }
 .head__mark { width: 72px; height: 72px; margin-bottom: var(--s5); }
@@ -354,6 +357,8 @@ html.from-void body::after {
   .sect, .show, .show--flip, .show--phone, .pair { grid-template-columns: 1fr; row-gap: var(--s3); }
   .pair > :last-child { position: static; }
   .show--flip .show__copy { order: 0; }
+  .head--form { margin-top: var(--s4); padding-right: 0; min-height: 0; }
+  .head__form { position: static; display: block; width: 100%; height: min(72vw, 340px); margin-bottom: var(--s3); }
   .show { row-gap: var(--s5); }
   .sect--wide .sect__body { margin-top: 0; }
 }

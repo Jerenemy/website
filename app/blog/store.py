@@ -20,6 +20,7 @@ class BlogPost:
     sort_date: datetime
     html: str
     source_path: str
+    date: str = ""   # ISO, only when the post states one (date_label falls back to the file's own)
 
     def to_summary_dict(self) -> dict:
         return {
@@ -27,6 +28,7 @@ class BlogPost:
             "title": self.title,
             "summary": self.summary,
             "date_label": self.date_label,
+            "date": self.date,
         }
 
     def to_detail_dict(self) -> dict:
@@ -80,6 +82,7 @@ class BlogStore:
                     sort_date=sort_date,
                     html=html,
                     source_path=str(path),
+                    date=sort_date.date().isoformat() if _parse_date(metadata.get("date")) else "",
                 )
             )
 

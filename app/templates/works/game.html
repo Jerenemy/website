@@ -1,26 +1,33 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}Asteroids · {{ frame.name }}{% endblock %}
-{% block description %}Play Asteroids in your browser and see the high scores.{% endblock %}
+{% block description %}Asteroids by Jeremy Zay: the arcade classic, first written in Python for a high school senior project, now playable in the browser with a leaderboard.{% endblock %}
 {% block content %}
-  {% call ui.head("Asteroids", line=work_nav.work.line if work_nav else None, where="Game") %}
+  {% call ui.head("Asteroids", line=work_nav.work.line if work_nav else None, where="Game", form="asteroids") %}
     {{ ui.open(url_for('public.game_play'), "Play") }}
   {% endcall %}
 
+  {% call ui.sect("01", "Where it came from") %}
+    <div class="prose">
+      <p class="lede">I wrote the first Asteroids in Python with PyGame for my senior project. My high school had no computer science classes, so I taught myself to program by building it.</p>
+      <p>This version runs in the browser and keeps a leaderboard.</p>
+    </div>
+  {% endcall %}
+
   {#- static/js/leaderboard.js reads /api/leaderboard and writes its two lists into these as tables. #}
-  {% call ui.sect("01", "Most points", id="leaderboard") %}
+  {% call ui.sect("02", "Most points", id="leaderboard") %}
     <div class="table" id="lb-points"><p class="note" role="status">Loading…</p></div>
   {% endcall %}
 
-  {% call ui.sect("02", "Highest level") %}
+  {% call ui.sect("03", "Highest level") %}
     <div class="table" id="lb-level"><p class="note" role="status">Loading…</p></div>
   {% endcall %}
 
-  {% call ui.sect("03", "How to play") %}
+  {% call ui.sect("04", "How to play") %}
     <div class="prose">
       <p>The left and right arrows turn the ship, the up arrow flies it and Space fires. P pauses and F goes full screen. On a phone there are buttons.</p>
       <p>Beat the top score or the top level and the game asks for your initials, then puts them here.</p>
-      <p>This is my Python game running in your browser. <a href="https://github.com/Jerenemy/asteroids_" rel="noopener">The code is on GitHub</a>.</p>
+      <p>It is the same Python code. <a href="https://github.com/Jerenemy/asteroids_" rel="noopener">Read it on GitHub</a>.</p>
     </div>
   {% endcall %}
 {% endblock %}

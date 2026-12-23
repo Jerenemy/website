@@ -114,6 +114,19 @@ Pieces available inside sections (all in `site.css`):
 
 Mark anything that should rise into place with `data-reveal` (the macros already do).
 
+## Things drawn in points
+
+`field/` draws anything as a cloud of points that condenses out of noise. `forms.js` holds the shapes (a
+function each: molecule, board, tree, sonar, ...), `field.js` moves the points between them (WebGL 2, no
+library), and `figure.js` puts one beside a page's title: `ui.head("Title", form="tree")`. To draw a new
+work, add a function to `FORMS`, and its `REACH` if it is wider than it is tall.
+
+/me is built from the same field (`exhibit.css`, `exhibit.js`): dark `.room`s with one work in each, and
+pale `.wall`s that slide over them. Its words are all in `templates/me.html`, so it reads whole without
+WebGL, scripts or motion. The timelapse on the way in plays once a visit and stops at any key, click or
+scroll; it must never change picture more than three times a second. The big lettering is Archivo (SIL Open
+Font License, `fonts/`); `--em` on each word is its width in ems, which is how it fills the line.
+
 ## Motion
 
 Between pages the frame (name and links) holds still while the rest of the old page fades

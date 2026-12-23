@@ -16,7 +16,10 @@ MODEL_PATH = os.path.join(BASE_DIR, 'pretrained_models', 'best_audio_visual_clip
 
 # Set on the server, in projects/ear/.env (untracked): the model runs on Modal
 # (modal/modal_app.py), so this process never imports torch and only renders the page, serves
-# /data and forwards /query. Unset, the model loads here, which is for local development.
+# /data and forwards /query. The model loads here only when EAR_LOCAL_MODEL=1 asks for it, for
+# local development: it takes ~1.2 GB, more than the 2 GB server can spare, so a missing or
+# unreadable .env must not be enough to start it. With neither set, the page works and /query
+# answers 503.
 try:
     from dotenv import load_dotenv
     load_dotenv(os.path.join(BASE_DIR, '.env'))
@@ -24,6 +27,7 @@ except ImportError:
     pass
 INFERENCE_URL = os.environ.get('EAR_INFERENCE_URL', '').rstrip('/')
 INFERENCE_KEY = os.environ.get('EAR_KEY', '')
+LOCAL_MODEL = os.environ.get('EAR_LOCAL_MODEL') == '1' and not INFERENCE_URL
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -33,6 +37,8 @@ logger = logging.getLogger("EarService")
 TEMPLATE_DIR = os.path.abspath(os.path.join(BASE_DIR, '..', '..', 'app', 'templates'))
 app = Flask(__name__, template_folder=TEMPLATE_DIR)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+# Forwarding holds the whole upload in memory
+app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 # Intercept url_for requests so the standalone EAR app
@@ -71,9 +77,10 @@ def site_frame():
         work_nav=None,
         site_theme='void',
         site_theme_css=None,
+        site_theme_meta={'scheme': 'dark', 'bg': '#050505'},
     )
 
-if not INFERENCE_URL:
+if LOCAL_MODEL:
     import soundfile as sf
     import torch
     import torch.nn as nn
@@ -205,6 +212,10 @@ if not INFERENCE_URL:
 
 # --- 5. ROUTES ---
 
+@app.errorhandler(413)
+def upload_too_large(_error):
+    return jsonify({'error': 'That file is too large. The limit is 20 MB.'}), 413
+
 @app.route('/')
 def index():
     # Pass 'debug' status to the template
@@ -232,7 +243,9 @@ def query_endpoint():
 
     if INFERENCE_URL:
         return forward_query(file)
-    
+    if not LOCAL_MODEL:
+        return jsonify({'error': 'Search is offline right now.'}), 503
+
     # Check if DB is loaded
     if DB_TENSOR is None or len(DB_METADATA) == 0:
          return jsonify({'error': 'System warming up or index missing.'}), 503

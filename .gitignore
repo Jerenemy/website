@@ -16,6 +16,7 @@
 !app/config.py
 !app/extensions.py
 !app/design.py
+!app/seo.py
 # !tests/
 # !tests/test_wtt.py
 # blueprints
@@ -109,6 +110,10 @@
 # a theme is a folder (theme.css, scene.js, its fonts and textures): it ships whole
 !app/static/site/themes/
 !app/static/site/themes/**
+!app/static/site/field/
+!app/static/site/field/*.js
+!app/static/site/fonts/
+!app/static/site/fonts/*
 !app/static/site/works/
 !app/static/site/works/*.css
 # static images
@@ -177,6 +182,7 @@ app/blog/*.pyc
 # checklist): design/homepage-demo runs the code in app/static/home through three symlinks.
 # Its captures (shots/), the other concepts and the proposal stay local.
 !design/
+!design/seo.md
 !design/homepage-demo/
 !design/homepage-demo/CONCEPT.md
 !design/homepage-demo/INTEGRATION.md
@@ -200,6 +206,8 @@ app/blog/*.pyc
 !tests/test_scic_reviews.py
 !tests/test_dont_fret.py
 !tests/test_asteroids.py
+!tests/test_ear.py
+!tests/test_seo.py
 
 # macOS folder metadata, wherever an allowlist above reaches
 .DS_Store

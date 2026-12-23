@@ -1,8 +1,14 @@
+---
+title: "Zaychess: A Chess App Built to Feel Good to Play"
+date: 2026-02-23
+summary: A chess app I designed, wrote in Java and shipped on the Mac App Store.
+---
+
 # Zaychess: A Chess App Built to Feel Good to Play
 
 Most chess apps are built around ratings, puzzles and analysis. I built Zaychess for the part where you sit down and play a game, and I wanted that to feel tactile and fun from the first click.
 
-Zaychess is a Java desktop chess app with local hot-seat play, games against an AI, and online matchmaking. It implements the full rules, keeps a move history, saves and loads games, and runs multiplayer through a relay server.
+Zaychess is on the Mac App Store. I wrote it in Java, with local hot-seat play, games against an AI, and online matchmaking. It implements the full rules, keeps a move history, saves and loads games, and runs multiplayer through a relay server.
 
 ## Why I made it
 
@@ -50,7 +56,7 @@ The Java code is structured roughly as MVC:
 - a core chess model with move validation
 - controllers for local, AI and online modes
 - a Swing UI with custom board and panel components
-- a Node.js relay server for matchmaking
+- a matchmaking server that queues players, pairs them and relays their moves
 
 Saved games store moves in UCI notation. Loading one replays the moves and works out the special ones (castling, en passant, promotion), so saved games load back reliably and can be moved between machines.
 

@@ -432,6 +432,7 @@ tests/
 - For production, set `MAIL_*` in your process manager (e.g., `environment=` in supervisor) if you prefer not to rely on `.env` file loading.
 - Use `poetry run` before commands to ensure the virtualenv is active.
 - The site settings JSON is created/updated at runtime when you save settings in `/admin/settings`.
+- On the server EAR's model runs on Modal (`projects/ear/modal`), set by `EAR_INFERENCE_URL` and `EAR_KEY` in `projects/ear/.env`. To load the model locally instead, set `EAR_LOCAL_MODEL=1` (~1.2 GB of RAM; never on the server).
 - The `/ear` demo reads from `ear_data/` by default (dataset, pretrained model, cache). Install the heavy deps manually (`torch`, `torchvision`, `torchaudio`, `Pillow`) and ensure the process user can read/write that folder. Override the location with `EAR_BASE_DIR=/absolute/path/to/ear_data` in your supervisor config if needed.
 
 ## Future Directions

@@ -17,6 +17,7 @@ from .blueprints.blink import bp as blink_bp
 from .blueprints.skylight import bp as skylight_bp
 from .blueprints.feint import bp as feint_bp
 from .blueprints.dont_fret import bp as dont_fret_bp
+from .seo import bp as seo_bp
 from .portfolio import copy_command as portfolio_copy_command
 from .extensions import mail
 from .config import Config
@@ -54,6 +55,7 @@ def create_app():
     app.register_blueprint(skylight_bp)     # /skylight: Skylight's page, support and privacy policy
     app.register_blueprint(feint_bp)        # /feint: Feint's page, support and privacy policy (/feint/ itself is the game server's)
     app.register_blueprint(dont_fret_bp)    # /dont-fret/listening-test and its results in /admin
+    app.register_blueprint(seo_bp)          # /sitemap.xml, /robots.txt, and every public page's search tags
     for command in (init_wtt_command, init_command, sync_command, verify_command, backfill_command, set_wins_command, portfolio_copy_command, remove_score_command):
         app.cli.add_command(command)
 
