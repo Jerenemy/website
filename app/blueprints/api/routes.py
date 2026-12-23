@@ -140,8 +140,3 @@ def api_contact():
     except Exception as e:
         current_app.logger.exception("MAIL ERROR")
         return reply({"error": "Failed to send email"}, 500)
-    
-@bp.get("/leaderboard")
-def api_leaderboard():
-    # stub leaderboard
-    return jsonify([{"player":"anon","score":42}])

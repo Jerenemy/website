@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from flask import abort, current_app, render_template, request, send_from_directory, url_for
+from flask import abort, current_app, redirect, render_template, request, send_from_directory, url_for
 from werkzeug.exceptions import NotFound
 
 from ...blog import get_blog_store
@@ -114,6 +114,12 @@ def me_story():
 @bp.get("/game")
 def game():
     return render_template("works/game.html")
+
+
+@bp.get("/game/play")
+def game_play():
+    """The game's short address. Its page is static (static/asteroids/) and its paths are relative."""
+    return redirect(url_for("static", filename="asteroids/index.html"))
 
 @bp.get("/blog")
 def blog():

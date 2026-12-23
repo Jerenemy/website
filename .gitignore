@@ -55,6 +55,9 @@
 # Feint's page: its stylesheet, self-hosted fonts (SIL OFL, licence files beside them) and images
 !app/static/feint/
 !app/static/feint/**
+# Asteroids (/game/play): the game's modules and sounds
+!app/static/asteroids/
+!app/static/asteroids/**
 !app/static/dont-fret/
 !app/static/dont-fret/listening-test/
 !app/static/dont-fret/listening-test/manifest.json
@@ -196,6 +199,7 @@ app/blog/*.pyc
 !tests/test_outreach.py
 !tests/test_scic_reviews.py
 !tests/test_dont_fret.py
+!tests/test_asteroids.py
 
 # macOS folder metadata, wherever an allowlist above reaches
 .DS_Store

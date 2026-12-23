@@ -1,0 +1,22 @@
+/* The page around the canvas. The game draws everything else itself, the words included. */
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #030409; color: #e8f0ff; font: 16px/1.5 ui-sans-serif, system-ui, sans-serif; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.flying #game { cursor: none; }
+
+.bar { position: fixed; z-index: 1; top: max(10px, env(safe-area-inset-top)); left: 50%; display: flex; gap: 4px; transform: translateX(-50%); opacity: 0.6; transition: opacity 0.3s; }
+.flying .bar { opacity: 0.28; }
+.bar:hover, .bar:focus-within { opacity: 1; }
+.bar a, .bar button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; touch-action: manipulation; }
+.bar [hidden] { display: none; }
+.bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.bar :focus-visible { outline: 1px solid #73d9ff; outline-offset: -4px; }
+.bar .on, .bar [aria-pressed="true"] .off { display: none; }
+.bar [aria-pressed="true"] .on { display: inline; }
+
+/* The letters are drawn on the canvas; the field over them is only for typing (16px: iOS doesn't zoom). */
+#initials { position: fixed; top: 50%; left: 50%; width: 300px; height: 120px; margin: -60px 0 0 -150px; }
+#initials[hidden] { display: none; }
+#letters { width: 100%; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: transparent; caret-color: transparent; font-size: 16px; opacity: 0.01; }
+
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wait { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; }

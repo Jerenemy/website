@@ -1,15 +1,23 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}Asteroids · {{ frame.name }}{% endblock %}
-{% block description %}Asteroids, a browser game, and its leaderboard.{% endblock %}
+{% block description %}Play Asteroids in your browser and see the high scores.{% endblock %}
 {% block content %}
   {% call ui.head("Asteroids", line=work_nav.work.line if work_nav else None, where="Game") %}
-    {{ ui.open(url_for('static', filename='game/index.html'), "Play", external=True) }}
+    {{ ui.open(url_for('public.game_play'), "Play") }}
   {% endcall %}
 
   {#- static/js/leaderboard.js reads /api/leaderboard and writes its rows into #lb as a table. #}
-  {% call ui.sect("01", "Leaderboard", id="leaderboard") %}
+  {% call ui.sect("01", "High scores", id="leaderboard") %}
     <div class="table" id="lb"><p class="note" role="status">Loading…</p></div>
+  {% endcall %}
+
+  {% call ui.sect("02", "How to play") %}
+    <div class="prose">
+      <p>The left and right arrows turn the ship, the up arrow flies it and Space fires. W, A and D work too. On a phone, your left thumb steers and your right thumb fires.</p>
+      <p>Big rocks split in two until they're small enough to destroy, and the small ones are worth ten times as much. Hit things in quick succession and your points multiply, up to five times. You get another ship every 10,000 points.</p>
+      <p>I first wrote the game in Python, and <a href="https://github.com/Jerenemy/asteroids_" rel="noopener">that version is on GitHub</a>.</p>
+    </div>
   {% endcall %}
 {% endblock %}
 {% block scripts %}
