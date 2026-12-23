@@ -1,0 +1,66 @@
+/* /scic: the SCIC's history, the lines that show when each tutor worked there, and the sources.
+   Pieces of this page only, built from site.css's voices and from tokens alone: no value here is
+   its own. The lines are ink, never the accent. Template: templates/scic/hub.html; the record they
+   are drawn from: blueprints/scic/history.py. */
+
+/* ---------------------------------------------------------------- the history, and who ran it */
+.annals { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--rule); }
+.annals__row { display: grid; grid-template-columns: 6ch 1fr; column-gap: var(--s3); align-items: baseline; padding: var(--s3) 0; border-top: 1px solid var(--rule); }
+dl.annals .annals__row { grid-template-columns: 1fr; }
+.annals__key { color: var(--ink-3); }
+.annals__title { color: var(--ink); font-size: var(--text-size); line-height: var(--text-lead); font-weight: var(--strong-weight); }
+.annals__text { grid-column: -2 / -1; margin: var(--s1) 0 0; max-width: var(--measure); color: var(--ink-2); text-wrap: pretty; }
+.cites { white-space: nowrap; }
+.cites a { display: inline-block; padding: 0 0.4em; color: var(--ink-3); font-size: var(--label-size); line-height: var(--label-lead); vertical-align: super; transition: color var(--t-mid) var(--ease); }
+.cites a:hover, .cites a:focus-visible { color: var(--ink); }
+
+/* ---------------------------------------------------------------- the tutors
+   One row each: the name, a line across the semesters, the dates in words. Every row and the axis
+   share one track (--terms semesters wide) and one text size, which the ch widths are measured in, so --at and --len place a run by counting semesters.
+   A line falls at each autumn. */
+.tenures { --who: 25ch; --when: 24ch; font-size: var(--small-size); line-height: var(--small-lead); }
+.tenures__axis, .tenure { display: grid; grid-template-columns: var(--who) 1fr var(--when); column-gap: var(--s3); align-items: center; }
+.tenures__axis { position: sticky; top: 0; z-index: 1; padding: var(--s1) 0; background: var(--bg); border-bottom: 1px solid var(--hair); }
+.tenures__years { grid-column: 2; position: relative; height: var(--label-lead); }
+.tenures__years span { position: absolute; left: calc(var(--at) / var(--terms) * 100%); letter-spacing: 0; }
+.tenures__list { margin: 0; padding: 0; list-style: none; }
+.tenure { color: var(--ink-2); border-bottom: 1px solid var(--rule); }
+.tenure__who { padding: var(--s1) 0; color: var(--ink); }
+.tenure__year, .tenure__when { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.tenure__when { text-align: right; white-space: nowrap; transition: color var(--t-mid) var(--ease); }
+.tenure__line { position: relative; align-self: stretch; background: repeating-linear-gradient(to right, var(--rule) 0 1px, transparent 1px calc(2 / var(--terms) * 100%)); }
+.tenure:hover { border-bottom-color: var(--hair); }
+.tenure:hover .tenure__when, .tenure:hover .tenure__year { color: var(--ink); }
+
+.run { box-sizing: border-box; height: var(--s1); }
+.run--seen { background: var(--ink); }
+.run--told { border: 1px solid var(--ink-2); }
+.run--gap { height: 1px; background: var(--ink-3); }
+.tenure__line .run { position: absolute; top: 50%; left: calc(var(--at) / var(--terms) * 100%); width: calc(var(--len) / var(--terms) * 100%); transform: translateY(-50%); }
+
+.tenure-key { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); padding: 0; list-style: none; color: var(--ink-3); font-size: var(--small-size); line-height: var(--small-lead); }
+.tenure-key li { display: flex; align-items: center; gap: var(--s1); }
+.tenure-key .run { flex: none; width: var(--s4); }
+
+/* ---------------------------------------------------------------- the sources */
+.sources, .rosters ul { margin: 0; padding: 0; list-style: none; font-size: var(--small-size); line-height: var(--small-lead); color: var(--ink-2); }
+.sources li { display: grid; grid-template-columns: 4ch 1fr; column-gap: var(--s2); align-items: baseline; }
+.sources li + li { margin-top: var(--s2); }
+.sources .link { justify-self: start; }
+.sources li:target { color: var(--ink); }
+.sources li:target .link { text-decoration-color: var(--ink); }
+.rosters h2 { color: var(--ink-3); font-weight: 400; }
+.rosters ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--s1) var(--s3); margin-top: var(--s2); }
+
+/* On a narrow page the name and dates share a line and the run goes under them, edge to edge. */
+@media (max-width: 900px) {
+  .tenures__axis, .tenure { grid-template-columns: 1fr auto; }
+  .tenures__years, .tenure__line { grid-column: 1 / -1; }
+  .tenure__line { grid-row: 2; height: var(--s3); }
+  .tenure { align-items: baseline; }
+  .tenure__who { padding-bottom: 0; }
+}
+@media (max-width: 480px) {
+  .tenures__years span:nth-child(even) { display: none; }
+}
+@media (forced-colors: active) { .run--seen { background: CanvasText; } }
