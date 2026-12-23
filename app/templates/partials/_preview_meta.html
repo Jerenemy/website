@@ -1,12 +1,12 @@
-{#- Link previews (LinkedIn, Slack, iMessage, X) for the homepage and the contact page: a frame of
-    the homepage itself at 1200 x 630, so a shared link shows what the visitor will find. #}
+{#- Link previews (LinkedIn, Slack, iMessage, X): a frame of the homepage itself at 1200 x 630.
+    partials/_seo.html includes this for every public page that does not write its own. #}
 {%- set og_title = preview_title | default("Jeremy Zay") %}
-{%- set og_description = "Personal website and portfolio of Jeremy Zay." %}
+{%- set og_description = preview_description | default("Personal website and portfolio of Jeremy Zay.") %}
 {%- set og_image = url_for('static', filename='img/brand/tribar-preview.jpg', _external=True) %}
   <meta property="og:title" content="{{ og_title }}">
   <meta property="og:description" content="{{ og_description }}">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="{{ request.base_url }}">
+  <meta property="og:type" content="{{ preview_type | default("website") }}">
+  <meta property="og:url" content="{{ seo.canonical if seo else request.base_url }}">
   <meta property="og:image" content="{{ og_image }}">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">

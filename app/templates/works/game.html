@@ -1,14 +1,21 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}Asteroids · {{ frame.name }}{% endblock %}
-{% block description %}Asteroids, a browser game, and its leaderboard.{% endblock %}
+{% block description %}Asteroids by Jeremy Zay: the arcade classic, first written in Python for a high school senior project, now playable in the browser with a leaderboard.{% endblock %}
 {% block content %}
-  {% call ui.head("Asteroids", line=work_nav.work.line if work_nav else None, where="Game") %}
+  {% call ui.head("Asteroids", line=work_nav.work.line if work_nav else None, where="Game", form="asteroids") %}
     {{ ui.open(url_for('static', filename='game/index.html'), "Play", external=True) }}
   {% endcall %}
 
+  {% call ui.sect("01", "Where it came from") %}
+    <div class="prose">
+      <p class="lede">I wrote the first Asteroids in Python with PyGame for my senior project. My high school had no computer science classes, so I taught myself to program by building it.</p>
+      <p>This version runs in the browser and keeps a leaderboard.</p>
+    </div>
+  {% endcall %}
+
   {#- static/js/leaderboard.js reads /api/leaderboard and writes its rows into #lb as a table. #}
-  {% call ui.sect("01", "Leaderboard", id="leaderboard") %}
+  {% call ui.sect("02", "Leaderboard", id="leaderboard") %}
     <div class="table" id="lb"><p class="note" role="status">Loading…</p></div>
   {% endcall %}
 {% endblock %}

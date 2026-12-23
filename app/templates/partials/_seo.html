@@ -1,0 +1,17 @@
+{#- What search engines and link previews read (app/seo.py), once per page's <head>: the canonical URL,
+    the preview tags and the JSON-LD. Pages that are not public get none, and neither does a page rendered
+    by the EAR service, which has no `seo`. The includer passes what its blocks say: page_title,
+    page_description, and page_preview, the preview tags the page already wrote itself (then none are
+    added). The homepage passes nothing, having its own. #}
+{%- if seo %}
+  <link rel="canonical" href="{{ seo.canonical }}">
+  {%- if page_title and not page_preview | trim %}
+  {%- with preview_title = page_title, preview_description = page_description, preview_type = seo.og_type %}
+  {%- include "partials/_preview_meta.html" %}
+  {%- endwith %}
+  {%- endif %}
+  {%- set structured_data = seo.structured_data(page_title | default(""), page_description | default("")) %}
+  {%- if structured_data %}
+  <script type="application/ld+json">{{ structured_data | tojson }}</script>
+  {%- endif %}
+{%- endif %}

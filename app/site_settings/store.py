@@ -6,10 +6,8 @@ from pathlib import Path
 from threading import Lock
 
 DEFAULT_HOME_DESCRIPTION = (
-    "I am an undergraduate student at Wesleyan University, pursuing a triple-major in "
-    "Computer Science, Mathematics, and College of Integrative Sciences. My research in "
-    "the Thayer Lab focuses on using machine learning techniques, including diffusion, "
-    "to design small drug-like molecules aimed at restoring mutant p53."
+    "Jeremy Zay is a software engineer and machine learning researcher. He founded Sonar, an iOS "
+    "podcast app, and trains diffusion models that design molecules in Wesleyan's Thayer Lab."
 )
 
 _STORE_LOCK = Lock()

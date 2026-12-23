@@ -185,7 +185,7 @@ class HomeTests(unittest.TestCase):
 
     def test_me_page_is_the_first_work_and_links_its_story(self):
         html = self.client.get("/me").text
-        self.assertIn("<title>About · Jeremy Zay</title>", html)
+        self.assertIn("<title>Jeremy Zay · Software engineer and machine learning researcher</title>", html)
         self.assertIn(f"01 / {len(self.published()):02d}", html)
         self.assertIn("<span>About</span>", html)
         self.assertIn('href="/me/story"', html)
@@ -223,7 +223,7 @@ class HomeTests(unittest.TestCase):
                 self.assertEqual((page.properties["og:image:width"], page.properties["og:image:height"]), ("1200", "630"))
                 self.assertNotIn("fluid", page.properties["og:image:alt"])
                 self.assertEqual(page.metas["twitter:card"], "summary_large_image")
-                self.assertEqual(page.properties["og:url"], "http://localhost" + path)   # no query string
+                self.assertEqual(page.properties["og:url"], "https://jeremyzay.com" + path)   # no query string
         from PIL import Image
         with Image.open(ROOT / "app" / "static" / "img" / "brand" / "tribar-preview.jpg") as image:
             self.assertEqual((image.format, image.size), ("JPEG", (1200, 630)))
