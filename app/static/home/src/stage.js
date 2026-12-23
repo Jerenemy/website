@@ -187,6 +187,23 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
     return seam.pick(o.x, o.y, o.z, d.x, d.y, d.z, lift, tilted ? seam.offset : seam.restOffset, tilted ? at : undefined);
   }
 
+  /**
+   * Under the first frame everything is drawn once, what is still hidden too: a browser builds a shader, or
+   * its pipeline, at the first draw that needs it, and that would hold up the arrival at the moment a part
+   * first shows. The frame itself is drawn over it at once.
+   */
+  let primed = false;
+  function prime() {
+    primed = true;
+    const undo = [];
+    scene.traverse((part) => {
+      if (!part.visible) { part.visible = true; undo.push(() => { part.visible = false; }); }
+      if (part.geometry?.instanceCount === 0) { part.geometry.instanceCount = 1; undo.push(() => { part.geometry.instanceCount = 0; }); }
+    });
+    if (undo.length) renderer.render(scene, camera);
+    undo.forEach((put) => put());
+  }
+
   const stage = {
     /** The blocks out of their slots (src/trade.js), once there are any to ask. */
     flights: null,
@@ -205,7 +222,7 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
     mistRadii(out) { return out.set(SHADING.mistInner * tribar.radius, SHADING.mistOuter * tribar.radius, SHADING.mistFloor); },
     /** CSS pixel position of a structure-space point (test hook and tag placement). */
     project(p, out) { return worldToPx(stageToWorld(structToStage(p, o), d), out); },
-    render() { renderer.render(scene, camera); },
+    render() { if (!primed) prime(); renderer.render(scene, camera); },
     /** The resolution's ceiling from the next resize on. */
     setSharpest(dpr) { sharpest = dpr; },
     /** Builds every shader off the main thread before the first frame needs one, where the browser

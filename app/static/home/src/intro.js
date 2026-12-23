@@ -23,7 +23,6 @@ import { VIEW_AXIS, viewDirection } from './tribar.js';
 import { createChain, quatOf, matrixOf } from './splay.js';
 import { ramp, easeOutCubic, easeInOutCubic, easeInQuad } from './spring.js';
 
-const easeOutQuart = (t) => 1 - (1 - t) ** 4;
 const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 const rand = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
 const TRIES = 90, SAMPLES = 60, CLEAR = 0.03;   // flights tried per block, instants each is tested at, beams kept between
@@ -118,7 +117,7 @@ export function createIntro(tribar) {
       placed.push(i);
     }
   }
-  const flight = (i, t) => 1 - easeOutQuart(ramp(t, lands[i] - INTRO.flightSpan, lands[i]));   // the share of its way still to go
+  const flight = (i, t) => (1 - ramp(t, lands[i] - INTRO.flightSpan, lands[i])) ** INTRO.brake;   // the share of its way still to go
   const turnShare = (w) => w ** 1.4;                                                            // it squares up a little before it is home
   const askew = (gaps, i) => Math.min(gaps[i], gaps[(i + n - 1) % n], gaps[(i + 1) % n], gaps[(i + n - 2) % n]) * MOTION.splayTurn;
 

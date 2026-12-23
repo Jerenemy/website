@@ -303,23 +303,24 @@ export const INTRO = {
   // The arrival (src/intro.js). The visitor starts inside: real perspective, blocks coming past from
   // behind them, tumbling, and falling into a loose ring; the lens lengthens until depth is gone;
   // the joints slam shut round the loop, faster and faster; the seam is the last.
-  duration: 2.76,         // s: the whole arrival
+  duration: 2.6,          // s: the whole arrival
   hurry: 8,               // time scale when the visitor acts during the intro
   fadeIn: [0.0, 0.45],   // the stone comes up out of the dark (the air is there from the first frame)
-  flight: [-0.35, 1.9],   // the first block set off a moment before the eyes open, the last one is in the ring...
+  flight: [-0.35, 1.6],   // the first block set off a moment before the eyes open, the last one is in the ring...
   flightSpan: 1.55,       // ...each taking this long, braking all the way
+  brake: 2.6,             // how hard: much higher, and the ring hangs all but still before the first joint shuts, which reads as a stall
   farAcross: [1.6, 4.2],  // beams: how far out from its place a block starts, the least and the most...
   farNear: [6, 13],       // ...and how far toward the viewer (they stand 1 / lens beams away: most start behind them)
   farDeep: [7, 16],       // or away from them: every other one comes up out of the distance, in view from the first frame
   tumble: 2.4,            // radians a block turns through on the way in, at most
   lens: 0.115,            // 1/beams: the viewer stands 8.7 beams from the monument, among the blocks...
-  lensOut: [0.2, 1.64],   // ...and draws back to infinity over this: done before a joint has shut, while the ends still stand apart on screen
+  lensOut: [0.2, 1.5],    // ...and draws back to infinity over this: done before a joint has shut, while the ends still stand apart on screen
   ringGap: 0.34,          // beams: how far apart the joints hang in the ring
-  lock: [1.62, 2.52],      // the first joint is shut, the seam is shut...
-  lockSpan: 0.16,         // s: ...each falling shut over this, fastest at the contact
-  lockHurry: 0.72,        // the contacts come faster and faster (1: evenly)
-  swing: [0.0, 2.3],      // camera swings toward the true angle...
-  snap: [2.4, 2.52],      // ...and the last three degrees fall shut with the seam
+  lock: [1.36, 2.36],      // the first joint is shut, the seam is shut...
+  lockSpan: 0.2,          // s: ...each falling shut over this, fastest at the contact
+  lockHurry: 0.6,         // the contacts come faster and faster (1: evenly)
+  swing: [0.0, 2.36],     // camera swings toward the true angle...
+  snap: [2.24, 2.36],     // ...and the last three degrees fall shut with the seam
   snapFrom: 0.055,
   // The swing, as seen landing on the first work docked at the left. It is a line of sight fixed
   // to the monument (src/intro.js). Landing elsewhere it is turned about the true axis, by at most
@@ -328,9 +329,9 @@ export const INTRO = {
   startPitch: -0.2,
   turnRange: [-0.873, 0.175],   // radians, -50 to +10 degrees: beyond, the ends would share pixels before the lens is out
   startRoll: -0.55,
-  ignite: 2.52,           // the seam shuts: the light is struck, input is accepted, ready resolves
+  ignite: 2.36,           // the seam shuts: the light is struck, input is accepted, ready resolves
   breath: 0.42,           // the blow goes through the stone: the joints jump open this share of a splay, and lock
-  uiIn: 2.68,             // the interface fades in (and stops being inert)
+  uiIn: 2.52,             // the interface fades in (and stops being inert)
   startZoom: 1.3,         // the view starts close and draws back
 };
 
