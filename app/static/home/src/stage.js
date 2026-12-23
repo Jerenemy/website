@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { LAYOUT, RECOVERY, SHADING } from './config.js';
 import { THEME } from './theme.js';
+import { firstGuess } from './pace.js';
 import { IMAGE_RIGHT, IMAGE_UP, VIEW_AXIS, viewDirection } from './tribar.js';
 
 const CAMERA_DISTANCE = 200;
@@ -65,7 +66,7 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
   const base = new THREE.Vector3();      // the rig's untilted position: where the picture rests
   const view = VIEW_AXIS.slice();        // toward the eye, structure space, tilt included
   const pivot = tribar.pivot;
-  let sharpest = LAYOUT.maxDpr;          // device pixels per CSS pixel, at most (src/pace.js lowers it on a slow machine)
+  let sharpest = firstGuess(THEME.name, context, LAYOUT.maxDpr);   // device pixels per CSS pixel, at most (src/pace.js lowers it on a slow machine)
 
   /**
    * @param reserve portrait: CSS px the interface needs below the light (at least LAYOUT.tall.below)

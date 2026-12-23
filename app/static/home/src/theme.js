@@ -55,7 +55,13 @@
 //            trails and ripples it as the block moves (`motion` overrides MOTION_SOFT, src/body.js).
 //   merge    beams: how far apart two skins feel each other and neck (0.3)
 //   mingle   beams: how wide their colours run together there (0.24)
-//   detail   the grid across one of a body's six faces (32; coarser with many works, and on phones)
+//   detail   the grid across one of a body's six faces (18; coarser with many works, and on phones). The field is
+//            asked at the grid's points and nowhere else, and what it answers is smoothed between them, so a shape's
+//            own waves must be broad beside a cell of it (about 5 degrees, seen from the centre).
+//
+//   notes    { count, at(block, k, time) => [x, y, z, w] }: up to `count` things a look must know of each body
+//            and would otherwise work out again at every pixel (where its bubbles are). Asked once a frame, read
+//            back with noteOf(b.block, k).
 //
 //   kind 'mesh': a rigid body per block, built once.
 //   mesh     (kit, block) => void, called per block with { index, count, side, step (-1: a corner), steps,
@@ -70,8 +76,11 @@
 //            the light is masked by the stone's own slot, which the look must then draw.
 //
 // Beside its own functions a look may call keyTone(n) (the key's tone for a normal), toScreen(v) and
-// fromScreen(v), neighbourShade(box, nBox) (sky the neighbours hide), and, soft, fieldAt(p) and
-// fieldNormal(p), the melted field about b.p, to look through the body. LITE is defined on a touch
+// fromScreen(v), neighbourShade(box, nBox) (sky the neighbours hide), and neighbour(k, at, ext) (where the one
+// before, -1, or after, 1, stands, in this block's own coordinates). A look never asks a soft body's field: a
+// pixel is asked for several times a frame on a screen of millions, and that is what makes a page stutter. What the
+// field knows comes in BodyIn (n, blend, open); to look through the body, use a form with an answer of its own, as
+// jelly's far wall does (its cushion, from b.form). LITE is defined on a touch
 // device: do less there. Works change places in mid-air (src/trade.js), from one side of the loop to another:
 // mark a body by b.block and its own axes [dot(b.box, b.travel), dot(b.box, b.up), across], never by structure
 // x, y, z or b.rest, or the marks jump on the way. Keep a body near its box: pointing at a work and the arrival's proofs
@@ -266,6 +275,7 @@ export const BODY_GLSL = /* glsl */ `
     vec3 box;       // the same in the block's own coordinates (its twist undone)
     vec3 rest;      // where that point rests: texture sticks to the block
     vec3 ext;       // the block's half extents
+    vec3 form;      // soft: the same, as its springs have squashed and stretched them now
     vec3 n;         // the surface normal
     vec3 nBox;      // the same in the block's own coordinates
     vec3 view;      // toward the eye: a direction only
@@ -275,6 +285,7 @@ export const BODY_GLSL = /* glsl */ `
     float block;    // which body it is (ShapeIn.block): what its colour and its marks hang on
     float other;    // soft: the one it is melting into here...
     float blend;    // ...and by how much (0: all itself; 0.5: half and half, at the middle of the neck)
+    float open;     // soft: how open the place is: 1 out in the air, 0 deep in the crease where two bodies meet
     float isStep, count;
     vec3 toLight;   // from the point to the light, as this block sees it
     float power;    // the light's power now

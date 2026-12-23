@@ -1,41 +1,81 @@
 // The pace: a machine that cannot keep up draws fewer pixels rather than fewer frames. While the
-// picture moves, the time between frames is watched; when the typical one stays slower than SLOW, the
-// drawing resolution steps down, never below one pixel per CSS pixel. If that did not help, the
-// pixels were not the cause (a display capped at 30 Hz, a phone saving power, a busy page): the
-// resolution goes back up and the matter is closed.
+// picture moves, the time between frames is watched; when the typical one stays slower than SLOW, for
+// about half a second, the drawing resolution steps down, at once by as much as the slowness asks. If that
+// did not help, the pixels were not the cause (a display capped at 30 Hz, a phone saving power, a busy
+// page): the resolution goes back up and the matter is closed. If it did, one look is taken back up some
+// seconds later, in case only the page's own loading had been slow; and what was found is kept for the
+// visit, so the next page starts there and nobody waits through the stutter twice.
 const SLOW = 1000 / 42;    // ms: a typical frame longer than this is worth fewer pixels
-const WINDOW = 40;         // frames judged at a time (their median: a hitch is not a pace)
-const PATIENCE = 2;        // slow windows in a row before a step: a busy moment is not a slow machine
-const SETTLE = 6;          // frames let go after a change, while the new buffers are made
-const STEP = 0.75;         // each step's resolution, of the last
+const GOAL = 1000 / 60;    // ms: what a step aims for
+const SPAN = 240;          // ms of frames judged at a time (their median: a hitch is not a pace)...
+const FEWEST = 3;          // ...and at least this many of them
+const PATIENCE = 2;        // slow windows in a row before a step: a busy moment is not a slow machine (one long enough is two)
+const SETTLE = 6;          // frames let go at the start, while the page finds its feet, or as many as fill a window...
+const AFTER = 2;           // ...and after a change, while the new buffers are made
+const MILD = 0.8;          // a step's resolution, of the last: at most this...
+const STEEP = 0.5;         // ...and at least this
+const LOWEST = 1;          // device pixels per CSS pixel: never fewer...
+const LAST = 0.75;         // ...unless a frame is still slower than HARD there: soft and moving beats sharp and stuck
+const HARD = 1000 / 28;
 const HELPED = 0.88;       // a step has helped when the typical frame is at most this share of what it was
+const LOOK_BACK = 4000;    // ms of good frames before the one look back up
+const KEPT = 'tribar:pace';   // sessionStorage: "<theme> <resolution>", what this machine draws in time
 
-/** @param dpr() the resolution drawn now; @param draw(dpr) draw at this one from now on */
-export function createPace({ dpr, draw }) {
+const recall = (of) => { try { const [name, dpr] = (sessionStorage.getItem(KEPT) || '').split(' '); return name === of && dpr > 0 ? Number(dpr) : 0; } catch { return 0; } };
+const keep = (of, dpr) => { try { sessionStorage.setItem(KEPT, `${of} ${dpr}`); } catch { /* storage may be off */ } };
+
+/** Where to start: what this visit has already found; on a machine that draws in software, the least there is. */
+export function firstGuess(of, context, most) {
+  const found = recall(of);
+  if (found) return Math.min(most, found);
+  let by = '';
+  try {
+    by = String(context.getParameter(context.RENDERER));
+    // (Firefox says so at once; the others only when asked by the longer name.)
+    const longer = /^webkit webgl$/i.test(by) && context.getExtension('WEBGL_debug_renderer_info');
+    if (longer) by = String(context.getParameter(longer.UNMASKED_RENDERER_WEBGL));
+  } catch { /* it will not say */ }
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(by) ? LOWEST : most;
+}
+
+/** @param dpr() the resolution drawn now; @param draw(dpr) draw at this one from now on; @param of the theme drawn */
+export function createPace({ dpr, draw, of = '' }) {
   const times = [];
-  let skip = SETTLE, slow = 0, before = null, closed = false;
+  let spent = 0, passed = 0, skip = SETTLE, slow = 0, before = null, closed = false, good = 0, back = 0, looked = !!recall(of);
+  const set = (next, why) => { before = why; skip = AFTER; slow = 0; good = 0; draw(next); };
   return {
     /** Input: ms since the last frame, for a frame that followed a drawn one directly. */
     frame(ms) {
       if (closed) return;
-      if (skip > 0) { skip--; return; }
-      times.push(ms);
-      if (times.length < WINDOW) return;
-      const typical = times.sort((a, b) => a - b)[WINDOW / 2];
-      times.length = 0;
-      const now = dpr();
-      if (before && typical > before.typical * HELPED) { draw(before.dpr); closed = true; return; }
-      before = null;
-      slow = typical > SLOW ? slow + 1 : 0;
+      if (skip > 0) { skip--; passed += ms; if (passed >= SPAN) skip = 0; return; }
+      passed = 0;
+      times.push(ms); spent += ms;
+      if (times.length < FEWEST || spent < SPAN) return;
+      const typical = times.sort((a, b) => a - b)[times.length >> 1], span = spent, now = dpr();
+      times.length = 0; spent = 0;
+      if (before) {
+        const { typical: was, dpr: from, up } = before;
+        before = null;
+        if (up && typical > SLOW) { closed = true; draw(from); return; }          // the look back up: it was the machine
+        if (up) { keep(of, now); return; }
+        if (typical > was * HELPED) { closed = true; draw(from); return; }
+        keep(of, now);
+      }
+      if (typical <= SLOW) {
+        slow = 0; good += span;
+        if (!looked && good > LOOK_BACK && back) { looked = true; const up = back; back = 0; set(up, { dpr: now, up: true }); }
+        return;
+      }
+      good = 0;
+      slow += span >= SPAN * PATIENCE ? PATIENCE : 1;
       if (slow < PATIENCE) return;
-      slow = 0;
-      const next = Math.max(1, now * STEP);
-      if (next >= now) { closed = true; return; }
-      before = { typical, dpr: now };
-      skip = SETTLE;
-      draw(next);
+      const least = typical > HARD && now <= LOWEST ? LAST : Math.min(now, LOWEST);
+      const next = Math.max(least, now * Math.min(MILD, Math.max(STEEP, Math.sqrt(GOAL / typical))));
+      if (next >= now) { slow = 0; closed = now <= LAST; return; }
+      back = back || now;
+      set(next, { typical, dpr: now });
     },
     /** The frames stopped (a hidden tab, a lost context): what was measured no longer counts. */
-    rest() { times.length = 0; skip = SETTLE; slow = 0; },
+    rest() { times.length = 0; spent = 0; skip = SETTLE; slow = 0; good = 0; },
   };
 }
