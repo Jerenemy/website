@@ -1,7 +1,8 @@
 """/scic: the hub for my work at Wesleyan's Scientific Computing and Informatics Center.
 
 Its pages live in their own blueprints (the Clash table is clash_royale's /scic/clash); add one to
-PAGES and it appears in the hub's list and in the tabs every SCIC page shows.
+PAGES and it appears in the hub's list and in the tabs every SCIC page shows. The hub also tells the
+SCIC's history and names everyone found to have tutored there; the record is history.py.
 
 /scic/reviews is this blueprint's own: anyone can rate my tutoring out of five stars and write a
 few words. Reviews go up at once; /admin/reviews takes one down. They live in SQLite under
@@ -15,6 +16,7 @@ from pathlib import Path
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 
 from ..admin.routes import _csrf_token, _validate_csrf, admin_required
+from . import history
 
 bp = Blueprint('scic', __name__)
 
@@ -42,7 +44,7 @@ def scic_nav():
 @bp.get('/scic', strict_slashes=False)
 def hub():
     pages = [{'href': url_for(endpoint), 'name': name, 'line': line} for endpoint, name, line in PAGES]
-    return render_template('scic/hub.html', pages=pages)
+    return render_template('scic/hub.html', pages=pages, history=history, tutors=history.tutors())
 
 
 # ---------------------------------------------------------------- reviews
