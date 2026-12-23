@@ -14,13 +14,14 @@
 // only hurries), and the second action on a work is accepted only once its presentation is
 // readable, so a double-click or a double Enter is one action, not a departure.
 import { INTRO, UI } from './config.js';
+import { permute } from './trade.js';
 
 /**
  * @param parts  see src/frame.js
  * @param frame  the frame, for its effects (mark, depart) and what it alone knows
  */
 export function createIntents(parts, frame) {
-  const { tribar, seam, stage, voyage, tilt, splay, lifts, idle, ui, state, works, flags } = parts;
+  const { tribar, seam, stage, voyage, tilt, splay, trade, lifts, idle, ui, state, works, flags } = parts;
   const { pointer, departure } = state;
   const stations = tribar.stepCount;
   let selectedAt = -1e9, replay = null, returnTimer = 0;
@@ -60,6 +61,20 @@ export function createIntents(parts, frame) {
     ui.setCurrent(voyage.current(), state.calm);
     if (state.selected >= 0 && voyage.current() !== state.selected) select(voyage.current());
     ui.cut();
+    frame.mark();
+  }
+  /**
+   * The works have changed places (src/trade.js): the one at station i now stands at map[i], and everything
+   * that names a station follows its work: the index, the pointed-at and the presented one. The light
+   * stays where it is, over whichever work now stands there, unless one is presented: it goes after that.
+   */
+  function traded(map) {
+    permute(works, map);
+    if (state.focus >= 0 && state.focus < map.length) state.focus = map[state.focus];
+    const follow = state.selected >= 0 && map[state.selected] !== state.selected;
+    if (state.selected >= 0) state.selected = map[state.selected];
+    ui.reorder(map);
+    if (follow) voyage.goTo(state.selected);
     frame.mark();
   }
   /** Travel to a station; from inside the index, keyboard focus travels with the light. */
@@ -109,6 +124,7 @@ export function createIntents(parts, frame) {
     if (flags.stay) { returnTimer = setTimeout(returned, 400); return; }   // QA: stay, let the scene come back
     try {
       sessionStorage.setItem('tribar:left', works[state.selected]?.id ?? '');
+      sessionStorage.setItem('tribar:order', JSON.stringify(works.map((w) => w.id)));
       if (departure.byKeyboard) sessionStorage.setItem('tribar:left-by', 'keyboard'); else sessionStorage.removeItem('tribar:left-by');
     } catch { /* storage may be off */ }
     location.assign(departure.href);
@@ -152,12 +168,12 @@ export function createIntents(parts, frame) {
    *  a step drawn within a few pixels of it is taken, since the stone is moving under the hand. */
   function pickStation(x, y, generous = false) {
     let hit = stage.pick(x, y, lifts.now, seam);
-    const torn = stage.tilted || splay.active;
-    if (hit < 0 && torn) hit = stage.pick(x, y, lifts.now, seam, true, splay.offset);
+    const torn = stage.tilted || trade.active;
+    if (hit < 0 && torn) hit = stage.pick(x, y, lifts.now, seam, true, trade.offset);
     if (hit < 0 && generous && torn) {
       search: for (const r of UI.tornReach) {
         for (let k = 0; k < 8; k++) {
-          hit = stage.pick(x + r * Math.cos(k * Math.PI / 4), y + r * Math.sin(k * Math.PI / 4), lifts.now, seam, true, splay.offset);
+          hit = stage.pick(x + r * Math.cos(k * Math.PI / 4), y + r * Math.sin(k * Math.PI / 4), lifts.now, seam, true, trade.offset);
           if (hit >= 0) break search;
         }
       }
@@ -179,10 +195,30 @@ export function createIntents(parts, frame) {
       // The arrival's swing is authored to shut exactly at the strike, and the light leaves for
       // the door only once the seam is shut: the pointer opens the paradox only between the two.
       // The blocks part under it wherever it is, a step included: a step is picked where it rests, so it cannot flee.
-      if (!state.calm && !busy()) { tilt.push(dx, dy, state.focusSource === 'scene'); splay.push(dx, dy); }
+      // A block in the hand is being aimed: the picture does not swing under it.
+      if (!state.calm && !busy()) { if (!state.held) tilt.push(dx, dy, state.focusSource === 'scene'); splay.push(dx, dy); }
     },
     leave() { pointer.inside = false; if (state.focusSource === 'scene') setFocus(-1, ''); },
-    tap(x, y, type, aside) {
+    /** What the button went down on: a body (src/trade.js) or null. A block may be moving, and it is this one that is meant. */
+    press(x, y) {
+      const station = busy() ? -1 : pickStation(x, y);
+      return station >= 0 ? trade.bodyAt(station) : null;
+    },
+    /** The pressed block is dragged: it comes away in the hand. @returns whether it did (else the drag scrubs) */
+    grab(body, x, y) {
+      if (!body || state.calm || busy() || !frame.grab(body, x, y)) return false;
+      pointer.x = x; pointer.y = y; pointer.dragging = state.held = true;
+      setFocus(trade.stationOf(body), 'scene');
+      ui.cursor('grabbing');
+      return true;
+    },
+    /** It is let go, the hand moving at (vx, vy) CSS px/s: put down, or thrown. */
+    release(vx, vy) {
+      pointer.dragging = state.held = false;
+      frame.release(vx, vy);
+      ui.cursor(state.focusSource === 'scene' ? 'pointer' : '');
+    },
+    tap(x, y, type, aside, body = null) {
       pointer.dragging = false;
       if (busy()) { if (state.phase === 'intro') replay = () => input.tap(x, y, type, aside); return; }   // hurries the arrival; counts at the strike
       // The second half of a double-click is the first one's own: whatever now lies under the
@@ -190,7 +226,7 @@ export function createIntents(parts, frame) {
       const t = performance.now();
       if (t - lastTap.at < UI.armDelay && Math.hypot(x - lastTap.x, y - lastTap.y) <= 2 * UI.tapSlop) return;
       lastTap.at = t; lastTap.x = x; lastTap.y = y;
-      const station = pickStation(x, y, true);
+      const station = body ? trade.stationOf(body) : pickStation(x, y, true);
       if (station < 0) dismiss(false);                       // the void dismisses, like Escape
       else if (aside) window.open(works[station].href, '_blank', 'noopener');   // beside, like a modified click on a link
       else if (station !== state.selected) activate(station);
@@ -206,7 +242,7 @@ export function createIntents(parts, frame) {
   };
 
   return {
-    input, moved, activate, open, exit, travel, setFocus, pickStation, leave, returned,
+    input, moved, traded, activate, open, exit, travel, setFocus, pickStation, leave, returned,
     /** OPEN is pointed at or focused (false: no longer): the light leans in at the door. */
     peek(on) { if (state.peek !== on) { state.peek = on; frame.mark(); } },
     /** A rail anchor is pointed at or focused (-1: no longer); not while the arrival hides it. */

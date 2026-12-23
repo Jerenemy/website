@@ -1,6 +1,7 @@
 *
 !.gitignore
 !service.py
+!gunicorn.conf.py
 !docu/
 !docu/*
 !templates

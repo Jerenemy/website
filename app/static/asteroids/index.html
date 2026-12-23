@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <title>Play Asteroids · Jeremy Zay</title>
+  <meta name="description" content="Play Asteroids in your browser and get your initials on the high score board.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32'/%3E%3Cpath d='M16 4 8.5 28M16 4l7.5 24M10.5 22h11' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1 class="sr">Asteroids</h1>
+  <canvas id="canvas" tabindex="0" aria-label="Asteroids. The arrow keys fly the ship, Space fires, P pauses."></canvas>
+  <p id="wait" role="status">Loading…</p>
+  <p id="note" role="status" hidden></p>
+  <div class="pad" aria-hidden="true">
+    <span><button type="button" tabindex="-1" data-key="ArrowLeft">◀</button><button type="button" tabindex="-1" data-key="ArrowRight">▶</button></span>
+    <button type="button" tabindex="-1" data-key="KeyP" class="pause">II</button>
+    <span><button type="button" tabindex="-1" data-key="ArrowUp">▲</button><button type="button" tabindex="-1" data-key="Space">●</button></span>
+  </div>
+  <input id="letters" aria-label="Your initials" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Tap to type">
+  <noscript><p class="wait">Asteroids needs JavaScript.</p></noscript>
+  <script type="module" src="player.js"></script>
+</body>
+</html>

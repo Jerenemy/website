@@ -63,6 +63,8 @@
 //            height, r, seg, part }) add rounded pieces, in beams from the block's centre, [along the
 //            travel, up the tread, across]. `part`, four numbers, comes back as BodyIn.part.
 //
+//   echo     false: a flight leaves no outlines of its box in the air (src/echo.js); a form that is no box wants none
+//
 //   door     how the light goes in: 'round' (the ellipse within the slot; draw the hole in `look` from
 //            b.door and b.doorAt) or 'swallow' (no opening hides it: a clear body it is seen inside). Left out,
 //            the light is masked by the stone's own slot, which the look must then draw.
@@ -70,7 +72,9 @@
 // Beside its own functions a look may call keyTone(n) (the key's tone for a normal), toScreen(v) and
 // fromScreen(v), neighbourShade(box, nBox) (sky the neighbours hide), and, soft, fieldAt(p) and
 // fieldNormal(p), the melted field about b.p, to look through the body. LITE is defined on a touch
-// device: do less there. Keep a body near its box: pointing at a work and the arrival's proofs
+// device: do less there. Works change places in mid-air (src/trade.js), from one side of the loop to another:
+// mark a body by b.block and its own axes [dot(b.box, b.travel), dot(b.box, b.up), across], never by structure
+// x, y, z or b.rest, or the marks jump on the way. Keep a body near its box: pointing at a work and the arrival's proofs
 // (tools/check-splay.mjs) use the boxes.
 //
 // What a theme must keep, so the paradox still reads and the interface still works:
@@ -246,7 +250,7 @@ export const BODY_GLSL = /* glsl */ `
     vec3 ext;       // the block's half extents (keep the body close to them: pointing uses the box)
     vec3 travel;    // the unit axis the block's side runs along: its neighbours stand at both ends of it
     vec3 up;        // the unit axis of its tread: the light hovers above it
-    float block;    // its index round the loop
+    float block;    // which body it is: its index round the loop at first, and still its own when works change places
     float isStep;   // 1 on a step (one per work), 0 on a corner
     float time;     // seconds (frozen under reduced motion)
     float ripple;   // beams: the height of the waves a contact has sent over its skin, dying away...
@@ -268,8 +272,8 @@ export const BODY_GLSL = /* glsl */ `
     vec3 travel;    // the block's own axes: its side's direction...
     vec3 up;        // ...and its tread's normal
     vec2 screen;    // beams on screen from the picture's clearest air: a place, never a depth
-    float block;    // the block's index round the loop
-    float other;    // soft: the neighbour it is melting into here...
+    float block;    // which body it is (ShapeIn.block): what its colour and its marks hang on
+    float other;    // soft: the one it is melting into here...
     float blend;    // ...and by how much (0: all itself; 0.5: half and half, at the middle of the neck)
     float isStep, count;
     vec3 toLight;   // from the point to the light, as this block sees it
@@ -279,6 +283,9 @@ export const BODY_GLSL = /* glsl */ `
     float selected; // 1 on the presented block
     float crest;    // the idle swell's crest passing (0..1)
     float time;
+    float heat;     // how it glows: leaving its slot and in flight (0..1), and as a landing's light passes
+    float away;     // 0 in its slot .. 1 clear of it, in flight
+    float made;     // half the length it was built with: ext may be another side's, or on its way there
     vec4 part;      // mesh: the four numbers its piece was built with
     vec2 joint;     // the light inside the joint before this block (x) and after it (y), as far as each is open
     float door;     // how far this block's door is open (0..1; 0 on every other block)

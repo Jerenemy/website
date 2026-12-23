@@ -12,11 +12,11 @@
 // Forward) to this page from anywhere else, not kept alive, also skips the arrival and
 // presents again the work that was presented (the history entry's state, src/interface.js).
 // A departure by keyboard returns focus to OPEN.
-import { INTRO } from './config.js';
+import { INTRO, RECOVERY } from './config.js';
 import { works, person, flags } from './content.js';
 import { buildTribar } from './tribar.js';
 import { createSeam } from './seam.js';
-import { createStage } from './stage.js';
+import { createStage, openContext } from './stage.js';
 import { createMonument } from './monument.js';
 import { createBody } from './body.js';
 import { THEME } from './theme.js';
@@ -30,6 +30,8 @@ import { createVoyage } from './voyage.js';
 import { createTilt } from './tilt.js';
 import { createSplay } from './splay.js';
 import { createLifts } from './lifts.js';
+import { createTrade, permute } from './trade.js';
+import { createEcho } from './echo.js';
 import { createIdle } from './idle.js';
 import { createState } from './state.js';
 import { createFrame } from './frame.js';
@@ -58,16 +60,25 @@ try {
   leftByKeyboard = returningTo >= 0 && sessionStorage.getItem('tribar:left-by') === 'keyboard';
   sessionStorage.removeItem('tribar:left'); sessionStorage.removeItem('tribar:left-by');
 } catch { /* storage may be off */ }
+if (returningTo >= 0) {
+  // Works that had changed places when the visitor left stand where they were left.
+  try {
+    const order = JSON.parse(sessionStorage.getItem('tribar:order') || '[]');
+    const map = works.map((w) => order.indexOf(w.id));
+    if (order.length === works.length && new Set(map).size === map.length && !map.includes(-1) && map.some((v, i) => v !== i)) {
+      const left = works[returningTo];
+      permute(works, map); ui.reorder(map);
+      returningTo = works.indexOf(left);
+    }
+  } catch { /* storage may be off, or hold something else */ }
+}
+try { sessionStorage.removeItem('tribar:order'); } catch { /* storage may be off */ }
 let named = '';
 try { named = decodeURIComponent(location.hash.slice(1)); } catch { /* a malformed hash names no work */ }
 const revisit = performance.getEntriesByType?.('navigation')?.[0]?.type === 'back_forward';
 const kept = revisit && history.state && typeof history.state === 'object' ? indexOf(history.state.presented) : -1;
 const start = Math.max(0, returningTo >= 0 ? returningTo : indexOf(named));
 const represent = returningTo >= 0 ? returningTo : (kept === start ? kept : -1);
-
-function hasWebGL2() {
-  try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
-}
 
 /** The scene is gone for good: the DOM index, which was always complete, stands alone. */
 function abandonScene() {
@@ -78,47 +89,64 @@ function abandonScene() {
   ui.reveal();
   resolveReady(true);
 }
+/** The scene has stopped: the page is loaded afresh once (templates/home.html), else the index stands. */
+function recoverScene() { if (window.__retry) window.__retry(abandonScene); else abandonScene(); }
 
-function createApp() {
-  const canvas = document.getElementById('stage');
+function createApp(canvas, context) {
   root.classList.add('gl');
   ui.withhold();
 
   const tribar = buildTribar(works.length);
   const calm = reducedMotion.matches;
   const state = createState({ calm, skipArrival: flags.skipIntro || calm || represent >= 0 || revisit, arrivalDuration: INTRO.duration });
-  const stage = createStage(canvas, tribar, { onContextLost: () => frame.contextLost(), onContextRestored: () => frame.contextRestored() });
+  const stage = createStage(canvas, context, tribar, { onContextLost: () => frame.contextLost(), onContextRestored: () => frame.contextRestored() });
   const monument = THEME.body ? createBody(tribar) : createMonument(tribar), lantern = createLantern(), dust = createDust(), backdrop = createBackdrop();
   stage.scene.add(backdrop.mesh, dust.points, ...lantern.sprites);
   stage.rig.add(...monument.meshes);
+  const splay = createSplay(tribar), trade = createTrade(tribar, splay), echo = createEcho(tribar, trade);
+  if (monument.echo !== false) stage.rig.add(echo.mesh);
+  stage.flights = trade;
   const voyage = createVoyage(tribar, () => intents.moved(), start);
   const sound = createSound(document.getElementById('sound'));   // off until the visitor turns it on
   const parts = {
     canvas, tribar, seam: createSeam(tribar), stage, monument, lantern, dust, backdrop, voyage, ui, sound, state, works, flags,
-    intro: createIntro(tribar), tilt: createTilt(), splay: createSplay(tribar), lifts: createLifts(tribar), idle: createIdle(tribar),
+    intro: createIntro(tribar), tilt: createTilt(), splay, trade, echo, lifts: createLifts(tribar), idle: createIdle(tribar),
   };
   const frame = createFrame(parts, {
     pickStation: (x, y) => intents.pickStation(x, y),
     setFocus: (i, source) => intents.setFocus(i, source),
     leave: () => intents.leave(),
+    traded: (map) => intents.traded(map),
     ready: () => { resolveReady(true); intents.ignited(); },
-    abandon: abandonScene,
+    abandon: recoverScene,
   });
   const intents = createIntents(parts, frame);
-  const unbind = bindInput(canvas, intents.input);
+  let unbind = () => {};
   ui.setCurrent(start, true);
   // Back to a page the browser kept alive: the scene is still here, at the work it was leaving.
   const onPageShow = (e) => { if (e.persisted) intents.returned(); };
   window.addEventListener('pageshow', onPageShow);
-  frame.start();
   if (represent >= 0) ready.then(() => intents.activate(represent, leftByKeyboard));
-  return { intents, frame, dispose() { unbind(); window.removeEventListener('pageshow', onPageShow); frame.dispose(); sound.dispose(); } };
+  return {
+    intents, frame,
+    warm: () => stage.warm(RECOVERY.warmLimit),
+    start() { unbind = bindInput(canvas, intents.input); frame.start(); },
+    dispose() { unbind(); window.removeEventListener('pageshow', onPageShow); frame.dispose(); sound.dispose(); },
+  };
 }
 
-if (!flags.noGL && works.length && hasWebGL2()) {
-  try { app = createApp(); } catch (err) { console.error('the scene could not be built; the list stands', err); abandonScene(); }
+/** Context, parts, shaders, then the first frame: nothing is shown until it can move. */
+async function openScene() {
+  const canvas = document.getElementById('stage');
+  const context = await openContext(canvas);
+  if (!context) { abandonScene(); return; }   // no WebGL here: loading again would not help
+  try {
+    const made = app = createApp(canvas, context);
+    await made.warm();
+    if (app === made) made.start();   // the context may have been lost for good meanwhile
+  } catch (err) { console.error('the scene could not be built', err); recoverScene(); }
 }
-if (!app) { root.classList.remove('gl'); resolveReady(true); }   // index.html adopted the scene's layout early
+if (!flags.noGL && works.length) openScene(); else abandonScene();
 
 // Test hooks.
 const qa = () => import('./probe.js');
@@ -144,6 +172,8 @@ window.__demo = {
     ...(app ? app.frame.snapshot() : { current: null, selected: null, focus: null, phase: 'static', settled: true, renders: 0, context: 'none' }),
     markup: ui.adopted ? 'adopted' : 'built',
   }),
+  /** Have the works change places now (`size`: how many blocks, else as the dice fall). */
+  trade: (size) => (app ? app.frame.trade(size) : false),
   facePoints: () => (app ? app.frame.facePoints() : []),
   /** Drop and recover the WebGL context (WEBGL_lose_context); the page must survive both. */
   loseContext: () => { app?.frame.loseContext(); return !!app; },

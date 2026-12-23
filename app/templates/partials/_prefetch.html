@@ -1,0 +1,4 @@
+{#- The next page, fetched while it is only pointed at (or pressed), so following a link is quick.
+    Browsers without speculation rules skip this script. The paths: app/design.py prefetch_paths; not
+    the theme switcher's, whose answers set the cookie that keeps the choice. #}
+  <script type="speculationrules">{{ {"prefetch": [{"where": {"and": [{"href_matches": prefetch_paths}, {"not": {"selector_matches": ".themes a"}}]}, "eagerness": "moderate"}]} | tojson }}</script>

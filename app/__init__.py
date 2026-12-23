@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from . import design
 from .blueprints.public import bp as public_bp
 from .blueprints.api import bp as api_bp
+from .blueprints.api.leaderboard import remove_command as remove_score_command
 from .blueprints.admin import bp as admin_bp
 from .blueprints.ear import bp as ear_bp
 from .blueprints.wtt import bp as wtt_bp, init_db_command as init_wtt_command
@@ -55,7 +56,7 @@ def create_app():
     app.register_blueprint(feint_bp)        # /feint: Feint's page, support and privacy policy (/feint/ itself is the game server's)
     app.register_blueprint(dont_fret_bp)    # /dont-fret/listening-test and its results in /admin
     app.register_blueprint(seo_bp)          # /sitemap.xml, /robots.txt, and every public page's search tags
-    for command in (init_wtt_command, init_command, sync_command, verify_command, backfill_command, set_wins_command, portfolio_copy_command):
+    for command in (init_wtt_command, init_command, sync_command, verify_command, backfill_command, set_wins_command, portfolio_copy_command, remove_score_command):
         app.cli.add_command(command)
 
     # the site's look: theme, frame and place in the loop for every template (app/design.py)

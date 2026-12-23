@@ -48,6 +48,9 @@ const transformChunk = /* glsl */ `
   // The splay (src/splay.js): how far each block stands off its bearing, and its turn about its own centre.
   uniform vec3 uSplay[COUNT];
   uniform vec4 uTwist[COUNT];
+  // The trade (src/trade.js): a block's length and size (shares of its slot's), how clear of its slot it is, and
+  // whose material it wears (a block index) with, in the fraction, how it glows.
+  uniform vec4 uForm[COUNT];
   // The arrival's lens (src/intro.js): 1 / the viewer's distance, 0 at infinity; the point it looks along.
   uniform float uLens;
   uniform vec2 uLensAt;
@@ -74,9 +77,9 @@ const varyingsChunk = /* glsl */ `
   flat varying vec3 vJointNeg;
   flat varying vec3 vJointPos;
   flat varying vec4 vMeta;
-  flat varying vec3 vExtra;  // occluder A is cross-side, occluder B is cross-side, emphasis
+  flat varying vec3 vExtra;  // how far occluder A counts, how far occluder B does, emphasis
   flat varying vec3 vLight;  // the light as this block sees it (structure space: src/door.js lightFor)
-  flat varying float vOwn;   // this face: how far the light holds it (0..1)
+  flat varying vec3 vOwn;    // this face: how far the light holds it (0..1); the block's glow; whose material it wears
   flat varying vec3 vToEye;  // toward the eye, structure space (the material's view: src/theme.js)
 `;
 
@@ -99,15 +102,18 @@ const blockVertexShader = (pass, count) => /* glsl */ `
   attribute vec3 aLight;    // the light as this block sees it (src/frame.js lights)
   attribute vec3 aOwn;      // per face (+x, +y, +z): how far the light holds it (src/hold.js)
   uniform vec3 uSeamCarry;  // where the far start stands beside the near end (src/seam.js carry)
+  uniform float uAssembled; // 0 while the sides hang apart: cross-side contact shadows off
   uniform float uSeamDepth; // depth-buffer distance that stands the near end just behind the far start
   ${varyingsChunk}
 
   vec3 axisVec(float i) { return vec3(1.0) - min(abs(vec3(i) - vec3(0.0, 1.0, 2.0)), 1.0); }
 
   void main() {
-    vec3 box = position * 2.0 * aHalf;
-    vec3 rest = aCenter + box;
     int self = int(aMeta.w + 0.5);
+    vec4 form = uForm[self];
+    vec3 ext = aHalf * form.y * (1.0 + axisVec(aMeta.x) * (form.x - 1.0));
+    vec3 box = position * 2.0 * ext;
+    vec3 rest = aCenter + box;
     vec4 q = uTwist[self];
     // As lit: off its bearing but square to it, so its shading keeps to its own axes. As drawn: turned too.
     vec3 p = rest + axisVec(aMeta.z) * aDyn.x + uSplay[self];
@@ -119,16 +125,18 @@ const blockVertexShader = (pass, count) => /* glsl */ `
     vNormalStruct = normal;
     vNormalMon = uSideRot[side] * turned(q, normal);
     vNormalWorld = mat3(modelMatrix) * (uStageRot * vNormalMon);
-    vHalf = aHalf;
+    vHalf = ext;
     // A neighbour across the seam stands where the far start stands now, beside the near end:
     // a gap away at rest, wherever the phantoms are once the view leaves the true angle.
     vOccAC = aOccAC + aOcc.z * uSeamCarry + axisVec(mod(aOcc.x, 10.0)) * aDyn.y + uSplay[int(aOcc.x / 100.0)]; vOccAH = aOccAH;
     vOccBC = aOccBC + aOcc.w * uSeamCarry + axisVec(mod(aOcc.y, 10.0)) * aDyn.z + uSplay[int(aOcc.y / 100.0)]; vOccBH = aOccBH;
     vJointNeg = aJointNeg; vJointPos = aJointPos;
     vMeta = aMeta;
-    vExtra = vec3(step(9.5, mod(aOcc.x, 100.0)), step(9.5, mod(aOcc.y, 100.0)), aDyn.w);
+    // A block out of its slot neither casts a contact shadow nor takes one.
+    vec2 near = (1.0 - form.z) * (1.0 - vec2(uForm[int(aOcc.x / 100.0)].z, uForm[int(aOcc.y / 100.0)].z));
+    vExtra = vec3(near * mix(vec2(1.0), vec2(uAssembled), vec2(step(9.5, mod(aOcc.x, 100.0)), step(9.5, mod(aOcc.y, 100.0)))), aDyn.w);
     vLight = aLight;
-    vOwn = dot(aOwn, max(normal, 0.0));   // the visible faces are the + ones; a - face is never held
+    vOwn = vec3(dot(aOwn, max(normal, 0.0)), fract(form.w), floor(form.w));   // the visible faces are the + ones; a - face is never held
     // The eye is world +z (an orthographic camera): back through the rig, the roll and the side's twist.
     vToEye = turned(vec4(-q.xyz, q.w), normalize(((vec3(0.0, 0.0, 1.0) * mat3(modelMatrix)) * uStageRot) * uSideRot[side]));
     gl_Position = projectionMatrix * modelViewMatrix * vec4(st, 1.0);
@@ -167,7 +175,7 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
   uniform float uExposure;
   uniform float uDim;
   uniform float uSelected;  // block index, or -1
-  uniform float uAssembled; // 0 while the sides hang apart: cross-side contact shadows off
+  uniform vec3 uWave[4];     // the light a landing sends round the loop, both ways (src/trade.js): from, how far, how strong
   uniform vec2 uSwell;      // the idle lap swell: head of the crest in loop units (block index + fraction), weight
   uniform vec3 uCorner;     // how shut each corner's joint is (1: its two sides touch): the seam, corner 1, corner 2
   // The door (src/door.js): a slot in one step's riser with a cavity behind it, lit by the light alone.
@@ -255,7 +263,7 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
     vec3 toEdge = vHalf - abs(vBox) + axisN * 1.0e3;
 
     // --- the material (src/theme.js) ---------------------------------------------------------
-    SurfaceIn sIn = SurfaceIn(vRest, vBox, vHalf, nS, toEdge, travel, tread, step(0.5, dot(nS, tread)), dot(vHalf - vBox, tread), blockIndex, isStep ? 1.0 : 0.0, uTime, vToEye);
+    SurfaceIn sIn = SurfaceIn(vRest, vBox, vHalf, nS, toEdge, travel, tread, step(0.5, dot(nS, tread)), dot(vHalf - vBox, tread), vOwn.z, isStep ? 1.0 : 0.0, uTime, vToEye);
     Surface sf = surfaceAt(sIn);
     // A theme whose blocks are not boxes carves their outline: the fragment's coverage (src/theme.js
     // surfaceCover), written as alpha and turned into sample coverage (alphaToCoverage), so the carved
@@ -277,8 +285,8 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
     float light = ${SHADING.ambient.toFixed(3)} + ${SHADING.key.toFixed(3)} * key + ${SHADING.fill.toFixed(3)} * fill + ${SHADING.topLight.toFixed(3)} * top;
 
     // --- contact shadows -----------------------------------------------------------------
-    float sA = wallShadow(vStruct, nS, vOccAC, vOccAH) * mix(1.0, uAssembled, vExtra.x);
-    float sB = wallShadow(vStruct, nS, vOccBC, vOccBH) * mix(1.0, uAssembled, vExtra.y);
+    float sA = wallShadow(vStruct, nS, vOccAC, vOccAH) * vExtra.x;
+    float sB = wallShadow(vStruct, nS, vOccBC, vOccBH) * vExtra.y;
     float ao = 1.0 - ${SHADING.aoStrength.toFixed(2)} * min(sA + sB, 0.62);
 
     // --- edges: joints between blocks read dark, free edges catch the light -------------
@@ -353,8 +361,8 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
     // red before the grey returns, over a tenth of the hold: at the light's speed a frame of dark,
     // never of rose. A theme whose hall is bright keeps SHADING.heldKeep of the grey under the red:
     // there the hall still lights the face, and white stone must not go black.
-    float keyOn = 1.0 - smoothstep(0.4, 0.5, vOwn);
-    float redOn = smoothstep(0.5, 0.6, vOwn);
+    float keyOn = 1.0 - smoothstep(0.4, 0.5, vOwn.x);
+    float redOn = smoothstep(0.5, 0.6, vOwn.x);
     vec3 glow = shoulder(uAccent * (redOn * lantern)) + vec3(${LIFT}) * (keyOn * lantern);
     tone *= keyOn + ${SHADING.heldKeep.toFixed(3)} * (1.0 - keyOn);
 
@@ -383,6 +391,27 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
       float inner = inJoint * (0.3 + 1.5 * smoothstep(0.0, 0.42, deep));
       tone *= 1.0 - 0.95 * smoothstep(0.0, 0.3, inner);
       glow = glow * (1.0 - smoothstep(0.0, 0.3, inner)) + shoulder(uAccent * (inner * uExposure));
+    }
+
+    // --- a block on its way --------------------------------------------------------------------
+    // Leaving its slot a block's arrises fill with the light it stood in, a line of it runs along the
+    // block, and where one lands the light goes round the loop's arrises both ways, dying as it goes.
+    float wave = 0.0;
+    for (int i = 0; i < 4; i++) {
+      if (uWave[i].z <= 0.0) continue;
+      float away = abs(mod(blockIndex + along - uWave[i].x + ${(count / 2).toFixed(1)}, ${count.toFixed(1)}) - ${(count / 2).toFixed(1)}) - uWave[i].y;
+      wave += uWave[i].z * exp(-away * away / 0.5);
+    }
+    float aglow = vOwn.y + 0.85 * wave;
+    if (aglow > 0.004) {
+      float arris = min(min(toEdge.x, toEdge.y), toEdge.z);
+      float pxl = min(min(px.x, px.y), px.z);
+      float run = fract(along * 0.5 - uTime * 0.55 + vOwn.z * 0.37) - 0.5;
+      float lineOf = 1.0 - smoothstep(1.0, 2.4, pxl);
+      float inner = aglow * lineOf + ${SHADING.heldKeep > 0 ? '1.0' : '0.5'} * (aglow * (0.62 * exp(-arris / 0.055) + 0.16 * exp(-arris / 0.2)) + vOwn.y * 0.3 * exp(-run * run / 0.0022));
+      float give = clamp(inner, 0.0, 1.0);
+      tone *= 1.0 - mix(smoothstep(0.0, 0.3, inner), give, ${SHADING.heldKeep > 0 ? '1.0' : '0.0'});   // (red never lies over grey, as above)
+      glow = glow * (1.0 - give) + shoulder(uAccent * (inner * uExposure));
     }
 
     vec3 lin = tone + glow + sf.emit * dim * uExposure;
@@ -423,7 +452,7 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
       float own = smoothstep(0.0, ${SHADING.doorOwn.toFixed(4)}, lit * uDoorHold);
       float neutral = (${SHADING.doorAmbient.toFixed(4)} * form + keyIn) * (1.0 - own) * mist * dim;
       vec3 nIn = n * uDoorAxes;   // the inner face's normal, structure space
-      vec3 inner = surfaceAt(SurfaceIn(rest, vBox, vHalf, nIn, vec3(1.0e3), travel, tread, step(0.5, dot(nIn, tread)), dot(vHalf - vBox, tread), blockIndex, 1.0, uTime, vToEye)).albedo
+      vec3 inner = surfaceAt(SurfaceIn(rest, vBox, vHalf, nIn, vec3(1.0e3), travel, tread, step(0.5, dot(nIn, tread)), dot(vHalf - vBox, tread), vOwn.z, 1.0, uTime, vToEye)).albedo
         * (vec3(neutral) + uAccent * (uDoorLight.w * ${SHADING.glowPower.toFixed(2)} * lit)) * uExposure;
       lin = mix(lin, shoulder(inner), door);
     }
@@ -494,6 +523,8 @@ export function createMonument(tribar) {
     uTwist: { value: blocks.map(() => new THREE.Vector4(0, 0, 0, 1)) },
     uShut: { value: new Float32Array(count).fill(1) },
     uGlow: { value: new Float32Array(count) },
+    uForm: { value: blocks.map((_, i) => new THREE.Vector4(1, 1, 0, i)) },
+    uWave: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
     uLens: { value: 0 },
     uLensAt: { value: new THREE.Vector2() },
     uSeamRot: { value: new THREE.Matrix3() },
@@ -543,8 +574,9 @@ export function createMonument(tribar) {
      * @param splay per block (3 each): how far it stands off its bearing (src/splay.js offset)
      * @param _velocity how fast that changes: nothing to stone; a theme's softer bodies read it
      * @param twist per block (4 each): its turn about its own centre, a unit quaternion
+     * @param trade the blocks out of their slots (src/trade.js: stretch, size, aloft, heat, skin, waves), or none
      */
-    setDynamics(lift, emphasis, seam, splay, _velocity, twist) {
+    setDynamics(lift, emphasis, seam, splay, _velocity, twist, trade = null) {
       // Uploaded only when something moved: a settled monument costs no buffer traffic.
       let moved = !uploaded.lifts;
       for (let i = 0; i < blocks.length && !moved; i++) moved = lift[i] !== uploaded.lift[i] || emphasis[i] !== uploaded.emphasis[i];
@@ -555,6 +587,10 @@ export function createMonument(tribar) {
           uniforms.uSplay.value[i].fromArray(splay, i * 3);
           uniforms.uTwist.value[i].fromArray(twist, i * 4);
         }
+      }
+      if (trade) {
+        for (let i = 0; i < blocks.length; i++) uniforms.uForm.value[i].set(trade.stretch[i], trade.size[i], trade.aloft[i], trade.skin[i] + Math.min(trade.heat[i], 0.99));
+        trade.waves.forEach((w, i) => uniforms.uWave.value[i].fromArray(w));
       }
       if (moved || apart || uploaded.splayed) {
         uploaded.lifts = true;
@@ -581,6 +617,8 @@ export function createMonument(tribar) {
             matrixOf(twist, i * 4, turn);
             uniforms.uPhR.value[slot].set(...turn);
           } else uniforms.uPhR.value[slot].identity();
+          const h = uniforms.uPhH.value[slot].fromArray(blk.half);
+          if (trade) { h.multiplyScalar(trade.size[i]); h.setComponent(blk.travel, h.getComponent(blk.travel) * trade.stretch[i]); }
         }
       }
       uploaded.splayed = apart;

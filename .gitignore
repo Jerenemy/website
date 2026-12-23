@@ -39,6 +39,7 @@
 !app/blueprints/clash_royale/__init__.py
 !app/blueprints/scic/
 !app/blueprints/scic/__init__.py
+!app/blueprints/scic/history.py
 # Blink's page, support page and privacy policy (App Store Connect links to the last two)
 !app/blueprints/blink/
 !app/blueprints/blink/__init__.py
@@ -56,6 +57,9 @@
 # Feint's page: its stylesheet, self-hosted fonts (SIL OFL, licence files beside them) and images
 !app/static/feint/
 !app/static/feint/**
+# Asteroids (/game/play): the game's modules and sounds
+!app/static/asteroids/
+!app/static/asteroids/**
 !app/static/dont-fret/
 !app/static/dont-fret/listening-test/
 !app/static/dont-fret/listening-test/manifest.json
@@ -201,7 +205,10 @@ app/blog/*.pyc
 !tests/test_feint.py
 !tests/test_outreach.py
 !tests/test_scic_reviews.py
+!tests/test_scic_history.py
 !tests/test_dont_fret.py
+!tests/test_asteroids.py
+!tests/test_ear.py
 !tests/test_seo.py
 
 # macOS folder metadata, wherever an allowlist above reaches

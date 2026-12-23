@@ -102,7 +102,9 @@ const LOOK = /* glsl */ `
     float ao = clamp(0.35 + 0.65 * fieldAt(b.p + b.n * 0.3) / 0.3, 0.0, 1.0);   // the crease where two drops meet
     vec3 milk = dye * dye * (0.10 + 0.95 * key) * (1.0 - exp(-t * 1.1));
     vec3 body = behind * through + milk * 0.75;
-    vec2 bub = bubbles(b.box, unturn(texel(vBlock, 1), rd), t, b.block, b.ext, b.time) * smoothstep(0.4, 0.1, b.blend);
+    vec3 across = 1.0 - b.travel - b.up, dirIn = unturn(texel(vBlock, 1), rd);   // the bubbles are the drop's own, whichever side it stands on
+    #define OWN(v) vec3(dot(v, b.travel), dot(v, b.up), dot(v, across))
+    vec2 bub = bubbles(OWN(b.box), OWN(dirIn), t, b.block, OWN(b.ext), b.time) * smoothstep(0.4, 0.1, b.blend);
     body = body * (1.0 - min(bub.y, 0.6)) + (0.25 + dye) * bub.x * 0.45;
     vec3 tone = mix(body * ao, refl, fres);
     tone *= 1.0 + 0.22 * b.emphasis + 0.7 * b.crest;
@@ -117,6 +119,8 @@ const LOOK = /* glsl */ `
     // The light runs in the loop: as a neck lets go, the ends it leaves burn with what was inside.
     float along = dot(b.box, b.travel) / dot(b.ext, b.travel);
     glow += uAccent * mix(vec3(1.0), dye * 1.3, 0.85) * (b.joint.y * pow(clamp(along, 0.0, 1.0), 3.0) + b.joint.x * pow(clamp(-along, 0.0, 1.0), 3.0)) * 0.7;
+    // On its way it is lit from within, deepest where there is most of it; a landing's light runs through the rest.
+    glow += uAccent * mix(vec3(1.0), dye * 1.3, 0.6) * b.heat * (0.10 + 0.55 * (1.0 - exp(-t * 0.9)) + 0.5 * pow(1.0 - cosv, 3.0));
     // Gone in at the door, it is swallowed: the drop lights up from within.
     vec3 in_ = b.doorLight.xyz - b.doorAt;
     glow += uAccent * mix(vec3(1.0), dye, 0.5) * b.doorLight.w * b.selected * 1.6 / (1.0 + 7.0 * dot(in_, in_));
@@ -138,5 +142,5 @@ export default {
       return c;
     }`,
   },
-  body: { kind: 'soft', shape: SHAPE, look: LOOK, merge: 0.26, detail: 26, door: 'swallow' },
+  body: { kind: 'soft', shape: SHAPE, look: LOOK, merge: 0.26, detail: 26, door: 'swallow', echo: false },
 };

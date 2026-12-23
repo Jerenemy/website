@@ -28,6 +28,8 @@ class Config:
     CLASH_ROYALE_DATABASE_PATH = os.getenv("CLASH_ROYALE_DATABASE_PATH", os.path.join(_project_root, "instance", "clash.sqlite3"))
     # /scic/reviews: what people write about my tutoring (instance/, untracked like the other stores)
     SCIC_REVIEWS_DATABASE_PATH = os.getenv("SCIC_REVIEWS_DATABASE_PATH", os.path.join(_project_root, "instance", "scic_reviews.sqlite3"))
+    # /game: Asteroids' high scores (instance/, so the nightly backup takes it with the others)
+    ASTEROIDS_DATABASE_PATH = os.getenv("ASTEROIDS_DATABASE_PATH", os.path.join(_project_root, "instance", "asteroids.sqlite3"))
     # /dont-fret/listening-test: listeners' ratings of Don't Fret's guitar sound
     DONT_FRET_LISTENING_DATABASE_PATH = os.getenv("DONT_FRET_LISTENING_DATABASE_PATH", os.path.join(_project_root, "instance", "dont_fret_listening.sqlite3"))
     # which clip is which: never committed (public repo), copied to the server with the clips

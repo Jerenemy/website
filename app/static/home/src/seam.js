@@ -146,12 +146,14 @@ export function createSeam(tribar) {
     let t = base;
     for (let a = 0; a < phantoms.length; a++) {
       const pi = phantoms[a], p = blocks[pi];
+      if (seam.away[pi] > 0) continue;
       for (let r = 0; r < 3; r++) ca[r] = p.center[r] + pose.offset[pi * 3 + r];
       ca[p.tread] += lift[pi];
       matrixOf(pose.twist, pi * 4, turnP);
       for (let r = 0; r < 3; r++) dirP[r] = turnP[r] * dir[0] + turnP[3 + r] * dir[1] + turnP[6 + r] * dir[2];
       for (let b = 0; b < seamBlocks.length; b++) {
         const si = seamBlocks[b], s = blocks[si];
+        if (seam.away[si] > 0) continue;
         for (let r = 0; r < 3; r++) lifted[r] = s.center[r] + pose.offset[si * 3 + r];
         lifted[s.tread] += lift[si];
         matrixOf(pose.twist, si * 4, turnS);
@@ -173,6 +175,7 @@ export function createSeam(tribar) {
   function hiddenAt(t, ox, oy, oz, dx, dy, dz, lift, reach, at) {
     for (let a = 0; a < phantoms.length; a++) {
       const pi = phantoms[a], p = blocks[pi], l = lift[pi], o = pi * 3;
+      if (seam.away[pi] > 0) continue;
       const enter = slab(ox - at[o], oy - at[o + 1], oz - at[o + 2], dx, dy, dz,
         p.center[0] - dx * reach + (p.tread === 0 ? l : 0), p.center[1] - dy * reach + (p.tread === 1 ? l : 0), p.center[2] - dz * reach + (p.tread === 2 ? l : 0), p.half);
       if (enter >= 0 && enter <= t + 1e-6) return true;
@@ -198,6 +201,9 @@ export function createSeam(tribar) {
     /** How far, on screen (beams), the far start stands from where the closed loop would put
      *  it: 0 exactly when the seam is shut. */
     tear: 0,
+    /** Per block: over 0 while it is out of its slot (src/trade.js aloft). It is then in front of everything,
+     *  so it asks nothing of the seam, and its slot is empty. */
+    away: new Float32Array(blocks.length),
     /** Counts the solves that changed anything (src/monument.js uploads the seam only then). */
     version: 0,
 
@@ -213,6 +219,7 @@ export function createSeam(tribar) {
       let best = -1, bestT = Infinity;
       for (let i = 0; i < blocks.length; i++) {
         const b = blocks[i], l = lift[i], o = i * 3;
+        if (seam.away[i] > 0) continue;
         const t = slab(ox - at[o], oy - at[o + 1], oz - at[o + 2], dx, dy, dz, b.center[0] + (b.tread === 0 ? l : 0), b.center[1] + (b.tread === 1 ? l : 0), b.center[2] + (b.tread === 2 ? l : 0), b.half);
         if (t < 0 || t >= bestT) continue;
         if (b.side === 2 && b.step >= 0 && hiddenAt(t, ox, oy, oz, dx, dy, dz, lift, reach, at)) continue;
@@ -225,7 +232,8 @@ export function createSeam(tribar) {
      * @param view   unit vector toward the eye, monument space (src/stage.js `view`)
      * @param sides  the arrival's per-side transforms (a sample of src/intro.js: sideRot, sideOff), or null once assembled
      * @param lift   per-block lift along its tread, beams
-     * @param pose   the splay (src/splay.js: offset, twist, active), or none
+     * @param pose   how the blocks stand (src/trade.js, or src/splay.js: offset, twist, active; and chain, the
+     *               slots' own offsets, when blocks may be out of them), or none
      */
     solve(view, sides, lift, pose = null) {
       const splayed = !!pose && pose.active;
@@ -233,11 +241,12 @@ export function createSeam(tribar) {
       if (sameLifts && view[0] === solved.view[0] && view[1] === solved.view[1] && view[2] === solved.view[2]) return seam;
       seam.version++;
       seam.view[0] = view[0]; seam.view[1] = view[1]; seam.view[2] = view[2];
+      const stand = pose ? pose.chain?.length ? pose.chain : pose.offset : null;
       let base = gap[0] * view[0] + gap[1] * view[1] + gap[2] * view[2];
       // Splayed, the chain's end has moved from its start by the openings of the three sides; levelled
       // (src/splay.js), that is along the true view, and the phantoms stand that much nearer.
       if (splayed) {
-        for (let r = 0; r < 3; r++) tmp[r] = pose.offset[lastBlock * 3 + r] - pose.offset[r];
+        for (let r = 0; r < 3; r++) tmp[r] = stand[lastBlock * 3 + r] - stand[r];
         const open = Math.max(tmp[2], Math.min(tmp[0], tmp[1]));   // the seam's own joint is not laid: its side's length is the others'
         base += tmp[0] * view[0] + tmp[1] * view[1] + open * view[2];
       }
@@ -272,7 +281,7 @@ export function createSeam(tribar) {
         seam.origin[r] = k[r] - t * d[r];
         seam.carry[r] = t * d[r] - k[r];
         tmp[r] = seam.carry[r] - gap[r];
-        if (splayed) tmp[r] += pose.offset[r] - pose.offset[lastBlock * 3 + r];   // the two ends as they stand
+        if (splayed) tmp[r] += stand[r] - stand[lastBlock * 3 + r];   // the two ends as they stand
       }
       const along = tmp[0] * view[0] + tmp[1] * view[1] + tmp[2] * view[2];
       seam.tear = Math.hypot(tmp[0] - along * view[0], tmp[1] - along * view[1], tmp[2] - along * view[2]);

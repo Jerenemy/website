@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 import shutil
@@ -8,7 +9,7 @@ import time
 from html.parser import HTMLParser
 from pathlib import Path
 
-from app import create_app
+from app import create_app, design
 from app.portfolio.store import KINDS, PortfolioStore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,6 +70,17 @@ class Page(HTMLParser):
             self.importmap = json.loads(data)
         elif not self._script:
             self.head_scripts.append(data)
+
+
+def plain(url: str) -> str:
+    """A versioned asset's URL (app/design.py asset_url) without its version."""
+    return re.sub(r"\?v=[0-9a-f]{10}$", "", url)
+
+
+def versioned(path: str) -> str:
+    """The URL a page must give a file of static/: its path and its content's hash."""
+    content = (ROOT / "app" / path.lstrip("/")).read_bytes()
+    return f"{path}?v={hashlib.sha256(content).hexdigest()[:10]}"
 
 
 def parse(html: str) -> Page:
@@ -166,19 +178,19 @@ class HomeTests(unittest.TestCase):
         for element_id in ("stage", "masthead", "rail", "caption", "head", "cap-a", "cap-b", "detail", "cap-kind",
                            "cap-line", "cap-open", "announce", "cap-hint", "links", "leader", "dock", "tag", "tag-no", "tag-title"):
             self.assertIn(f'id="{element_id}"', html, element_id)
-        self.assertEqual(page.importmap, {"imports": {"three": "/static/home/vendor/three-r186/three.module.min.js"}})
-        self.assertIn({"type": "module", "src": "/static/home/src/main.js"}, page.scripts)
+        self.assertEqual(page.importmap["imports"]["three"], "/static/home/vendor/three-r186/three.module.min.js")
+        self.assertIn({"type": "module", "id": "scene", "src": versioned("/static/home/src/main.js")}, page.scripts)
         # Every module is preloaded (the bundle, then main.js first), except the test hook probe.js;
         # the theme's scene module, when it has one, last.
         modules = sorted(p.name for p in (HOME_STATIC / "src").glob("*.js") if p.name != "probe.js")
-        self.assertEqual(page.preloads[:2], ["/static/home/vendor/three-r186/three.module.min.js", "/static/home/src/main.js"])
-        own = [href for href in page.preloads[1:] if href.startswith("/static/home/src/")]
+        self.assertEqual(page.preloads[:2], ["/static/home/vendor/three-r186/three.module.min.js", versioned("/static/home/src/main.js")])
+        own = [plain(href) for href in page.preloads[1:] if href.startswith("/static/home/src/")]
         self.assertEqual(sorted(own), [f"/static/home/src/{m}" for m in modules])
         self.assertTrue(all(href.startswith("/static/site/themes/") for href in page.preloads[1 + len(own):]))
-        self.assertNotIn("/static/home/src/probe.js", html)
+        self.assertFalse(any("probe.js" in href for href in page.preloads))
         # No HTML comment reaches the visitor (the template's notes are Jinja comments).
         self.assertNotIn("<!--", html)
-        self.assertIn('href="/static/home/styles.css"', html)
+        self.assertIn(f'href="{versioned("/static/home/styles.css")}"', html)
         # The old homepage is gone from it.
         for old in ("ambient-fluid", "glightbox", "webgl-fluid", "site-header", "project-card"):
             self.assertNotIn(old, html)
@@ -209,11 +221,48 @@ class HomeTests(unittest.TestCase):
         # An old /#contact link goes to the contact page.
         self.assertIn("location.hash === '#contact'", head)
         self.assertIn('location.replace("/contact")', head)
-        # The scene's layout is taken only where import maps work, and withdrawn on any error
-        # before the scene has registered (the list is then the page).
+        # The scene's layout is taken only where import maps work. An error of the scene's own files,
+        # and no other, loads the page afresh once; only then is the list the page.
         self.assertIn("supports('importmap')", head)
         self.assertIn("addEventListener('error'", head)
-        self.assertIn("if (!window.__demo) root.classList.remove('gl')", head)
+        self.assertIn("window.__retry = function", head)
+        self.assertIn("if (own) window.__retry()", head)
+
+    def test_every_module_is_served_under_its_contents_version(self):
+        """No page may run a module from another deploy: every import, preload and script carries the
+        hash of the file, through the import map for the modules' own imports."""
+        page = parse(self.client.get("/").text)
+        for module in (HOME_STATIC / "src").glob("*.js"):
+            url = f"/static/home/src/{module.name}"
+            self.assertEqual(page.importmap["imports"][url], versioned(url))
+        for href in page.preloads[1:]:
+            self.assertEqual(href, versioned(plain(href)))
+            self.assertEqual(self.client.get(href).status_code, 200)
+        me = parse(self.client.get("/me").text)
+        for name in ("field.js", "forms.js"):
+            url = f"/static/site/field/{name}"
+            self.assertEqual(me.importmap["imports"][url], versioned(url))
+            self.assertIn(versioned(url), me.preloads)
+
+    def test_asset_version_follows_the_content(self):
+        with tempfile.TemporaryDirectory() as folder, self.app.test_request_context():
+            self.app.static_folder = folder
+            file = Path(folder) / "x.js"
+            file.write_text("1")
+            before = design.asset_url("x.js")
+            file.write_text("12")
+            self.assertNotEqual(design.asset_url("x.js"), before)
+            self.assertEqual(design.asset_url("missing.js"), "/static/missing.js")
+
+    def test_only_this_sites_pages_are_prefetched(self):
+        for path in ("/", "/contact"):
+            html = self.client.get(path).text
+            rules = json.loads(re.search(r'<script type="speculationrules">(.*?)</script>', html).group(1))
+            where = rules["prefetch"][0]["where"]["and"]
+            paths = where[0]["href_matches"]
+            self.assertTrue({"/", "/me", "/blog", "/contact"} <= set(paths))
+            self.assertFalse([p for p in paths if not p.startswith("/") or p.startswith(("//", "/static", "/resume", "/admin"))])
+            self.assertIn({"not": {"selector_matches": ".themes a"}}, where)   # a theme link sets a cookie
 
     def test_link_previews_show_the_homepage(self):
         for path in ("/", "/contact"):
@@ -275,7 +324,7 @@ class HomeTests(unittest.TestCase):
             # Each poster is drawn from its PDF file (static/site/pdf-figure.js), its image standing in.
             self.assertIn(f'data-pdf="/static/files{pdf}.pdf"', html)
             self.assertEqual(self.client.get(f"/static/files{pdf}.pdf").status_code, 200, pdf)
-        self.assertIn('src="/static/site/pdf-figure.js"', html)
+        self.assertIn(f'src="{versioned("/static/site/pdf-figure.js")}"', html)
 
     def test_contact_page_renders_the_form(self):
         for path in ("/contact", "/contact/"):
@@ -289,8 +338,8 @@ class HomeTests(unittest.TestCase):
         self.assertIn({"src": "/static/js/contact.js", "defer": None}, page.scripts)
         self.assertIn('id="contact-status"', response.text)
         # The contact page is built on the design system (templates/layout.html), like every page.
-        self.assertIn('href="/static/site/tokens.css"', response.text)
-        self.assertIn('href="/static/site/site.css"', response.text)
+        self.assertIn(f'href="{versioned("/static/site/tokens.css")}"', response.text)
+        self.assertIn(f'href="{versioned("/static/site/site.css")}"', response.text)
         self.assertNotIn("<canvas", response.text)
         self.assertIn('href="/contact" rel="noopener" aria-label="Contact" aria-current="page"', response.text)
         self.assertNotIn("<!--", response.text)
@@ -601,7 +650,7 @@ class ThemeTests(unittest.TestCase):
     def test_default_is_chalk(self):
         html = self.client.get("/").text
         self.assertIn('<html lang="en" data-theme="chalk"', html)
-        self.assertIn('href="/static/site/themes/chalk/theme.css"', html)
+        self.assertIn(f'href="{versioned("/static/site/themes/chalk/theme.css")}"', html)
         self.assertIn('<meta name="color-scheme" content="light">', html)       # the browser's chrome follows the theme
         self.assertIn('<meta name="theme-color" content="#f4f4f4">', html)
 
@@ -632,7 +681,7 @@ class ThemeTests(unittest.TestCase):
     def test_query_switches_the_theme_and_the_cookie_keeps_it(self):
         response = self.client.get("/?theme=wood")
         self.assertIn('data-theme="wood"', response.text)
-        self.assertIn('href="/static/site/themes/wood/theme.css"', response.text)
+        self.assertIn(f'href="{versioned("/static/site/themes/wood/theme.css")}"', response.text)
         self.assertIn("theme=wood", response.headers.get("Set-Cookie", ""))
         self.assertIn('data-theme="wood"', self.client.get("/contact").text)   # kept for the visit
         response = self.client.get("/?theme=void")                              # not the site's: kept too
@@ -652,8 +701,8 @@ class ThemeTests(unittest.TestCase):
             html = self.client.get(f"/?theme={name}").text
             scene = SITE_STATIC / "themes" / name / "scene.js"
             with self.subTest(theme=name, scene=scene.exists()):
-                url = f"/static/site/themes/{name}/scene.js"
                 if scene.exists():
+                    url = versioned(f"/static/site/themes/{name}/scene.js")
                     self.assertIn(f'data-scene="{url}"', html)
                     self.assertIn(f'<link rel="modulepreload" href="{url}">', html)
                 else:

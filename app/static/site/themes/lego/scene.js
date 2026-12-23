@@ -55,8 +55,8 @@ const LOOK = /* glsl */ `
     return c;
   }
   /** How much of the tread's light its own studs keep from it: where they stand, and the shadow the key throws from them. */
-  float studShade(vec2 at, float len, vec2 key) {
-    float studs = max(1.0, floor(len / 0.5 + 0.5)), pitch = len / studs, radius = min(0.15, 0.45 * pitch), shade = 0.0, round_ = 0.0;
+  float studShade(vec2 at, float len, float made, vec2 key) {
+    float studs = max(1.0, floor(made / 0.5 + 0.5)), pitch = len / studs, radius = min(0.15, 0.45 * pitch), shade = 0.0, round_ = 0.0;
     float mine = floor((at.x + 0.5 * len) / pitch);
     for (int i = -1; i <= 1; i++) for (int j = 0; j < 2; j++) {
       float s = mine + float(i);
@@ -74,9 +74,10 @@ const LOOK = /* glsl */ `
     float len = 2.0 * dot(b.ext, b.travel);
     vec3 bn = b.nBox, n = b.n;
     // Moulded, not machined: every face is a hair off true, each brick its own way, and it shows only in what it mirrors.
-    float brick = floor(dot(b.box, b.travel) / 0.5 + 40.0) + 90.0 * b.block;
+    vec3 own = vec3(dot(b.box, b.travel), dot(b.box, b.up), dot(b.box, across));
+    float brick = floor(own.x / 0.5 + 40.0) + 90.0 * b.block;
     vec3 warp = (vec3(hash12(vec2(brick, 1.7)), hash12(vec2(brick, 5.1)), hash12(vec2(brick, 9.4))) - 0.5) * 0.09
-      + 0.09 * (vec3(valueNoise(b.rest * 1.9), valueNoise(b.rest * 1.9 + 7.0), valueNoise(b.rest * 1.9 + 15.0)) - 0.5);
+      + 0.09 * (vec3(valueNoise(own * 1.9 + b.block * 3.7), valueNoise(own * 1.9 + b.block * 3.7 + 7.0), valueNoise(own * 1.9 + b.block * 3.7 + 15.0)) - 0.5);
     vec3 N = normalize(toScreen(n + warp)), V = toScreen(b.view);
 
     float key = keyTone(n), ao = 1.0 - neighbourShade(b.box, bn);
@@ -84,7 +85,7 @@ const LOOK = /* glsl */ `
     if (b.part.w < 0.5 && topward > 0.6) {
       vec3 k = uKeyDir;
       vec2 thrown = -vec2(dot(k, b.travel), dot(k, across)) / max(dot(k, b.up), 0.25) * 0.11;
-      ao *= studShade(vec2(dot(b.box, b.travel), dot(b.box, across)), len, thrown + 1.0e-4);
+      ao *= studShade(vec2(dot(b.box, b.travel), dot(b.box, across)), len, 2.0 * b.made, thrown + 1.0e-4);
     }
     if (b.part.w > 0.5 && b.part.w < 1.5) ao *= mix(0.62, 1.0, smoothstep(0.0, 0.06, y - dot(b.ext, b.up)));   // a stud's foot
 
@@ -107,6 +108,13 @@ const LOOK = /* glsl */ `
     float ending = smoothstep(0.7, 0.95, dot(bn, b.travel));
     vec2 rim = abs(vec2(dot(b.box, across), y));
     glow += (albedo + 0.05) * uAccent * b.joint.y * ending * (0.5 + 1.8 * smoothstep(0.5, 0.0, max(rim.x, rim.y)));
+
+    // On its way it warms: lit plastic, brightest at the arrises, and a landing's light runs through the rest.
+    if (b.heat > 0.004) {
+      vec3 e = b.ext - abs(b.box) + abs(bn) * 1.0e3;
+      float arris = min(min(e.x, e.y), e.z);
+      glow += (albedo + 0.06) * uAccent * b.heat * (0.10 + 0.9 * exp(-max(arris, 0.0) / 0.07) + 0.25 * step(0.5, b.part.w) * step(b.part.w, 1.5));
+    }
 
     // The door: a round pin hole with a turned-down lip, that opens like an iris.
     if (b.door > 0.0 && ending > 0.5) {

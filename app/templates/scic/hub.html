@@ -1,9 +1,16 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
+{%- set order = history.SOURCES.keys() | list -%}
+{#- The sources a line rests on, as small numbers that lead to the list at the foot of the page. -#}
+{%- macro cites(keys) -%}
+<span class="cites">{% for key in keys %}<a href="#source-{{ key }}"><span class="sr">Source </span>{{ order.index(key) + 1 }}</a>{% endfor %}</span>
+{%- endmacro %}
 {% block title %}SCIC · Jeremy Zay{% endblock %}
-{% block description %}Jeremy Zay's work as a tutor at Wesleyan's Scientific Computing and Informatics Center.{% endblock %}
+{% block description %}A history of Wesleyan's Scientific Computing and Informatics Center since 2006, and the {{ tutors | length }} people I found who have tutored there.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='site/scic.css') }}">{% endblock %}
 {% block content %}
-  {% call ui.head("SCIC", line="What I've built while tutoring at Wesleyan's Scientific Computing and Informatics Center.", where="Wesleyan") %}
+  {% call ui.head("SCIC", line="Wesleyan's Scientific Computing and Informatics Center, where I tutor: its history, and everyone I could find who has worked there.", where="Wesleyan") %}
+    {{ ui.open("#tutors", "Tutors", quiet=True) }}
     {{ ui.open("https://www.wesleyan.edu/scic/", "SCIC at Wesleyan", external=True) }}
   {% endcall %}
   {{ ui.tabs(scic_tabs('scic.hub'), label="SCIC pages") }}
@@ -26,5 +33,73 @@
       </a></li>
       {%- endfor %}
     </ol>
+  {% endcall %}
+
+  {% call ui.sect("03", "History", id="history") %}
+    <ol class="annals">
+      {%- for year, title, text, keys in history.EVENTS %}
+      <li class="annals__row">
+        <span class="annals__key label">{{ year }}</span>
+        <h2 class="annals__title">{{ title }}</h2>
+        <p class="annals__text">{{ text }} {{ cites(keys) }}</p>
+      </li>
+      {%- endfor %}
+    </ol>
+  {% endcall %}
+
+  {% call ui.sect("04", "Who ran it", id="staff") %}
+    <dl class="annals">
+      {%- for role, text, keys in history.LEADERS %}
+      <div class="annals__row">
+        <dt class="annals__title">{{ role }}</dt>
+        <dd class="annals__text">{{ text }} {{ cites(keys) }}</dd>
+      </div>
+      {%- endfor %}
+    </dl>
+  {% endcall %}
+
+  {% call ui.sect("05", "Tutors", id="tutors", wide=True) %}
+    <div class="prose">
+      <h2 class="sect__title">{{ tutors | length }} people, from fall 2009 to now</h2>
+      <p>The SCIC opened by 2008, but the oldest roster I found is from September 2009, so the first tutors are missing. Its site also left old lists up in 2014 and 2024. For those semesters I only have the tutors whose own profiles mention the job.</p>
+      <p>If you worked here and I left you out, got something wrong, or you'd rather not be listed, <a href="{{ url_for('public.contact') }}">tell me</a> and I'll fix it.</p>
+    </div>
+    <ul class="tenure-key" aria-hidden="true">
+      <li><span class="run run--seen"></span>On a roster</li>
+      <li><span class="run run--told"></span>From a public profile</li>
+      <li><span class="run run--gap"></span>Away, or no record</li>
+    </ul>
+    <div class="tenures" style="--terms: {{ history.TERMS | length }}">
+      <div class="tenures__axis" aria-hidden="true">
+        <span class="tenures__years">
+          {%- for term in history.TERMS %}{% if term.startswith('Fall') %}<span class="label" style="--at: {{ loop.index0 }}">’{{ term[-2:] }}</span>{% endif %}{% endfor -%}
+        </span>
+      </div>
+      <ol class="tenures__list">
+        {%- for p in tutors %}
+        <li class="tenure" title="{{ p.name }}: {{ p.terms | join(', ') }}">
+          <span class="tenure__who">{{ p.name }}{% if p.year %} <span class="tenure__year">{{ p.year | replace("'", "’") }}</span>{% endif %}</span>
+          <span class="tenure__line" aria-hidden="true">{% for r in p.runs %}<span class="run run--{{ r.kind }}" style="--at: {{ r.at }}; --len: {{ r.len }}"></span>{% endfor %}</span>
+          <span class="tenure__when">{{ p.when }}{% if p.told %}<span class="sr"> (partly from a public profile)</span>{% endif %}</span>
+        </li>
+        {%- endfor %}
+      </ol>
+    </div>
+  {% endcall %}
+
+  {% call ui.sect("06", "Sources", id="sources") %}
+    <ol class="sources">
+      {%- for key, (name, href) in history.SOURCES.items() %}
+      <li id="source-{{ key }}"><span class="sources__no label">{{ '%02d' % loop.index }}</span>{% if href %}<a class="link" href="{{ href }}"{% if not href.startswith('#') %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a>{% else %}<span>{{ name }}</span>{% endif %}</li>
+      {%- endfor %}
+    </ol>
+    <div class="rosters" id="rosters">
+      <h2 class="label">Rosters by semester</h2>
+      <ul>
+        {%- for term, links, names in history.ROSTERS %}{% for href in links %}
+        <li><a class="link" href="{{ href }}" target="_blank" rel="noopener">{{ term }}{% if links | length > 1 %} ({{ loop.index }}){% endif %}</a></li>
+        {%- endfor %}{% endfor %}
+      </ul>
+    </div>
   {% endcall %}
 {% endblock %}

@@ -16,7 +16,8 @@ import { MOTION, UI } from './config.js';
 
 /**
  * @param handlers { scrub(stations, max), settle(), step(dir), home(), end(), hover(x, y, dx, dy, type, dragging),
- *                   leave(), tap(x, y, type, aside), enter(e), escape(), any() }
+ *                   leave(), press(x, y): what is under it, grab(body, x, y): whether it came, release(vx, vy),
+ *                   tap(x, y, type, aside, body), enter(e), escape(), any() }
  *                 aside: the tap carried a modifier or the middle button: open beside, not through the door
  */
 export function bindInput(canvas, handlers) {
@@ -56,13 +57,26 @@ export function bindInput(canvas, handlers) {
     wheel.lastSize = size;
   }, { passive: true });
 
-  let drag = null;
+  let drag = null, resting = 0;
+  /** The hand's speed as it lets go, CSS px/s: over the last moments, and none if it had stopped. */
+  function speed(d, now) {
+    const span = UI.throwOver * 1000, way = d.way.filter((p) => now - p.t <= span);
+    if (way.length < 2) return [0, 0];
+    const a = way[0], b = way[way.length - 1], dt = Math.max(8, now - a.t) / 1000;
+    return [(b.x - a.x) / dt, (b.y - a.y) / dt];
+  }
   const aside = (e) => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1;
   on(canvas, 'pointerdown', (e) => {
     if (e.button !== 0) return;
     handlers.any();
-    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, axis: 0, type: e.pointerType };
+    clearTimeout(resting);
+    drag = { id: e.pointerId, body: handlers.press(e.clientX, e.clientY), held: false, way: [], x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, axis: 0, type: e.pointerType };
     canvas.setPointerCapture(e.pointerId);
+    // A finger's swipe turns the loop, so it takes a block by resting on it first; a mouse takes it as it drags.
+    if (e.pointerType === 'touch' && drag.body) {
+      const d = drag;
+      resting = setTimeout(() => { if (drag === d && !d.moved) d.held = handlers.grab(d.body, d.x, d.y); }, UI.grabHold * 1000);
+    }
   });
   on(canvas, 'pointermove', (e) => {
     const dx = e.movementX ?? 0, dy = e.movementY ?? 0;
@@ -72,7 +86,12 @@ export function bindInput(canvas, handlers) {
         drag.moved = true;
         drag.axis = Math.abs(e.clientX - drag.x0) > Math.abs(e.clientY - drag.y0) ? 0 : 1;
       }
-      if (drag.moved) {
+      if (drag.moved && !drag.held && drag.type !== 'touch' && drag.body) {
+        drag.held = handlers.grab(drag.body, drag.x0, drag.y0);
+        drag.body = drag.held ? drag.body : null;   // it would not come: the drag scrubs
+      }
+      if (drag.held) { drag.way.push({ x: e.clientX, y: e.clientY, t: e.timeStamp }); if (drag.way.length > 24) drag.way.shift(); }
+      else if (drag.moved) {
         // A finger moves exactly one station per swipe, however far it travels; a mouse drag
         // scrubs like a trackpad.
         const along = -(drag.axis === 0 ? ddx : ddy) / MOTION.dragPerStation;
@@ -87,14 +106,22 @@ export function bindInput(canvas, handlers) {
   const end = (e) => {
     if (!drag || drag.id !== e.pointerId) return;
     const d = drag; drag = null;
+    clearTimeout(resting);
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
-    if (e.type === 'pointercancel' || d.moved) handlers.settle();
-    else handlers.tap(e.clientX, e.clientY, e.pointerType, aside(e));
+    if (d.held) {
+      const [vx, vy] = e.type === 'pointercancel' ? [0, 0] : speed(d, e.timeStamp);
+      handlers.release(vx, vy);
+      if (!d.moved && e.type !== 'pointercancel') handlers.tap(e.clientX, e.clientY, e.pointerType, aside(e), d.body);
+    }
+    else if (e.type === 'pointercancel' || d.moved) handlers.settle();
+    else handlers.tap(e.clientX, e.clientY, e.pointerType, aside(e), d.body);
     if (e.pointerType !== 'mouse') handlers.leave();
   };
   on(canvas, 'pointerup', end);
   on(canvas, 'pointercancel', end);
   on(canvas, 'pointerleave', (e) => { if (!drag) handlers.leave(e); });
+  // A finger resting on a block is taking hold of it, not asking for the browser's menu.
+  on(canvas, 'contextmenu', (e) => { if (drag?.type === 'touch') e.preventDefault(); });
   // The middle button never starts a drag; its click opens beside, like a middle-click on a link.
   on(canvas, 'auxclick', (e) => { if (e.button === 1) { handlers.any(); handlers.tap(e.clientX, e.clientY, 'mouse', true); } });
 
@@ -111,5 +138,5 @@ export function bindInput(canvas, handlers) {
     }
   });
 
-  return () => { disposers.forEach((off) => off()); clearTimeout(wheel.timer); };
+  return () => { disposers.forEach((off) => off()); clearTimeout(wheel.timer); clearTimeout(resting); };
 }

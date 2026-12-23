@@ -75,8 +75,11 @@ export function createLifts(tribar) {
     landed, fallen,
     /** True when every block is exactly where its targets put it (the idle lift aside). */
     get resting() { return resting; },
+    /** Two blocks have changed places: what the pointer is on goes on being lit. @param moved [from, to] block indices */
+    trade(moved) { const was = emphasis.slice(); for (const [a, b] of moved) emphasis[b] = was[a]; },
     /**
      * @param s { focusBlock, selectedBlock, heldBlock, light: Spring, calm, settling, beatBlock, beatLift }
+     *          offerBlock: a step whose slot a carried block is over (it rises to be taken), or -1
      *          heldBlock: a step that stays up for the light still coming home from its door, or -1
      *          settling: extra per-block lift (the arrival), or null; beatBlock: the block the
      *          idle life is lifting by beatLift, or -1
@@ -88,7 +91,7 @@ export function createLifts(tribar) {
       landed.length = 0;
       for (let i = 0; i < lifts.length; i++) {
         const lift = lifts[i];
-        lift.target = i === s.selectedBlock || i === s.heldBlock ? MOTION.selectLift : i === s.focusBlock ? MOTION.hoverLift : 0;
+        lift.target = i === s.selectedBlock || i === s.heldBlock ? MOTION.selectLift : i === s.focusBlock || i === s.offerBlock ? MOTION.hoverLift : 0;
         if (s.calm) lift.snap(lift.target); else lift.step(dt);
         if (lift.landed) { landed.push(i); fallen[i] = lift.sink / MOTION.stepSink; }
         // The stir under a passing light is an envelope that travels with the light, not a

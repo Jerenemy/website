@@ -219,6 +219,25 @@ export function createSound(button) {
       if (!live()) return;
       note(SCALE[((station % SCALE.length) + SCALE.length) % SCALE.length], SOUND.seat);
     },
+    /** A block leaving its slot: a breath drawn in, and the note of the place it leaves, far off. */
+    lift(station, pan = 0) {
+      if (!live()) return;
+      const at = ctx.currentTime;
+      breath(SOUND.lift * 1.6, at, 0.55, 120, 520, pan);
+      note(SCALE[station % SCALE.length] * 2, SOUND.lift * 0.4, at + 0.42, pan, SOUND.noteDecay * 0.8);
+    },
+    /** A block locking into its new slot: that place's own note, and a knock under it. */
+    land(station, pan = 0) {
+      if (!live()) return;
+      const at = ctx.currentTime;
+      thump(SOUND.contact * 1.3, at, 0.09, 105, 52);
+      note(SCALE[station % SCALE.length], SOUND.land, at, pan, SOUND.noteDecay * 1.3);
+    },
+    /** A block thrown (0..1): a rush of air across. */
+    toss(size, pan = 0) {
+      if (!live()) return;
+      breath(SOUND.lift * (1 + 2 * size), ctx.currentTime, 0.4, 700, 160, pan);
+    },
     /** The slot in the riser sliding open (or shut) over `span` seconds. */
     door(opening, span, pan = 0) {
       if (!live()) return;
