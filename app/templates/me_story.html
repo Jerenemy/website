@@ -1,12 +1,15 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {#- Where he comes from: the personal pages behind /me, reached only from its last section. The
-    words are Jeremy's own and live here. The photos are static/img/me*.jpeg, drawn at a
-    snapshot's size (.figure--inset); the year under each is the date in the photo's own file.
+    words are Jeremy's own and live here. The photos are static/img/me*.jpeg, set large
+    here by static/site/exhibit.css (.story); the year under each is the date in the photo's own file.
     The senior project talk is a YouTube embed (.figure--video) at the same size. #}
 {% block title %}Background · {{ frame.name }}{% endblock %}
 {% block description %}Jeremy Zay, in his own words: a childhood without screens, a Waldorf school, an Asteroids clone, Wesleyan, art and computer science.{% endblock %}
-{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block head %}<meta name="robots" content="noindex">
+  <link rel="preload" href="{{ url_for('static', filename='site/fonts/archivo.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='site/exhibit.css') }}">{% endblock %}
+{% block body_class %}story{% endblock %}
 {% block content %}
   {% call ui.head("Background") %}
     {{ ui.open(url_for('public.me'), "About", back=True, quiet=True) }}
@@ -34,7 +37,7 @@
     <div class="prose">
       <p>I decided I’d attend the college closest to Waldorf: Wesleyan. I didn’t want to choose between art and CS. I made an art instagram account with the bio “Aspiring starving artist”. It’s since been abandoned. I realized that CS is art too: “Every creative thought is art” said Beuys.</p>
     </div>
-    <figure class="figure figure--plain figure--inset">
+    <figure class="figure figure--plain figure--inset is-tall">
       <img src="{{ url_for('static', filename='img/me-drawing.jpeg') }}" alt="Jeremy at a kitchen table, drawing a face in a sketchbook" width="1200" height="1600" loading="lazy" decoding="async">
       <figcaption><span class="no">Fig 03</span><span class="t">2026</span></figcaption>
     </figure>

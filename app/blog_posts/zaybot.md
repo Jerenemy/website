@@ -1,8 +1,16 @@
+---
+title: "Building ZayBot: My AlphaZero-Style Chess Engine in Python"
+date: 2026-02-23
+summary: An AlphaZero-style engine written from scratch, trained on 500,000 games against itself and 600 Elo stronger for it.
+---
+
 # Building ZayBot: My AlphaZero-Style Chess Engine in Python
 
 ZayBot is an AlphaZero-style engine I wrote to learn how the whole loop works by building it myself: board representation, a policy/value network, Monte Carlo Tree Search (MCTS), self-play training, checkpointing, and a UCI interface so real chess tools can run it.
 
-It's still a research codebase, but the core package (`alpha_zero`) is in good shape, and there are scripts for training, evaluation and engine integration.
+By March 2026 it had trained on 500,000 games against itself. That made it 600 Elo stronger than the model it started from, and it searches 3,000 tree nodes a second.
+
+The core package is `alpha_zero`, with scripts around it for training, evaluation and engine integration.
 
 ## Why I built it
 
@@ -69,7 +77,9 @@ Once this worked, ZayBot started to feel like an actual engine I could play agai
 
 ## Evaluation
 
-`evaluate.py` has an arena that plays the challenger (MCTS + model) against a baseline that picks random moves. It alternates sides and reports wins, draws and losses. For now the script defaults to tic-tac-toe with a hardcoded checkpoint path, which keeps iteration fast.
+`evaluate.py` has an arena that plays the challenger (MCTS + model) against a baseline that picks random moves. It alternates sides and reports wins, draws and losses. The script defaults to tic-tac-toe, which is small enough to iterate on quickly.
+
+For chess I measure strength against the starting model. After 500,000 self-play games the trained network rates 600 Elo above it. That is a comparison with its own beginning, and it doesn't say how ZayBot would do on a public rating list.
 
 ## Current status
 
@@ -116,4 +126,4 @@ python uci_engine.py --checkpoint <path_to_checkpoint> --mcts-steps 100
 
 ## Where it stands
 
-ZayBot is my sandbox for learning how a learned evaluation and tree search work together. It won't beat top engines anytime soon. The plan is to get the foundation right first and then make it stronger with better data, more training and tighter evaluation.
+ZayBot is where I learned how a learned evaluation and tree search work together. It's no match for Stockfish. The next gains should come from stronger opponents to evaluate against, and more training.

@@ -1,3 +1,9 @@
+---
+title: "From Noise to Geometry: Training a Diffusion Model to Draw Polygons"
+date: 2026-02-23
+summary: A small diffusion model for 2D polygons, built to study the methods I use to generate molecules.
+---
+
 # From Noise to Geometry: Training a Diffusion Model to Draw Polygons
 
 Polydiff is a diffusion model that learns a distribution over 2D polygons and generates new ones starting from Gaussian noise.
@@ -81,13 +87,19 @@ I evaluated the current sample file (`data/processed/samples.npz`, 64 hexagons g
 | Training (`hexagons.npz`) | 10,000 | 0.7866 | 0.1312 | 0.8058 | 0.9991 | 0.0000 |
 | Generated (`samples.npz`) | 64 | 0.4706 | 0.1010 | 0.4675 | 0.7150 | 0.0000 |
 
-None of the 64 generated polygons intersects itself. Their regularity is well below the training data, though (mean 0.47 against 0.79), so the model has a long way to go before it matches the geometry it was trained on. For a first baseline that's a reasonable place to start.
+None of the 64 generated polygons intersects itself. Their regularity is well below the training data, though (mean 0.47 against 0.79), so this first model, a plain MLP, misses much of the geometry it was trained on. It's the baseline for everything below.
 
-## Next
+## Since then
 
-- Evaluate larger generated sets than 64 for tighter statistics.
-- Compare fewer sampling steps (`sampling.n_steps`) against quality and speed.
-- Move from the flat MLP denoiser to graph-aware and eventually E(2)-equivariant architectures, to see which inductive biases improve the geometry most.
+I kept building on it through the spring. The repository now has:
+
+- Two graph denoisers, a graph attention network (`gat`) and a graph convolutional network (`gcn`), which pass messages around the polygon's own edges. They handle polygons of different sizes in one batch without padding.
+- Guidance during sampling, from a trained classifier or regressor, or from an analytic objective such as regularity or area.
+- A study module that sweeps guidance strength and timing across runs and summarizes them.
+
+Guidance is the part that carries over to my molecule research, where the thing to steer toward is binding to a protein. With polygons I can look at a sample and see what the guidance did to it.
+
+E(2)-equivariant architectures are still on the list.
 
 ## Reproducibility commands
 
