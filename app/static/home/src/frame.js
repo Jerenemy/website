@@ -30,6 +30,7 @@ import { tiltToward } from './tribar.js';
 import { newFrame, doorFrame, toDoor, fromDoor, lightFor, insideness, createPath, slideOn, cavityLight } from './door.js';
 import { createHold } from './hold.js';
 import { createPace } from './pace.js';
+import { THEME } from './theme.js';
 
 const LANTERN_Z = 150;   // world z of the drawn light: in front of everything (it has no depth test anyway)
 const SEAM_BEHIND = 0.05; // beams: how far behind the far start a hidden near-end fragment stands (clear of depth precision)
@@ -180,7 +181,7 @@ export function createFrame(parts, hooks) {
     mark();
   }
   const resizeObserver = new ResizeObserver(resize);
-  const pace = createPace({ dpr: () => stage.layout.dpr, draw: (dpr) => { stage.setSharpest(dpr); resize(); } });
+  const pace = createPace({ dpr: () => stage.layout.dpr, draw: (dpr) => { stage.setSharpest(dpr); resize(); }, of: THEME.name });
 
   // ---- the frame, in order ---------------------------------------------------------------
   function advanceArrival(dt) {
