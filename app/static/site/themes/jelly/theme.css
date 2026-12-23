@@ -1,0 +1,25 @@
+/* THEME: jelly. Glossy drops of gel, pink to blue, in a plum dusk, with a warm gold light in them.
+   Loaded after static/site/tokens.css, it overrides only what it changes; see that file for the
+   contract. The homepage's world (the drops, the dusk) is scene.js. */
+:root {
+  color-scheme: dark;
+  --bg: #0e0a1f;
+  --surface: #171130;
+  --surface-2: #221a44;
+  --ink: #f1ecff;
+  --ink-2: #bdb3dc;
+  --ink-3: #8f84b4;
+  --tick: #5d5385;
+  --hair: rgba(230, 220, 255, 0.3);
+  --rule: rgba(230, 220, 255, 0.12);
+  --accent: #ffb84a;
+  --select-bg: var(--ink);
+  --select-ink: var(--bg);
+  --world-bg: #1a1236;
+  --world-ink: #f6f1ff;
+  --world-ink-2: #cdc3ea;
+  --world-ink-3: #a89cce;
+  --world-tick: #7d71a8;
+  --world-hair: rgba(230, 220, 255, 0.36);
+  --world-rule: rgba(230, 220, 255, 0.14);
+}

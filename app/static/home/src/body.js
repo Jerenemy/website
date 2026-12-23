@@ -1,0 +1,659 @@
+// The body: what stands in for the stone (src/monument.js) when a theme's blocks are not boxes.
+// A theme that gives a `body` (src/theme.js, "THE BODY") is drawn by this module instead; every
+// other theme never loads a line of it into a shader. It offers the frame the same surface as
+// createMonument(), so src/app.js picks one or the other and nothing else knows.
+//
+// One idea serves both kinds of form: real geometry, one body per block, so that silhouettes,
+// studs and creases are antialiased by the same multisampling as everything else, nothing is
+// marched across the screen, and a phone pays for vertices it has plenty of.
+//
+//   mesh   hard, detailed bodies (bricks). The theme builds each block's geometry once, from the
+//          rounded boxes and cylinders of `kit` below. The body is rigid: it goes where the block goes.
+//   soft   smooth implicit bodies (drops, gel). The theme gives a signed distance to one body, in
+//          the block's own coordinates, and each is blended with its two neighbours in the loop by a
+//          smooth union. Every block carries a fine spherical grid whose vertices are pulled, in the
+//          vertex shader, along rays from the block's centre onto the blended surface; the fragment
+//          takes its normal from the field itself, so the shading is exact whatever the grid. A body
+//          may bulge past its box, neck toward a neighbour, let go and merge again: the two
+//          halves of a neck are drawn by the two blocks it joins, each a little past the middle, on
+//          one and the same surface. (The rays need the body star-shaped about its centre, which a
+//          drop with a neck is: along the neck the angle from the axis only falls.)
+//
+// THE SEAM. The far start (side 0) must read in front of the near end (side 2) although it is a
+// whole gap behind it. The stone settles that per fragment, against boxes. Bodies of any form
+// need a rule that does not ask what the form is, so it is settled by drawing order:
+//   1. every block but the near end's steps;
+//   2. the near end's steps, each pixel (each sample) they win marked in the stencil;
+//   3. the far start again, restated nearer along the view by the seam's offset (src/seam.js: nothing
+//      on screen moves), drawn only where the stencil is marked, by an ordinary depth test.
+// So near the seam the eye sees the closed loop's own local arrangement, tested sample by sample, and
+// nowhere else does the restated start hide anything. For a soft body the smooth union across the seam
+// takes its neighbour from the same restated place, so the join is one surface: whole at rest, and as
+// the tilt slides the two ends apart it stretches and lets go like any other neck.
+//
+// Paradox rule: as in the stone. What a look is given is the block's own (its rest position, its normal,
+// the light as that block sees it), the screen position, and directions; never a distance along the view.
+import * as THREE from 'three';
+import { PALETTE, SHADING, MOTION } from './config.js';
+import { GRADE } from './glsl.js';
+import { DOOR_GLSL } from './door.js';
+import { THEME, NOISE_GLSL, BODY_GLSL } from './theme.js';
+
+const ROW = 10;                 // texels per block in the state texture (see `write` below)
+const PAST_MIDDLE = 0.12;       // beams: how much nearer another body must be before a body leaves a neck to it
+const MARCH = 7;                // steps of a vertex's ray onto the surface
+const VERTEX_BUDGET = 190000;   // soft grids together: many works get coarser grids, never a slower page
+const LENS_APART = 0.02;        // the arrival's lens past which the two ends hang apart and nothing is restated
+const SPRING_STEP = 1 / 240;    // s: the soft bodies' springs are integrated at least this finely
+const f = (v) => Number(v).toFixed(5);
+
+/** A visitor's device that wants the cheaper look: a finger for a pointer is a phone or a tablet. */
+const isLite = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
+
+// ---------------------------------------------------------------- geometry for hard bodies
+/**
+ * The kit a theme's `mesh(kit, block)` builds with. Coordinates are the block's own, in beams from
+ * its centre: [along the travel, up the tread normal, across along the wall axis]. Every piece takes
+ * `part`, four numbers of the theme's own that its look reads back (BodyIn.part).
+ */
+function createKit(out, blk, index) {
+  const a = blk.travel, t = blk.tread, w = 3 - a - t;
+  // (travel, up, wall) is a left-handed triple of structure axes on every side: triangles are turned over.
+  const put = (dst, p) => { const q = [0, 0, 0]; q[a] = p[0]; q[t] = p[1]; q[w] = p[2]; dst.push(q[0], q[1], q[2]); };
+  let part = [0, 0, 0, 0];
+  const vertex = (p, n) => { put(out.position, p); put(out.normal, n); out.block.push(index); out.part.push(...part); return out.block.length - 1; };
+  const quad = (i, j, k, l) => out.index.push(i, k, j, i, l, k);
+  const use = (o) => { part = [0, 1, 2, 3].map((k) => (o.part && o.part[k]) || 0); };
+  return {
+    /** A box with rounded edges. at: its centre; half: its half extents; r: the edges' radius; seg: segments of the round. */
+    box({ at, half, r = 0.02, seg = 3, ...o }) {
+      use(o);
+      // Each face is a grid whose rows bunch into the rounded border: a rounded cube, one patch per face.
+      const stops = [];
+      for (let i = 0; i <= seg; i++) stops.push([-1, i / seg]);
+      for (let i = seg; i >= 0; i--) stops.push([1, i / seg]);
+      for (let face = 0; face < 6; face++) {
+        const x = face >> 1, s = face & 1 ? 1 : -1, y = (x + 1) % 3, z = (x + 2) % 3;
+        const at0 = out.block.length, n = stops.length;
+        for (const [sv, fv] of stops) for (const [su, fu] of stops) {
+          // The face's border runs to the middle of the round (45 degrees), where its neighbour takes over.
+          const au = Math.tan((1 - fu) * Math.PI / 4) * su, av = Math.tan((1 - fv) * Math.PI / 4) * sv;
+          const l = Math.hypot(1, au, av), nrm = [0, 0, 0], p = [0, 0, 0];
+          nrm[x] = s / l; nrm[y] = au / l; nrm[z] = av / l;
+          p[x] = at[x] + s * (half[x] - r) + r * nrm[x];
+          p[y] = at[y] + su * (half[y] - r) + r * nrm[y];
+          p[z] = at[z] + sv * (half[z] - r) + r * nrm[z];
+          vertex(p, nrm);
+        }
+        for (let v = 0; v < n - 1; v++) for (let u = 0; u < n - 1; u++) {
+          const i = at0 + v * n + u;
+          if (s > 0) quad(i, i + 1, i + n + 1, i + n); else quad(i + 1, i, i + n, i + n + 1);
+        }
+      }
+    },
+    /** A cylinder standing up from `at` (the centre of its foot), its top edge rounded by r. */
+    stud({ at, radius, height, r = 0.02, seg = 40, round = 4, ...o }) {
+      use(o);
+      // The profile, foot to centre of the top: [distance from the axis, height, normal out, normal up].
+      const profile = [[radius, 0, 1, 0]];
+      for (let i = 0; i <= round; i++) { const q = (i / round) * Math.PI / 2; profile.push([radius - r + r * Math.cos(q), height - r + r * Math.sin(q), Math.cos(q), Math.sin(q)]); }
+      profile.push([0, height, 0, 1]);
+      const at0 = out.block.length;
+      for (let i = 0; i <= seg; i++) {
+        const c = Math.cos((i / seg) * 2 * Math.PI), s = Math.sin((i / seg) * 2 * Math.PI);
+        for (const [d, h, no, nu] of profile) vertex([at[0] + d * c, at[1] + h, at[2] + d * s], [no * c, nu, no * s]);
+      }
+      const n = profile.length;
+      for (let i = 0; i < seg; i++) for (let k = 0; k < n - 1; k++) { const v = at0 + i * n + k; quad(v, v + 1, v + n + 1, v + n); }
+    },
+  };
+}
+
+function meshGeometry(tribar, build) {
+  const out = { position: [], normal: [], block: [], part: [], index: [], from: [] };
+  tribar.blocks.forEach((blk, i) => {
+    out.from.push(out.index.length);
+    const wall = 3 - blk.travel - blk.tread;
+    build(createKit(out, blk, i), {
+      index: i, count: tribar.blocks.length, side: blk.side, step: blk.step, steps: tribar.counts[blk.side],
+      half: [blk.half[blk.travel], blk.half[blk.tread], blk.half[wall]],
+    });
+  });
+  out.from.push(out.index.length);
+  const attributes = {
+    position: new THREE.Float32BufferAttribute(out.position, 3), normal: new THREE.Float32BufferAttribute(out.normal, 3),
+    aBlock: new THREE.Float32BufferAttribute(out.block, 1), aPart: new THREE.Float32BufferAttribute(out.part, 4),
+  };
+  return (list) => {
+    const g = new THREE.BufferGeometry(), index = [];
+    for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, a);
+    for (const i of list) for (let k = out.from[i]; k < out.from[i + 1]; k++) index.push(out.index[k]);
+    g.setIndex(index);
+    return g;
+  };
+}
+
+/** The soft bodies' grid: a cube's surface, its rows spread so they are even as seen from the centre. */
+function softGeometry(detail) {
+  const position = [], index = [], n = detail + 1;
+  for (let face = 0; face < 6; face++) {
+    const x = face >> 1, s = face & 1 ? 1 : -1, y = (x + 1) % 3, z = (x + 2) % 3, at0 = position.length / 3;
+    for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) {
+      const p = [0, 0, 0];
+      p[x] = s; p[y] = Math.tan((2 * u / detail - 1) * Math.PI / 4); p[z] = Math.tan((2 * v / detail - 1) * Math.PI / 4);
+      position.push(...p);
+    }
+    for (let v = 0; v < detail; v++) for (let u = 0; u < detail; u++) {
+      const i = at0 + v * n + u, q = [i, i + 1, i + n + 1, i + n];
+      if (s > 0) index.push(q[0], q[1], q[2], q[0], q[2], q[3]); else index.push(q[0], q[2], q[1], q[0], q[3], q[2]);
+    }
+  }
+  const attribute = new THREE.Float32BufferAttribute(position, 3), idx = new THREE.Uint16BufferAttribute(index, 1);
+  return (list) => {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', attribute); g.setIndex(idx);
+    g.setAttribute('aBlock', new THREE.InstancedBufferAttribute(new Float32Array(list), 1));
+    g.instanceCount = list.length;
+    return g;
+  };
+}
+
+// ---------------------------------------------------------------- the shaders
+/** What both stages read about the blocks: the state texture, and the field of the soft bodies. */
+const stateChunk = (soft, body, count) => /* glsl */ `
+  precision highp float;
+  precision highp int;
+  precision highp sampler2D;
+  uniform sampler2D uBlocks;   // ${ROW} texels a row, a row a block (src/body.js write)
+  uniform mat3 uStageRot;
+  uniform mat3 uRigRot;        // the tilt: stage directions into world space
+  uniform float uTime;
+  uniform vec3 uSeamShift;     // where the far start stands beside the near end: along the view, structure space
+  uniform vec4 uDoor;          // the open door's block (or -1), how open (0..1), the block in front of it, its depth
+  uniform vec3 uDoorO;         // the opening's centre on the seated, unmoved block, lift included
+  uniform mat3 uDoorAxes;      // structure -> door frame: out of the riser, up the tread normal, along the wall
+  uniform float uLens;         // the arrival's perspective, 1/beams; 0: orthographic, the paradox
+  uniform vec2 uLensAt;        // its principal point, world x, y
+  const int COUNT = ${count};
+  ${GRADE}
+  ${NOISE_GLSL}
+  ${BODY_GLSL}
+  vec4 texel(int i, int k) { return texelFetch(uBlocks, ivec2(k, i), 0); }
+  vec3 axisVec(float i) { return vec3(1.0) - min(abs(vec3(i) - vec3(0.0, 1.0, 2.0)), 1.0); }
+  vec3 turn(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+  vec3 unturn(vec4 q, vec3 v) { return turn(vec4(-q.xyz, q.w), v); }
+  ${soft ? /* glsl */ `
+  // The body and its neighbours in the loop, read once, in the loop's order: two before, itself, two after.
+  // Places are relative to the body's own centre. The next but one counts only round a corner, where the
+  // first step of a side stands over the wall of the last step of the one before (elsewhere it is a whole
+  // block away): the three bodies that meet there must each see all three, or their halves would not agree.
+  struct Drop { vec3 at; vec4 q; vec3 lag; vec3 grow; ShapeIn s; vec3 toDoor; vec3 bound; };
+  Drop drops[5];
+  bool heard[5];
+  float apart[5];              // each body's own distance, as fieldAt last found them
+  ${body.shape}
+  Drop readDrop(int i, vec3 from) {
+    Drop d;
+    vec4 c = texel(i, 0), h = texel(i, 3), a = texel(i, 4), g = texel(i, 7), l = texel(i, 8), r = texel(i, 9);
+    d.at = c.xyz - from; d.q = texel(i, 1); d.lag = l.xyz; d.grow = exp(-g.xyz);
+    float open = abs(float(i) - uDoor.x) < 0.5 ? uDoor.y : 0.0;
+    d.s = ShapeIn(h.xyz, axisVec(a.x), axisVec(a.y), float(i), h.w, uTime, g.w, l.w, r.xyz, open, vec3(0.0));
+    d.toDoor = texel(i, 2).xyz + axisVec(a.y) * c.w - uDoorO;
+    // A box it never leaves, along the structure's axes: its block's, by as much as it bulges, trails, stretches and turns.
+    float most = max(1.0 / d.grow.x, max(1.0 / d.grow.y, 1.0 / d.grow.z));
+    d.bound = h.xyz * max(most, 1.0) * 1.08 + 0.06 + length(l.xyz) + g.w + 2.0 * length(d.q.xyz) * length(h.xyz);
+    return d;
+  }
+  void readDrops(int i) {
+    vec3 own = texel(i, 0).xyz;
+    vec4 corner = texel(i, 6);
+    heard[0] = corner.w > 1.5; heard[4] = mod(corner.w, 2.0) > 0.5; heard[1] = heard[2] = heard[3] = true;
+    for (int k = 0; k < 5; k++) {
+      if (!heard[k]) continue;
+      int j = i + k - 2;
+      drops[k] = readDrop((j + COUNT) % COUNT, j < 0 ? own + uSeamShift : j >= COUNT ? own - uSeamShift : own);
+    }
+  }
+  // One body's distance, squashed, stretched and lagging as its springs have it (src/body.js springs).
+  float dropAt(int k, vec3 p) {
+    vec3 q = unturn(drops[k].q, p - drops[k].at);
+    vec3 u = q / drops[k].s.ext;
+    q -= drops[k].lag * clamp(1.0 - 0.3 * dot(u, u), 0.0, 1.0);
+    vec3 grow = drops[k].grow;
+    ShapeIn s = drops[k].s;
+    if (s.door > 0.0) s.doorAt = uDoorAxes * (q + drops[k].toDoor);
+    return shapeAt(q * grow, s) / max(grow.x, max(grow.y, grow.z));
+  }
+  // A smooth union with a bounded reach (cubic: the join is smooth to the second derivative, so a
+  // reflection crosses it without a kink), and none at all beyond k.
+  float join(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * h * k / 6.0;
+  }
+  float reach(int a, int b) {
+    float shortest = min(dot(drops[a].s.ext, drops[a].s.travel), dot(drops[b].s.ext, drops[b].s.travel));
+    return min(${f(body.merge ?? 0.3)}, 0.8 * shortest);
+  }
+  /** Whether a body can matter at a point this far (own) from this one: heard, and not surely past the reach of a join. */
+  bool near(int k, vec3 p, float own) {
+    if (!heard[k]) return false;
+    vec3 off = max(abs(p - drops[k].at) - drops[k].bound, 0.0);
+    float most = max(own, 0.0) + ${f((body.merge ?? 0.3) + 0.01)};
+    return dot(off, off) < most * most;
+  }
+  /** The same, and how far the point is from the body itself and from the nearest of the others. */
+  float fieldAt(vec3 p, out float own, out float others) {
+    own = dropAt(2, p);
+    float a = near(1, p, own) ? dropAt(1, p) : 1.0e3, b = near(3, p, own) ? dropAt(3, p) : 1.0e3, d = a;
+    others = min(a, b);
+    apart[0] = apart[4] = 1.0e3;
+    if (near(0, p, own)) { apart[0] = dropAt(0, p); others = min(others, apart[0]); d = join(apart[0], d, reach(0, 1)); }
+    d = join(d, own, reach(1, 2));
+    d = join(d, b, reach(2, 3));
+    if (near(4, p, own)) { apart[4] = dropAt(4, p); others = min(others, apart[4]); d = join(d, apart[4], reach(3, 4)); }
+    apart[1] = a; apart[2] = own; apart[3] = b;
+    return d;
+  }
+  /** The blended field at a point given from the body's own centre (structure axes): < 0 inside. */
+  float fieldAt(vec3 p) { float a, b; return fieldAt(p, a, b); }
+  /** The field's normal where fieldAt was asked last (p itself): only the bodies within reach there are asked again. */
+  vec3 normalHere(vec3 p) {
+    const vec2 e = vec2(1.0, -1.0) * 0.004;
+    bool all_[5] = heard;
+    float least = apart[2];
+    for (int k = 0; k < 5; k++) if (heard[k]) least = min(least, apart[k]);
+    for (int k = 0; k < 5; k++) if (k != 2) heard[k] = heard[k] && apart[k] < least + ${f((body.merge ?? 0.3) + 0.03)};
+    vec3 n = normalize(e.xyy * fieldAt(p + e.xyy) + e.yyx * fieldAt(p + e.yyx) + e.yxy * fieldAt(p + e.yxy) + e.xxx * fieldAt(p + e.xxx));
+    heard = all_;
+    return n;
+  }
+  vec3 fieldNormal(vec3 p) { fieldAt(p); return normalHere(p); }` : ''}
+`;
+
+const varyings = /* glsl */ `
+  // centroid: never read past the outline of a triangle, where a curved skin has already turned away
+  centroid varying vec3 vP;    // the point from the body's centre, structure axes
+  centroid varying vec3 vBox;           // the same in the block's own coordinates (its twist undone)
+  centroid varying vec3 vN;             // the mesh's normal, structure space
+  varying vec3 vWorld;         // world position
+  flat varying int vBlock;
+  flat varying vec4 vPart;
+`;
+
+const vertexShader = (soft, body, count, restated) => /* glsl */ `
+  ${stateChunk(soft, body, count)}
+  uniform vec3 uPivot;
+  uniform float uSeamNear;     // beams: how far nearer the restated far start stands
+  attribute float aBlock;
+  ${soft ? '' : 'attribute vec4 aPart;'}
+  ${varyings}
+  void main() {
+    int i = int(aBlock + 0.5);
+    vec4 own = texel(i, 0), q = texel(i, 1);
+    vBlock = i;
+    ${soft ? /* glsl */ `
+    readDrops(i);
+    vec3 dir = turn(q, position * drops[2].s.ext);
+    float len = length(dir);
+    dir /= len;
+    // Out along the ray from inside, by the distance at first, then by the secant, to the skin; or,
+    // inside a neck, to where the point is plainly another body's, and that body draws on from there
+    // (each a little past the middle, on the one surface, so the two halves overlap and never gape).
+    // A body behind the ray, as seen from the centre, is out of the skin's reach and is not asked.
+    for (int k = 0; k < 5; k++) if (k != 2 && heard[k] && dot(dir, drops[k].at) < 0.0) heard[k] = false;
+    float t0 = 0.0, a, b, f0 = -min(drops[2].s.ext.x, min(drops[2].s.ext.y, drops[2].s.ext.z));
+    vec3 u2 = position * position;
+    float t = len / sqrt(sqrt(dot(u2, u2)));     // about where a rounded box's own skin is
+    for (int n = 0; n < ${MARCH}; n++) {
+      float f1 = fieldAt(dir * t, a, b);
+      f1 = max(f1, 0.5 * (a - b - ${f(PAST_MIDDLE)}));
+      float slope = (f1 - f0) / (abs(t - t0) < 1.0e-5 ? 1.0e-5 : t - t0);
+      float go = n < 1 || slope < 0.15 ? -f1 : -f1 / slope;
+      t0 = t; f0 = f1;
+      t = max(t + clamp(go, -0.25, 0.35), 0.02);
+    }
+    vP = dir * t;
+    vN = dir;
+    vPart = vec4(0.0);` : /* glsl */ `
+    vP = turn(q, position);
+    vN = turn(q, normal);
+    vPart = aPart;`}
+    vBox = unturn(q, vP);
+    vec4 W = modelMatrix * vec4(uStageRot * (own.xyz + vP - uPivot), 1.0);
+    vWorld = W.xyz;
+    // The arrival's lens: a perspective whose centre lies on +z, 1/uLens beams from the plane of the picture;
+    // at uLens 0 it is the orthographic camera exactly.
+    float w = 1.0 - uLens * W.z;
+    vec4 c = projectionMatrix * viewMatrix * W;
+    vec4 p = projectionMatrix * viewMatrix * vec4(uLensAt, 0.0, 1.0);
+    gl_Position = vec4(p.xy * w + (c.xy - p.xy), c.z - p.z * (1.0 - w), w);
+    // Restated: nearer by the seam's offset, in depth alone. Under a strong lens the two ends hang apart, each
+    // where it really is, and nothing is restated.
+    ${restated ? 'gl_Position.z += projectionMatrix[2][2] * uSeamNear * w;\n    if (uLens > ' + LENS_APART + ') gl_Position = vec4(2.0, 2.0, 2.0, 1.0);' : ''}
+  }
+`;
+
+const fragmentShader = (soft, body, count, lite) => /* glsl */ `
+  ${lite ? '#define LITE 1' : ''}
+  ${stateChunk(soft, body, count)}
+  uniform vec3 uKeyDir;
+  uniform vec3 uFillDir;
+  uniform float uLantern;      // the light's power on the outside
+  uniform vec3 uAccent;
+  uniform vec2 uFocus;
+  uniform vec3 uMist;
+  uniform float uExposure;
+  uniform float uDim;
+  uniform float uSelected;
+  uniform vec2 uSwell;         // the idle lap swell: head of the crest in loop units, weight
+  uniform vec4 uDoorLight;     // the light in the door's frame, its power
+  uniform vec3 uDoorView;
+  uniform float uGlow[COUNT];  // the light inside each joint, as far as it is open (joint i: after block i)
+  ${varyings}
+  ${DOOR_GLSL}
+  /** The key's three tones for a normal (structure space), as SHADING sets them: what the stone is lit by. */
+  float keyTone(vec3 n) {
+    float key = pow(0.5 + 0.5 * dot(n, uKeyDir), ${f(SHADING.keyWrapPower)});
+    float fill = pow(0.5 + 0.5 * dot(n, uFillDir), ${f(SHADING.fillWrapPower)});
+    return ${f(SHADING.ambient)} + ${f(SHADING.key)} * key + ${f(SHADING.fill)} * fill;
+  }
+  /** A direction in structure space, as the screen has it: x right, y up, z toward the eye. */
+  vec3 toScreen(vec3 v) { return uRigRot * (uStageRot * v); }
+  vec3 fromScreen(vec3 v) { return (v * uRigRot) * uStageRot; }
+  /** The light's own law of distance (src/door.js), 1 right on it. */
+  float lightFall(vec3 toLight) { return lanternFall(dot(toLight, toLight)); }
+  float wallShadow(vec3 p, vec3 n, vec3 oc, vec3 oh) {
+    float rise = dot(oc - p, n) + dot(oh, abs(n)) - ${f(SHADING.aoBias)};
+    if (rise <= 0.0) return 0.0;
+    vec3 gap = max(abs(p - oc) - oh, 0.0) * (1.0 - abs(n));
+    float d = length(gap) + ${f(SHADING.aoBias)};
+    return 0.5 * (1.0 - d / sqrt(d * d + rise * rise));
+  }
+  /** Where the loop neighbour k (-1 or +1) stands, from this block's centre, in this block's own axes; its half extents. */
+  void neighbour(int k, out vec3 at, out vec3 ext) {
+    int j = vBlock + k;
+    vec3 shift = vec3(0.0);
+    if (j < 0) { j += COUNT; shift = -uSeamShift; }
+    if (j >= COUNT) { j -= COUNT; shift = uSeamShift; }
+    at = unturn(texel(vBlock, 1), texel(j, 0).xyz + shift - texel(vBlock, 0).xyz);
+    ext = texel(j, 3).xyz;
+  }
+  /** Sky hidden from a point of the block's box by its loop neighbours' boxes (0..1; n axis-aligned or nearly). */
+  float neighbourShade(vec3 box, vec3 n) {
+    vec3 at, ext;
+    float s = 0.0;
+    neighbour(-1, at, ext); s += wallShadow(box, n, at, ext);
+    neighbour(1, at, ext); s += wallShadow(box, n, at, ext);
+    // Round a corner it is the block beyond the next that stands over a side's last step.
+    neighbour(2, at, ext); s += wallShadow(box, n, at, ext);
+    return min(s, 0.62);
+  }
+  float crestAt(float loop) {
+    float behind = mod(loop - uSwell.x + ${f(count / 2)}, ${f(count)}) - ${f(count / 2)};
+    return uSwell.y * exp(-behind * behind / ${f(MOTION.swellWidth * MOTION.swellWidth)});
+  }
+  ${body.look}
+  void main() {
+    vec4 rest = texel(vBlock, 2), half_ = texel(vBlock, 3), axes = texel(vBlock, 4), light = texel(vBlock, 5), own = texel(vBlock, 6);
+    vec4 q = texel(vBlock, 1);
+    vec3 eye = normalize(vec3((uLensAt - vWorld.xy) * uLens, 1.0 - uLens * vWorld.z));   // toward the eye, world
+    vec3 view = fromScreen(eye);
+    vec3 p = vP, n = normalize(vN);
+    float other = float(vBlock), blend = 0.0, emphasis = axes.w, thick = 0.0;
+    vec3 toLight = light.xyz - (texel(vBlock, 0).xyz + p);
+    ${soft ? /* glsl */ `
+    readDrops(vBlock);
+    float mine, others, off = fieldAt(p, mine, others);
+    // Past the middle of a neck the next body draws the skin: here this one's last triangles dive into it, or
+    // bridge the crease. The hair's breadth both draw, they draw alike.
+    if (others < mine - 0.012 || (off < -0.02 && others < mine)) discard;
+    float d1 = apart[2], d0 = apart[1], d2 = apart[3];
+    n = normalHere(p);
+    p -= n * off;                               // the grid's chord, back onto the surface
+    // Near a neighbour the two bodies' own facts are blended, half and half where they are equally near,
+    // so whichever of the two draws a point of the neck draws the same colour.
+    int k = d0 < d2 ? 0 : 2;
+    blend = smoothstep(-1.0, 1.0, (d1 - min(d0, d2)) / ${f(body.mingle ?? 0.24)});
+    int j = k == 0 ? (vBlock + COUNT - 1) % COUNT : (vBlock + 1) % COUNT;
+    vec3 across = k == 0 && vBlock == 0 ? -uSeamShift : k == 2 && vBlock == COUNT - 1 ? uSeamShift : vec3(0.0);
+    other = float(j);
+    emphasis = mix(emphasis, texel(j, 4).w, blend);
+    toLight = mix(toLight, texel(j, 5).xyz + across - (texel(vBlock, 0).xyz + p), blend);` : ''}
+    vec3 box = unturn(q, p), up = axisVec(axes.y), travel = axisVec(axes.x);
+    float along = float(vBlock) + 0.5 + 0.5 * dot(box, travel) / max(dot(half_.xyz, travel), 1.0e-4);
+    float selected = 1.0 - min(abs(float(vBlock) - uSelected), 1.0);
+    ${soft ? 'selected = mix(selected, 1.0 - min(abs(other - uSelected), 1.0), blend);' : ''}
+    BodyIn b;
+    b.p = p; b.box = box; b.rest = rest.xyz + box; b.ext = half_.xyz;
+    b.n = n; b.nBox = unturn(q, n); b.view = view; b.travel = travel; b.up = up;
+    b.screen = vWorld.xy - uFocus;
+    b.block = float(vBlock); b.other = other; b.blend = blend; b.isStep = half_.w; b.count = ${f(count)};
+    b.toLight = toLight; b.power = uLantern; b.hold = own.xyz;
+    b.emphasis = emphasis; b.selected = selected; b.crest = crestAt(along); b.time = uTime;
+    b.part = vPart;
+    b.joint = vec2(uGlow[(vBlock + COUNT - 1) % COUNT], uGlow[vBlock]);
+    b.door = abs(float(vBlock) - uDoor.x) < 0.5 ? uDoor.y : 0.0;
+    b.doorAt = uDoorAxes * (rest.xyz + up * texel(vBlock, 0).w + box - uDoorO);
+    b.doorView = uDoorView; b.doorDepth = uDoor.w; b.doorLight = uDoorLight;
+    Lit lit = lookAt(b);
+    float mist = mix(1.0, uMist.z, smoothstep(uMist.x, uMist.y, length(b.screen)));
+    float dim = 1.0 - ${f(SHADING.dimSelected)} * uDim * (1.0 - selected);
+    vec3 color = toSRGB((lit.tone * mist * dim + lit.glow) * uExposure);
+    color += grain(gl_FragCoord.xy, uTime, ${f(SHADING.grainAmount)});
+    gl_FragColor = vec4(color, 1.0);
+  }
+`;
+
+// ---------------------------------------------------------------- the soft bodies' springs
+// A drop is not rigid: it stretches along its flight, and what stops its skin does not stop its
+// middle. Per block, in its own axes: `grow`, the logarithm of its stretch along each axis (they sum to
+// zero: what it gains one way it loses the others, so its volume holds), pulled long by speed and struck
+// flat by a stop; `lag`, how far its middle trails its skin; and `ripple`, the height of the waves a
+// contact sends over it, which spread from where it was struck. All of it is driven by how the block
+// really moves (its splay, its lift, the arrival), so whatever moves the stone moves the liquid.
+const MOTION_SOFT = {
+  stretch: 0.02, stretchMost: 0.32,   // log stretch per beam/s, and at most
+  strike: 0.55,                       // how hard a stop flattens: log stretch/s per beam/s lost
+  omega: 17, zeta: 0.17,              // rad/s: the stretch rings at this, and dies at this rate
+  lag: 0.55, lagMost: 0.2, lagOmega: 15, lagZeta: 0.2,
+  ripple: 0.007, rippleMost: 0.03, rippleDecay: 2.2, rippleSpeed: 13,
+};
+function createSprings(count, motion) {
+  const M = { ...MOTION_SOFT, ...motion };
+  const v = new Float32Array(count * 3), grow = new Float32Array(count * 3), growV = new Float32Array(count * 3);
+  const lag = new Float32Array(count * 3), lagV = new Float32Array(count * 3), from = new Float32Array(count * 3).fill(1);
+  const ripple = new Float32Array(count), phase = new Float32Array(count), struck = new Float32Array(count);
+  const soft = (x, most) => most * Math.tanh(x / most);
+  return {
+    grow, lag, ripple, phase, from,
+    still() { for (const a of [v, grow, growV, lag, lagV, ripple]) a.fill(0); },
+    /** @param now velocity per block, in the block's own axes, beams/s */
+    step(dt, now) {
+      const n = Math.max(1, Math.ceil(dt / SPRING_STEP)), h = dt / n;
+      struck.fill(0);
+      for (let i = 0; i < count; i++) {
+        const o = i * 3, was = Math.hypot(v[o], v[o + 1], v[o + 2]), is = Math.hypot(now[o], now[o + 1], now[o + 2]);
+        const speeds = [Math.abs(now[o]), Math.abs(now[o + 1]), Math.abs(now[o + 2])], mean = (speeds[0] + speeds[1] + speeds[2]) / 3;
+        const lost = Math.max(0, was - is);
+        for (let k = 0; k < 3; k++) {
+          const dv = now[o + k] - v[o + k];
+          lagV[o + k] -= dv * M.lag;
+          if (was > 1e-3) growV[o + k] -= lost * M.strike * ((v[o + k] / was) ** 2 - 1 / 3) * 1.5;
+          const target = soft((speeds[k] - mean) * M.stretch, M.stretchMost);
+          for (let s = 0; s < n; s++) {
+            growV[o + k] += (-(grow[o + k] - target) * M.omega * M.omega - 2 * M.zeta * M.omega * growV[o + k]) * h;
+            grow[o + k] += growV[o + k] * h;
+            lagV[o + k] += (-lag[o + k] * M.lagOmega * M.lagOmega - 2 * M.lagZeta * M.lagOmega * lagV[o + k]) * h;
+            lag[o + k] += lagV[o + k] * h;
+          }
+        }
+        // A real stop (not an easing) rings the skin, from the side it was struck on.
+        if (lost > 0.6 && lost > was * 0.25) {
+          struck[i] = lost * M.ripple;
+          for (let k = 0; k < 3; k++) from[o + k] = v[o + k] / was;
+          phase[i] = 0;
+        }
+        phase[i] += M.rippleSpeed * dt;
+        for (let k = 0; k < 3; k++) v[o + k] = now[o + k];
+      }
+      const die = Math.exp(-M.rippleDecay * dt);
+      for (let i = 0; i < count; i++) {
+        // The blow is passed on to the neighbours it was struck against, weaker.
+        const passed = 0.45 * Math.max(struck[(i + count - 1) % count], struck[(i + 1) % count]);
+        if (passed > struck[i] && passed > ripple[i]) phase[i] = 0;
+        ripple[i] = Math.min(M.rippleMost, ripple[i] * die + Math.max(struck[i], passed));
+        if (ripple[i] < 1e-5) ripple[i] = 0;
+      }
+    },
+    most: { grow: 0.5, lag: M.lagMost },
+    soft,
+  };
+}
+
+// ---------------------------------------------------------------- the renderer
+export function createBody(tribar) {
+  const body = THEME.body, soft = body.kind === 'soft', lite = isLite();
+  const { blocks, gap, pivot, sideCentre } = tribar, count = blocks.length;
+
+  // The state texture, one row a block: what the shaders know of it, and of its neighbours.
+  const data = new Float32Array(count * ROW * 4), sent = new Float32Array(data.length).fill(NaN);
+  const texture = new THREE.DataTexture(data, ROW, count, THREE.RGBAFormat, THREE.FloatType);
+  texture.minFilter = texture.magFilter = THREE.NearestFilter;
+  texture.needsUpdate = true;
+  const write = (i, k, x, y, z, w) => { const o = (i * ROW + k) * 4; data[o] = x; data[o + 1] = y; data[o + 2] = z; data[o + 3] = w; };
+  // Which steps stand at a corner: 1 the last of a side, 2 the first, 3 both (three works or so).
+  const corner = blocks.map((b, i) => (b.step < 0 ? 0 : (blocks[(i + 1) % count].step < 0 ? 1 : 0) + (b.step === 0 ? 2 : 0)));
+  blocks.forEach((b, i) => {
+    write(i, 0, ...b.center, 0);                              // where it stands now (structure space); its lift
+    write(i, 1, 0, 0, 0, 1);                                  // its rotation about its centre
+    write(i, 2, ...b.center, b.side);                         // where it rests
+    write(i, 3, ...b.half, b.step >= 0 ? 1 : 0);
+    write(i, 4, b.travel, b.tread, 0, 0);                     // its axes; its emphasis (w)
+    write(i, 5, 0, 1e3, 0, 0);                                // the light as it sees it
+    write(i, 6, 0, 0, 0, corner[i]);                          // how far the light holds its faces; its corners
+    write(i, 7, 0, 0, 0, 0);                                  // soft: log stretch; the ripple's height
+    write(i, 8, 0, 0, 0, 0);                                  // soft: the middle's lag; the ripple's phase
+    write(i, 9, 1, 0, 0, 0);                                  // soft: the side it was struck on
+  });
+  const send = () => {
+    for (let k = 0; k < data.length; k++) if (data[k] !== sent[k]) { sent.set(data); texture.needsUpdate = true; return; }
+  };
+
+  const uniforms = {
+    uBlocks: { value: texture },
+    uStageRot: { value: new THREE.Matrix3() }, uRigRot: { value: new THREE.Matrix3() }, uPivot: { value: new THREE.Vector3(...pivot) },
+    uSeamShift: { value: new THREE.Vector3(...gap) }, uSeamNear: { value: Math.hypot(...gap) },
+    uLens: { value: 0 }, uLensAt: { value: new THREE.Vector2() },
+    uKeyDir: { value: new THREE.Vector3(...SHADING.keyDir).normalize() }, uFillDir: { value: new THREE.Vector3(...SHADING.fillDir).normalize() },
+    uLantern: { value: 0 }, uAccent: { value: new THREE.Vector3(...PALETTE.accentLinear) },
+    uFocus: { value: new THREE.Vector2() }, uMist: { value: new THREE.Vector3(1, 2, SHADING.mistFloor) },
+    uTime: { value: 0 }, uExposure: { value: 1 }, uDim: { value: 0 }, uSelected: { value: -1 }, uSwell: { value: new THREE.Vector2() }, uGlow: { value: new Float32Array(count) },
+    uDoor: { value: new THREE.Vector4(-1, 0, -1, SHADING.doorDepth) }, uDoorO: { value: new THREE.Vector3() }, uDoorAxes: { value: new THREE.Matrix3() },
+    uDoorLight: { value: new THREE.Vector4(0, 10, 0, 0) }, uDoorView: { value: new THREE.Vector3(1, 1, 1).normalize() },
+    // Set by the frame for the stone and moot here (no phantoms, joints, or bounce to solve): kept so it need not ask.
+    uSideRot: { value: [new THREE.Matrix3(), new THREE.Matrix3(), new THREE.Matrix3()] },
+    uSideOff: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
+    uAssembled: { value: 1 }, uCorner: { value: new THREE.Vector3(1, 1, 1) }, uSeamDepth: { value: 0 },
+    uDoorHold: { value: 0 }, uDoorShift: { value: new THREE.Vector3() }, uDoorBounce: { value: 0 },
+  };
+
+  // The three draws of the header. The near end is every step of side 2, the far start all of side 0: the
+  // stencil confines the restated start to the pixels the near end holds, so listing more draws nothing wrong.
+  const all = blocks.map((_, i) => i);
+  const near = all.filter((i) => blocks[i].side === 2 && blocks[i].step >= 0), far = all.filter((i) => blocks[i].side === 0);
+  const rest = all.filter((i) => !near.includes(i));
+  let geometryOf;
+  if (soft) {
+    const wanted = Math.round((body.detail ?? 32) * (lite ? 0.7 : 1));
+    geometryOf = softGeometry(Math.max(12, Math.min(wanted, Math.floor(Math.sqrt(VERTEX_BUDGET / (count * 6))) - 1)));
+  } else geometryOf = meshGeometry(tribar, body.mesh);
+  const fragment = fragmentShader(soft, body, count, lite);
+  const material = (restated, stencil) => new THREE.ShaderMaterial({ uniforms, vertexShader: vertexShader(soft, body, count, restated), fragmentShader: fragment, ...stencil });
+  const mark = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
+  const only = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.KeepStencilOp };
+  const meshes = [[rest, material(false, {})], [near, material(false, mark)], [far, material(true, only)]].map(([list, m], order) => {
+    const mesh = new THREE.Mesh(geometryOf(list), m);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = order;   // after the halo, before the dust and the light
+    return mesh;
+  });
+
+  // ---- how the blocks move ---------------------------------------------------------------
+  const springs = soft ? createSprings(count, body.motion) : null;
+  const at = new Float32Array(count * 3), splayed = new Float32Array(count * 3), velocity = new Float32Array(count * 3);
+  let clock = NaN, first = true;
+  const v = new THREE.Vector3(), q = new THREE.Quaternion(), side = new THREE.Quaternion(), m4 = new THREE.Matrix4();
+  const identity = (m) => { const e = m.elements; return e[0] === 1 && e[4] === 1 && e[8] === 1; };
+
+  return {
+    meshes, uniforms, count,
+    /** How the body's door is drawn, for the light's mask (src/lantern.js). */
+    door: body.door,
+    /**
+     * @param {Float32Array} lift per block, beams along its tread  @param {Float32Array} emphasis per block
+     * @param seam     the seam solved for this frame (src/seam.js)
+     * @param {Float32Array=} splay     per block (3): its displacement, structure space, beams
+     * @param {Float32Array=} splayVel  per block (3): beams/s
+     * @param {Float32Array=} twist     per block (4): a unit quaternion (x, y, z, w) about its displaced centre
+     */
+    setDynamics(lift, emphasis, seam, splay, splayVel, twist) {
+      const dt = Math.min(uniforms.uTime.value - clock, MOTION.maxFrame);
+      const moving = dt > 0 && !first;
+      const apart = !uniforms.uSideRot.value.every(identity) || uniforms.uSideOff.value.some((o) => o.lengthSq() > 0);
+      for (let i = 0; i < count; i++) {
+        const b = blocks[i], o = i * 3;
+        for (let k = 0; k < 3; k++) v.setComponent(k, b.center[k] + (k === b.tread ? lift[i] : 0) + (splay ? splay[o + k] : 0));
+        if (twist) q.set(twist[i * 4], twist[i * 4 + 1], twist[i * 4 + 2], twist[i * 4 + 3]); else q.identity();
+        if (apart) {   // a side carried whole (the arrival as it once was): about its own centre
+          const c = sideCentre[b.side], R = uniforms.uSideRot.value[b.side];
+          v.set(v.x - c[0], v.y - c[1], v.z - c[2]).applyMatrix3(R).add(uniforms.uSideOff.value[b.side]);
+          v.x += c[0]; v.y += c[1]; v.z += c[2];
+          q.premultiply(side.setFromRotationMatrix(m4.setFromMatrix3(R)));
+        }
+        write(i, 0, v.x, v.y, v.z, lift[i]);
+        write(i, 1, q.x, q.y, q.z, q.w);
+        data[(i * ROW + 4) * 4 + 3] = emphasis[i];
+        if (springs) {
+          // Its speed: the splay's own where it is told, and what is left (the lift, a side) by difference.
+          for (let k = 0; k < 3; k++) {
+            const now = v.getComponent(k), s = splay && splayVel ? splay[o + k] : 0;
+            velocity[o + k] = moving ? (now - s - (at[o + k] - splayed[o + k])) / dt + (splay && splayVel ? splayVel[o + k] : 0) : 0;
+            at[o + k] = now; splayed[o + k] = s;
+          }
+          q.invert(); v.fromArray(velocity, o).applyQuaternion(q).toArray(velocity, o);
+        }
+      }
+      if (springs) {
+        if (moving) springs.step(dt, velocity); else if (uniforms.uTime.value === clock) springs.still();   // a frozen clock: no wobble
+        const { grow, lag, ripple, phase, from, most, soft: ease } = springs;
+        for (let i = 0; i < count; i++) {
+          const o = i * 3;
+          write(i, 7, ease(grow[o], most.grow), ease(grow[o + 1], most.grow), ease(grow[o + 2], most.grow), ripple[i]);
+          write(i, 8, ease(lag[o], most.lag), ease(lag[o + 1], most.lag), ease(lag[o + 2], most.lag), phase[i]);
+          write(i, 9, from[o], from[o + 1], from[o + 2], 0);
+        }
+      }
+      clock = uniforms.uTime.value; first = false;
+      send();
+      // Where the far start stands beside the near end: along the view, by the seam's own offset. Solid
+      // bodies take the offset that keeps them clear of one another (src/seam.js); liquid ones the loop's
+      // own closing distance, whatever the tilt, since where they meet they may merge.
+      const view = seam.view, t = soft && !apart ? gap[0] * view[0] + gap[1] * view[1] + gap[2] * view[2] : seam.offset;
+      uniforms.uSeamNear.value = t;
+      meshes[2].visible = uniforms.uLens.value <= LENS_APART;
+      uniforms.uSeamShift.value.set(t * view[0], t * view[1], t * view[2]);
+    },
+    /**
+     * @param {Float32Array} light per block (3 each): the light as that block sees it, structure space
+     * @param {Float32Array} own   per block and face (3 per block): how far the light holds it (src/hold.js)
+     */
+    setLights(light, own) {
+      for (let i = 0; i < count; i++) {
+        write(i, 5, light[i * 3], light[i * 3 + 1], light[i * 3 + 2], 0);
+        write(i, 6, own[i * 3], own[i * 3 + 1], own[i * 3 + 2], corner[i]);
+      }
+      send();
+    },
+    dispose() { meshes.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }); texture.dispose(); },
+  };
+}

@@ -1,0 +1,25 @@
+/* THEME: lego. Studded plastic bricks, a colour to each side of the loop, on a sky-blue studio backdrop.
+   Loaded after static/site/tokens.css, it overrides only what it changes; see that file for the
+   contract. The homepage's world (the bricks, the backdrop) is scene.js. */
+:root {
+  color-scheme: light;
+  --bg: #f6efe2;
+  --surface: #ece2d0;
+  --surface-2: #dfd2bb;
+  --ink: #1d1a17;
+  --ink-2: #4b443c;
+  --ink-3: #6b6257;
+  --tick: #a2978a;
+  --hair: rgba(29, 26, 23, 0.36);
+  --rule: rgba(29, 26, 23, 0.13);
+  --accent: #ffc861;
+  --select-bg: #1d1a17;
+  --select-ink: #f6efe2;
+  --world-bg: #a5cfd6;
+  --world-ink: #0c1d24;
+  --world-ink-2: #17323c;
+  --world-ink-3: #22434f;
+  --world-tick: #35606d;
+  --world-hair: rgba(12, 29, 36, 0.46);
+  --world-rule: rgba(12, 29, 36, 0.18);
+}

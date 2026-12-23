@@ -33,7 +33,7 @@ boxes, numbers for order, and **one point of colour per page that means "you are
   the canvas fades from and to, so it should sit near the air's tone), and the light in the scene
   is `--accent`.
 * A theme that changes the **world** (the blocks, the air, the light, the dust) adds a `scene.js`
-  beside its `theme.css`: a plain ES module with no imports, exporting `{ config, glsl }`.
+  beside its `theme.css`: a plain ES module with no imports, exporting `{ config, glsl, body }`.
   `config` lays values over `static/home/src/config.js` by name (the key light, the mist, the halo,
   the motes…); `glsl` holds up to four shader chunks, `surface` (the blocks' material, and optionally
   `surfaceCover`, which carves the blocks' outline: rounded corners, a lumpy edge), `air`, `light`
@@ -42,6 +42,11 @@ boxes, numbers for order, and **one point of colour per page that means "you are
   Fonts and textures a theme needs live in its folder and ship with it (the repository's
   `.gitignore` allowlists `themes/**`). What a theme must keep: the paradox rule (no surface may
   depend on distance along the view), the three face tones, one light.
+* A theme whose blocks are **not boxes** exports a `body` as well, and `static/home/src/body.js` draws
+  it in place of the stone. `kind: 'soft'` takes a signed distance (`shape`) and melts each block into
+  its neighbours: they neck, stretch, let go and ripple as the blocks move (`jelly`). `kind: 'mesh'` takes a
+  function that builds each block from rounded boxes and studs (`lego`). Both light themselves in
+  one chunk, `look`. A theme without a `body` is drawn exactly as before.
 
 ## Rules
 

@@ -10,12 +10,13 @@
 // light never leaves the dock ring, the leader and the caption that hang on it.
 import * as THREE from 'three';
 import { LAYOUT, SHADING } from './config.js';
+import { THEME } from './theme.js';
 import { IMAGE_RIGHT, IMAGE_UP, VIEW_AXIS, viewDirection } from './tribar.js';
 
 const CAMERA_DISTANCE = 200;
 
 export function createStage(canvas, tribar, { onContextLost, onContextRestored } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: !!THEME.body, powerPreference: 'high-performance' });
   renderer.setClearColor(0x000000, 1);
   // three.js already prevents the default on loss (so the browser may restore) and rebuilds
   // its GL state on restore; programs, buffers and attributes are re-created lazily by the

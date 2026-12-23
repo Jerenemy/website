@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { PALETTE, SHADING, LANTERN } from './config.js';
 import { GRADE } from './glsl.js';
-import { hook, VOID_LIGHT } from './theme.js';
+import { THEME, hook, VOID_LIGHT } from './theme.js';
 
 const HALO_SIZE = LANTERN.haloSize;   // beams, full quad width
 const CORE_RADIUS = SHADING.lightRadius;
@@ -33,6 +33,9 @@ const SCREEN = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquatio
 // coverage, so it can be opaque and darker than the air behind it (an orb, a lantern's body).
 const OVER = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 const over = LANTERN.blend === 'over';
+// The opening it goes in at: the stone's slot, or a theme's own (its body's `door`): 'round', the ellipse
+// within the slot; 'swallow', none, a clear body that the light is still seen in once it is inside.
+const DOOR = THEME.body?.door;
 
 const spriteVertex = /* glsl */ `
   varying vec2 vUv;
@@ -63,7 +66,7 @@ const spriteFragment = /* glsl */ `
       vec2 w = vWorld - uMaskO;
       float det = uMaskU.x * uMaskV.y - uMaskU.y * uMaskV.x;
       vec2 ab = vec2(w.x * uMaskV.y - w.y * uMaskV.x, uMaskU.x * w.y - uMaskU.y * w.x) / det;
-      vec2 edge = min(ab, 1.0 - ab) / max(fwidth(ab), 1.0e-6);
+      ${DOOR === 'round' ? 'vec2 edge = vec2(0.5 - length(ab - 0.5)); edge /= max(fwidth(edge), 1.0e-6);' : 'vec2 edge = min(ab, 1.0 - ab) / max(fwidth(ab), 1.0e-6);'}
       seen = mix(1.0, clamp(min(edge.x, edge.y) + 0.5, 0.0, 1.0), uMaskOn);
     }
     float r = length(vUv) * ${(HALO_SIZE / 2).toFixed(3)};   // beams from the centre
@@ -158,6 +161,7 @@ export function createLantern() {
     },
     /** The light is `inside` (0..1) the opening whose screen outline is corner o and edges du, dv (world x, y). */
     setMask(inside, o, du, dv) {
+      if (DOOR === 'swallow') inside = 0;
       shared.uMaskOn.value = inside;
       if (inside > 0) { shared.uMaskO.value.set(o.x, o.y); shared.uMaskU.value.set(du.x, du.y); shared.uMaskV.value.set(dv.x, dv.y); }
     },
