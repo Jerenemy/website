@@ -196,6 +196,7 @@ app/blog/*.pyc
 !tests/test_outreach.py
 !tests/test_scic_reviews.py
 !tests/test_dont_fret.py
+!tests/test_ear.py
 
 # macOS folder metadata, wherever an allowlist above reaches
 .DS_Store
