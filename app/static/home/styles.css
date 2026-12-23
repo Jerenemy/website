@@ -93,6 +93,13 @@ html.gl .sound:focus-visible { outline: 1px solid var(--stone); outline-offset: 
 .sound .wave, .sound[aria-pressed="true"] .mute { display: none; }
 .sound[aria-pressed="true"] .wave { display: inline; }
 
+/* ---------------------------------------------------------------- between pages
+   As on every other page (static/site/site.css): the page being left fades off this one. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: vt-leave var(--t-fast) var(--ease-out) both; }
+::view-transition-new(root) { animation: none; }
+@keyframes vt-leave { to { opacity: 0; } }
+
 /* ---------------------------------------------------------------- the scene */
 html.gl, html.gl body { overflow: hidden; overscroll-behavior: none; }
 html.gl body { padding: 0; max-width: none; }
@@ -272,5 +279,6 @@ html.gl.is-tall .dock { width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01s !important; transition-delay: 0s !important; }
   .dock.is-arrived { animation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 @media (forced-colors: active) { html.gl .rail a::before { background: CanvasText; } }

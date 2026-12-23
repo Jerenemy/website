@@ -87,6 +87,8 @@ curl -s -o /dev/null -w '%{http_code}\n' https://jeremyzay.com/ear/   # 200: pub
 
 2. nginx first: gzip for CSS/JS/JSON/SVG, a year's cache for the versioned three.js, revalidation on every load (`no-cache`, cheap 304s) for the rest of `/static/`, and HTTP/2. The current app runs unchanged under it. The live file is the one in `sites-enabled` that serves jeremyzay.com (`projects/attack_target_network/docs` edits `/etc/nginx/sites-enabled/personal_website`); `readlink` follows it to `sites-available` if it is a link. It is replaced only if it is exactly the repository's current copy; otherwise the change is printed, to be made by hand.
 
+   Cloudflare replaces nginx's `no-cache` with its own browser cache time (`max-age=14400`), so the pages do not rely on it: `asset_url` (`app/design.py`) puts each script's and stylesheet's content hash in its URL, and an import map gives the modules' own imports the same versions. A new stylesheet or script goes into a template through `asset_url`, not `url_for('static', …)`.
+
 ```bash
 grep -l 'server_name jeremyzay.com' /etc/nginx/sites-enabled/*         # must list exactly one file
 CONF=$(readlink -f "$(grep -l 'server_name jeremyzay.com' /etc/nginx/sites-enabled/* | head -1)"); echo "$CONF"

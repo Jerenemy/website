@@ -8,7 +8,7 @@
 {% block description %}Jeremy Zay, in his own words: a childhood without screens, a Waldorf school, an Asteroids clone, Wesleyan, art and computer science.{% endblock %}
 {% block head %}<meta name="robots" content="noindex">
   <link rel="preload" href="{{ url_for('static', filename='site/fonts/archivo.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ url_for('static', filename='site/exhibit.css') }}">{% endblock %}
+  <link rel="stylesheet" href="{{ asset_url('site/exhibit.css') }}">{% endblock %}
 {% block body_class %}story{% endblock %}
 {% block content %}
   {% call ui.head("Background") %}

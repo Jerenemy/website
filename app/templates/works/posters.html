@@ -4,7 +4,7 @@
     shown, what it argues, and its PDF. The text and images are each poster's portfolio item. #}
 {% block title %}Posters · {{ frame.name }}{% endblock %}
 {% block scripts %}
-  <script type="module" src="{{ url_for('static', filename='site/pdf-figure.js') }}"></script>
+  <script type="module" src="{{ asset_url('site/pdf-figure.js') }}"></script>
 {% endblock %}
 {% block description %}Research posters by Jeremy Zay on diffusion models and reinforcement learning for designing molecules that target mutant p53.{% endblock %}
 {% block content %}

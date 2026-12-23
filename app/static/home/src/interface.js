@@ -237,6 +237,18 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
     capMore.setAttribute('aria-label', `${work.title} ${work.more_label}`);
   }
 
+  // A presented work's page is fetched while its door is still shut, so it is there when the light
+  // has gone through (this site's pages only; browsers without speculation rules do nothing).
+  const fetched = new Set();
+  function prefetch(href) {
+    if (!/^\/(?!\/|static\/)/.test(href) || fetched.has(href) || !HTMLScriptElement.supports?.('speculationrules')) return;
+    fetched.add(href);
+    const rules = el('script');
+    rules.type = 'speculationrules';
+    rules.textContent = JSON.stringify({ prefetch: [{ urls: [href], eagerness: 'immediate' }] });
+    document.head.append(rules);
+  }
+
   return {
     anchors,
     /** True when index.html's markup was taken as is (false: rebuilt from the data). */
@@ -323,6 +335,7 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
           detail.classList.add('is-dipped');
           dipTimer = setTimeout(() => { writeDetail(work); detail.classList.remove('is-dipped'); }, UI.detailDip);
         } else writeDetail(work);
+        prefetch(work.href);
         say(`${work.title} selected. ${kindLabel(work.kind)}: ${work.line}. Press Enter to open.`);
         if (moveFocus) capOpen.focus({ preventScroll: true });
       } else {
@@ -374,7 +387,7 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
       if (!reduced.matches) return;
       canvas.classList.remove('is-cut'); void canvas.offsetWidth; canvas.classList.add('is-cut');
     },
-    drawn() { root.classList.add('is-drawn'); },
+    drawn(on = true) { root.classList.toggle('is-drawn', on); },
     leaving(on) { root.classList.toggle('is-leaving', on); },
     arrive() {
       dock.classList.remove('is-arrived');

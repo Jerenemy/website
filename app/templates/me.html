@@ -24,9 +24,9 @@
 {% block body_class %}exhibit{% endblock %}
 {% block head %}
   <link rel="preload" href="{{ url_for('static', filename='site/fonts/archivo.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ url_for('static', filename='site/exhibit.css') }}">
-  <link rel="modulepreload" href="{{ url_for('static', filename='site/field/field.js') }}">
-  <link rel="modulepreload" href="{{ url_for('static', filename='site/field/forms.js') }}">
+  <link rel="stylesheet" href="{{ asset_url('site/exhibit.css') }}">
+  <link rel="modulepreload" href="{{ asset_url('site/field/field.js') }}">
+  <link rel="modulepreload" href="{{ asset_url('site/field/forms.js') }}">
   <script>
     // Before first paint: is the timelapse about to play? Once a visit, from the top, never over a Back.
     (function () {
@@ -38,7 +38,7 @@
       window.__reelGuard = setTimeout(function () { root.classList.remove('is-reel'); }, 5000);   // the script never came
     })();
   </script>
-  <script type="module" src="{{ url_for('static', filename='site/exhibit.js') }}"></script>
+  <script type="module" src="{{ asset_url('site/exhibit.js') }}"></script>
 {% endblock %}
 {% block content %}
   <div class="hall" aria-hidden="true"><canvas></canvas></div>
