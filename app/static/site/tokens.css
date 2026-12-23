@@ -70,6 +70,17 @@
   --measure: 64ch;               /* the longest comfortable line of reading text */
   --inset: 320px;                /* the widest a photograph set into reading text is drawn */
 
+  /* The display voice: only /me and its story use it (static/site/exhibit.css), as large as the window. */
+  --display: "Archivo", "Arial Black", "Helvetica Neue", Arial, sans-serif;
+
+  /* The hall: /me's dark rooms, where things drawn in points glow. Dark in every theme. */
+  --hall-bg: #070708;
+  --hall-ink: #ededed;
+  --hall-ink-2: #b4b4b4;
+  --hall-ink-3: #868686;
+  --hall-hair: rgba(237, 237, 237, 0.34);
+  --hall-rule: rgba(237, 237, 237, 0.14);
+
   /* ---------------------------------------------------------------- space
      An 8 px grid. --margin is the page's edge, the same as the homepage's. */
   --s1: 8px;  --s2: 16px; --s3: 24px; --s4: 32px; --s5: 40px;

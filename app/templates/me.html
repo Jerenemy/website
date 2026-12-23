@@ -1,74 +1,173 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {#- The page about the person: the homepage's first block (the portfolio item "me", kind "about").
-    It is for whoever is hiring: what he builds, where he has worked, what he knows. The words
-    live here, not in the portfolio store. The personal story is its own page (me_story.html),
-    reached only from this page's last section. #}
-{% block title %}About · {{ frame.name }}{% endblock %}
-{% block description %}Jeremy Zay is a software engineer and machine learning researcher who ships whole products: iOS and macOS apps, a chess engine, diffusion models, and this site.{% endblock %}
-{% block content %}
-  {% call ui.head("Jeremy Zay", line="Software engineer and machine learning researcher. I build whole products, from the model to the interface.") %}
-    {{ ui.open(url_for('public.resume'), "Résumé", external=True) }}
-    {{ ui.open("https://github.com/Jerenemy", "GitHub", external=True) }}
-    {{ ui.open("https://www.linkedin.com/in/jeremy-zay/", "LinkedIn", external=True) }}
-    {{ ui.open(url_for('public.contact'), "Contact") }}
-  {% endcall %}
-
-  {% call ui.sect("01", "Summary") %}
-    <div class="prose">
-      <p class="lede">I graduated from Wesleyan in 2026 with majors in computer science, mathematics and integrative sciences. I like owning a thing end to end: the research, the backend, the interface, the tests, and the release.</p>
-      <p>Everything linked from this site I designed and built myself: two apps on the App Store, an AlphaZero-style chess engine, generative models that design drug candidates, and the site itself, an impossible-geometry scene written in WebGL with its own shaders, served by a Flask app with its own editor behind it.</p>
+    An exhibit: dark rooms with one thing he made in each, drawn in points, and quiet walls between
+    them (static/site/exhibit.css, exhibit.js, field/). Every word is real text in this file, so the
+    page reads the same to a search engine, a screen reader and a browser without WebGL. The facts are
+    the résumé's (static/files/resume.pdf): change them there and here together. The personal story is
+    its own page (me_story.html), reached only from the last room. #}
+{% macro room(id, title, em, forms, label, big, unit) -%}
+<section class="room room--work" id="{{ id }}" data-forms="{{ forms }}" aria-labelledby="{{ id }}-t">
+  <div class="room__in">
+    <div class="room__copy">
+      <p class="label">{{ label }}</p>
+      <div><p class="room__big">{{ big }}</p><p class="room__unit">{{ unit }}</p></div>
+      {{ caller() }}
     </div>
+    <div class="room__form" aria-hidden="true"></div>
+    <h2 class="room__title" id="{{ id }}-t"><span class="huge" style="--em:{{ em }}">{{ title }}</span></h2>
+  </div>
+</section>
+{%- endmacro %}
+{% block title %}{{ frame.name }} · Software engineer and machine learning researcher{% endblock %}
+{% block description %}Jeremy Zay is a software engineer and machine learning researcher at Wesleyan University. He builds diffusion models for drug design, Sonar for iOS, and a self-taught chess engine.{% endblock %}
+{% block body_class %}exhibit{% endblock %}
+{% block head %}
+  <link rel="preload" href="{{ url_for('static', filename='site/fonts/archivo.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='site/exhibit.css') }}">
+  <link rel="modulepreload" href="{{ url_for('static', filename='site/field/field.js') }}">
+  <link rel="modulepreload" href="{{ url_for('static', filename='site/field/forms.js') }}">
+  <script>
+    // Before first paint: is the timelapse about to play? Once a visit, from the top, never over a Back.
+    (function () {
+      var seen, nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      try { seen = sessionStorage.getItem('me:reel'); } catch (e) { seen = '1'; }
+      if (seen || location.hash || (nav && nav.type === 'back_forward') || matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGL2RenderingContext) return;
+      var root = document.documentElement;
+      root.classList.add('is-reel');
+      window.__reelGuard = setTimeout(function () { root.classList.remove('is-reel'); }, 5000);   // the script never came
+    })();
+  </script>
+  <script type="module" src="{{ url_for('static', filename='site/exhibit.js') }}"></script>
+{% endblock %}
+{% block content %}
+  <div class="hall" aria-hidden="true"><canvas></canvas></div>
+  <div class="reel" aria-hidden="true" data-reel='{{ [
+    ["asteroids", "Asteroids", 7.36, "2022"],
+    ["qr", "eQoScan", 6.41, "2024"],
+    ["molecule", "Molecules", 7.9, ""],
+    ["board", "Zaychess", 6.75, "2025"],
+    ["tree", "ZayBot", 5.1, ""],
+    ["sonar", "Sonar", 4.58, "2026"],
+    ["curves", "Curves", 5.3, ""],
+    ["archive", "Karchive", 6.65, ""],
+    ["blink", "Blink", 4.2, ""],
+    ["thaw", "Thaw", 3.9, ""],
+    ["tribar", "This site", 6.06, ""],
+  ] | tojson }}'>
+    <p class="reel__year"></p><p class="reel__word huge"></p><p class="reel__skip label">Click to skip</p>
+  </div>
+
+  <section class="room lobby" data-name aria-label="Jeremy Zay">
+    <p class="lobby__where label"><span class="here is-in" aria-hidden="true"></span>
+      {%- if work_nav %}<span><span class="sr">Work </span>{{ '%02d' % work_nav.no }} / {{ '%02d' % work_nav.total }}</span>{% endif %}<span>About</span></p>
+    <h1 class="huge" style="--em:5.28" aria-label="Jeremy Zay"><span>Jeremy</span> <span>Zay</span></h1>
+    <div class="lobby__foot">
+      <p class="lobby__line">Software engineer and machine learning researcher. I build whole products, from the model to the interface.</p>
+      <div class="lobby__acts">
+        {{ ui.open(url_for('public.resume'), "Résumé", external=True) }}
+        {{ ui.open("https://github.com/Jerenemy", "GitHub", external=True) }}
+        {{ ui.open("https://www.linkedin.com/in/jeremy-zay/", "LinkedIn", external=True) }}
+        {{ ui.open(url_for('public.contact'), "Contact") }}
+        <button type="button" class="open open--quiet" data-replay>Replay</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="wall wall--word" aria-label="Summary"><div class="in">
+    <p data-reveal>I'm finishing a master's in computer science at Wesleyan. I like owning a thing end to end: the research, the backend, the interface, the tests, and the release.</p>
+    <p data-reveal>The next rooms hold five things I built, drawn in points. Move the pointer through a drawing to push it around, or press and hold to turn it back into noise.</p>
+  </div></section>
+
+  {% call room("molecules", "Molecules", 7.9, "molecule", "Research · 2024 to now", "−8.94", "kcal/mol, the best docking score so far") %}
+      <p class="text">In the Thayer Lab I use diffusion models and reinforcement learning to design drug candidates for p53, a protein that suppresses tumors until it mutates. My PyTorch framework generates 4,000 molecules per experiment. I've evaluated more than 10,000, and 97% come out chemically valid.</p>
+      <p class="note">Wesleyan has funded the work with over $25,000 in fellowships and grants. Drawn here: PhiKan083, a known binder of the p53 Y220C pocket.</p>
+      <div class="actions">{{ ui.open(url_for('public.posters'), "Posters") }}</div>
   {% endcall %}
 
-  {% call ui.sect("02", "Built") %}
-    <ol class="index" aria-label="Things I built">
-      {%- for title, meta, line, href, external in [
-        ("Sonar", "iOS app", "Ratings and reviews for podcasts. Designed, built and shipped to the App Store.", "https://sonar.show", True),
-        ("Zaychess", "macOS app", "A chess app on the Mac App Store with local, LAN and engine play: game state, move validation, networking and interface, all mine.", url_for('public.zaychess'), False),
-        ("ZayBot", "Engine", "An AlphaZero-style chess engine: self-play, a policy-value network and tree search.", url_for('public.blog_post', slug='zaybot'), False),
-        ("Curve Explorer", "Chatham Financial", "Owned a feature in ONYX Pro end to end: React, TypeScript, C#/.NET APIs, 90% test coverage. Cut more than ten manual steps.", url_for('public.blog_post', slug='chatham-financial-internship'), False),
-        ("Molecule design", "Research", "Diffusion and reinforcement learning models that generate drug candidates for mutant p53. Presented at three conferences.", url_for('public.posters'), False),
-        ("Polydiff", "Research", "A diffusion model that draws polygons.", url_for('public.blog_post', slug='polydiff'), False),
-        ("KArchive", "Web app", "A searchable video archive that answers questions with citations.", "https://karchive.dad", True),
-        ("eQoScan", "Hackathon prize", "Time-bound QR codes for reusable containers. Led a team of four; won a prize at WesHack 2024.", url_for('public.eqoscan'), False),
-      ] %}
-      <li><a class="index__row" href="{{ href }}"{% if external %} target="_blank" rel="noopener"{% endif %}>
-        <span class="index__no" aria-hidden="true">{{ '%02d' % loop.index }}</span>
-        <span class="index__title">{{ title }}</span>
-        <span class="index__meta">{{ meta }}</span>
-        <span class="index__line">{{ line }}</span>
-      </a></li>
-      {%- endfor %}
-    </ol>
+  {% call room("chess", "Chess", 4.38, "board tree", "Zaychess and ZayBot · 2025 to 2026", "500,000", "games my engine played against itself") %}
+      <p class="text">Zaychess is a chess app on the Mac App Store, with opponents that run on your machine and a matchmaking server I wrote for playing other people. I also trained an engine of my own, ZayBot, by self-play. Its policy and value network ended 600 Elo above where it started, and it searches 3,000 nodes a second.</p>
+      <div class="actions">{{ ui.open(url_for('public.zaychess'), "Zaychess") }}{{ ui.open(url_for('public.blog_post', slug='zaybot'), "How ZayBot works") }}</div>
   {% endcall %}
 
-  {% call ui.sect("03", "Experience") %}
+  <section class="wall wall--word" aria-label="Teaching"><div class="in">
+    <p data-reveal>I've spent more than 300 hours helping people one on one with their code.</p>
+    <p data-reveal>That's at Wesleyan's Scientific Computing and Informatics Center, with over 50 students, graduate researchers and faculty. I've also been a teaching assistant in six computer science courses, where I taught AI to more than 200 students.</p>
+  </div></section>
+
+  {% call room("sonar", "Sonar", 4.58, "sonar", "Founder · 2026 to now", "55,000", "lines of code, roughly, and over 550 unit tests") %}
+      <p class="text">Sonar is an iPhone app for rating and reviewing podcasts, and seeing what your friends listen to. I designed it and wrote it in Swift and SwiftUI, with a Postgres backend on Supabase. In its first six months, more than 40 people joined, logged 570 episodes and wrote 160 reviews.</p>
+      <div class="actions">{{ ui.open("https://sonar.show", "Sonar", external=True) }}</div>
+  {% endcall %}
+
+  {% call room("karchive", "Karchive", 6.65, "archive", "Search · 2026 to now", "4,000,000", "tokens of transcript, searched for each question") %}
+      <p class="text">Ask karchive a question and it answers from more than 1,000 video transcripts, with links to the moments it's quoting. It narrows four million tokens to about 6,000 before the model writes a word.</p>
+      <div class="actions">{{ ui.open("https://karchive.dad", "Karchive", external=True) }}</div>
+  {% endcall %}
+
+  {% call room("curves", "Curves", 5.3, "curves", "Chatham Financial · Summer 2026", "10+", "manual steps gone from one workflow") %}
+      <p class="text">As a software engineering intern in Denver I owned Curve Explorer, a feature of Chatham's ONYX Pro. It puts viewing, comparing and rebuilding a curve on one screen. I built it in React and TypeScript over C#/.NET APIs, with tests covering 90% of the new code.</p>
+      <p class="note">The curves drawn here are invented.</p>
+      <div class="actions">{{ ui.open(url_for('public.blog_post', slug='chatham-financial-internship'), "The internship") }}</div>
+  {% endcall %}
+
+  <div class="wall">
+    <section class="also" aria-labelledby="also-t">
+      <div>
+        <h2 id="also-t">Also built</h2>
+        <ol class="index">
+          {%- for form, title, meta, line, href, external in [
+            ("polygons", "Polydiff", "Research", "A diffusion model that draws polygons.", url_for('public.blog_post', slug='polydiff'), False),
+            ("qr", "eQoScan", "WesHack prize", "QR codes that track reusable containers. I led the team of four. The code drawn here works, if you'd like to scan it.", url_for('public.eqoscan'), False),
+            ("asteroids", "Asteroids", "Game", "My senior project in high school, where there were no computer science classes.", url_for('public.game'), False),
+            ("blink", "Blink", "iMessage app", "Photos that vanish after one look.", "https://iblinked.app", True),
+            ("thaw", "Thaw", "iPad app", "Turns a photo of a chalkboard into ink you can edit.", "https://thaw.ink", True),
+            ("cue", "Cue", "App", "Tells small businesses what to film, then edits and posts it.", "/cue", False),
+            ("tribar", "This site", "WebGL", "The homepage is an impossible triangle with a block for each thing I've made.", url_for('public.index'), False),
+          ] %}
+          <li><a class="index__row" data-form="{{ form }}" href="{{ href }}"{% if external %} target="_blank" rel="noopener"{% endif %}>
+            <span class="index__no" aria-hidden="true">{{ '%02d' % loop.index }}</span>
+            <span class="index__title">{{ title }}</span>
+            <span class="index__meta">{{ meta }}</span>
+            <span class="index__line">{{ line }}</span>
+          </a></li>
+          {%- endfor %}
+        </ol>
+      </div>
+      <div class="also__see" aria-hidden="true"><canvas></canvas></div>
+    </section>
+  </div>
+
+  <div class="wall"><section class="record" aria-labelledby="record-t">
+    <h2 id="record-t">On paper</h2>
+    <h3>Education</h3>
     <dl class="facts">
-      <div><dt>2026</dt><dd>Software Engineer Intern, Chatham Financial. Built Curve Explorer in ONYX Pro.</dd></div>
-      <div><dt>2024–2026</dt><dd>Lab Researcher, Thayer Lab, Wesleyan. Guided diffusion models for protein-targeted molecule generation in PyTorch; candidates reached −8.76 kcal/mol against p53 Y220C.</dd></div>
-      <div><dt>2022–2026</dt><dd>Teaching Assistant, Wesleyan. Four core CS courses (Python, C, AI, HPC), 100+ students.</dd></div>
+      <div data-reveal><dt>Expected May 2027</dt><dd><b>MA in Computer Science, Wesleyan University</b></dd></div>
+      <div data-reveal><dt>May 2026</dt><dd><b>BA in Computer Science (Honors), Mathematics, and Integrative Sciences (Honors), Wesleyan University</b> GPA 3.74. Coursework in machine learning, artificial intelligence, program analysis, computer networks, real analysis, automata theory, algorithms and complexity, probability and statistics, and linear algebra.</dd></div>
     </dl>
-  {% endcall %}
-
-  {% call ui.sect("04", "Education") %}
+    <h3>Experience</h3>
     <dl class="facts">
-      <div><dt>Wesleyan University</dt><dd>BA, Computer Science, Mathematics and Integrative Sciences, 2026. GPA 3.76.</dd></div>
-      <div><dt>Coursework</dt><dd>Graduate machine learning, artificial intelligence, algorithms and complexity, program analysis, computer networks, probability and statistics, real analysis.</dd></div>
+      <div data-reveal><dt>Mar 2026 to now</dt><dd><b>Founder and software engineer, Sonar</b> Product, branding, marketing and all of the code. The database is secured with 58 row-level policies, and releases to TestFlight and the App Store are automated.</dd></div>
+      <div data-reveal><dt>Jun to Aug 2026</dt><dd><b>Software engineer intern, Chatham Financial</b> Built Curve Explorer in ONYX Pro.</dd></div>
+      <div data-reveal><dt>Sep 2025 to now</dt><dd><b>Tutor, Scientific Computing and Informatics Center, Wesleyan</b> Research code, parallel jobs on the cluster, and software design.</dd></div>
+      <div data-reveal><dt>May 2024 to now</dt><dd><b>Machine learning research fellow, Thayer Lab, Wesleyan</b> Guided diffusion for molecule generation, with containerized training and evaluation pipelines on the university's HPC cluster.</dd></div>
     </dl>
-  {% endcall %}
-
-  {% call ui.sect("05", "Tools") %}
+    <h3>Tools</h3>
     <dl class="facts">
-      <div><dt>Languages</dt><dd>Python, TypeScript, JavaScript, Swift, Java, C, C#, SQL, OCaml, GLSL, Bash</dd></div>
-      <div><dt>Machine learning</dt><dd>PyTorch, NumPy, pandas, scikit-learn, RDKit</dd></div>
-      <div><dt>Product</dt><dd>React, Flask, .NET, iOS and macOS, Three.js / WebGL, Vitest</dd></div>
-      <div><dt>Infrastructure</dt><dd>Git, Docker, Linux, HPC clusters, CI</dd></div>
+      <div data-reveal><dt>Languages</dt><dd>Python, TypeScript, Java, C#, C, Swift, SQL, Bash</dd></div>
+      <div data-reveal><dt>Frameworks</dt><dd>React, FastAPI, Flask, .NET, PyTorch, scikit-learn, NumPy, pandas</dd></div>
+      <div data-reveal><dt>Infrastructure</dt><dd>Docker, GitHub Actions, CI/CD, Git, Jira, Linux, HPC</dd></div>
     </dl>
-  {% endcall %}
+  </section></div>
 
-  {% call ui.sect("06", "Elsewhere") %}
-    <p class="note">There is a longer story about where I come from, for anyone curious.</p>
-    <div class="actions">{{ ui.open(url_for('public.me_story'), "Background", quiet=True) }}</div>
-  {% endcall %}
+  <section class="room room--work" id="elsewhere" data-photo aria-labelledby="elsewhere-t">
+    <div class="room__in">
+      <div class="room__copy">
+        <p class="text">There is a longer story about where I come from, for anyone curious.</p>
+        <div class="actions">{{ ui.open(url_for('public.me_story'), "Background") }}</div>
+      </div>
+      <div class="room__form"><img class="room__photo" src="{{ url_for('static', filename='img/me-drawing.jpeg') }}" alt="Jeremy at a kitchen table, drawing a face in a sketchbook" width="1200" height="1600" decoding="async"></div>
+      <h2 class="room__title" id="elsewhere-t"><span class="huge" style="--em:7.94">Elsewhere</span></h2>
+    </div>
+  </section>
 {% endblock %}

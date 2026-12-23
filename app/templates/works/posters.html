@@ -8,7 +8,22 @@
 {% endblock %}
 {% block description %}Research posters by Jeremy Zay on diffusion models and reinforcement learning for designing molecules that target mutant p53.{% endblock %}
 {% block content %}
-  {{ ui.head("Posters", line=work_nav.work.line if work_nav else None, where="Research") }}
+  {{ ui.head("Posters", line=work_nav.work.line if work_nav else None, where="Research", form="molecule") }}
+
+  {% call ui.sect(None, "The research") %}
+    <div class="prose">
+      <p class="lede">I've worked in Wesleyan's Thayer Lab since May 2024, building generative models that design small molecules for p53, the tumor suppressor. The target is a pocket that the Y220C mutation opens on its surface.</p>
+      <p>The current framework is a diffusion model in PyTorch. I evaluate what it makes by chemical validity and molecular docking, on containerized pipelines that run on the university's HPC cluster.</p>
+    </div>
+    <dl class="facts">
+      <div><dt>Molecules per experiment</dt><dd>4,000</dd></div>
+      <div><dt>Structures evaluated</dt><dd>More than 10,000</dd></div>
+      <div><dt>Chemically valid</dt><dd>97%</dd></div>
+      <div><dt>Best docking score</dt><dd>−8.94 kcal/mol</dd></div>
+      <div><dt>Funding from Wesleyan</dt><dd>Over $25,000</dd></div>
+    </dl>
+    <p class="note">Drawn above: PhiKan083, a known binder of the Y220C pocket (PDB 2VUK).</p>
+  {% endcall %}
 
   {%- for p in posters %}
   {% call ui.sect('%02d' % loop.index, p.year ~ " · " ~ p.title, id=p.id, wide=True) %}

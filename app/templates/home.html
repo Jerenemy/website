@@ -9,6 +9,7 @@
   {#- Not shown on the page (the homepage carries almost no text); it still serves search and link previews. #}
   <meta name="description" content="{{ site_settings.home_description | striptags }}">
   {%- include "partials/_preview_meta.html" %}
+  {%- include "partials/_seo.html" %}
   {%- include "partials/_theme.html" %}
   <link rel="stylesheet" href="{{ url_for('static', filename='home/styles.css') }}">
   <script>
