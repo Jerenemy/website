@@ -40,7 +40,7 @@ const LEAN_HOME = 0.004;  // share of its lean below which the light leaning in 
  * @param hooks  { pickStation(x, y), setFocus(i, source), leave(), ready(), abandon() }
  */
 export function createFrame(parts, hooks) {
-  const { canvas, tribar, seam, stage, monument, lantern, dust, backdrop, intro, voyage, tilt, lifts, idle, ui, sound, state, works, flags } = parts;
+  const { canvas, tribar, seam, stage, monument, lantern, dust, backdrop, intro, voyage, tilt, splay, lifts, idle, ui, sound, state, works, flags } = parts;
   const { light, stone } = voyage;
   const { arrival, door, departure, impact, pointer } = state;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -70,7 +70,25 @@ export function createFrame(parts, hooks) {
   const corner3 = [0, 0, 0], cornerW = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   let pinned = null;   // QA (doorPin): the light held at a door-frame point
   let sliding = false, fadeFrom = -1;   // departure time the fade to the void began
-  const identity3 = new THREE.Matrix3();
+  // The splay (src/splay.js): where the hand is among the blocks, in the world's plane.
+  const hand = { x: 0, y: 0, on: false }, spread3 = [0, 0, 0], backToStruct = new THREE.Matrix3();
+  const fromHand = (i) => {
+    const o = splay.offset, c = tribar.blocks[i].center;
+    for (let k = 0; k < 3; k++) spread3[k] = c[k] + o[i * 3 + k];
+    return structToWorld(spread3, w3);
+  };
+  const parting = {
+    calm: false, at: 0, roll: 0, still: -1, sample: null,
+    near(i) { if (!hand.on) return 0.5; const w = fromHand(i), r = Math.hypot(hand.x - w.x, hand.y - w.y) / MOTION.splayReach; return Math.exp(-r * r); },
+    /** The axis (structure space, at most unit) about which block i's face turns to look at the hand. */
+    toward(i, out) {
+      if (!hand.on) { out[0] = out[1] = out[2] = 0; return out; }
+      const w = fromHand(i), dx = hand.x - w.x, dy = hand.y - w.y, k = 1 / Math.max(1, Math.hypot(dx, dy));
+      x3.set(-dy * k, dx * k, 0).applyMatrix3(backToStruct);
+      out[0] = x3.x; out[1] = x3.y; out[2] = x3.z;
+      return out;
+    },
+  };
   const seamPoint = tribar.blocks[0].center, point3 = [0, 0, 0], anchor3 = [0, 0, 0], near3 = [0, 0, 0], far3 = [0, 0, 0];
   const swing = [0, 0];   // the arrival's tilt this frame
   // The light on the stone: where each block sees it, and how far it holds each face (+x, +y, +z).
@@ -143,19 +161,12 @@ export function createFrame(parts, hooks) {
     if (arrival.time === 0) intro.dock(voyage.position, stage.layout.restAngle, stage.layout.portrait);
     arrival.time = Math.min(intro.duration, arrival.time + dt * arrival.rate);
     const sample = arrival.sample = intro.sample(arrival.time);
-    const u = monument.uniforms;
-    for (let k = 0; k < 3; k++) {
-      const r = sample.sideRot[k];
-      u.uSideOff.value[k].fromArray(sample.sideOff[k]);
-      u.uSideRot.value[k].set(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8]);
-    }
-    u.uAssembled.value = sample.assembled;
     if (!arrival.ignited && arrival.time >= INTRO.ignite) {
       // The seam shuts, and the light is struck from the impact: it is born at the seam and
       // settles onto the first step. From here the visitor is in: input is taken and the
       // page is ready, while the blocks finish settling under them.
       arrival.ignited = true;
-      if (!state.calm && !flags.skipIntro) { strike(1); sound.ignite(); light.snap(voyage.position - 0.5); burstAt(seamPoint); }
+      if (!state.calm && !flags.skipIntro) { strike(1); splay.breathe(INTRO.breath); sound.ignite(); light.snap(voyage.position - 0.5); burstAt(seamPoint); }
       state.phase = 'idle';
       hooks.ready();
     }
@@ -163,8 +174,6 @@ export function createFrame(parts, hooks) {
     if (arrival.time >= intro.duration) {
       arrival.done = true;
       arrival.sample = null;
-      for (let k = 0; k < 3; k++) { u.uSideOff.value[k].set(0, 0, 0); u.uSideRot.value[k].copy(identity3); }
-      u.uAssembled.value = 1;
       if (!arrival.ignited) { arrival.ignited = true; state.phase = 'idle'; hooks.ready(); }
       if (!arrival.live) { arrival.live = true; ui.reveal(); }
     }
@@ -209,7 +218,7 @@ export function createFrame(parts, hooks) {
     if (departure.t < 0) {
       const asked = state.peek || (state.focusSource === 'scene' && state.focus >= 0 && state.focus === state.selected);
       const presented = door.block >= 0 && door.block === blockOf(state.selected);
-      lean.target = asked && !state.calm && presented && door.open === 1 && docked() && tilt.shut ? 1 : 0;
+      lean.target = asked && !state.calm && presented && door.open === 1 && docked() && tilt.shut && splay.shut ? 1 : 0;
       // Called home by the presentation ending or moving on, it comes back briskly: its step waits.
       lean.omega = presented ? MOTION.lightOmega : MOTION.lightOmega * MOTION.leanHome;
       if (state.calm || (lean.target === 0 && lean.value < LEAN_HOME)) lean.snap(0); else lean.step(dt);
@@ -219,7 +228,7 @@ export function createFrame(parts, hooks) {
     // The light leaves only through a door the eye can see and it can pass: the seam shut (on a
     // seam step a torn seam puts the far start in front of the riser; about 0.15 s), the slot
     // wide open, and the light at its dock, where its way over the nosing is proven clear.
-    if (departure.t === 0 && (!tilt.shut || door.open < 1 || !docked())) return;
+    if (departure.t === 0 && (!tilt.shut || !splay.shut || door.open < 1 || !docked())) return;
     departure.t += dt;
     // The scene fades to the void from the moment the light is in (its light leaves the outside
     // stone then, but for the spill through the opening), and the link follows the fade.
@@ -311,7 +320,7 @@ export function createFrame(parts, hooks) {
     );
     // The seam for this pose: where the far start's phantoms stand along the view, in front of
     // the near end and never inside it (src/seam.js).
-    seam.solve(stage.view, sample, lifts.now);
+    seam.solve(stage.view, null, lifts.now, splay);
 
     // Crossing the seam the light is drawn at both ends; each block sees one light between them,
     // weighted like the sprites (src/door.js lightFor; one place at rest).
@@ -321,7 +330,7 @@ export function createFrame(parts, hooks) {
     // side of the seam (src/door.js lightFor). On the way in the door places the light.
     const open = easeOutCubic(door.open);
     const doorOn = door.block >= 0 && door.open > 0;
-    if (doorOn) doorFrame(tribar.blocks[door.block], lifts.now[door.block], doorAt);
+    if (doorOn) { doorFrame(tribar.blocks[door.block], lifts.now[door.block], doorAt); if (splay.active) for (let k = 0; k < 3; k++) doorAt.origin[k] += splay.offset[door.block * 3 + k]; }
     const wasSliding = sliding;
     sliding = doorOn && departure.t > 0;
     let held = false;
@@ -368,8 +377,23 @@ export function createFrame(parts, hooks) {
       trailDrawn = comet > 0;
     }
 
-    monument.setDynamics(lifts.now, lifts.emphasis, seam);
+    monument.setDynamics(lifts.now, lifts.emphasis, seam, splay.offset, splay.velocity, splay.twist);
     const u = monument.uniforms;
+    if (u.uShut) for (let i = 0; i < tribar.blocks.length; i++) u.uShut.value[i] = i === tribar.blocks.length - 1 ? 1 : shut(splay.gaps[i]);   // (the seam's is uCorner.x)
+    // The light inside an open joint: strongest beside the light, fading round the loop.
+    if (u.uGlow) {
+      const n = tribar.blocks.length, here = blockOf(voyage.current()) + 0.5;
+      for (let i = 0; i < n; i++) {
+        let away = Math.abs(i + 1 - here) % n; if (away > n / 2) away = n - away;
+        u.uGlow.value[i] = splay.active ? SHADING.jointGlow * hold * smoothstep(0.02, 0.22, splay.gaps[i]) * Math.exp(-((away / SHADING.jointReach) ** 2)) : 0;
+      }
+    }
+    // The arrival's lens, looking along the monument's own centre.
+    const lens = sample ? sample.lens : 0;
+    if (u.uLens) { u.uLens.value = lens; u.uLensAt.value.set(stage.base.x, stage.base.y); }
+    dust.uniforms.uLens.value = lens; dust.uniforms.uLensAt.value.set(stage.base.x, stage.base.y);
+    dust.uniforms.uDolly.value = lens * 60;
+    dust.uniforms.uParallax.value.set(Math.sin(swing[0] + tilt.yaw.value), -Math.sin(swing[1] + tilt.pitch.value));
     const lightX = drawnWorld.x, lightY = drawnWorld.y;
     u.uStageRot.value.copy(stage.stageRot);
     u.uRigRot.value.setFromMatrix4(stage.rig.matrixWorld);   // the tilt: a bumped normal into world space
@@ -382,11 +406,11 @@ export function createFrame(parts, hooks) {
     // Where a phantom hides it the near end stands just behind the far start (src/monument.js).
     u.uSeamDepth.value = (seam.offset + SEAM_BEHIND) * stage.depthPerBeam;
     // A corner's joint line is drawn only while its two blocks touch: the seam's while it is shut.
-    u.uCorner.value.set(shut(seam.tear), sample ? shut(sample.apart[1]) : 1, sample ? shut(sample.apart[2]) : 1);
+    u.uCorner.value.set(shut(seam.tear), 1, 1);
     doorUniforms(open, doorLight, lanternPower, hold);
     lights(held, hold);
     backdrop.uniforms.uTime.value = clock;
-    backdrop.uniforms.uExposure.value = fade;
+    backdrop.uniforms.uExposure.value = 1;   // the air is there from the first frame (the canvas fades up from its tone)
     dust.uniforms.uTime.value = clock;
     dust.uniforms.uFade.value = fade;
     dust.uniforms.uLight.value.set(lightX, lightY, outside);
@@ -414,7 +438,7 @@ export function createFrame(parts, hooks) {
     if (ui.onFurniture(x, y, tagSize.w, tagSize.h)) return true;
     const hw = tagSize.w / 2 - 2, hh = tagSize.h / 2 - 2;
     for (let k = 0; k < CORNERS.length; k++) {
-      if (stage.pick(x + CORNERS[k][0] * hw, y + CORNERS[k][1] * hh, lifts.now, seam) >= 0) return true;
+      if (stage.pick(x + CORNERS[k][0] * hw, y + CORNERS[k][1] * hh, lifts.now, seam, splay.active, splay.offset) >= 0) return true;
     }
     return false;
   }
@@ -424,7 +448,7 @@ export function createFrame(parts, hooks) {
   function point() {
     if (state.phase !== 'intro' && pointer.inside && !pointer.dragging) {
       // The hit test is remade only when the pointer or the stone has moved.
-      const still = stone.resting && tilt.resting && lifts.resting && idle.block < 0 && impact.age > IMPACT.life;
+      const still = stone.resting && tilt.resting && splay.resting && lifts.resting && idle.block < 0 && impact.age > IMPACT.life;
       if (pointer.x !== picked.x || pointer.y !== picked.y || !still || !picked.still) {
         picked.x = pointer.x; picked.y = pointer.y;
         picked.station = hooks.pickStation(pointer.x, pointer.y);
@@ -437,7 +461,9 @@ export function createFrame(parts, hooks) {
     if (focus < 0 || state.focusSource !== 'scene' || !works[focus]) return;
     // The pointed-at step is named on the step itself, unless the caption already names it.
     if (focus === voyage.current()) { ui.setTag(-1); return; }
-    stage.project(tribar.stations[focus].tread, px);
+    const { tread } = tribar.stations[focus], moved = blockOf(focus) * 3;
+    for (let k = 0; k < 3; k++) point3[k] = tread[k] + splay.offset[moved + k];   // where the step is drawn, splayed or home
+    stage.project(point3, px);
     const { width, height, ppu } = stage.layout;
     const ox = px.x - (width / 2 + stage.base.x * ppu), oy = px.y - (height / 2 - stage.base.y * ppu);
     const len = Math.hypot(ox, oy) || 1;
@@ -465,10 +491,10 @@ export function createFrame(parts, hooks) {
   function listen(dt) {
     if (!sound.live) { sidesWere = -1; liftWas.set(lifts.now); return; }
     const moving = !state.calm && dt > 0;
-    // The arrival: the three sides drifting home, measured by how far apart they still hang.
+    // The arrival: the blocks coming home, measured by how far they still are.
     let sides = 0;
-    if (arrival.sample) for (const off of arrival.sample.sideOff) sides += Math.hypot(off[0], off[1], off[2]);
-    const gathering = moving && sidesWere >= 0 ? Math.abs(sidesWere - sides) / dt / (3 * INTRO.sideDrift) : 0;
+    if (arrival.sample) for (let j = 0; j < splay.offset.length; j++) sides += Math.abs(splay.offset[j]);
+    const gathering = moving && sidesWere >= 0 ? Math.abs(sidesWere - sides) / dt / (tribar.blocks.length * 8) : 0;
     sidesWere = arrival.sample ? sides : -1;
     let shifting = 0;
     for (let i = 0; i < liftWas.length; i++) { shifting += Math.abs(lifts.now[i] - liftWas[i]); liftWas[i] = lifts.now[i]; }
@@ -509,7 +535,7 @@ export function createFrame(parts, hooks) {
     }
     now.currentBlock = blockOf(voyage.current()); now.focusBlock = blockOf(state.focus); now.selectedBlock = blockOf(state.selected);
     now.heldBlock = lean.value > LEAN_HOME && door.block !== now.selectedBlock ? door.block : -1;
-    now.settling = arrival.sample ? arrival.sample.lift : null;
+    now.settling = null;
     idle.step(dt, now);
     now.beatBlock = idle.block; now.beatLift = idle.lift;
     lifts.step(dt, now);
@@ -517,6 +543,19 @@ export function createFrame(parts, hooks) {
     if (!calm) {
       for (const b of lifts.landed) burstFromTread(b, Math.min(1, Math.sqrt(lifts.fallen[b] / MOTION.selectLift)));
       if (idle.landed >= 0) burstFromTread(idle.landed, 1);
+    }
+    // The blocks part under the hand, and at rest shut again one by one (src/splay.js).
+    hand.on = pointer.inside; hand.x = (pointer.x - stage.layout.width / 2) / stage.layout.ppu; hand.y = (stage.layout.height / 2 - pointer.y) / stage.layout.ppu;
+    backToStruct.copy(stage.stageRot).transpose();
+    parting.calm = calm; parting.at = stone.value; parting.roll = Math.abs(stone.velocity);
+    parting.still = door.open > 0 ? door.block : -1;
+    parting.sample = arrival.sample && !arrival.ignited ? arrival.sample : null;
+    if (departure.t >= 0) splay.release();
+    splay.step(dt, parting);
+    for (const i of splay.contacts) {
+      const slam = parting.sample !== null;
+      sound.contact(slam ? 1 : 0.35 * splay.force[i]);
+      if (slam) burstAt(treadOf(i), 0.5);
     }
     dim.target = state.selected >= 0 ? 1 : 0;
     if (calm) dim.snap(dim.target); else dim.step(dt);
@@ -534,7 +573,7 @@ export function createFrame(parts, hooks) {
     const want = wantDoor();
     const doorStill = door.open === want.open && door.block === want.block && departure.t < 0 && !pinned && lean.resting;
     state.settled = state.phase !== 'intro' && !voyage.scrubbing && !pointer.dragging && doorStill
-      && light.resting && stone.resting && tilt.resting && dim.resting && lifts.resting && idle.resting
+      && light.resting && stone.resting && tilt.resting && splay.resting && dim.resting && lifts.resting && idle.resting
       && impact.age > IMPACT.life && !(!calm && dust.bursting(state.clock));   // a calm clock never expires a burst
     const due = state.dirty || !state.settled || (!calm && ticks % MOTION.idleRenderEvery === 0);
     if (!due) return false;

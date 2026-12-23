@@ -20,7 +20,7 @@ import { INTRO, UI } from './config.js';
  * @param frame  the frame, for its effects (mark, depart) and what it alone knows
  */
 export function createIntents(parts, frame) {
-  const { tribar, seam, stage, voyage, tilt, lifts, idle, ui, state, works, flags } = parts;
+  const { tribar, seam, stage, voyage, tilt, splay, lifts, idle, ui, state, works, flags } = parts;
   const { pointer, departure } = state;
   const stations = tribar.stepCount;
   let selectedAt = -1e9, replay = null, returnTimer = 0;
@@ -152,11 +152,12 @@ export function createIntents(parts, frame) {
    *  a step drawn within a few pixels of it is taken, since the stone is moving under the hand. */
   function pickStation(x, y, generous = false) {
     let hit = stage.pick(x, y, lifts.now, seam);
-    if (hit < 0 && stage.tilted) hit = stage.pick(x, y, lifts.now, seam, true);
-    if (hit < 0 && generous && stage.tilted) {
+    const torn = stage.tilted || splay.active;
+    if (hit < 0 && torn) hit = stage.pick(x, y, lifts.now, seam, true, splay.offset);
+    if (hit < 0 && generous && torn) {
       search: for (const r of UI.tornReach) {
         for (let k = 0; k < 8; k++) {
-          hit = stage.pick(x + r * Math.cos(k * Math.PI / 4), y + r * Math.sin(k * Math.PI / 4), lifts.now, seam, true);
+          hit = stage.pick(x + r * Math.cos(k * Math.PI / 4), y + r * Math.sin(k * Math.PI / 4), lifts.now, seam, true, splay.offset);
           if (hit >= 0) break search;
         }
       }
@@ -177,7 +178,8 @@ export function createIntents(parts, frame) {
       pointer.x = x; pointer.y = y; pointer.inside = type !== 'touch'; pointer.dragging = dragging;
       // The arrival's swing is authored to shut exactly at the strike, and the light leaves for
       // the door only once the seam is shut: the pointer opens the paradox only between the two.
-      if (!state.calm && !busy()) tilt.push(dx, dy, state.focusSource === 'scene');
+      // The blocks part under it wherever it is, a step included: a step is picked where it rests, so it cannot flee.
+      if (!state.calm && !busy()) { tilt.push(dx, dy, state.focusSource === 'scene'); splay.push(dx, dy); }
     },
     leave() { pointer.inside = false; if (state.focusSource === 'scene') setFocus(-1, ''); },
     tap(x, y, type, aside) {

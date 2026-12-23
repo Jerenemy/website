@@ -150,10 +150,11 @@ export function createStage(canvas, tribar, { onContextLost, onContextRestored }
     oOut.applyMatrix3(invRot).add(pivotV);
     return dOut.applyMatrix3(invRot);
   }
-  /** @param seam the seam solved this frame with the same lifts (src/seam.js) */
-  function pick(px, py, lift, seam, tilted = false) {
+  /** @param seam the seam solved this frame with the same lifts (src/seam.js)
+   *  @param at    as drawn (`tilted`): how far each block stands off its bearing (src/splay.js offset) */
+  function pick(px, py, lift, seam, tilted = false, at = undefined) {
     sight(px, py, tilted, o, d);
-    return seam.pick(o.x, o.y, o.z, d.x, d.y, d.z, lift, tilted ? seam.offset : seam.restOffset);
+    return seam.pick(o.x, o.y, o.z, d.x, d.y, d.z, lift, tilted ? seam.offset : seam.restOffset, tilted ? at : undefined);
   }
 
   return {
