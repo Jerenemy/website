@@ -201,7 +201,6 @@ class HomeTests(unittest.TestCase):
         self.assertIn(f"01 / {len(self.published()):02d}", html)
         self.assertIn("<span>About</span>", html)
         self.assertIn('href="/me/story"', html)
-        self.assertNotIn('is-reel', html)   # nothing plays before the page can be read
 
     def test_me_story_shows_its_photos(self):
         html = self.client.get("/me/story").text

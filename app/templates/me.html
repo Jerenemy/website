@@ -6,8 +6,8 @@
     page reads the same to a search engine, a screen reader and a browser without WebGL. The facts are
     the résumé's (static/files/resume.pdf): change them there and here together. The personal story is
     its own page (me_story.html), reached only from the last room. #}
-{% macro room(id, title, em, forms, label, big, unit, last=False) -%}
-<section class="room room--work{% if last %} room--last{% endif %}" id="{{ id }}" data-forms="{{ forms }}" aria-labelledby="{{ id }}-t">
+{% macro room(id, title, em, forms, label, big, unit) -%}
+<section class="room room--work" id="{{ id }}" data-forms="{{ forms }}" aria-labelledby="{{ id }}-t">
   <div class="room__in">
     <div class="room__copy">
       <p class="label">{{ label }}</p>
@@ -28,14 +28,20 @@
   <link rel="modulepreload" href="{{ asset_url('site/field/field.js') }}">
   <link rel="modulepreload" href="{{ asset_url('site/field/forms.js') }}">
   <script>
-    // Before first paint, so nothing moves later: with WebGL the rooms stand still and the walls slide
-    // over them (exhibit.css, .is-pinned). exhibit.js takes the class away if it cannot draw.
-    if (window.WebGL2RenderingContext) document.documentElement.classList.add('is-pinned');
+    // Before first paint: is the timelapse about to play? Once a visit, from the top, never over a Back.
+    (function () {
+      var seen, nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      try { seen = sessionStorage.getItem('me:intro'); } catch (e) { seen = '1'; }
+      if (seen || location.hash || (nav && nav.type === 'back_forward') || matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGL2RenderingContext) return;
+      var root = document.documentElement;
+      root.classList.add('is-reel');
+      window.__reelGuard = setTimeout(function () { root.classList.remove('is-reel'); }, 5000);   // the script never came
+    })();
   </script>
-  <script type="module" src="{{ asset_url('site/exhibit.js') }}" onerror="document.documentElement.classList.remove('is-pinned')"></script>
+  <script type="module" src="{{ asset_url('site/exhibit.js') }}"></script>
 {% endblock %}
 {% block content %}
-  <div class="hall" aria-hidden="true"><canvas></canvas></div>
+  <div class="hall" aria-hidden="true"></div>
   <div class="reel" aria-hidden="true" data-reel='{{ [
     ["asteroids", "Asteroids", 7.36, "2022"],
     ["qr", "eQoScan", 6.41, "2024"],
@@ -52,7 +58,7 @@
     <p class="reel__year"></p><p class="reel__word huge"></p><p class="reel__skip label">Click to skip</p>
   </div>
 
-  <section class="room lobby room--last" data-name aria-label="Jeremy Zay"><div class="lobby__in">
+  <section class="room lobby" data-name aria-label="Jeremy Zay">
     <p class="lobby__where label"><span class="here is-in" aria-hidden="true"></span>
       {%- if work_nav %}<span><span class="sr">Work </span>{{ '%02d' % work_nav.no }} / {{ '%02d' % work_nav.total }}</span>{% endif %}<span>About</span></p>
     <h1 class="huge" style="--em:5.28" aria-label="Jeremy Zay"><span>Jeremy</span> <span>Zay</span></h1>
@@ -66,7 +72,7 @@
         <button type="button" class="open open--quiet" data-replay>Replay</button>
       </div>
     </div>
-  </div></section>
+  </section>
 
   <section class="wall wall--word" aria-label="Summary"><div class="in">
     <p data-reveal>I'm finishing a master's in computer science at Wesleyan. I like owning a thing end to end: the research, the backend, the interface, the tests, and the release.</p>
@@ -79,7 +85,7 @@
       <div class="actions">{{ ui.open(url_for('public.posters'), "Posters") }}</div>
   {% endcall %}
 
-  {% call room("chess", "Chess", 4.38, "board tree", "Zaychess and ZayBot · 2025 to 2026", "500,000", "games my engine played against itself", last=True) %}
+  {% call room("chess", "Chess", 4.38, "board tree", "Zaychess and ZayBot · 2025 to 2026", "500,000", "games my engine played against itself") %}
       <p class="text">Zaychess is a chess app on the Mac App Store, with opponents that run on your machine and a matchmaking server I wrote for playing other people. I also trained an engine of my own, ZayBot, by self-play. Its policy and value network ended 600 Elo above where it started, and it searches 3,000 nodes a second.</p>
       <div class="actions">{{ ui.open(url_for('public.zaychess'), "Zaychess") }}{{ ui.open(url_for('public.blog_post', slug='zaybot'), "How ZayBot works") }}</div>
   {% endcall %}
@@ -99,7 +105,7 @@
       <div class="actions">{{ ui.open("https://karchive.dad", "Karchive", external=True) }}</div>
   {% endcall %}
 
-  {% call room("curves", "Curves", 5.3, "curves", "Chatham Financial · Summer 2026", "10+", "manual steps gone from one workflow", last=True) %}
+  {% call room("curves", "Curves", 5.3, "curves", "Chatham Financial · Summer 2026", "10+", "manual steps gone from one workflow") %}
       <p class="text">As a software engineering intern in Denver I owned Curve Explorer, a feature of Chatham's ONYX Pro. It puts viewing, comparing and rebuilding a curve on one screen. I built it in React and TypeScript over C#/.NET APIs, with tests covering 90% of the new code.</p>
       <p class="note">The curves drawn here are invented.</p>
       <div class="actions">{{ ui.open(url_for('public.blog_post', slug='chatham-financial-internship'), "The internship") }}</div>
