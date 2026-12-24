@@ -1,11 +1,10 @@
-/* The summer at Chatham (templates/works/chatham.html): a body of photographs rolling over a table of paper
-   scraps (site/works/chatham.js). The page stays the site's own. */
+/* The summer at Chatham (templates/works/chatham.html): photographs and scraps of paper that gather into the
+   company's name (site/works/chatham.js). The page stays the site's own. */
 .summer { position: relative; isolation: isolate; }
 .scraps, .photos { margin: 0; padding: 0; list-style: none; }
-.body, .grip { display: none; }
+.paper { display: none; }
 
 .ridge { display: block; width: 100%; height: auto; margin-top: var(--s6); fill: var(--ink); transform: scaleX(-1); }
-.is-live .ridge { position: absolute; left: 0; bottom: 64px; margin: 0; animation: ridge 2.6s cubic-bezier(0.5, 0, 0.1, 1) both; }
 @keyframes ridge { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
 /* A scrap is nearly the colour of what it lies on. */
@@ -23,17 +22,17 @@
 .photos img { display: block; width: 100%; height: auto; }
 
 /* The table: the whole first screen, from the top of the page. */
-.is-live .table { position: absolute; z-index: -1; overflow: hidden; left: calc(-1 * var(--margin)); top: var(--up, 0px); width: var(--table-w, 100vw); bottom: 0; pointer-events: none; }
-.is-live .scrap { position: absolute; left: 0; top: 0; will-change: transform; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.16)); }
-.is-live .body { display: block; position: absolute; left: 0; top: 0; will-change: transform; }
-.is-live .grip { display: block; position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: auto; cursor: grab; touch-action: pan-y; }
-.is-live .grip.is-held { cursor: grabbing; }
-.is-live .photos { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.is-live .table { margin: 0; position: absolute; z-index: -1; overflow: hidden; left: calc(-1 * var(--margin)); top: var(--up, 0px); width: var(--table-w, 100vw); bottom: 0; pointer-events: none; }
+.is-live .paper { display: block; position: absolute; left: 0; top: 0; }
+.is-live .ridge { position: absolute; left: 0; bottom: 60px; margin: 0; animation: ridge 2.6s 1s cubic-bezier(0.5, 0, 0.1, 1) both; }
+.is-live .scraps, .is-live .photos, .is-live .head__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the papers say it */
+.is-live .head { margin-top: var(--s6); }
+.is-live .head__line { max-width: none; margin-top: var(--s1, 8px); }
 
-.roll { position: absolute; left: 0; bottom: 0; display: flex; gap: var(--s4); }
-.roll[hidden] { display: none; }
-.roll button { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; transition: color var(--t-mid) var(--ease); }
-.roll button:hover, .roll button:focus-visible { color: var(--ink); }
+.blow { position: absolute; left: 0; bottom: 0; display: flex; gap: var(--s4); }
+.blow[hidden] { display: none; }
+.blow button { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; transition: color var(--t-mid) var(--ease); }
+.blow button:hover, .blow button:focus-visible { color: var(--ink); }
 
 /* ---- Curve Explorer: a small curve to pull about */
 .curves svg { width: 100%; touch-action: pan-y; overflow: visible; }
@@ -49,7 +48,5 @@
 
 @media (max-width: 760px) {
   .is-live .ridge { width: 175%; left: -8%; }
-  .is-live .scrap:nth-child(2n) { display: none; }
-  .is-live .scrap span { zoom: 0.86; }
   .curves text { font-size: 18px; }
 }
