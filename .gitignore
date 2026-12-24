@@ -190,6 +190,12 @@ app/blog/*.pyc
 !deploy/systemd/*
 !deploy/backup/
 !deploy/backup/*
+# /admin/machines: its blueprint, tests, and the reporter each machine runs
+!deploy/machines/
+!deploy/machines/*
+!app/blueprints/machines/
+!app/blueprints/machines/__init__.py
+!tests/test_machines.py
 
 # Versioned portfolio content
 !app/data/

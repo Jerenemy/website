@@ -1,0 +1,57 @@
+{% extends "layout.html" %}
+{% import "partials/_ui.html" as ui with context %}
+{% import "admin/_admin.html" as admin with context %}
+{% block title %}Machines · Admin{% endblock %}
+{% block head %}
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="120">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/admin.css') }}">
+{% endblock %}
+{% block content %}
+  {{ ui.head("Machines", where="Admin", line="What's running, and where.") }}
+  {{ admin.nav("machines") }}
+
+  {% call ui.sect("01", "Now", wide=True) %}
+    {% if machines %}
+    <div class="machines">
+      {% for machine in machines %}
+      <div class="machine">
+        <h2 class="machine__name"><a href="#{{ machine.name }}">{{ machine.name }}</a></h2>
+        <p class="machine__line">{{ [machine.role, "%d running" % machine.running] | select | join(" · ") }}{% if machine.age and not machine.stale %} · reported {{ machine.age }} ago{% endif %}</p>
+        {% for alert in machine.alerts %}<p class="machine__line machine__line--alert">{{ alert }}</p>{% endfor %}
+        {% if machine.meters %}
+        <dl class="machine__meters">
+          {% for meter in machine.meters %}
+          <div><dt>{{ meter.label }}</dt><dd class="machine__bar" aria-hidden="true"><span style="width: {{ meter.percent }}%"></span></dd><dd>{{ meter.text }}</dd></div>
+          {% endfor %}
+        </dl>
+        {% endif %}
+        {% if machine.others %}<p class="machine__line">Other people's programs use {{ machine.others }}.</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="note">No machine has reported yet. Set up <code>deploy/machines/push.sh</code> on each one.</p>{% endif %}
+  {% endcall %}
+
+  {% for machine in machines %}
+  {% call ui.sect("%02d" % (loop.index + 1), machine.name, id=machine.name, wide=True) %}
+    <div class="table admin-table machine-jobs">
+      <table>
+        <thead><tr><th>Job</th><th>Project</th><th>State</th><th>Up for</th><th>Memory</th><th>Kind</th></tr></thead>
+        <tbody>
+          {% for job in machine.jobs %}
+          <tr>
+            <td data-label="Job" class="admin-table__lead">{{ job.name }}{% if job.about %}<span class="machine-jobs__about">{{ job.about }}</span>{% endif %}</td>
+            <td data-label="Project">{{ job.project or "-" }}</td>
+            <td data-label="State"><span class="machine-jobs__state machine-jobs__state--{{ job.state }}">{{ job.state | capitalize }}</span></td>
+            <td data-label="Up for">{{ job.uptime or "-" }}</td>
+            <td data-label="Memory">{{ job.memory or "-" }}</td>
+            <td data-label="Kind">{{ job.kind }}</td>
+          </tr>
+          {% else %}<tr><td colspan="6">{% if machine.meters %}None of your jobs are on this machine.{% else %}Nothing to show until it reports again.{% endif %}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endcall %}
+  {% endfor %}
+{% endblock %}
