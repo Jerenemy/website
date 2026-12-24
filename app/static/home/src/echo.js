@@ -10,7 +10,7 @@ const over = LANTERN.blend === 'over';
 const BEHIND = 1.1;   // beams behind its block's own layer (more than a block's half diagonal is not needed: only its outline shows)
 
 export function createEcho(tribar, trade) {
-  const { blocks } = tribar, depths = TRADE.echoes, flying = Math.min(trade.count, TRADE.most + 4), total = depths * flying;
+  const { blocks } = tribar, depths = TRADE.echoes, flying = trade.count, total = depths * flying;
   const cube = new THREE.BoxGeometry(1, 1, 1);
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.index = cube.index;
