@@ -19,7 +19,7 @@
   --dir: #29d9f2;          /* Directorate */
   --shu: #ea5236;          /* vermilion: the one action */
   --gold: #f2b544;
-  --gutter: clamp(16px, 4vw, 48px);
+  --gutter: max(clamp(16px, 4vw, 48px), env(safe-area-inset-left), env(safe-area-inset-right));
   --measure: 34rem;
   --display: "Big Shoulders", "Arial Narrow", Impact, sans-serif;
   --body: "Plex Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
@@ -167,7 +167,7 @@ a:hover { color: #fff; }
 .feat__art img { width: 100%; box-shadow: 10px 10px 0 #000; }
 .feat__art::before { content: ""; position: absolute; left: -14px; top: 12%; bottom: 12%; width: 4px; background: var(--syn); }
 .feat--flip .feat__art::before { background: var(--dir); left: auto; right: -14px; }
-@media (min-width: 860px) {
+@media (min-width: 760px) {
   .feat__body { grid-template-columns: 1.15fr .85fr; }
   .feat__art { order: 0; }
   .feat--flip .feat__text { order: 2; }
@@ -193,7 +193,7 @@ a:hover { color: #fff; }
   background: linear-gradient(180deg, var(--ink) 0%, rgba(11, 10, 13, .15) 30%, rgba(11, 10, 13, .25) 60%, rgba(11, 10, 13, .92) 100%); }
 .close__copy { padding: 0 var(--gutter) clamp(40px, 6vw, 72px); max-width: 72rem; width: 100%; margin: 0 auto; }
 .close h2 { margin: 0; font: 800 clamp(4rem, 14vw, 8rem)/.85 var(--display); text-shadow: 0 3px 0 rgba(0, 0, 0, .45); }
-.close p { margin: 12px 0 0; color: var(--bone); }
+.close p:not(.btn) { margin: 12px 0 0; color: var(--bone); }
 
 /* ---- text pages: support, privacy ---- */
 .doc { max-width: 46rem; margin: 0 auto; padding: calc(96px + env(safe-area-inset-top)) var(--gutter) 72px; }
@@ -212,14 +212,89 @@ a:hover { color: #fff; }
 .doc th { color: var(--bone); font-weight: 600; width: 34%; }
 .doc td { color: var(--bone-dim); }
 
+/* Support: a question opens its answer. Native <details>, so there is no script to load. */
+.doc__act { margin: 24px 0 0; }
+.qa { border-top: 1px solid var(--ink-3); }
+.qa:last-of-type, .qa:has(+ h2) { border-bottom: 1px solid var(--ink-3); }
+.qa summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 56px; padding: 12px 0; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+.qa summary::-webkit-details-marker { display: none; }
+.qa summary::after { content: "+"; flex: none; font: 500 1.4rem/1 var(--mono); color: var(--syn); }
+.qa[open] summary::after { content: "\2212"; }
+.qa summary h3 { margin: 0; }
+.qa p { margin: 0; padding: 0 44px 22px 0; }
+
 /* ---- footer ---- */
 .foot { border-top: 1px solid var(--ink-3); padding: 28px var(--gutter) calc(28px + env(safe-area-inset-bottom)); }
 .foot__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; max-width: 72rem; margin: 0 auto; }
 .foot__made { margin: 0; color: var(--bone-dim); }
 .foot__links { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; }
-.foot__links a { display: inline-block; padding: 4px 0; }
+.foot__links a { display: inline-block; padding: 9px 0; }
+.foot__made, .lede { text-wrap: pretty; }
 .foot__fine { max-width: 72rem; margin: 18px auto 0; font-size: .85rem; color: var(--smoke); }
 
 @media (prefers-reduced-motion: no-preference) {
   .shots__strip { scroll-behavior: smooth; }
+}
+
+/* ---- phones: the paintings fill the screen, the strip carries the game's own frames, the words stay short ---- */
+.bar__mark { display: inline-flex; align-items: center; min-height: 44px; }
+.doc p a:not(.btn) { padding-block: .55em; }   /* a taller touch area; inline padding moves nothing */
+
+@media (max-width: 759px) {
+  .bar { padding-top: max(8px, env(safe-area-inset-top)); }
+  .bar ul { gap: 18px; }
+  .bar nav a { color: var(--bone); padding: 16px 0; }
+
+  .hero { min-height: 100vh; min-height: 100svh; }
+  /* The same painting as the desktop's, cropped to its figure: his face in the sky, the name over his coat. */
+  .hero__art img { object-position: 30.5% 0; }
+  .hero__art::after { background: linear-gradient(180deg, rgba(11, 10, 13, .4) 0%, rgba(11, 10, 13, 0) 18%, rgba(11, 10, 13, 0) 42%, rgba(11, 10, 13, .82) 78%, var(--ink) 100%); }
+  .hero__copy { padding-bottom: 24px; }
+  .hero__title { font-size: min(39vw, 27vh); margin-left: -.03em; }
+  .hero__line { margin-top: 12px; font-size: 1.125rem; line-height: 1.45; }
+  .hero .kicker { margin-bottom: 8px; }
+  .hero__act { margin-top: 18px; align-items: center; justify-content: space-between; gap: 10px 16px; }
+  /* Nothing to press until the game is out, so it reads as a line, not a button. */
+  .btn--still { background: none; border: 0; padding: 0; min-height: 0; text-shadow: 0 1px 2px #000; }
+  .hero__act .btn { font-size: .88rem; letter-spacing: .04em; }
+  .hero__act .btn--ghost { min-height: 48px; padding: 0 14px; }
+  .hero__act .btn--primary { flex: 1 1 100%; justify-content: center; min-height: 56px; font-size: 1.05rem; }
+
+  .shots { padding: 8px 0 32px; }
+  .shots__strip { grid-auto-columns: min(74vw, 41vh); gap: 10px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .shots__strip::-webkit-scrollbar { display: none; }
+
+  .band, .facts .band { height: clamp(260px, 78vw, 420px); }
+  .band--sealed img { object-position: 78% 50%; }
+  .band--board img { object-position: 96% 50%; }
+  .band--crew img { object-position: 80% 50%; }
+  .band--calm img { object-position: 92% 50%; }
+  .feat__body { padding-bottom: 40px; }
+  .feat__text { padding-top: 8px; }
+  .feat h2 { font-size: clamp(2.6rem, 13vw, 3.4rem); margin-bottom: 12px; }
+  .feat__art { display: none; }        /* these three frames are in the strip above */
+
+  .facts__grid { gap: 18px; }
+  .facts__grid dt { margin-bottom: 4px; }
+  .close { min-height: 78vh; min-height: 78svh; }
+  .close > picture img { object-position: 40% 0; }
+
+  .doc { padding-top: calc(76px + env(safe-area-inset-top)); padding-bottom: 48px; }
+  .doc > .kicker { display: none; }    /* the bar above already says Feint */
+  .doc h1 { font-size: min(16vw, 4.5rem); }
+  .doc .updated { margin-top: 14px; }
+  .doc h2 { display: flex; align-items: baseline; margin-top: 40px; font-size: 2rem; }
+  /* What the server keeps: each name above its words, so the words get the whole width. */
+  .doc tr, .doc th, .doc td { display: block; width: auto; }
+  .doc tr { border-top: 1px solid var(--ink-3); padding: 12px 0; }
+  .doc th, .doc td { border: 0; padding: 0; }
+}
+
+/* A phone on its side: the name shrinks to the height there is. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .hero__title { font-size: 34vh; }
+  .hero__copy { padding-top: 56px; padding-bottom: 20px; }
+  .hero__line { margin-top: 10px; font-size: 1.05rem; }
+  .hero .kicker { margin-bottom: 6px; }
+  .hero__act { margin-top: 14px; }
 }
