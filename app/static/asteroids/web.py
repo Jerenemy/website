@@ -25,7 +25,7 @@ def resize(width, height):
     tell_size(width, height)
     pygame.display.set_mode((width, height))
     for module in list(sys.modules.values()):        # utils/constants.py measured the display once, at the start
-        if hasattr(module, "X_SCRNSIZE"):
+        if hasattr(module, "X_SCRNSIZE") and module.__name__ != "graphics.display":     # its own: fit_words
             module.X_SCRNSIZE, module.Y_SCRNSIZE = width, height
 
 
@@ -39,6 +39,23 @@ def SysFont(name, size, *args, **kwargs):
 
 
 pygame.font.SysFont = SysFont
+
+
+# ---- The words. The game sizes them by the window's height alone, and on a phone held upright that
+# makes them wider than the screen. On a touch screen the page draws the menus, as buttons (index.html).
+def fit_words():
+    from graphics import display
+
+    def to_ratio(value, scale=800):
+        width, height = pygame.display.get_window_size()
+        return int(value / scale * min(height, 0.8 * width))
+    display.translate_to_ratio = to_ratio
+    display.Y_SCRNSIZE = 800     # it scales places from 800 too, so a taller window pushed the top lines off it
+
+    def unless_touch(draw):
+        return lambda *args: None if playing.touch else draw(*args)
+    for name in ("render_title_screen", "render_paused", "render_new_high_score", "render_game_over_menu"):
+        setattr(display.Display, name, unless_touch(getattr(display.Display, name)))
 
 
 # ---- The clock. pygame's own would block the page while it waits. This one keeps the same pace
@@ -141,6 +158,7 @@ def attach():
     def start_afresh(self):
         self.initials = []                           # or a second high score would keep the first one's
         start(self)
+        js.asteroids.begin()
     GameState.start_game = start_afresh
 
     events = GameState.handle_events
@@ -149,7 +167,7 @@ def attach():
         events(self)
         if self.state != playing.state:
             playing.state = self.state
-            js.asteroids.state(self.state)
+            js.asteroids.state(self.state, self.points, self.current_level)
     GameState.handle_events = events_and_tell
 
     GameState.toggle_fullscreen = lambda self: None  # F is the page's: only a key press may ask a browser for it
@@ -163,12 +181,31 @@ def attach():
     UserSpaceship.accelerate = accelerate_safely
 
 
-playing = SimpleNamespace(game=None, state=None)
+playing = SimpleNamespace(game=None, state=None, touch=False)
 
 
 def pause():
     if playing.game:
         playing.game.pause_game()
+
+
+# ---- What the page's own menus do.
+def touch(on):
+    playing.touch = on
+
+
+def begin():
+    if playing.game and playing.game.state in ("title_menu", "game_over_menu"):
+        playing.game.start_game()
+
+
+def resume():
+    if playing.game:
+        playing.game.resume_game()
+
+
+def enter(initials):
+    playing.game.initials = list(initials)
 
 
 def load(width, height, scores):
@@ -180,6 +217,7 @@ def load(width, height, scores):
     module = {"__name__": "main"}
     exec(compile(tree, "main.py", "exec"), module)
     attach()
+    fit_words()
     return module["main"]
 
 

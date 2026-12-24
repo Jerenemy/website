@@ -5,23 +5,61 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark">
+  <meta name="format-detection" content="telephone=no">
   <title>Play Asteroids · Jeremy Zay</title>
   <meta name="description" content="Play Asteroids in your browser and get your initials on the high score board.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32'/%3E%3Cpath d='M16 4 8.5 28M16 4l7.5 24M10.5 22h11' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="loading" data-state="title_menu">
+  <script>if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');</script>
   <h1 class="sr">Asteroids</h1>
   <canvas id="canvas" tabindex="0" aria-label="Asteroids. The arrow keys fly the ship, Space fires, P pauses."></canvas>
   <p id="wait" role="status">Loading…</p>
   <p id="note" role="status" hidden></p>
+
+  <!-- A touch screen's controls: each half of the screen belongs to a thumb (player.js) -->
   <div class="pad" aria-hidden="true">
-    <span><button type="button" tabindex="-1" data-key="ArrowLeft">◀</button><button type="button" tabindex="-1" data-key="ArrowRight">▶</button></span>
-    <button type="button" tabindex="-1" data-key="KeyP" class="pause">II</button>
-    <span><button type="button" tabindex="-1" data-key="ArrowUp">▲</button><button type="button" tabindex="-1" data-key="Space">●</button></span>
+    <div class="half" data-half="turn">
+      <span data-key="ArrowLeft"><svg viewBox="0 0 24 24"><path d="M16 5 6 12l10 7z"/></svg><i>Turn</i></span>
+      <span data-key="ArrowRight"><svg viewBox="0 0 24 24"><path d="m8 5 10 7-10 7z"/></svg><i>Turn</i></span>
+    </div>
+    <div class="half" data-half="act">
+      <span data-key="ArrowUp"><svg viewBox="0 0 24 24"><path d="m5 16 7-10 7 10z"/></svg><i>Fly</i></span>
+      <span data-key="Space"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/></svg><i>Fire</i></span>
+    </div>
   </div>
-  <input id="letters" aria-label="Your initials" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Tap to type">
+  <button type="button" id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12M16 6v12"/></svg></button>
+
+  <!-- A touch screen's menus, one for each state of the game; anywhere else the game draws its own -->
+  <section class="menu" data-for="title_menu" aria-label="Start">
+    <p class="big" aria-hidden="true">ASTEROIDS</p>
+    <p class="best"></p>
+    <button type="button" class="go" data-do="begin">Play</button>
+    <a class="back" href="https://jeremyzay.com/game">Back to the site</a>
+  </section>
+  <section class="menu" data-for="paused" aria-label="Paused">
+    <p class="big">PAUSED</p>
+    <button type="button" class="go" data-do="resume">Resume</button>
+    <a class="back" href="https://jeremyzay.com/game">Back to the site</a>
+  </section>
+  <section class="menu" data-for="game_over_menu" aria-label="Game over">
+    <p class="big">GAME OVER</p>
+    <p class="yours"></p>
+    <p class="best"></p>
+    <button type="button" class="go" data-do="begin">Play again</button>
+    <a class="back" href="https://jeremyzay.com/game">Back to the site</a>
+  </section>
+  <form class="menu" data-for="new_high_score" id="entry" aria-label="New high score">
+    <p class="big">NEW HIGH SCORE</p>
+    <p class="yours"></p>
+    <p class="row">
+      <input id="letters" aria-label="Your initials, three letters" placeholder="ABC" maxlength="3" pattern="[A-Za-z]{3}" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done">
+      <button type="submit" class="go">Save</button>
+    </p>
+  </form>
+
   <noscript><p class="wait">Asteroids needs JavaScript.</p></noscript>
   <script type="module" src="player.js"></script>
 </body>
