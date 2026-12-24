@@ -111,6 +111,18 @@ def me_story():
     return render_template("me_story.html")
 
 
+@bp.get("/chatham")
+def chatham():
+    """The internship at Chatham Financial: the summer, and Curve Explorer."""
+    return render_template("works/chatham.html")
+
+
+@bp.get("/blog/chatham-financial-internship")
+def chatham_post():
+    """The internship was a post first; its address still leads to it."""
+    return redirect(url_for("public.chatham"), code=301)
+
+
 @bp.get("/game")
 def game():
     return render_template("works/game.html")

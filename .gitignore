@@ -121,7 +121,6 @@
 !app/static/site/works/
 !app/static/site/works/*.css
 !app/static/site/works/*.js
-!app/static/site/works/ear.js
 # EAR's example pictures and sounds, and the scripts that made them
 !app/static/ear/
 !app/static/ear/*.jpg
@@ -135,6 +134,7 @@
 !app/static/img/projects/*
 !app/static/img/brand/*
 !app/static/img/blink/*
+!app/static/img/chatham/*
 # files
 !app/static/files
 !app/static/files/*

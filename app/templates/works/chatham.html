@@ -1,0 +1,67 @@
+{% extends "layout.html" %}
+{% import "partials/_ui.html" as ui with context %}
+{#- The summer at Chatham Financial: prints of the photographs and paper scraps with the names of things on them,
+    which gather into the company's name and are blown apart by the mouse. site/works/chatham.js does it. Each is
+    there once, and stands on its edge to be one stroke, bent if the stroke is; a scrap is cut as long as its own, so
+    there must be nine photographs (the first is the C) and twenty-eight scraps. Without the script, or with reduced
+    motion, they lie on the page. A photograph is a .webp in static/img/chatham/ with its size and its alt text. The
+    scraps are Jeremy's own words: change them only if he asks. #}
+{%- set photos = [
+  ("interns", 1300, 729, "The interns lined up outside a cream building with tall windows"),
+  ("elevator", 825, 1100, "A mirror photo in an elevator, one hand on a scooter, with two other people"),
+  ("painting", 1300, 975, "Two canvases held up at a paint night: pines around a green moon, and a portrait in blues and greens"),
+  ("minion", 825, 1100, "A minion made from a painted board and paper, with a real banana for an arm, among scissors and markers"),
+  ("blazer", 825, 1100, "A mirror photo in a grey blazer, a black t-shirt and jeans"),
+  ("tictacs", 1300, 975, "Four tiny boxes of Tic Tacs lined up on a desk divider"),
+  ("desk", 825, 1100, "Someone working at a desk in a bucket hat, one shoe and sock off"),
+  ("coffee", 825, 1100, "Coffee foam from above, clinging to the sides of a glass"),
+  ("card", 825, 1100, "A Chatham Financial tumbler beside a handwritten card for Intern Appreciation Day"),
+] %}
+{%- set scraps = ["denver", "disc golf", "longwood gardens", "pickup basketball", "yellow team", "scavenger hunt", "gumdrop statue",
+  "whole foods", "noon", "boulder", "golden", "bumper pool", "hexagonal", "spiders", "zones of the basement", "conspiracy theorist",
+  "almost-suit tuesdays", "louie", "tennis", "roxie", "brian", "scooter", "5 am", "sun", "mountains", "the finance side", "vish",
+  "broken monitor"] %}
+{% block title %}Chatham · {{ frame.name }}{% endblock %}
+{% block description %}Jeremy Zay's summer as a software engineering intern at Chatham Financial in Denver: what he remembers, and Curve Explorer, the feature he built.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset_url('site/works/chatham.css') }}">{% endblock %}
+{% block content %}
+  <div class="summer" id="summer">
+    {{ ui.head("Chatham", line="My first technical internship, in Denver, summer 2026.", where="Internship") }}
+    <div class="table" id="table">
+      {#- Mountains in a chisel's strokes: a nod to Chatham Financial's banner, drawn for this page and not taken from it. #}
+      <svg class="ridge" viewBox="0 0 1600 300" aria-hidden="true"><path d="M150 296L262 246L318 222L352 226L404 178L431 204L468 190L520 226L560 218L519 228L466 198L430 209L407 188L353 229L320 231L265 252ZM404 182L388 214L352 250L300 284L357 256L381 209ZM540 222L618 170L664 142L702 166L742 152L800 194L866 160L930 172L1000 128L931 176L867 168L800 197L740 161L701 170L665 153L623 178ZM664 148L684 190L738 206L764 250L806 262L756 259L730 217L677 199ZM850 176L884 216L922 244L952 206L984 196L959 215L923 253L874 227ZM962 150L1046 96L1098 70L1158 24L1186 34L1212 20L1268 66L1318 84L1360 72L1428 122L1482 104L1546 140L1600 128L1545 146L1481 113L1427 126L1357 81L1318 87L1263 74L1208 29L1186 39L1163 37L1104 80L1051 104ZM1158 32L1140 82L1104 112L1092 156L1050 184L1079 146L1094 105L1128 74ZM1212 30L1246 96L1300 124L1296 186L1262 214L1278 178L1287 131L1234 108ZM1372 84L1400 140L1450 164L1470 206L1442 172L1391 149ZM1494 114L1530 168L1584 196L1521 178Z"/></svg>
+      <canvas class="paper" id="paper" aria-hidden="true"></canvas>
+      <ul class="scraps" aria-label="What I remember">
+        {%- for scrap in scraps %}
+        <li class="scrap scrap--{{ loop.index0 % 5 }}"><span>{{ scrap }}</span></li>
+        {%- endfor %}
+      </ul>
+      <ul class="photos" aria-label="Photographs">
+        {%- for name, w, h, alt in photos %}
+        <li><img src="{{ asset_url('img/chatham/' ~ name ~ '.webp') }}" width="{{ w }}" height="{{ h }}" alt="{{ alt }}"></li>
+        {%- endfor %}
+      </ul>
+    </div>
+    <div class="blow label" id="blow" hidden>
+      <button type="button" data-scatter>Scatter</button><button type="button" data-stop>Stop</button>
+    </div>
+  </div>
+
+  {% call ui.sect("01", "Curve Explorer", id="curve-explorer", wide=True) %}
+    <div class="pair">
+      <figure class="curves" id="curves">
+        <svg viewBox="0 0 640 360" role="group" aria-label="Two invented curves. The solid one has five handles that move up and down."></svg>
+        <figcaption>Drag a point and the curve rebuilds. These numbers are invented.</figcaption>
+      </figure>
+      <div>
+        <h2 class="sect__title">Three jobs on one screen</h2>
+        <div class="prose">
+          <p class="lede">Curve Explorer was my main project, a feature in Chatham's ONYX Pro that I owned and built.</p>
+          <p>Before it, looking at a curve, comparing it with another and rebuilding it were separate jobs, with more than ten manual steps between them. Now they happen in one place.</p>
+          <p>I wrote it in React and TypeScript on top of Chatham's C#/.NET APIs, with Vitest tests covering 90% of the new code.</p>
+        </div>
+      </div>
+    </div>
+  {% endcall %}
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset_url('site/works/chatham.js') }}"></script>{% endblock %}

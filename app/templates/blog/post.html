@@ -6,7 +6,7 @@
   {#- A post that is one of the works is placed in the loop by its head (app/design.py); any
       other post belongs to Writing. -#}
   {% call ui.head(post.title, where="Writing · " ~ post.date_label,
-                 form={"zaychess": "board", "chatham-financial-internship": "curves"}.get(post.slug)) %}
+                 form={"zaychess": "board"}.get(post.slug)) %}
     {{ ui.open(url_for('public.blog'), "All writing", quiet=True, back=True) }}
   {% endcall %}
   <article class="prose post" data-reveal>
