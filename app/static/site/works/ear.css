@@ -27,6 +27,7 @@
   grid-template-areas: ". pool" "head pool" "own pool" ". pool"; column-gap: var(--s5); margin-top: var(--s3);
 }
 .ear-stage .head { grid-area: head; margin-top: 0; }
+.ear-stage .head__line { text-wrap: balance; }
 .ear-stage > .ear-own { grid-area: own; margin-top: var(--s5); }
 .ear-own .note { margin-top: var(--s3); max-width: 52ch; }
 .ear-pool--start { grid-area: pool; width: min(100%, 640px); justify-self: end; margin-top: 0; aspect-ratio: 100 / 104; }
@@ -61,6 +62,10 @@
 .ear-play { flex: none; fill: currentColor; }
 .ear-play__stop, .is-playing .ear-play__go { display: none; }
 .is-playing .ear-play__stop { display: inline; }
+.is-waiting .ear-play { animation: ear-wait 0.9s var(--ease) infinite alternate; }   /* asked for, not yet heard */
+@keyframes ear-wait { to { opacity: 0.45; } }
+.ear-pool--start > .ear-h:focus { outline: none; }
+.ear-dock { display: none; }
 .ear-row { display: flex; flex-wrap: wrap; gap: var(--s1); }
 .ear-btn {
   display: inline-flex; align-items: center; justify-content: center; min-height: var(--ear-tap); padding: 0 var(--s2);
@@ -138,9 +143,17 @@
   .ear-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "pool" "own"; }
   .ear-pool--start { justify-self: center; width: min(100%, 520px); margin-top: var(--s4); }
   .ear-stage > .ear-own { margin-top: var(--s5); }
+  /* The middle is the file button here, so the one below it is left to the keyboard. */
+  .ear-middle { border: 0; background: var(--ink); color: var(--bg); font-weight: var(--strong-weight); }
+  .ear-middle.is-over { background: var(--ink-2); }
+  .ear-middle:active { transform: translate(-50%, -50%) scale(0.96); }
+  .ear-own .ear-btn--main { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .ear-stage:has(#fileInput:focus-visible) .ear-middle { outline: 2px solid var(--ink); outline-offset: 3px; }
   .ear-pool--found { aspect-ratio: auto; min-height: 320px; padding-top: var(--s3); }
   .ear-query, .ear-match, .ear-side { position: relative; left: auto; top: auto; }
-  .ear-query { width: 148px; margin-inline: auto; transform: none; }
+  .is-loading .ear-pool--found { min-height: 70svh; }   /* the matches arrive without a jump */
+  .ear-match { --ratio: 1.778; }                          /* most frames, until theirs is known */
+  .ear-query { width: 136px; margin-inline: auto; transform: none; }
   .ear-side { margin-top: var(--s5); }
   .ear-wide { display: none; }
   .ear-cross { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3) var(--s2); align-items: start; margin-top: var(--s2) !important; }
@@ -152,17 +165,43 @@
   /* The rest slide under a thumb. */
   .ear-same { display: flex; align-items: flex-end; gap: var(--s2); overflow-x: auto; scroll-snap-type: x proximity; margin: var(--s1) calc(-1 * var(--margin)) 0 !important; padding: var(--s2) var(--margin) !important; scroll-padding-inline: var(--margin); }
   .ear-same > .ear-match { flex: 0 0 min(40%, 220px); scroll-snap-align: start; }
+  /* What you searched with, and the way back, along the foot of the screen while the matches pass. */
+  .ear-dock {
+    position: sticky; bottom: calc(var(--s1) * 1.5 + env(safe-area-inset-bottom)); z-index: 1; display: flex; justify-content: space-between; gap: var(--s1);
+    width: min(100%, 420px); margin: var(--s3) auto 0; padding: 6px; border-radius: 28px; background: var(--bg); box-shadow: 0 0 0 1px var(--rule), var(--ear-lift);
+    visibility: hidden; opacity: 0; transition: opacity var(--t-mid) var(--ease), visibility var(--t-mid);
+  }
+  .ear-dock.is-up { visibility: visible; opacity: 1; }
+  .ear-dock__own { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; border-radius: 22px; background: none; color: var(--ink); font-size: var(--text-size); text-align: left; cursor: pointer; }
+  .ear-dock__own:disabled { cursor: default; }
+  .ear-dock__own:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .ear-dock__disc { flex: none; display: grid; place-items: center; width: var(--ear-tap); height: var(--ear-tap); border-radius: 50%; background: var(--ear-clay) center / cover; color: var(--ear-cream); }
+  .ear-dock__disc .ear-play { width: 28px; height: 28px; padding: 7px; border-radius: 50%; background: var(--ear-shade); }
+  .ear-dock__own:disabled .ear-play { display: none; }
+  .ear-dock__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (max-width: 640px) {
   .ear-stage .head__title { margin-top: var(--s1); font-size: 48px; }
   .ear-stage .head__line { margin-top: var(--s1); font-size: 18px; line-height: 26px; }
-  .ear-pool--start { margin-top: var(--s2); padding-top: 0; aspect-ratio: 100 / 118; }
-  .ear-pool--start li { width: 28%; margin: -14% 0 0 -14%; }
-  .ear-pool--start > .ear-h { font-size: var(--small-size); }
-  .ear-middle { font-size: var(--small-size); }
+  /* The pool takes the height the words and the two buttons leave it, so all of it is on the first screen. */
+  .ear-stage { margin-top: var(--s2); }
+  .ear-pool--start { width: min(100%, max(256px, (100svh - 322px) / 1.1)); margin-top: var(--s2); padding-top: 0; aspect-ratio: 100 / 110; }
+  .ear-pool--start li { width: 29%; margin: -14.5% 0 0 -14.5%; }
+  .ear-pool--start li:nth-child(4) { --y: 82%; }
+  .ear-pool--start > .ear-h { left: calc(50% - 50vw + var(--margin)); font-size: var(--small-size); }
+  .ear-stage > .ear-own { margin-top: var(--s3); }
+  .ear-middle { top: 50%; width: 30%; font-size: var(--small-size); }
   .ear-own .ear-btn { flex: 1 1 40%; }
-  .ear-own .ear-btn--main { flex-basis: 100%; }
-  .ear-results { margin-top: var(--s6); }
+  .ear-own .note { margin-top: var(--s2); }
+  .ear-results { margin-top: var(--s6); padding-top: var(--s3); }
+  .ear .points { gap: var(--s3); }
+  .ear .points > li { display: grid; grid-template-columns: 4ch 1fr; align-items: baseline; }
+  .ear .points h3 { margin-top: 0; }
+  .ear .points p { grid-column: 2; font-size: var(--text-size); line-height: var(--text-lead); }
+  /* The camera and the recorder rise from the foot of the screen, their buttons under the thumb. */
+  .ear-dialog { width: 100%; max-width: none; margin: auto 0 0; padding-bottom: calc(var(--s3) + env(safe-area-inset-bottom)); border-radius: calc(var(--ear-round) * 2.5) calc(var(--ear-round) * 2.5) 0 0; }
+  .ear-dialog .ear-btn { flex: 1; min-height: 52px; border-radius: 26px; font-size: var(--text-size); }
+  .ear-dialog .ear-btn--main { flex-grow: 2; }
 }
 @media (pointer: coarse), (max-width: 640px) {
   .ear-drop__fine { display: none; }
@@ -181,6 +220,19 @@
 .ear-range input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: calc(var(--s1) * 1.5); height: calc(var(--s1) * 1.5); margin-top: calc(var(--s1) * -0.75); border: 0; border-radius: 0; background: var(--ink); }
 .ear-range input[type="range"]::-moz-range-thumb { width: calc(var(--s1) * 1.5); height: calc(var(--s1) * 1.5); border: 0; border-radius: 0; background: var(--ink); }
 
+@media (pointer: coarse) {
+  .field.ear-range input[type="range"] { height: var(--ear-tap, 44px); touch-action: pan-y; }
+  .ear-range input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -12px; }
+  .ear-range input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; }
+}
+/* On a phone the numbers, the chart and the slider that moves them share one screen. */
 @media (max-width: 640px) {
-  .chart-container { height: calc(var(--s20) * 2); }
+  .ear-loss .head { margin-top: var(--s2); }
+  .ear-loss .head__title { margin-top: var(--s1); font-size: 36px; }
+  .ear-loss .head__line { margin-top: var(--s1); font-size: 18px; line-height: 26px; }
+  .ear-loss .head__actions { margin-top: var(--s1); }
+  .ear-loss .sect { margin-top: var(--s1); padding-top: 0; border-top: 0; }
+  .ear-loss .sect__name { display: none; }   /* the only section, under a title that says it */
+  .chart-container { height: clamp(180px, 100svh - 480px, 360px); margin-top: var(--s2); }
+  .ear-loss .ear-range { margin-top: var(--s2); }
 }
