@@ -1,205 +1,114 @@
 {#- EAR's search, rendered by the standalone EAR service (projects/ear/service.py), which reads
-    this templates folder; /ear/ on the site proxies to it (app/blueprints/ear/routes.py). The
-    inline script below drives the page by the ids it names: keep them. Its states (the query,
-    the results, the recorder) are drawn by static/site/works/ear.css. -#}
+    this templates folder; /ear/ on the site proxies to it (app/blueprints/ear/routes.py).
+    static/site/works/ear.js drives the page by its ids and draws the matches from the
+    <template>; static/site/works/ear.css is its look. The examples are searched live, like any
+    upload; where they came from: design/ear/README.md. -#}
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}EAR · Embedding Audio-visual Retrieval{% endblock %}
-{% block description %}A multimodal search engine that projects audio and images into a shared embedding space to enable cross-modal retrieval.{% endblock %}
+{% block description %}Search sounds with a picture, or pictures with a sound. Try an example, or use your own photo or recording.{% endblock %}
 {% block head %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='site/works/ear.css') }}">
+  <link rel="stylesheet" href="{{ asset_url('site/works/ear.css') if asset_url is defined else url_for('static', filename='site/works/ear.css') }}">
 {% endblock %}
+{% macro example(name, kind, file) -%}
+<li><button type="button" class="ear-try" data-kind="{{ kind }}" data-name="{{ name }}" data-src="{{ url_for('static', filename='ear/' ~ file) }}"
+  aria-label="{% if kind == 'image' %}Search with the {{ name }} picture{% else %}Play the {{ name }} sound and search with it{% endif %}">
+  <img src="{{ url_for('static', filename='ear/' ~ file.replace('.mp3', '.svg')) }}" alt="" width="720" height="720">
+  <span class="ear-try__name">{% if kind == 'audio' %}{{ play() }}{% endif %}{{ name | capitalize }}</span>
+</button></li>
+{%- endmacro %}
+{% macro play() -%}
+<svg class="ear-play" viewBox="0 0 24 24" aria-hidden="true"><path class="ear-play__go" d="M7 4.500v15l13-7.500z"/><path class="ear-play__stop" d="M6 5h4.500v14H6zM13.500 5H18v14h-4.500z"/></svg>
+{%- endmacro %}
 {% block content %}
-  {% call ui.head("EAR", line="Embedding audio-visual retrieval: sounds and images in one shared space, so either can find the other.", where="Research") %}{% endcall %}
+<div class="ear">
+  <div class="ear-stage">
+    {% call ui.head("EAR", line="Show it a picture and it finds sounds to match. Play it a sound and it finds pictures.", where="Embedding Audio-visual Retrieval") %}{% endcall %}
 
-  {% call ui.sect("01", "Query") %}
-    <h2 class="sect__title">Ask with an image or a sound.</h2>
-    <div class="ear-actions">
-      <label class="open">
-        <span>Upload image</span><input type="file" id="imageInput" accept="image/*" class="file-input">
-      </label>
-      <label class="open">
-        <span>Upload audio</span><input type="file" id="audioInput" accept="audio/*" class="file-input">
-      </label>
-      <button type="button" class="open" onclick="startCamera()">Use camera</button>
-      <button type="button" class="open" onclick="startMic()">Record audio</button>
+    <section class="ear-examples" aria-labelledby="examples-title" data-reveal>
+      <h2 class="ear-h" id="examples-title">Tap one to try it</h2>
+      <ul>
+        {{ example("violin", "image", "violin.jpg") }}
+        {{ example("guitar", "image", "guitar.jpg") }}
+        {{ example("accordion", "image", "accordion.jpg") }}
+        {{ example("drums", "audio", "drums.mp3") }}
+        {{ example("trumpet", "audio", "trumpet.mp3") }}
+        {{ example("xylophone", "audio", "xylophone.mp3") }}
+      </ul>
+    </section>
+
+    <section class="ear-own" aria-labelledby="own-title" data-reveal>
+      <div class="ear-drop" id="drop">
+        <h2 class="ear-h" id="own-title"><span class="ear-drop__fine">Or drop in your own picture or sound</span><span class="ear-drop__touch">Or use your own picture or sound</span></h2>
+        <div class="ear-row">
+          <label class="ear-btn ear-btn--main">Choose a file<input type="file" id="fileInput" class="sr" accept="image/*,audio/*"></label>
+          <button type="button" class="ear-btn" id="openCamera">Take a photo</button>
+          <button type="button" class="ear-btn" id="openMic">Record a sound</button>
+        </div>
+      </div>
+      <p class="note">EAR searches a set of music clips, so instruments work best. Your file is deleted after the search.</p>
+    </section>
+  </div>
+
+  <section class="ear-results" id="results" aria-labelledby="results-title" hidden>
+    <div class="ear-query">
+      <p class="ear-h" id="query-title"></p>
+      <div class="ear-query__media" id="query-media"></div>
     </div>
-    <div id="preview-area">
-      <p class="label">Query</p>
-      <div id="preview-content"></div>
-      <p class="spinner label" id="loader" role="status">Searching</p>
-      <p id="error-msg" class="status" role="alert"></p>
+    <div class="ear-found">
+      <h2 class="ear-found__title" id="results-title" tabindex="-1"></h2>
+      <p class="ear-found__note" id="results-note"></p>
+      <div class="ear-error" id="error" hidden>
+        <button type="button" class="ear-btn ear-btn--main" id="retry">Try again</button>
+      </div>
+      <ul class="ear-grid" id="col-cross"></ul>
+      <div id="same" hidden>
+        <h3 class="ear-h" id="same-title"></h3>
+        <ul class="ear-strip" id="col-same" aria-labelledby="same-title"></ul>
+        <p class="note">The number shows how close a match is. An exact match scores 1. EAR gets some wrong.</p>
+      </div>
     </div>
+  </section>
+  <p class="sr" id="announce" role="status"></p>
+
+  {% call ui.sect("", "How it works") %}
+    <ol class="points">
+      <li><span class="no">01</span><h3>Two networks read your file</h3><p>ResNet-50 looks at pictures and wav2vec 2.0 listens to sounds. Other people trained both. EAR adds one layer to each, and that layer turns your file into 512 numbers.</p></li>
+      <li><span class="no">02</span><h3>Pictures and sounds share a map</h3><p>The numbers work like coordinates. EAR was trained to put a picture of a violin near the sound of one.</p></li>
+      <li><span class="no">03</span><h3>You get the closest matches</h3><p>EAR finds your file's place on the map and shows the five nearest sounds and the five nearest pictures.</p></li>
+    </ol>
+    {{ ui.open("/ear/ce-loss", "Try the cross-entropy loss demo") }}
   {% endcall %}
 
-  <div id="results-wrapper">
-    {% call ui.sect("02", "Results", wide=True) %}
-      <div class="columns-container">
-        <div class="results-column">
-          <p class="column-header label">Same modality<span id="same-header-sub"></span></p>
-          <div class="results-list" id="col-same"></div>
-        </div>
-        <div class="results-column">
-          <p class="column-header label">Cross modality<span id="cross-header-sub"></span></p>
-          <div class="results-list" id="col-cross"></div>
-        </div>
-      </div>
-    {% endcall %}
-  </div>
+  <dialog class="ear-dialog" id="camera" aria-labelledby="camera-title">
+    <h2 class="ear-h" id="camera-title">Take a photo</h2>
+    <video id="camera-stream" autoplay playsinline muted></video>
+    <p class="ear-dialog__msg" id="camera-msg" role="status"></p>
+    <div class="ear-row">
+      <button type="button" class="ear-btn ear-btn--main" id="capture">Take photo and search</button>
+      <button type="button" class="ear-btn" data-close>Cancel</button>
+    </div>
+  </dialog>
 
-  <div id="media-overlay">
-    <div class="overlay-content" id="overlay-camera">
-      <p class="label">Take photo</p>
-      <video id="camera-stream" autoplay playsinline></video>
-      <div class="ear-actions">
-        <button type="button" class="open" onclick="capturePhoto()">Capture</button>
-        <button type="button" class="open open--quiet" onclick="closeOverlay()">Cancel</button>
-      </div>
+  <dialog class="ear-dialog" id="mic" aria-labelledby="mic-title">
+    <h2 class="ear-h" id="mic-title">Record a sound</h2>
+    <canvas id="level" width="960" height="280" role="img" aria-label="Microphone level"></canvas>
+    <p class="ear-dialog__msg"><span id="mic-msg" role="status"></span> <span id="mic-time"></span></p>
+    <div class="ear-row">
+      <button type="button" class="ear-btn ear-btn--main" id="stop">Stop and search</button>
+      <button type="button" class="ear-btn" data-close>Cancel</button>
     </div>
-    <div class="overlay-content" id="overlay-mic">
-      <p class="label">Record audio</p>
-      <div class="audio-wave">
-        <span class="recording-dot" aria-hidden="true"></span><span class="label">Recording</span>
-      </div>
-      <div class="ear-actions">
-        <button type="button" class="open" onclick="stopRecording()">Stop and search</button>
-        <button type="button" class="open open--quiet" onclick="closeOverlay()">Cancel</button>
-      </div>
-    </div>
-  </div>
+  </dialog>
+
+  {#- A match: its picture, a play button over it, its name and score. -#}
+  <template id="match">
+    <li class="ear-match">
+      <button type="button" class="ear-match__media"><img alt="" loading="lazy" decoding="async">{{ play() }}<span class="ear-bar" aria-hidden="true"></span></button>
+      <p class="ear-match__name"><span></span><span class="ear-match__score"></span></p>
+    </li>
+  </template>
+</div>
 {% endblock %}
 {% block scripts %}
-<script>
-    let mediaStream = null;
-    let mediaRecorder = null;
-    let audioChunks = [];
-    let supportedMimeType = 'audio/webm';
-    let audioExtension = 'webm';
-    const overlay = document.getElementById('media-overlay');
-    const overlayCamera = document.getElementById('overlay-camera');
-    const overlayMic = document.getElementById('overlay-mic');
-    const cameraStream = document.getElementById('camera-stream');
-
-    document.getElementById('imageInput').addEventListener('change', (e) => handleFile(e.target.files[0], 'image'));
-    document.getElementById('audioInput').addEventListener('change', (e) => handleFile(e.target.files[0], 'audio'));
-
-    async function handleFile(blob, type, fileName = null) {
-        if (!blob) return;
-        closeOverlay();
-        document.getElementById('results-wrapper').style.display = 'none';
-        const preview = document.getElementById('preview-area');
-        const content = document.getElementById('preview-content');
-        const loader = document.getElementById('loader');
-        const errorDiv = document.getElementById('error-msg');
-
-        preview.style.display = 'flex';
-        loader.style.display = 'block';
-        content.innerHTML = '';
-        errorDiv.textContent = '';
-
-        const url = URL.createObjectURL(blob);
-        if (type === 'image') {
-            const img = document.createElement('img'); img.src = url; img.className = 'preview-media'; content.appendChild(img);
-        } else {
-            const audio = document.createElement('audio'); audio.src = url; audio.controls = true; content.appendChild(audio);
-        }
-
-        const formData = new FormData();
-        // If it's a file upload (blob.name exists), use that name.
-        // Otherwise (recording/camera), generate a name.
-        let fname = fileName;
-        if (!fname) {
-            if (blob.name) {
-                fname = blob.name;
-            } else {
-                fname = type === 'image' ? 'capture.jpg' : `recording.${audioExtension}`;
-            }
-        }
-        formData.append('file', blob, fname);
-
-        try {
-            // Note: We use relative path 'query' here which Nginx will route correctly
-            const res = await fetch('query', { method: 'POST', body: formData });
-            const data = await res.json();
-            if (data.error) throw new Error(data.error);
-            renderDualResults(data);
-        } catch (err) {
-            console.error(err);
-            errorDiv.textContent = `Error: ${err.message}`;
-        } finally {
-            loader.style.display = 'none';
-        }
-    }
-
-    async function startCamera() {
-        try {
-            mediaStream = await navigator.mediaDevices.getUserMedia({ video: true });
-            cameraStream.srcObject = mediaStream;
-            overlay.style.display = 'flex'; overlayCamera.style.display = 'block'; overlayMic.style.display = 'none';
-        } catch (e) { alert("Camera access denied: " + e.message); }
-    }
-
-    function capturePhoto() {
-        if (!mediaStream) return;
-        const canvas = document.createElement('canvas');
-        canvas.width = cameraStream.videoWidth; canvas.height = cameraStream.videoHeight;
-        canvas.getContext('2d').drawImage(cameraStream, 0, 0);
-        canvas.toBlob(blob => { handleFile(blob, 'image', 'webcam_capture.jpg'); }, 'image/jpeg');
-    }
-
-    async function startMic() {
-        try {
-            const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/mp4;codecs=mp4a.40.2'];
-            supportedMimeType = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
-            if (!supportedMimeType) { alert("Browser not supported."); return; }
-            audioExtension = supportedMimeType.includes('mp4') ? 'mp4' : 'webm';
-
-            mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(mediaStream, { mimeType: supportedMimeType });
-            audioChunks = [];
-            mediaRecorder.ondataavailable = event => { if (event.data.size > 0) audioChunks.push(event.data); };
-            mediaRecorder.onstop = () => {
-                const blob = new Blob(audioChunks, { type: supportedMimeType });
-                handleFile(blob, 'audio', `mic_rec.${audioExtension}`);
-            };
-            mediaRecorder.start();
-            overlay.style.display = 'flex'; overlayCamera.style.display = 'none'; overlayMic.style.display = 'block';
-        } catch (e) { alert("Microphone denied: " + e.message); }
-    }
-
-    function stopRecording() { if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop(); }
-    function closeOverlay() {
-        overlay.style.display = 'none';
-        if (mediaStream) { mediaStream.getTracks().forEach(track => track.stop()); mediaStream = null; }
-    }
-
-    function renderDualResults(data) {
-        document.getElementById('results-wrapper').style.display = 'block';
-        const qType = data.query_type;
-        document.getElementById('same-header-sub').textContent = qType === 'image' ? "Image → Image" : "Audio → Audio";
-        document.getElementById('cross-header-sub').textContent = qType === 'image' ? "Image → Audio" : "Audio → Image";
-        populateList(document.getElementById('col-same'), data.same_modality);
-        populateList(document.getElementById('col-cross'), data.cross_modality);
-    }
-
-    function populateList(container, items) {
-        container.innerHTML = '';
-        const validItems = items.filter(item => {
-            if (item.url.includes("My Everything.jpg") || item.url.includes("My%20Everything.jpg")) return false;
-            return true;
-        });
-        if (validItems.length === 0) { container.innerHTML = '<p class="note">No matches found</p>'; return; }
-        validItems.forEach(item => {
-            // A row per match: the media, then its label and score (static/site/works/ear.css).
-            const card = document.createElement('div'); card.className = 'result-card result-card--' + item.type;
-            const mediaDiv = document.createElement('div'); mediaDiv.className = 'card-media';
-            // NOTE: The backend already returns '/ear/data/...' so we just use it directly
-            if (item.type === 'image') { mediaDiv.innerHTML = `<img src="${item.url}" alt="">`; }
-            else { mediaDiv.innerHTML = `<audio src="${item.url}" controls></audio>`; }
-            const infoDiv = document.createElement('div'); infoDiv.className = 'card-info';
-            infoDiv.innerHTML = `<div class="card-label">${item.label}</div><div class="card-score">Score: ${item.score}</div>`;
-            card.append(mediaDiv, infoDiv); container.appendChild(card);
-        });
-    }
-</script>
+<script src="{{ asset_url('site/works/ear.js') if asset_url is defined else url_for('static', filename='site/works/ear.js') }}" defer></script>
 {% endblock %}

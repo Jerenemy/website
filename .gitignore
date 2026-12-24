@@ -117,6 +117,14 @@
 !app/static/site/fonts/*
 !app/static/site/works/
 !app/static/site/works/*.css
+!app/static/site/works/ear.js
+# EAR's example pictures and sounds, and the scripts that made them
+!app/static/ear/
+!app/static/ear/*.jpg
+!app/static/ear/*.svg
+!app/static/ear/*.mp3
+!design/ear/
+!design/ear/*
 # static images
 !app/static/img
 !app/static/img/*
