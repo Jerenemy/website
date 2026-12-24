@@ -158,6 +158,14 @@ class SeoTests(unittest.TestCase):
         self.portfolio.write_text(json.dumps(data))
         self.assertNotIn(ORIGIN + "/eqoscan", self.sitemap())
 
+    def test_zaybot_is_part_of_the_zaychess_page(self):
+        for path in ("/blog/zaybot", "/blog/zaybot/"):
+            response = self.client.get(path)
+            self.assertEqual((response.status_code, response.headers["Location"]), (301, "/zaychess#zaybot"))
+        self.assertIn('id="zaybot"', self.client.get("/zaychess").text)
+        self.assertNotIn(ORIGIN + "/blog/zaybot", self.sitemap())
+        self.assertNotIn("/blog/zaybot", self.client.get("/").text + self.client.get("/me").text + self.client.get("/blog").text)
+
     def test_robots_points_at_the_sitemap(self):
         response = self.client.get("/robots.txt")
         self.assertEqual((response.status_code, response.mimetype), (200, "text/plain"))

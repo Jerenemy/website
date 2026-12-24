@@ -117,6 +117,7 @@
 !app/static/site/fonts/*
 !app/static/site/works/
 !app/static/site/works/*.css
+!app/static/site/works/*.js
 # static images
 !app/static/img
 !app/static/img/*
@@ -184,6 +185,8 @@ app/blog/*.pyc
 # Its captures (shots/), the other concepts and the proposal stay local.
 !design/
 !design/seo.md
+!design/zaychess/
+!design/zaychess/*.py
 !design/homepage-demo/
 !design/homepage-demo/CONCEPT.md
 !design/homepage-demo/INTEGRATION.md

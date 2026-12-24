@@ -524,10 +524,10 @@ class AdminTests(unittest.TestCase):
             self.assertIn(f'<option value="{kind}">', html)
         self.assertIn('name="line"', html)
         self.assertIn('name="href"', html)
-        html = self.client.get("/admin/portfolio/zaybot/edit").text
-        self.assertIn('<option value="engineering" selected>', html)
-        self.assertIn('value="An AlphaZero-style chess engine"', html)
-        self.assertIn('value="/blog/zaybot"', html)
+        html = self.client.get("/admin/portfolio/zaychess/edit").text
+        self.assertIn('<option value="product" selected>', html)
+        self.assertIn('value="A chess app, and an engine that taught itself"', html)
+        self.assertIn('value="/zaychess"', html)
 
     def test_create_and_update_persist_kind_line_href(self):
         response = self.post("/admin/portfolio/new")
@@ -575,7 +575,7 @@ class AdminTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("admin-form", response.text)
                 self.assertEqual(self.portfolio.read_text(), before)
-                response = self.post("/admin/portfolio/zaybot/edit", **fields)
+                response = self.post("/admin/portfolio/zaychess/edit", **fields)
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(self.portfolio.read_text(), before)
 

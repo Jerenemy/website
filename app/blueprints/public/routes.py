@@ -127,6 +127,12 @@ def blog():
     return render_template("blog/index.html", posts=posts)
 
 
+# Posts that moved into a work's page: the old address leads to the part that tells it now.
+@bp.get("/blog/zaybot", strict_slashes=False)
+def blog_zaybot():
+    return redirect(url_for("public.zaychess", _anchor="zaybot"), code=301)
+
+
 @bp.get("/blog/<slug>")
 def blog_post(slug: str):
     post = get_blog_store().get_post(slug)
