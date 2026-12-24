@@ -94,6 +94,17 @@ class AsteroidsTests(unittest.TestCase):
         for name in ("index.html", "style.css", "player.js", "web.py", "asteroids.zip", "keyboard.ttf"):
             self.assertTrue((GAME / name).is_file(), name)
 
+    def test_a_touch_screen_gets_controls_and_menus(self):
+        page, script = (GAME / "index.html").read_text(), (GAME / "player.js").read_text()
+        for key in ("ArrowLeft", "ArrowRight", "ArrowUp", "Space"):
+            self.assertIn(f'data-key="{key}"', page)
+        for state in ("title_menu", "paused", "game_over_menu", "new_high_score"):
+            self.assertIn(f'data-for="{state}"', page)
+        self.assertEqual(page.count('href="https://jeremyzay.com/game"'), 3)      # a way back from every menu but the initials
+        # A run is timed from a new game, not from a resume, or a paused game's score would be refused.
+        self.assertIn("begin() { run = ask('/run'", script)
+        self.assertEqual(script.count("ask('/run'"), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
