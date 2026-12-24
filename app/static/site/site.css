@@ -390,7 +390,7 @@ html.from-void body::after {
 @media (max-width: 374px) { .links a { letter-spacing: 0.07em; } }
 /* A finger: 16 px text keeps iOS from zooming into a field; actions get 44 px rows. */
 @media (pointer: coarse) {
-  .field input, .field textarea { font-size: 16px; line-height: 24px; }
+  .field input, .field textarea, .field select { font-size: 16px; line-height: 24px; }
   .open { padding: 14px 0; }
   .open::after { bottom: 10px; }
   /* The words stay where they are; the finger gets 44 px around them. */
