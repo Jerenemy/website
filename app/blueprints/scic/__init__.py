@@ -2,8 +2,9 @@
 
 Its pages live in their own blueprints (the Clash table is clash_royale's /scic/clash); add one to
 PAGES and it appears in the hub's list and in the tabs every SCIC page shows. The hub also tells the
-SCIC's history and names everyone found to have tutored there; the record is history.py, and the
-pictures beside it (with how to add your own) are pictures.py.
+SCIC's history and names everyone found to have tutored there; the record is history.py, people's
+links (with how to remove them) are people.py, and the pictures (with how to add your own) are
+pictures.py.
 
 /scic/reviews is this blueprint's own: anyone can rate my tutoring out of five stars and write a
 few words. Reviews go up at once; /admin/reviews takes one down. They live in SQLite under
@@ -46,9 +47,10 @@ def scic_nav():
 @bp.get('/scic', strict_slashes=False)
 def hub():
     pages = [{'href': url_for(endpoint), 'name': name, 'line': line} for endpoint, name, line in PAGES]
-    return render_template('scic/hub.html', pages=pages, history=history, tutors=history.tutors(),
-                           walk=pictures.walk(),
-                           album=pictures.album(history.EVENTS), chapters=pictures.chapters(history.EVENTS))
+    tutors = history.tutors()
+    return render_template('scic/hub.html', pages=pages, history=history, tutors=tutors,
+                           people=history.everyone(tutors), chain=history.handover(tutors), views=pictures.VIEWS,
+                           album=pictures.album(history.EVENTS), beside=pictures.beside(history.EVENTS))
 
 
 @bp.cli.command('photo')

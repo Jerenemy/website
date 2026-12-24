@@ -4,10 +4,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from markupsafe import escape
 from PIL import Image
 
 from app import create_app
-from app.blueprints.scic import history, pictures
+from app.blueprints.scic import history, people, pictures
 
 
 class HistoryTests(unittest.TestCase):
@@ -58,6 +59,35 @@ class HistoryTests(unittest.TestCase):
         for target in re.findall(r'href="#([^"]+)"', html):
             self.assertIn(target, ids)
 
+    def test_handover_runs_from_the_first_roster_to_me_without_a_break(self):
+        chain = history.handover(history.tutors())
+        self.assertIn(history.TERMS[0], self.people[chain[0][0]]['terms'])
+        self.assertEqual(chain[-1][0], 'Jeremy Zay')
+        for (before, _), (after, term) in zip(chain, chain[1:]):
+            shared = set(self.people[before]['at']) & set(self.people[after]['at'])
+            self.assertEqual(term, history.TERMS[max(shared)])
+
+    def test_everyone_an_event_names_can_be_drawn(self):
+        everyone = history.everyone(history.tutors())
+        for *_, names in history.EVENTS + history.LEADERS:
+            for name in names:
+                self.assertIn(name, everyone)
+        self.assertEqual(set(history.ROLES) & set(self.people), set())
+
+    def test_links_belong_to_someone_and_one_line_removes_them(self):
+        everyone = history.everyone(history.tutors())
+        self.assertEqual(set(people.LINKS) - set(everyone), set())
+        html = self.page.get_data(as_text=True)
+        for name, addresses in people.LINKS.items():
+            for href in addresses.split():
+                self.assertRegex(href, r'^https?://[^/]+(/|$)')
+                self.assertIn(f'href="{escape(href)}"', html)
+        fewer = {name: links for name, links in people.LINKS.items() if name != 'Sam Ephron'}
+        with mock.patch.object(people, 'LINKS', fewer):
+            html = create_app().test_client().get('/scic').get_data(as_text=True)
+        self.assertNotIn('/in/sam-ephron', html)
+        self.assertIn('Sam Ephron', html)
+
     def test_no_addresses_on_the_page(self):
         self.assertNotIn('@wes', self.page.get_data(as_text=True))
 
@@ -73,13 +103,13 @@ class PictureTests(unittest.TestCase):
 
     def test_every_picture_is_there_described_and_credited(self):
         html = self.html()
-        for p in pictures.WALK + pictures.FOUND + pictures.PHOTOS:
+        for p in pictures.FOUND + pictures.PHOTOS:
             with self.subTest(p['file']):
                 self.assertTrue((pictures.FOLDER / p['file']).is_file())
                 self.assertTrue(p['alt'])
                 self.assertIn(f"/static/img/scic/{p['file']}", html)
-        for p in pictures.FOUND + [p for p in pictures.WALK if p['credit']]:
-            self.assertIn(p['credit']['href'], html)
+        for p in pictures.FOUND:
+            self.assertIn(escape(p['credit']['href']), html)
         for img in re.findall(r'<img[^>]+>', html):
             self.assertRegex(img, r'width="\d+" height="\d+"')
 
@@ -90,9 +120,17 @@ class PictureTests(unittest.TestCase):
                 self.assertLess(path.stat().st_size, pictures.MAX_BYTES)
                 self.assertEqual(dict(image.getexif()), {})
 
-    def test_history_loses_no_event_to_the_chapters(self):
-        told = [event for chapter in pictures.chapters(history.EVENTS) for event in chapter['events']]
-        self.assertEqual(told, history.EVENTS)
+    def test_every_picture_has_its_year(self):
+        shown = [p['file'] for pictures_ in pictures.beside(history.EVENTS) for p in pictures_]
+        self.assertEqual(sorted(shown), sorted(p['file'] for p in pictures.FOUND))
+
+    def test_street_views_belong_to_an_event_and_load_nothing_unasked(self):
+        years = {title: year for year, title, *_ in history.EVENTS}
+        for title, view in pictures.VIEWS.items():
+            self.assertTrue(view['day'].endswith(years[title]))
+        html = self.html()
+        self.assertNotIn('<iframe', html)
+        self.assertEqual(html.count('data-view="https://www.google.com/maps/embed?'), len(pictures.VIEWS))
 
     def test_the_photo_slot(self):
         self.assertNotIn('id="photos"', self.html())
@@ -114,7 +152,7 @@ class PictureTests(unittest.TestCase):
                 self.assertNotIn('missing.webp', html)
             with mock.patch.object(pictures, 'PHOTOS', [pictures.photo('desk.webp', 'My desk', year='2025')]):
                 self.assertNotIn('id="photos"', self.html())
-                self.assertEqual(pictures.chapters(history.EVENTS)[-1]['pictures'][0]['alt'], 'My desk')
+                self.assertEqual(pictures.beside(history.EVENTS)[-1][0]['alt'], 'My desk')
 
 
 if __name__ == '__main__':
