@@ -6,7 +6,7 @@
    rocks every .ear-float as they pass). So here things are round, or whole photographs afloat. */
 .ear {
   --ear-round: 8px;             /* a photograph's corners */
-  --ear-clay: #c4533a;          /* the ground of a sound with no picture */
+  --ear-clay: #c4533a;          /* a sound's colour, when it has none of its own (ear.js, ground) */
   --ear-cream: #fff3dc;         /* marks drawn over pictures */
   --ear-shade: rgba(20, 8, 2, 0.62);
   --ear-lift: 0 18px 40px -22px rgba(0, 0, 0, 0.55);
@@ -41,13 +41,20 @@
 .ear-pool--start li:nth-child(6) { --x: 17%; --y: 28%; }
 
 .ear-try { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
-.ear-try img { width: 100%; border-radius: 50%; box-shadow: var(--ear-lift); transition: transform var(--t-mid) var(--ease); }
-.ear-try:hover img { transform: scale(1.04); }
-.ear-try:active img { transform: scale(0.97); }
+.ear-disc { width: 100%; border-radius: 50%; }
+/* A sound is a strip of its own waveform, never a round picture: the two kinds are told apart before they are read. */
+.ear-pill, .ear-match--audio .ear-match__media { display: flex; align-items: center; gap: 6%; width: 100%; padding: 0 8% 0 4%; border-radius: 999px; background: var(--ground, var(--ear-clay)); }
+.ear-pill { height: clamp(44px, 9cqw, 58px); }
+.ear-pill > img { flex: 1; min-width: 0; height: 58%; }
+.ear-pill--xylophone { --ground: #7a4466; }
+.ear-pill--trumpet { --ground: #3f6688; }
+.ear-pool--start li.ear-float--sound { width: 30%; margin: -7% 0 0 -15%; }
+.ear-disc, .ear-pill { box-shadow: var(--ear-lift); transition: transform var(--t-mid) var(--ease); }
+.ear-try:hover :is(.ear-disc, .ear-pill) { transform: scale(1.04); }
+.ear-try:active :is(.ear-disc, .ear-pill) { transform: scale(0.97); }
 .ear-try__name { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 6px; color: var(--ink); font-size: var(--small-size); line-height: var(--small-lead); }
-.ear-try__name .ear-play { width: 12px; height: 12px; }
 .ear-try:focus-visible { outline: none; }
-.ear-try:focus-visible img, .ear-try[aria-current="true"] img { outline: 2px solid var(--ink); outline-offset: 4px; }
+.ear-try:is(:focus-visible, [aria-current="true"]) :is(.ear-disc, .ear-pill) { outline: 2px solid var(--ink); outline-offset: 4px; }
 
 .ear-middle {
   position: absolute; left: 50%; top: 49%; display: grid; place-items: center; width: 34%; aspect-ratio: 1; padding: 3%;
@@ -59,9 +66,12 @@
 .ear-middle.is-over { border-style: solid; border-color: var(--ink); background: var(--surface-2); transform: translate(-50%, -50%) scale(1.12); }
 .ear-drop__touch { display: none; }
 
-.ear-play { flex: none; fill: currentColor; }
-.ear-play__stop, .is-playing .ear-play__go { display: none; }
-.is-playing .ear-play__stop { display: inline; }
+/* The one round button, cut out of the colour it lies on; on a picture, a small speaker instead, for it is no film. */
+.ear-play { flex: none; width: 36px; height: 36px; padding: 6px; border-radius: 50%; background: var(--ear-cream); color: var(--ground, var(--ear-clay)); fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ear-play__hear, .ear-match--image .ear-play__go, .ear-play__stop, .is-playing :is(.ear-play__go, .ear-play__hear) { display: none; }
+.ear-match--image .ear-play__hear { display: inline; stroke-width: 1.8; }
+.is-playing .ear-play .ear-play__stop { display: inline; }
+.is-playing .ear-play .ear-play__hear { display: none; }
 .is-waiting .ear-play { animation: ear-wait 0.9s var(--ease) infinite alternate; }   /* asked for, not yet heard */
 @keyframes ear-wait { to { opacity: 0.45; } }
 .ear-pool--start > .ear-h:focus { outline: none; }
@@ -85,14 +95,16 @@
 .ear-results { margin-top: var(--s8); padding-top: var(--s4); border-top: 1px solid var(--rule); }
 .ear-found__title { color: var(--ink); font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--heading-weight); letter-spacing: -0.01em; }
 .ear-found__title:focus { outline: none; }
+.ear-found { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--s2); }
 .ear-found__note { max-width: 64ch; margin-top: 4px; }
 .ear-error { margin-top: var(--s3); }
 .ear-pool--found { aspect-ratio: 1200 / 800; margin-top: var(--s2); }
 .ear-query, .ear-match { position: absolute; left: var(--x); top: var(--y); }
 .ear-query { --x: 44%; --y: 50%; width: 18.5%; text-align: center; transform: translate(-50%, -50%); }
 .ear-query .ear-h { margin-top: var(--s1); }
-.ear-query__media { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 50%; box-shadow: var(--ear-lift); background: var(--ear-clay); }
-.ear-query__media :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ear-query__media { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 50%; box-shadow: var(--ear-lift); background: var(--ground, var(--ear-clay)); }
+.ear-query__media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ear-hear canvas { position: absolute; left: 14%; top: 27%; width: 72%; height: 30%; }
 .ear-side { position: absolute; top: 2%; }
 .ear-side--cross { left: 55%; }
 .ear-side--same { left: 1%; }
@@ -112,12 +124,16 @@
 
 .ear-match__media { position: relative; display: block; width: 100%; aspect-ratio: var(--ratio, 1.333); padding: 0; overflow: hidden; border: 0; border-radius: var(--ear-round); background: var(--surface-2); box-shadow: var(--ear-lift); color: var(--ear-cream); cursor: pointer; }
 .ear-match__media :is(img, canvas) { width: 100%; height: 100%; }
-.ear-match.is-round .ear-match__media { border-radius: 50%; background: var(--ear-clay); }
+.ear-match--audio { --ratio: 3.4; }
+.ear-match--audio .ear-match__media { min-height: 44px; }
+.ear-match--audio canvas { flex: 1; min-width: 0; height: 56%; }
+.ear-time { flex: none; font-size: var(--small-size); line-height: 1; font-variant-numeric: tabular-nums; }
+.ear-same .ear-time { display: none; }
 .ear-hear { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ear-cream); cursor: pointer; }
-/* A sound's play button is the point of it, and sits in the middle; a picture's keeps to the corner. */
-.ear-match .ear-play, .ear-hear .ear-play { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; padding: 12px; border-radius: 50%; background: var(--ear-shade); transform: translate(-50%, -50%); transition: scale var(--t-mid) var(--ease); }
+.ear-match .ear-play, .ear-hear .ear-play { transition: scale var(--t-mid) var(--ease); }
+.ear-hear .ear-play { position: absolute; left: 50%; top: 76%; transform: translate(-50%, -50%); }
 .ear-match__media:hover .ear-play, .ear-hear:hover .ear-play { scale: 1.1; }
-.ear-match--image .ear-play { left: auto; top: auto; right: 8px; bottom: 8px; width: 32px; height: 32px; padding: 9px; transform: none; }
+.ear-match--image .ear-play { position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; padding: 5px; background: var(--ear-shade); color: var(--ear-cream); }
 .ear-match__media:disabled { cursor: default; }
 .ear-match__media:disabled .ear-play { display: none; }
 .ear-match__media:focus-visible, .ear-hear:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
@@ -133,7 +149,7 @@
 .ear-dialog .ear-row { margin-top: var(--s3); }
 .ear-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
 .ear-dialog video { display: block; width: 100%; max-height: 56svh; margin-top: var(--s2); aspect-ratio: 4 / 3; border-radius: var(--ear-round); object-fit: contain; background: #000; }
-.ear-dialog canvas { display: block; width: min(100%, 300px, 50svh); margin: var(--s2) auto 0; aspect-ratio: 1; border-radius: 50%; background: var(--ear-clay); }
+.ear-dialog canvas { display: block; width: 100%; margin: var(--s2) auto 0; padding: 16px 28px; border-radius: 999px; background: var(--ear-clay); }
 .ear-dialog__msg { display: flex; justify-content: space-between; gap: var(--s2); margin-top: var(--s2); min-height: var(--small-lead); font-size: var(--small-size); line-height: var(--small-lead); }
 .ear-dialog.is-blocked :is(video, canvas, .ear-btn--main, #mic-time) { display: none; }
 .ear-dialog.is-blocked .ear-dialog__msg { color: var(--ink); font-size: var(--text-size); line-height: var(--text-lead); }
@@ -159,7 +175,11 @@
   .ear-cross { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3) var(--s2); align-items: start; margin-top: var(--s2) !important; }
   .ear-cross .ear-match, .ear-same .ear-match { width: 100%; transform: none; }
   .ear-cross > :first-child { grid-column: 1 / -1; }
-  .ear-cross > .is-round:first-child { width: 64%; justify-self: center; }
+  /* Sounds are strips, one to a line. */
+  .ear-cross > .ear-match--audio { grid-column: 1 / -1; margin-top: 0 !important; }
+  .ear-match--audio { --ratio: 5.2; }
+  .ear-same > .ear-match--audio { --ratio: 3.2; flex-basis: min(56%, 220px); }
+  .ear-match--audio .ear-play { width: 44px; height: 44px; padding: 9px; }
   .ear-cross > :nth-child(odd):not(:first-child) { margin-top: var(--s4); }
   .ear-cross > :nth-child(4) { margin-top: calc(-1 * var(--s2)); }
   /* The rest slide under a thumb. */
@@ -176,7 +196,7 @@
   .ear-dock__own:disabled { cursor: default; }
   .ear-dock__own:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .ear-dock__disc { flex: none; display: grid; place-items: center; width: var(--ear-tap); height: var(--ear-tap); border-radius: 50%; background: var(--ear-clay) center / cover; color: var(--ear-cream); }
-  .ear-dock__disc .ear-play { width: 28px; height: 28px; padding: 7px; border-radius: 50%; background: var(--ear-shade); }
+  .ear-dock__disc .ear-play { width: 28px; height: 28px; padding: 4px; }
   .ear-dock__own:disabled .ear-play { display: none; }
   .ear-dock__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
@@ -206,6 +226,30 @@
 @media (pointer: coarse), (max-width: 640px) {
   .ear-drop__fine { display: none; }
   .ear-drop__touch { display: inline; }
+}
+
+/* ---------------------------------------------------------------- to keep or pass on */
+.ear-share { width: min(760px, calc(100vw - 2 * var(--margin-phone))); }
+.ear-share[open] { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: var(--s3); }
+.ear-dialog.ear-share canvas { width: 100%; height: auto; margin: 0; padding: 0; border-radius: var(--ear-round); background: var(--surface-2); }
+.ear-share__side { display: flex; flex-direction: column; min-width: 0; }
+.ear-share__acts { display: grid; gap: var(--s1); margin-top: var(--s2); }
+.ear-btn:disabled { opacity: 0.45; cursor: default; }
+.ear-share__link { margin-top: var(--s2); }
+.ear-share__url { width: 100%; min-height: var(--ear-tap); padding: 0 12px; border: 1px solid var(--hair); border-radius: var(--ear-round); background: none; color: var(--ink); font: inherit; font-size: 16px; text-overflow: ellipsis; }
+.ear-share .note { margin-top: var(--s1); }
+.ear-text { min-height: var(--ear-tap); padding: 0; border: 0; background: none; color: var(--ink); font-size: var(--small-size); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ear-share__more { display: flex; flex-wrap: wrap; gap: 0 var(--s2); margin-top: auto; padding-top: var(--s2); }
+.ear-gone { margin-top: var(--s4); color: var(--ink); }
+/* Somebody else's result: what they found comes first, and there is no pool to search from. */
+.ear--shared .ear-stage { display: none; }
+@media (max-width: 640px) {
+  .ear-dialog.ear-share { width: 100%; }
+  .ear-share[open] { display: block; max-height: calc(100svh - 12px); overflow-y: auto; }
+  .ear-dialog.ear-share canvas { width: auto; max-width: 100%; height: min(46svh, 400px); margin: 0 auto; aspect-ratio: 3 / 4; }
+  .ear-share__side { margin-top: var(--s2); }
+  .ear-share__acts { grid-template-columns: 1fr 1fr; }
+  .ear-share__acts .ear-btn--main { grid-column: 1 / -1; }
 }
 
 /* ---------------------------------------------------------------- the loss visualizer */

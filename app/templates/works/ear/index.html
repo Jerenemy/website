@@ -8,22 +8,41 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}EAR · Embedding Audio-visual Retrieval{% endblock %}
+{% block preview %}
+{%- if shared %}
+  <meta name="robots" content="noindex">
+  <meta property="og:title" content="{{ 'What does this picture sound like?' if shared.query_type == 'image' else 'What does this sound look like?' }}">
+  <meta property="og:description" content="EAR finds the sounds closest to a picture, and the pictures closest to a sound.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="{{ shared_at }}">
+  <meta property="og:image" content="{{ shared_at }}/card.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="{{ shared_at }}/card.jpg">
+{%- endif %}
+{%- endblock %}
 {% block description %}Search sounds with a picture, or pictures with a sound. Try an example, or use your own photo or recording.{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="{{ asset_url('site/works/ear.css') if asset_url is defined else url_for('static', filename='site/works/ear.css') }}">
 {% endblock %}
 {% macro example(name, kind, file) -%}
-<li class="ear-float"><button type="button" class="ear-try" data-kind="{{ kind }}" data-name="{{ name }}" data-src="{{ url_for('static', filename='ear/' ~ file) }}"
+<li class="ear-float{% if kind == 'audio' %} ear-float--sound{% endif %}"><button type="button" class="ear-try" data-kind="{{ kind }}" data-name="{{ name }}" data-src="{{ url_for('static', filename='ear/' ~ file) }}"
   aria-label="{% if kind == 'image' %}Search with {{ 'a photo of Jeremy' if name == 'me' else 'the ' ~ name ~ ' picture' }}{% else %}Play the {{ name }} sound and search with it{% endif %}">
-  <img src="{{ url_for('static', filename='ear/' ~ file.replace('.mp3', '.svg')) }}" alt="" width="720" height="720">
-  <span class="ear-try__name">{% if kind == 'audio' %}{{ play() }}{% endif %}{{ name | capitalize }}</span>
+  {% if kind == 'audio' %}<span class="ear-pill ear-pill--{{ name }}">{{ play() }}<img src="{{ url_for('static', filename='ear/' ~ file.replace('.mp3', '.svg')) }}" alt="" width="370" height="120"></span>
+  {% else %}<img class="ear-disc" src="{{ url_for('static', filename='ear/' ~ file) }}" alt="" width="720" height="720">
+  {% endif %}<span class="ear-try__name">{{ name | capitalize }}</span>
 </button></li>
 {%- endmacro %}
 {% macro play() -%}
-<svg class="ear-play" viewBox="0 0 24 24" aria-hidden="true"><path class="ear-play__go" d="M7 4.500v15l13-7.500z"/><path class="ear-play__stop" d="M6 5h4.500v14H6zM13.500 5H18v14h-4.500z"/></svg>
+<svg class="ear-play" viewBox="0 0 24 24" aria-hidden="true"><path class="ear-play__go" d="M8.500 6.200v11.600l9.500-5.800z"/><path class="ear-play__hear" d="M4.500 9.800v4.400h3l4 3.300V6.5l-4 3.300zM15 9.300a4 4 0 0 1 0 5.400M17.600 6.700a7.600 7.600 0 0 1 0 10.600"/><rect class="ear-play__stop" x="7" y="7" width="10" height="10" rx="1.5"/></svg>
 {%- endmacro %}
 {% block content %}
-<div class="ear">
+<div class="ear{% if shared %} ear--shared{% endif %}"{% if shared %} data-shared="{{ shared | tojson | forceescape }}"{% endif %}>
+  {%- if gone %}
+  <p class="ear-gone">That link has expired or was deleted. You can search with something of your own.</p>
+  {%- endif %}
   <div class="ear-stage">
     {% call ui.head("EAR", line="Show it a picture to find sounds. Play it a sound to find pictures.", where="Embedding Audio-visual Retrieval") %}{% endcall %}
 
@@ -43,18 +62,26 @@
 
     <section class="ear-own" aria-label="Use your own" data-reveal>
       <div class="ear-row">
-        <label class="ear-btn ear-btn--main">Choose a file<input type="file" id="fileInput" class="sr" accept="image/*,audio/*"></label>
+        <label class="ear-btn ear-btn--main">Choose a file<input type="file" id="fileInput" class="sr" accept="image/*,audio/*,.heic,.heif"></label>
         <button type="button" class="ear-btn" id="openCamera">Take a photo</button>
         <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
         <button type="button" class="ear-btn" id="openMic">Record a sound</button>
       </div>
-      <p class="note">EAR searches a set of music clips, so instruments work best. Your file is deleted after the search.</p>
+      <p class="note">EAR searches a set of music clips, so instruments work best. Your file is deleted after the search, unless you make a link to share it.</p>
     </section>
   </div>
 
   <section class="ear-results" id="results" aria-labelledby="results-title" hidden>
-    <h2 class="ear-found__title" id="results-title" tabindex="-1"></h2>
-    <p class="ear-found__note" id="results-note"></p>
+    <div class="ear-found">
+      <div>
+        <h2 class="ear-found__title" id="results-title" tabindex="-1"></h2>
+        <p class="ear-found__note" id="results-note"></p>
+      </div>
+      <div class="ear-row">
+        <button type="button" class="ear-btn ear-btn--main" id="share-open" hidden>Save or share</button>
+        {% if shared %}<a class="ear-btn" href="/ear/">Try your own</a>{% endif %}
+      </div>
+    </div>
     <div class="ear-error" id="error" hidden>
       <button type="button" class="ear-btn ear-btn--main" id="retry">Try again</button>
     </div>
@@ -99,11 +126,36 @@
 
   <dialog class="ear-dialog" id="mic" aria-labelledby="mic-title">
     <h2 class="ear-h" id="mic-title">Record a sound</h2>
-    <canvas id="level" width="600" height="600" role="img" aria-label="Microphone level"></canvas>
+    <canvas id="level" width="960" height="240" role="img" aria-label="Microphone level"></canvas>
     <p class="ear-dialog__msg"><span id="mic-msg" role="status"></span> <span id="mic-time"></span></p>
     <div class="ear-row">
       <button type="button" class="ear-btn ear-btn--main" id="stop">Stop and search</button>
       <button type="button" class="ear-btn" data-close>Cancel</button>
+    </div>
+  </dialog>
+
+  {#- What was found, to keep or pass on: ear-share.js draws the card, records it and makes the link. -#}
+  <dialog class="ear-dialog ear-share" id="share" aria-labelledby="share-title">
+    <canvas id="card" width="1080" height="1440" role="img" aria-label="The card"></canvas>
+    <div class="ear-share__side">
+      <h2 class="ear-h" id="share-title">Save or share</h2>
+      <p class="ear-dialog__msg" id="share-msg" role="status"></p>
+      <div class="ear-share__acts">
+        <button type="button" class="ear-btn ear-btn--main" id="save-film">Save video</button>
+        <button type="button" class="ear-btn" id="save-still">Save picture</button>
+        <button type="button" class="ear-btn" id="copy-link">Copy link</button>
+      </div>
+      <p class="note" id="share-note"></p>
+      <div class="ear-share__link" id="link" hidden>
+        <input class="ear-share__url" id="link-url" readonly aria-label="The link">
+        <p class="note" id="link-note"></p>
+        <button type="button" class="ear-text" id="unlink">Delete this link</button>
+      </div>
+      <div class="ear-share__more">
+        <button type="button" class="ear-text" id="again-film">Play again</button>
+        <button type="button" class="ear-text" id="other">Use the next match</button>
+        <button type="button" class="ear-text" data-close>Close</button>
+      </div>
     </div>
   </dialog>
 
@@ -117,5 +169,6 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ asset_url('site/works/ear-share.js') if asset_url is defined else url_for('static', filename='site/works/ear-share.js') }}" defer></script>
 <script src="{{ asset_url('site/works/ear.js') if asset_url is defined else url_for('static', filename='site/works/ear.js') }}" defer></script>
 {% endblock %}
