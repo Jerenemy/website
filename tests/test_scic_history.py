@@ -69,10 +69,24 @@ class HistoryTests(unittest.TestCase):
 
     def test_everyone_an_event_names_can_be_drawn(self):
         everyone = history.everyone(history.tutors())
-        for *_, names in history.EVENTS + history.LEADERS:
+        for *_, names in history.EVENTS:
             for name in names:
                 self.assertIn(name, everyone)
         self.assertEqual(set(history.ROLES) & set(self.people), set())
+        self.assertEqual(set(history.JOBS) - set(self.people), set())
+
+    def test_nobody_is_on_the_page_twice(self):
+        html = self.page.get_data(as_text=True)
+        for name in [*self.people, *history.ROLES]:
+            self.assertEqual(html.count(f'<span class="person__name">{name}</span>'), 1, name)
+
+    def test_every_event_rests_on_a_source_the_page_lists(self):
+        used = {key for _, _, _, keys, _ in history.EVENTS for key in keys}
+        self.assertEqual(used - set(history.SOURCES), set())
+
+    def test_a_year_holds_whoever_was_here_in_its_spring_or_fall(self):
+        self.assertEqual(self.people['Jeremy Zay']['years'], ['2025', '2026'])
+        self.assertEqual(self.people['Mansoor Alam']['years'][0], str(self.people['Mansoor Alam']['since']))
 
     def test_links_belong_to_someone_and_one_line_removes_them(self):
         everyone = history.everyone(history.tutors())

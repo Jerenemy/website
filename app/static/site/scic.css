@@ -2,8 +2,8 @@
    from fall 2009 (at the top) clockwise to now, with an arc where someone was here. All the arcs
    together are the shell that opens the page. Pieces of this page only, built from site.css's
    voices and from tokens alone: no value here is its own. Ink, never the accent.
-   Template: templates/scic/hub.html; data: blueprints/scic/. Script: scic.js, which only answers
-   the pointer: the page reads whole without it. */
+   Template: templates/scic/hub.html; data: blueprints/scic/. Script: scic.js, which turns the
+   spiral to a year and lists who was here; without it the page lists everyone. */
 
 /* ---------------------------------------------------------------- the ring and the person */
 .arc { fill: none; stroke: currentColor; }
@@ -14,81 +14,78 @@
 .ring .arc { stroke-width: 4; }
 .ring > span { color: var(--ink-2); font-size: var(--small-size); line-height: 1; }
 
-.crowd { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s3) var(--s2); margin: 0; padding: 0; list-style: none; }
-.person { position: relative; display: flex; align-items: center; gap: var(--s2); min-width: 0; transition: opacity var(--t-mid) var(--ease); }
-.person__body { min-width: 0; font-size: var(--small-size); line-height: var(--small-lead); }
+.crowd, .roll { margin: 0; padding: 0; list-style: none; }
+.crowd { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--s2) var(--s4); }
+.person { position: relative; display: flex; align-items: center; gap: var(--s2); min-width: 0; }
+.person__body { flex: 1; min-width: 0; color: var(--ink-3); font-size: var(--small-size); line-height: var(--small-lead); }
 .person__name { display: block; color: var(--ink); font-size: var(--small-size); line-height: var(--small-lead); text-wrap: balance; }
-.person__more { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s1); color: var(--ink-3); }
-.person__link { display: grid; place-items: center; width: var(--s3); height: var(--s3); color: var(--ink-2); transition: color var(--t-mid) var(--ease); }
-.person__link:first-child { margin-left: calc(-1 * var(--s1) / 2); }
+.person__links { display: flex; flex: none; margin-right: calc(-1 * var(--s1)); }
+.person__link { display: grid; place-items: center; width: var(--s4); height: var(--s5); color: var(--ink-2); transition: color var(--t-mid) var(--ease); }
 .person__link:hover, .person__link:focus-visible { color: var(--ink); }
-.person__link svg { width: 14px; height: 14px; fill: currentColor; }
-/* The same people again, where the history names them: rings only, each leading to its place in the list. */
-.pile { display: flex; flex-wrap: wrap; row-gap: var(--s1); margin: 0; padding: 0 0 0 var(--s1); list-style: none; }
-.pile li { margin-left: calc(-1 * var(--s1)); }
-.pile .ring { border-radius: 50%; background: var(--bg); transition: transform var(--t-mid) var(--ease); }
-.pile a:hover .ring, .pile a:focus-visible .ring { transform: translateY(calc(-1 * var(--s1))); }
-.crowd + .pile { margin-top: var(--s3); }
-/* scic.js makes a name a button that finds who else was here at the time. */
-button.person__name { margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: var(--small-size); text-align: left; cursor: pointer; }
-.is-picking .person:not(.is-with) { opacity: 0.25; }
+.person__link svg { width: 16px; height: 16px; fill: currentColor; }
+/* scic.js makes a name a button; the ring and the words beside it answer too. */
+button.person__name { width: 100%; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: var(--small-size); text-align: left; cursor: pointer; }
+button.person__name::before { content: ""; position: absolute; inset: 0; }
+.person__links { position: relative; }
 .person.is-picked .ring > span { color: var(--ink); font-weight: var(--strong-weight); }
-
-/* The SCIC's other pages, under About. */
-.also { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s8); margin: var(--s4) 0 0; padding: 0; list-style: none; }
-.also li { max-width: 34ch; }
-.also p { margin-top: var(--s1); }
+.person.is-picked .person__name { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------------------------------------------------------------- the shell */
-.opening { display: grid; grid-template-columns: 5fr 7fr; column-gap: var(--s5); align-items: center; margin-top: var(--s8); }
+.opening { display: grid; grid-template: "head shell" auto "who shell" 1fr / 5fr 7fr; column-gap: var(--s8); margin-top: var(--s8); }
+.opening .head { grid-area: head; }
 .opening .head, .opening .head + * { margin-top: 0; }
-.shell { margin: 0; }
+.shell { grid-area: shell; margin: 0; }
 .shell__stage { position: relative; max-width: 600px; margin: 0 auto; }
-.shell__arcs { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
+.shell__arcs { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.shell__wedge { fill: none; stroke: var(--ink); stroke-opacity: 0.06; }
 /* Strokes fade, never groups: some graphics drivers leave scraps of a faded group about. */
 .spell { color: var(--tick); }
 .spell .arc { transition: stroke var(--t-mid) var(--ease), stroke-opacity var(--t-mid) var(--ease); }
 .spell .arc { stroke-width: 1.8; }
 .spell .arc--gap { stroke-width: 0.6; }
-.spell--chain { color: var(--ink); }
-.spell--chain .arc:not(.arc--gap) { stroke-width: 4; stroke-opacity: 1; }
-.shell__year { fill: var(--ink-3); font-size: 13px; }
+.spell.is-lit { color: var(--ink); }
+.spell.is-lit .arc:not(.arc--gap) { stroke-width: 4; stroke-opacity: 1; }
+/* Before scic.js runs, and without it, the dark arcs are the chain from the first roster to me. */
+.shell__year { fill: var(--ink-3); font-size: 14px; user-select: none; -webkit-user-select: none; }
+.shell__year.is-on { fill: var(--ink); font-weight: var(--strong-weight); }
 /* The spiral's centre, which is not the drawing's: (375, 400) of 600 by 710. */
 .shell__middle { position: absolute; left: 62.5%; top: 56.3%; width: 36%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+.shell__say { margin: 0; }
+.shell__turn { display: flex; justify-content: center; margin: 0; }
+.shell__turn[hidden] { display: none; }
+.shell__turn button { width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; cursor: pointer; pointer-events: auto; }
+.shell__turn button:hover { color: var(--ink); }
 .shell__big { display: block; color: var(--ink); font-size: var(--h2-size); line-height: var(--h2-lead); text-wrap: balance; }
 .shell__small { display: block; color: var(--ink-3); font-size: var(--small-size); line-height: var(--small-lead); }
-.shell figcaption { max-width: var(--measure); margin: var(--s3) auto 0; color: var(--ink-3); font-size: var(--small-size); line-height: var(--small-lead); text-wrap: pretty; }
 .shell.is-named .shell__big { font-size: var(--text-size); line-height: var(--small-lead); }
-.shell.is-picking .spell { color: var(--tick); }
 .shell.is-picking .spell .arc { stroke-opacity: 0.25; }
-.shell.is-picking .spell.is-with { color: var(--ink-2); }
-.shell.is-picking .spell.is-with .arc { stroke-opacity: 1; }
 .shell.is-picking .spell.is-picked { color: var(--ink); }
-.shell.is-picking .spell.is-picked .arc:not(.arc--gap) { stroke-width: 6; }
+.shell.is-picking .spell.is-picked .arc { stroke-opacity: 1; }
+.shell.is-picking .spell.is-picked .arc:not(.arc--gap) { stroke-width: 7; }
 /* It winds itself, a semester at a time, as the years did. */
 @media (prefers-reduced-motion: no-preference) {
   .shell .arc { animation: wind var(--t-slow) var(--ease) backwards; animation-delay: calc(var(--at) * var(--stagger)); }
 }
 @keyframes wind { from { stroke-dasharray: 0 36; stroke-opacity: 0; } }
 
-/* ---------------------------------------------------------------- the chain from the first roster to me */
-.chain__title { margin-top: var(--s6); color: var(--ink-3); font-weight: 400; }
-.chain__line { margin-top: var(--s1); color: var(--ink-3); }
-.chain { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: var(--s4) 0; margin: var(--s3) 0 0; padding: 0; list-style: none; }
-.chain__link { position: relative; display: flex; flex-direction: column; align-items: center; padding: 0 var(--s1); text-align: center; }
-.chain__link .ring { margin-bottom: var(--s1); }
-.chain__link + .chain__link::before { content: ""; position: absolute; top: calc(var(--s6) / 2); right: calc(50% + var(--s6) / 2); width: calc(100% - var(--s6)); height: 1px; background: var(--ink-3); }
-.chain__term { color: var(--ink-3); font-size: var(--label-size); line-height: var(--label-lead); }
-
-/* ---------------------------------------------------------------- everyone, by the year they arrived */
-.skip-people { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.skip-people:focus { position: static; display: inline-block; width: auto; height: auto; margin-top: var(--s3); clip-path: none; }
-.roll { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); padding: var(--s3) 0; border: solid var(--rule); border-width: 1px 0; }
-.roll__year { align-self: center; color: var(--ink-2); font-size: var(--h2-size); line-height: var(--s6); font-weight: var(--title-weight); font-variant-numeric: tabular-nums; transition: opacity var(--t-mid) var(--ease); }
-.is-picking .roll__year { opacity: 0.25; }
+/* ---------------------------------------------------------------- whose arcs are dark */
+.who { grid-area: who; margin-top: var(--s5); }
+.who__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); min-height: 44px; }
+.who__title { color: var(--ink-2); font-size: var(--small-size); line-height: var(--small-lead); font-weight: 400; text-wrap: pretty; }
+.who__all { flex: none; min-height: 44px; margin: calc(-1 * var(--s2)) 0 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--small-size); text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: 4px; cursor: pointer; }
+.who__all:hover, .who__all[aria-pressed="true"] { text-decoration-color: var(--ink); }
+.who__all[hidden] { display: none; }
+.roll { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s4); }
+.roll .person { padding: var(--s1) 0; border-top: 1px solid var(--rule); }
+.roll .person[hidden] { display: none; }
+.roll__year { grid-column: 1 / -1; padding: var(--s3) 0 var(--s1); color: var(--ink-2); font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--title-weight); font-variant-numeric: tabular-nums; }
+.roll.is-ready:not(.is-all) .roll__year { display: none; }
 .person:target .person__name { text-decoration: underline; text-underline-offset: 3px; }
-.person { scroll-margin-top: var(--s12); }
-.roll__say { position: sticky; top: 0; z-index: 2; margin-top: var(--s4); padding: var(--s2) 0; background: var(--bg); color: var(--ink-2); font-size: var(--small-size); line-height: var(--small-lead); }
+.who__fix { margin-top: var(--s3); color: var(--ink-3); }
+/* Only the chain, until the script is here to choose: no list that shows and then folds. */
+@media (scripting: enabled) {
+  .roll:not(.is-ready) .person:not(.is-linked), .roll:not(.is-ready) .roll__year { display: none; }
+}
 
 /* ---------------------------------------------------------------- the history
    A year, what happened, and beside it the thing itself or the people it names. */
@@ -99,7 +96,7 @@ button.person__name { margin: 0; padding: 0; border: 0; background: none; font: 
 .moment__year { color: var(--ink); font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--title-weight); font-variant-numeric: tabular-nums; }
 .moment__title { color: var(--ink); font-size: var(--lede-size); line-height: var(--h2-lead); font-weight: var(--heading-weight); }
 .moment__text { margin-top: var(--s1); max-width: var(--measure); color: var(--ink-2); text-wrap: pretty; }
-.moment__words .crowd, .moment__words .pile { margin-top: var(--s3); }
+.moment__words .crowd { margin-top: var(--s3); }
 .moment__things { min-width: 0; }
 .moment__things--row { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
 .plates__credit { grid-column: 1 / -1; font-size: var(--small-size); line-height: var(--small-lead); }
@@ -125,44 +122,27 @@ button.person__name { margin: 0; padding: 0; border: 0; background: none; font: 
 .view iframe { display: block; width: 100%; aspect-ratio: 4 / 3; margin-top: var(--s2); border: 0; background: var(--surface); }
 .view p { margin-top: var(--s2); }
 
-/* ---------------------------------------------------------------- who ran it */
-.sect__body > .prose > .sect__title:first-child { margin-top: 0; }
-.annals { margin: 0; border-bottom: 1px solid var(--rule); }
-.annals__row { display: grid; grid-template-columns: 8em 6fr 7fr; column-gap: var(--s5); padding: var(--s3) 0; border-top: 1px solid var(--rule); }
-.annals__title { color: var(--ink); }
-.annals__text, .annals__people { margin: 0; color: var(--ink-2); text-wrap: pretty; }
-.cites { white-space: nowrap; }
-.cites a { display: inline-block; padding: 0 0.4em; color: var(--ink-3); font-size: var(--label-size); line-height: var(--label-lead); vertical-align: super; transition: color var(--t-mid) var(--ease); }
-.cites a:hover, .cites a:focus-visible { color: var(--ink); }
-
 /* ---------------------------------------------------------------- the sources */
-.sources, .rosters ul { margin: 0; padding: 0; list-style: none; font-size: var(--small-size); line-height: var(--small-lead); color: var(--ink-2); }
-.sources li { display: grid; grid-template-columns: 4ch 1fr; column-gap: var(--s2); align-items: baseline; }
+.sources { margin: var(--s3) 0 0; padding: 0; list-style: none; font-size: var(--small-size); line-height: var(--small-lead); color: var(--ink-2); }
 .sources li + li { margin-top: var(--s2); }
-.sources .link { justify-self: start; }
-.sources li:target { color: var(--ink); }
-.sources li:target .link { text-decoration-color: var(--ink); }
-.rosters ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--s1) var(--s3); margin-top: var(--s2); }
+.sources--rosters { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: var(--s2) var(--s3); margin-top: var(--s4); }
+.sources--rosters li + li { margin-top: 0; }
 
 /* On a narrow page the shell comes under the title and everything beside goes under. */
 @media (max-width: 900px) {
-  .opening { grid-template-columns: 1fr; row-gap: var(--s5); }
-  .shell__year { font-size: 19px; }
-  .chain { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .chain__link { padding: 0; }
-  .chain__link:nth-child(4n + 1)::before { display: none; }
-  .annals__row { grid-template-columns: 1fr; row-gap: var(--s2); }
+  .opening { display: flex; flex-direction: column; margin-top: var(--s5); }
+  .shell { margin-top: var(--s4); }
+  .who { margin-top: var(--s3); }
+  .shell__year { font-size: 21px; }
   .moment { grid-template-columns: auto 1fr; column-gap: var(--s2); padding: var(--s4) 0; }
   .moment__words { display: contents; }
   .moment__words > :not(.moment__title), .moment__things { grid-column: 1 / -1; }
   .moment__things:not(:empty) { margin-top: var(--s3); }
 }
 @media (max-width: 640px) {
-  .crowd { grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s1); }
-  .person { align-items: flex-start; gap: var(--s1); }
-  .person:only-child { grid-column: 1 / -1; }
+  .crowd, .roll { grid-template-columns: 1fr; gap: 0; }
   .person .ring { width: var(--s5); height: var(--s5); }
-  .roll__year { line-height: var(--s5); }
+  .person__link { width: 44px; height: 44px; }
   .plates { grid-template-columns: 1fr; }
   .plates--album .plate:only-child { max-width: none; }
 }

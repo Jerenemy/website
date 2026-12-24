@@ -1,87 +1,128 @@
-/* /scic answers the pointer: pick a person, in the list or in the shell, and everyone who shared a
-   semester with them stays lit while the rest fade. Also opens the Street View panoramas, which
-   ask nothing of Google until then. The page reads whole without any of this. */
+/* /scic, worked through its spiral. The dark arcs are always the people in the list. Touch a year,
+   or step through them from the middle, and the list is that year's tutors; touch a name, or the
+   year again, for one person. A finger only has to find a year, a wide slice, never an arc.
+   Also opens the Street View panoramas, which ask nothing of Google until then.
+   Without any of this the page lists everyone. */
 
-const list = [...document.querySelectorAll('.roll .person')];
-const roll = document.querySelector('.roll');
-const say = document.querySelector('[data-say]');
-const shell = document.querySelector('.shell');
+const shell = document.querySelector('.shell'), roll = document.querySelector('.roll');
+const drawing = shell.querySelector('.shell__arcs'), wedge = shell.querySelector('.shell__wedge');
 const big = shell.querySelector('.shell__big'), small = shell.querySelector('.shell__small');
+const title = document.querySelector('[data-title]'), all = document.querySelector('[data-all]');
 const resting = [big.textContent, small.textContent];
+const labels = [...shell.querySelectorAll('.shell__year')];
+const years = labels.map((label) => label.dataset.year);
+const slots = Number(wedge.getAttribute('pathLength'));
 
-const people = new Map(list.map((row) => [row.dataset.name, {
-  row, name: row.dataset.name, when: row.dataset.when, at: new Set(row.dataset.at.split(' ').map(Number)),
-}]));
-for (const arcs of shell.querySelectorAll('.spell')) {
-  const person = people.get(arcs.dataset.name);
-  person.arcs = arcs;
-  person.r = Number(arcs.dataset.r);
-}
-for (const a of people.values()) {
-  a.with = [...people.values()].filter((b) => b !== a && [...a.at].some((term) => b.at.has(term)));
-}
+const people = [...roll.querySelectorAll('.person')].map((row) => {
+  const arcs = shell.querySelector(`.spell[data-name="${CSS.escape(row.dataset.name)}"]`);
+  return { row, arcs, r: Number(arcs.dataset.r), name: row.dataset.name, when: row.dataset.when,
+    at: new Set(row.dataset.at.split(' ').map(Number)), years: row.dataset.years.split(' '),
+    linked: row.classList.contains('is-linked') };
+});
 
-let kept = null, shown = null;
+let year = null, everyone = false, picked = null, hovered = null;
+const listed = (p) => everyone || (year ? p.years.includes(year) : p.linked);
 
-function show(person) {
-  if (person === shown) return;
-  shown = person;
-  roll.classList.toggle('is-picking', !!person);
-  shell.classList.toggle('is-picking', !!person);
-  shell.classList.toggle('is-named', !!person);
-  for (const p of people.values()) {
-    const lit = !!person && (p === person || person.with.includes(p));
-    for (const el of [p.row, p.arcs]) {
-      el.classList.toggle('is-with', lit);
-      el.classList.toggle('is-picked', p === person);
-    }
+function draw() {
+  const one = hovered || picked, count = people.filter((p) => p.years.includes(year)).length;
+  roll.classList.toggle('is-all', everyone);
+  shell.classList.toggle('is-picking', !!one);
+  shell.classList.toggle('is-named', !!one);
+  for (const p of people) {
+    p.row.hidden = !listed(p);
+    p.row.classList.toggle('is-picked', p === one);
+    p.arcs.classList.toggle('is-lit', year ? p.years.includes(year) : p.linked);
+    p.arcs.classList.toggle('is-picked', p === one);
+    p.button.setAttribute('aria-pressed', p === picked);
   }
-  [big.textContent, small.textContent] = person ? [person.name, person.when] : resting;
-  say.textContent = person
-    ? `${person.name}, ${person.when}. Shared a semester with ${person.with.length} others.`
-    : 'Pick a name to see who else was here at the time.';
+  for (const label of labels) label.classList.toggle('is-on', label.dataset.year === year);
+  /* A year is a spring and a fall; the first has only its fall. */
+  const fall = years.indexOf(year) * 2, spring = Math.max(0, fall - 1);
+  wedge.setAttribute('stroke-dasharray', `${year ? fall + 1 - spring : 0} ${slots}`);
+  wedge.setAttribute('stroke-dashoffset', -spring);
+  if (year) {  // from the middle out to just past the last arc of that year
+    const edge = Math.max(...people.filter((p) => p.years.includes(year)).map((p) => p.r)) + 10;
+    wedge.setAttribute('r', (edge + 112) / 2);
+    wedge.setAttribute('stroke-width', edge - 112);
+  }
+  [big.textContent, small.textContent] = one ? [one.name, one.when]
+    : year ? [year, `${count} tutors`] : resting;
+  title.textContent = everyone ? 'Everyone, by the year they arrived' : year ? `Tutors in ${year}` : title.dataset.rest;
+  all.setAttribute('aria-pressed', everyone);
 }
 
-function keep(person) {
-  kept = person === kept ? null : person;
-  for (const p of people.values()) p.button.setAttribute('aria-pressed', p === kept);
-  show(kept);
-}
+function turnTo(next) { year = next; everyone = false; picked = hovered = null; draw(); }
+function pick(person) { picked = person === picked ? null : person; hovered = null; draw(); }
 
-for (const person of people.values()) {
-  const label = person.row.querySelector('.person__name');
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = label.className;
-  button.textContent = person.name;
-  button.setAttribute('aria-pressed', 'false');
-  label.replaceWith(button);
-  person.button = button;
-  button.addEventListener('click', () => keep(person));
-  person.row.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(person); });
+for (const p of people) {
+  const label = p.row.querySelector('.person__name');
+  p.button = document.createElement('button');
+  p.button.type = 'button';
+  p.button.className = label.className;
+  p.button.textContent = p.name;
+  label.replaceWith(p.button);
+  p.button.addEventListener('click', () => pick(p));
+  p.row.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { hovered = p; draw(); } });
 }
-roll.addEventListener('pointerleave', () => show(kept));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && kept) keep(kept); });
-say.hidden = false;
-say.textContent = 'Pick a name to see who else was here at the time.';
+roll.addEventListener('pointerleave', () => { if (hovered) { hovered = null; draw(); } });
 
-/* The arc under the pointer: whoever was here in the semester it points at, nearest first. */
-const drawing = shell.querySelector('.shell__arcs');
-const slots = Number(drawing.querySelector('.arc').getAttribute('pathLength'));
-function under(event) {
+/* One step past either end is the spiral at rest. */
+for (const button of shell.querySelectorAll('[data-turn]')) {
+  button.addEventListener('click', () => {
+    const stops = [null, ...years], step = Number(button.dataset.turn);
+    turnTo(stops[(stops.indexOf(year) + step + stops.length) % stops.length]);
+  });
+}
+all.addEventListener('click', () => { const on = !everyone; turnTo(null); everyone = on; draw(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (picked) pick(picked); else if (year || everyone) turnTo(null);
+});
+
+/* Where on the spiral: the semester pointed at, and how far out. */
+function place(event) {
   const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(drawing.getScreenCTM().inverse());
-  const r = Math.hypot(x, y), term = Math.floor((Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1 * slots);
-  let best = null;
-  for (const p of people.values()) {
-    if (p.at.has(term) && (!best || Math.abs(p.r - r) < Math.abs(best.r - r))) best = p;
-  }
-  return best && Math.abs(best.r - r) < 40 ? best : null;
+  const r = Math.hypot(x, y);
+  return { r, term: Math.floor((Math.atan2(x, -y) / (2 * Math.PI) + 1) % 1 * slots) };
 }
-drawing.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') show(under(e) || kept); });
-drawing.addEventListener('pointerleave', () => show(kept));
-drawing.addEventListener('click', (e) => { const person = under(e) || kept; if (person) keep(person); });
+/* The gap at the top, between now and the start, goes to whichever end is nearer. */
+function yearAt({ r, term }) {
+  if (term > 2 * (years.length - 1)) return r > 244 ? years.at(-1) : years[0];
+  return years[Math.ceil(term / 2)];
+}
+function near({ r, term }, among, reach) {
+  let best = null;
+  for (const p of among) if (p.at.has(term) && (!best || Math.abs(p.r - r) < Math.abs(best.r - r))) best = p;
+  return best && Math.abs(best.r - r) < reach ? best : null;
+}
 
-for (const view of document.querySelectorAll('.view')) {
+let dragged = false, from = null;
+drawing.addEventListener('pointerdown', (e) => { dragged = false; from = [e.clientX, e.clientY]; });
+drawing.addEventListener('pointermove', (e) => {
+  const at = place(e);
+  if (e.buttons && from) {  // a finger or a held mouse turns through the years; up and down still scrolls
+    if (!dragged && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 8) return;
+    dragged = true;
+    if (yearAt(at) !== year) turnTo(yearAt(at));
+  } else if (e.pointerType === 'mouse') {
+    const over = near(at, year ? people.filter(listed) : people, 40);
+    if (over !== hovered) { hovered = over; draw(); }
+  }
+});
+drawing.addEventListener('pointerleave', () => { if (hovered) { hovered = null; draw(); } });
+drawing.addEventListener('click', (e) => {
+  if (dragged) return;
+  const at = place(e), next = yearAt(at);
+  if (next !== year) return turnTo(next);
+  const person = near(at, people.filter(listed), Infinity);
+  if (person) pick(person);
+});
+
+shell.querySelector('.shell__turn').hidden = all.hidden = false;
+draw();
+roll.classList.add('is-ready');
+
+for (const view of document.querySelectorAll('.view[data-view]')) {
   view.addEventListener('toggle', () => {
     if (!view.open || view.querySelector('iframe')) return;
     const frame = document.createElement('iframe');
