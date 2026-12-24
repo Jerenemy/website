@@ -120,5 +120,26 @@ class ReporterTests(unittest.TestCase):
         self.assertFalse([job for job in reporter.strays(set(), [group], set()) if job["pids"] == [busy.pid]])
 
 
+class UnitTests(unittest.TestCase):
+    def states(self, users=(), **unit):
+        spec = importlib.util.spec_from_file_location("machines_report", ROOT / "deploy/machines/report.py")
+        reporter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(reporter)
+        record = {"Id": "sync.service", "ActiveState": "failed", "SubState": "failed", "User": reporter.ME, "UnitFileState": "static",
+                  "FragmentPath": "/etc/systemd/system/sync.service", "MainPID": "0", **unit}
+        shown = "\n".join(f"{key}={value}" for key, value in record.items())
+        reporter.run = lambda *command, **_: shown if "show" in command else "sync.service loaded failed failed"
+        return [job["state"] for job in reporter.units("system", users)]
+
+    def test_a_failed_service_shows_unless_it_was_turned_off(self):
+        self.assertEqual(self.states(), ["failed"])
+        self.assertEqual(self.states(UnitFileState="enabled"), ["failed"])
+        self.assertEqual(self.states(UnitFileState="disabled"), [])
+
+    def test_services_of_another_account_show_only_when_named(self):
+        self.assertEqual(self.states(User="mailer"), [])
+        self.assertEqual(self.states(users=["mailer"], User="mailer"), ["failed"])
+
+
 if __name__ == "__main__":
     unittest.main()

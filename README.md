@@ -522,7 +522,7 @@ Run `.venv/bin/python -m unittest discover -s tests -v`. After deployment, verif
 
 Each machine's report is a JSON file in `instance/machines/`, written every two minutes by `deploy/machines/push.sh` from a systemd user timer. Lab PCs copy theirs to the server over SSH, so the site has no endpoint for it. A report holds job names, never command lines. `--keep-clear` marks a machine where nothing should run, and the page warns if something does.
 
-On the server, `ExecStart` is `push.sh server "Linode, 2 GB"`. On theo there are two: one for itself, and one that reports on lobster through theo's SSH login:
+On the server, `ExecStart` is `push.sh server "Linode, 2 GB" --service-user spencer-jobs`. On theo there are two: one for itself, and one that reports on lobster through theo's SSH login:
 
 ```bash
 push.sh theo "Lab PC" --to <server>
