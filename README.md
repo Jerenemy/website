@@ -345,6 +345,11 @@ the player's browser, so this stops casual cheating and not a determined cheater
    python -c "from werkzeug.security import generate_password_hash; print(generate_password_hash('your-password'))"
    ```
 
+## Photos on /scic
+- `flask --app app scic photo ~/Downloads/IMG_1234.jpg desk` shrinks a photo, strips its metadata (GPS too), saves it in `app/static/img/scic/` and prints one line. Paste the line into `PHOTOS` in `app/blueprints/scic/pictures.py` with your alt text and caption, then commit both files.
+- Add `year='2025'` to put a photo beside that year in the history, or put the line at the end of `WALK` to make it the last stop of the walk that opens the page.
+- Someone else's picture needs an open licence and a `credit`.
+
 ## Portfolio Admin
 - Data lives in `app/data/portfolio.json` (configurable via `PORTFOLIO_DATA_PATH`), untracked; a missing file starts as a copy of the tracked `app/data/portfolio.seed.json` (see "Editing works on the server").
 - Portfolio items are rendered on the homepage from this JSON store.

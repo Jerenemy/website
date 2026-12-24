@@ -5,24 +5,63 @@
 {%- macro cites(keys) -%}
 <span class="cites">{% for key in keys %}<a href="#source-{{ key }}"><span class="sr">Source </span>{{ order.index(key) + 1 }}</a>{% endfor %}</span>
 {%- endmacro %}
+{#- What a picture shows and, when it is someone else's, who made it and on what terms. -#}
+{%- macro words(p) -%}
+  {%- if p.caption or p.credit %}
+  <figcaption>{% if p.caption %}<span class="plate__words">{{ p.caption }}</span>{% endif %}
+    {%- if p.credit %}<span class="plate__credit"><a href="{{ p.credit.href }}" target="_blank" rel="noopener">{{ p.credit.by }}<span class="sr"> (opens in a new tab)</span></a>
+      {%- if p.credit.licence %}, <a href="{{ p.credit.licence[1] }}" target="_blank" rel="noopener license">{{ p.credit.licence[0] }}<span class="sr"> (opens in a new tab)</span></a>{% endif %}{% if p.credit.cropped %}, cropped{% endif %}</span>{% endif -%}
+  </figcaption>
+  {%- endif %}
+{%- endmacro -%}
+{#- A picture with its words. -#}
+{%- macro plate(p) -%}
+<figure class="plate">
+  <img src="{{ asset_url('img/scic/' ~ p.file) }}" alt="{{ p.alt }}" width="{{ p.width }}" height="{{ p.height }}" decoding="async" loading="lazy">
+  {{- words(p) }}
+</figure>
+{%- endmacro %}
+{%- set count = namespace(n=0) -%}
+{%- macro next_no() -%}{% set count.n = count.n + 1 %}{{ '%02d' % count.n }}{%- endmacro %}
 {% block title %}SCIC · Jeremy Zay{% endblock %}
 {% block description %}A history of Wesleyan's Scientific Computing and Informatics Center since 2006, and the {{ tutors | length }} people I found who have tutored there.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='site/scic.css') }}">{% endblock %}
 {% block content %}
+  <div class="opening">
   {% call ui.head("SCIC", line="Wesleyan's Scientific Computing and Informatics Center, where I tutor: its history, and everyone I could find who has worked there.", where="Wesleyan") %}
     {{ ui.open("#tutors", "Tutors", quiet=True) }}
     {{ ui.open("https://www.wesleyan.edu/scic/", "SCIC at Wesleyan", external=True) }}
   {% endcall %}
+  {%- if walk %}
+  <div class="walk" style="--legs: {{ walk | length - 1 }}" data-reveal>
+    <div class="walk__stage">
+      {%- for p in walk %}
+      <figure class="stop{% if loop.last %} stop--last{% endif %}" style="--from: {{ p.from }}%; --to: {{ p.to }}%; --via-x: {{ p.via[0] }}%; --via-y: {{ p.via[1] }}%; --via-zoom: {{ p.via[2] }}
+        {%- if not loop.last %}; --next-from: {{ loop.nextitem.from }}%; --next-to: {{ loop.nextitem.to }}%; --door-x: {{ p.door[0] }}%; --door-y: {{ p.door[1] }}%; --zoom: {{ p.door[2] }}{% endif %}">
+        <div class="stop__view"><img src="{{ asset_url('img/scic/' ~ p.file) }}"{% if loop.first %} srcset="{{ asset_url('img/scic/exley-green-small.webp') }} 760w, {{ asset_url('img/scic/' ~ p.file) }} {{ p.width }}w" sizes="(max-width: 900px) 100vw, 760px" fetchpriority="high"{% endif %} alt="{{ p.alt }}" width="{{ p.width }}" height="{{ p.height }}" decoding="async"></div>
+        {{- words(p) }}
+      </figure>
+      {%- endfor %}
+    </div>
+  </div>
+  {%- endif %}
+  </div>
   {{ ui.tabs(scic_tabs('scic.hub'), label="SCIC pages") }}
 
-  {% call ui.sect("01", "About") %}
+  {% call ui.sect(next_no(), "About") %}
     <div class="prose">
       <p class="lede">The SCIC is Wesleyan's drop-in help for scientific computing.</p>
       <p>Tutors sit in ESC 105 and help anyone on campus with programming, MATLAB, Mathematica, SQL and the HPC cluster. I've been one since September 2025.</p>
     </div>
   {% endcall %}
 
-  {% call ui.sect("02", "Pages") %}
+  {%- if album %}
+  {% call ui.sect(next_no(), "Photos", id="photos", wide=True) %}
+    <div class="plates plates--album">{% for p in album %}{{ plate(p) }}{% endfor %}</div>
+  {% endcall %}
+  {%- endif %}
+
+  {% call ui.sect(next_no(), "Pages") %}
     <ol class="index">
       {%- for page in pages %}
       <li><a class="index__row" href="{{ page.href }}">
@@ -35,19 +74,28 @@
     </ol>
   {% endcall %}
 
-  {% call ui.sect("03", "History", id="history") %}
-    <ol class="annals">
-      {%- for year, title, text, keys in history.EVENTS %}
-      <li class="annals__row">
-        <span class="annals__key label">{{ year }}</span>
-        <h2 class="annals__title">{{ title }}</h2>
-        <p class="annals__text">{{ text }} {{ cites(keys) }}</p>
-      </li>
+  {% call ui.sect(next_no(), "History", id="history", wide=True) %}
+    <div class="chapters">
+      {%- for chapter in chapters %}
+      <div class="chapter">
+        <ol class="chapter__events">
+          {%- for year, title, text, keys in chapter.events %}
+          <li class="moment">
+            <span class="moment__year">{{ year }}</span>
+            <h2 class="moment__title">{{ title }}</h2>
+            <p class="moment__text">{{ text }} {{ cites(keys) }}</p>
+          </li>
+          {%- endfor %}
+        </ol>
+        {%- if chapter.pictures %}
+        <div class="chapter__pictures">{% for p in chapter.pictures %}{{ plate(p) }}{% endfor %}</div>
+        {%- endif %}
+      </div>
       {%- endfor %}
-    </ol>
+    </div>
   {% endcall %}
 
-  {% call ui.sect("04", "Who ran it", id="staff") %}
+  {% call ui.sect(next_no(), "Who ran it", id="staff") %}
     <dl class="annals">
       {%- for role, text, keys in history.LEADERS %}
       <div class="annals__row">
@@ -58,7 +106,7 @@
     </dl>
   {% endcall %}
 
-  {% call ui.sect("05", "Tutors", id="tutors", wide=True) %}
+  {% call ui.sect(next_no(), "Tutors", id="tutors", wide=True) %}
     <div class="prose">
       <h2 class="sect__title">{{ tutors | length }} people, from fall 2009 to now</h2>
       <p>The SCIC opened by 2008, but the oldest roster I found is from September 2009, so the first tutors are missing. Its site also left old lists up in 2014 and 2024. For those semesters I only have the tutors whose own profiles mention the job.</p>
@@ -87,7 +135,7 @@
     </div>
   {% endcall %}
 
-  {% call ui.sect("06", "Sources", id="sources") %}
+  {% call ui.sect(next_no(), "Sources", id="sources") %}
     <ol class="sources">
       {%- for key, (name, href) in history.SOURCES.items() %}
       <li id="source-{{ key }}"><span class="sources__no label">{{ '%02d' % loop.index }}</span>{% if href %}<a class="link" href="{{ href }}"{% if not href.startswith('#') %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a>{% else %}<span>{{ name }}</span>{% endif %}</li>

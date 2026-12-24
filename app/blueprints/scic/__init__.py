@@ -2,7 +2,8 @@
 
 Its pages live in their own blueprints (the Clash table is clash_royale's /scic/clash); add one to
 PAGES and it appears in the hub's list and in the tabs every SCIC page shows. The hub also tells the
-SCIC's history and names everyone found to have tutored there; the record is history.py.
+SCIC's history and names everyone found to have tutored there; the record is history.py, and the
+pictures beside it (with how to add your own) are pictures.py.
 
 /scic/reviews is this blueprint's own: anyone can rate my tutoring out of five stars and write a
 few words. Reviews go up at once; /admin/reviews takes one down. They live in SQLite under
@@ -13,10 +14,11 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import click
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 
 from ..admin.routes import _csrf_token, _validate_csrf, admin_required
-from . import history
+from . import history, pictures
 
 bp = Blueprint('scic', __name__)
 
@@ -44,7 +46,24 @@ def scic_nav():
 @bp.get('/scic', strict_slashes=False)
 def hub():
     pages = [{'href': url_for(endpoint), 'name': name, 'line': line} for endpoint, name, line in PAGES]
-    return render_template('scic/hub.html', pages=pages, history=history, tutors=history.tutors())
+    return render_template('scic/hub.html', pages=pages, history=history, tutors=history.tutors(),
+                           walk=pictures.walk(),
+                           album=pictures.album(history.EVENTS), chapters=pictures.chapters(history.EVENTS))
+
+
+@bp.cli.command('photo')
+@click.argument('source', type=click.Path(exists=True, dir_okay=False))
+@click.argument('name')
+def add_photo(source, name):
+    """Ready SOURCE for the SCIC page as NAME, and print the line that shows it."""
+    try:
+        target = pictures.add(source, name)
+    except FileExistsError:
+        raise click.ClickException(f'There is already a {name}.webp. Pick another name.')
+    except OSError as exc:
+        raise click.ClickException(f'Could not use that picture ({exc}). An iPhone HEIC needs exporting as a JPEG first.')
+    click.echo(f'Saved {target}\nAdd this to PHOTOS in {pictures.__file__}:\n')
+    click.echo(f"    photo('{target.name}', 'What it shows, in words.', 'A caption.'),")
 
 
 # ---------------------------------------------------------------- reviews

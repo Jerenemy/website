@@ -1,8 +1,13 @@
 import re
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
+
+from PIL import Image
 
 from app import create_app
-from app.blueprints.scic import history
+from app.blueprints.scic import history, pictures
 
 
 class HistoryTests(unittest.TestCase):
@@ -55,6 +60,61 @@ class HistoryTests(unittest.TestCase):
 
     def test_no_addresses_on_the_page(self):
         self.assertNotIn('@wes', self.page.get_data(as_text=True))
+
+
+class PictureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = create_app()
+        cls.app.config.update(TESTING=True)
+
+    def html(self):
+        return self.app.test_client().get('/scic').get_data(as_text=True)
+
+    def test_every_picture_is_there_described_and_credited(self):
+        html = self.html()
+        for p in pictures.WALK + pictures.FOUND + pictures.PHOTOS:
+            with self.subTest(p['file']):
+                self.assertTrue((pictures.FOLDER / p['file']).is_file())
+                self.assertTrue(p['alt'])
+                self.assertIn(f"/static/img/scic/{p['file']}", html)
+        for p in pictures.FOUND + [p for p in pictures.WALK if p['credit']]:
+            self.assertIn(p['credit']['href'], html)
+        for img in re.findall(r'<img[^>]+>', html):
+            self.assertRegex(img, r'width="\d+" height="\d+"')
+
+    def test_the_folder_is_light_and_carries_no_metadata(self):
+        # A phone's photo is megabytes and holds the place it was taken: `flask scic photo` fixes both.
+        for path in pictures.FOLDER.iterdir():
+            with self.subTest(path.name), Image.open(path) as image:
+                self.assertLess(path.stat().st_size, pictures.MAX_BYTES)
+                self.assertEqual(dict(image.getexif()), {})
+
+    def test_history_loses_no_event_to_the_chapters(self):
+        told = [event for chapter in pictures.chapters(history.EVENTS) for event in chapter['events']]
+        self.assertEqual(told, history.EVENTS)
+
+    def test_the_photo_slot(self):
+        self.assertNotIn('id="photos"', self.html())
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(pictures, 'FOLDER', Path(folder)):
+            source = Path(folder) / 'phone.jpg'
+            exif = Image.Exif()
+            exif[274], exif[34853] = 6, {1: 'N'}  # on its side, with a position
+            Image.new('RGB', (3000, 2000)).save(source, exif=exif)
+            result = self.app.test_cli_runner().invoke(args=['scic', 'photo', str(source), 'desk'])
+            self.assertIn("photo('desk.webp'", result.output)
+            with Image.open(Path(folder) / 'desk.webp') as image:
+                self.assertEqual(image.size, (1067, 1600))
+                self.assertEqual(dict(image.getexif()), {})
+            mine = [pictures.photo('desk.webp', 'My desk'), pictures.photo('missing.webp', 'Nothing')]
+            with mock.patch.object(pictures, 'PHOTOS', mine):
+                html = self.html()
+                self.assertIn('id="photos"', html)
+                self.assertIn('alt="My desk" width="1067" height="1600"', html)
+                self.assertNotIn('missing.webp', html)
+            with mock.patch.object(pictures, 'PHOTOS', [pictures.photo('desk.webp', 'My desk', year='2025')]):
+                self.assertNotIn('id="photos"', self.html())
+                self.assertEqual(pictures.chapters(history.EVENTS)[-1]['pictures'][0]['alt'], 'My desk')
 
 
 if __name__ == '__main__':

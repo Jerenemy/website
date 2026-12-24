@@ -40,6 +40,7 @@
 !app/blueprints/scic/
 !app/blueprints/scic/__init__.py
 !app/blueprints/scic/history.py
+!app/blueprints/scic/pictures.py
 # Blink's page, support page and privacy policy (App Store Connect links to the last two)
 !app/blueprints/blink/
 !app/blueprints/blink/__init__.py
@@ -123,6 +124,9 @@
 !app/static/img/projects/*
 !app/static/img/brand/*
 !app/static/img/blink/*
+# the SCIC page's pictures (what each is and who made it: app/blueprints/scic/pictures.py)
+!app/static/img/scic/
+!app/static/img/scic/*
 # files
 !app/static/files
 !app/static/files/*
