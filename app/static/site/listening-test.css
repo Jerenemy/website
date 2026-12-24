@@ -44,6 +44,8 @@
 .lt-clip.is-heard .lt-dot { background: var(--ink-3); }
 .lt-clip.is-on .lt-dot { background: var(--ink); }
 
+.lt-fader { position: relative; display: flex; align-items: center; min-width: 0; }
+
 /* the fader: a hairline with a square cap; hollow until it's been set */
 .lt-range { -webkit-appearance: none; appearance: none; width: 100%; height: var(--s4); margin: 0; background: none; cursor: pointer; }
 .lt-range:disabled { cursor: not-allowed; }
@@ -63,15 +65,64 @@
 
 .lt-clip:focus-visible, .lt-range:focus-visible, .lt-bar:focus-visible { outline: 1px solid var(--ink); outline-offset: calc(var(--s1) / 2); }
 
-/* on a phone each clip is its own block: name and score, then the fader across the width */
+/* a finger: every control is 44 px or more, and the script moves the fader, whose cap grows to a thumb's width */
+@media (pointer: coarse) {
+  .lt { --touch: calc(var(--s5) + var(--s1) / 2); }
+  .lt-form .field select { min-height: var(--touch); font-size: var(--text-size); line-height: var(--s3); }
+  .lt-bar, .lt-fader { height: var(--touch); }
+  .lt-clip { min-height: var(--touch); touch-action: manipulation; }
+  .lt-transport .open { min-width: var(--touch); }
+  .lt-keys { display: none; }
+  .lt-strip, .lt-transport, .lt-nav { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+  .lt-fader { touch-action: pan-y; cursor: pointer; }
+  /* the scale's five bands, marked on every fader; its inset is half the cap, where 0 and 100 sit */
+  .lt-fader::before { content: ""; position: absolute; left: calc(var(--s3) / 2); right: calc(var(--s3) / 2); top: calc(50% - var(--s1)); height: var(--s2); border-right: 1px solid var(--hair); background: linear-gradient(to right, var(--hair) 1px, transparent 1px) 0 0 / 20% 100%; }
+  .lt-scale { margin: 0 calc(var(--s3) / 2); }
+  .lt-range { position: relative; height: var(--s5); pointer-events: none; }
+  .lt-range::-webkit-slider-thumb { width: var(--s3); height: var(--s4); margin-top: calc(var(--s4) / -2); }
+  .lt-range::-moz-range-thumb { width: var(--s3); height: var(--s4); box-sizing: border-box; }
+}
+
+/* on a phone a piece fills the screen: each clip is its own block, name and score, then the fader
+   across the width; Back and Next stay under the thumb */
 @media (max-width: 640px) {
-  .lt-strip { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+  body:has(#lt) .head { margin-top: var(--s8); }
+  body:has(#lt) .head + * { margin-top: var(--s6); }
+  .lt, .lt-intro { gap: var(--s4); scroll-margin-top: var(--s2); }
+
+  .lt-piece { gap: var(--s1); }
+  .lt-piece__head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0; }
+  .lt-piece__head > div:first-child { display: contents; }
+  .lt-piece__title { grid-row: 2; grid-column: 1 / -1; line-height: var(--h2-lead); }
+  .lt-piece .note { text-wrap: pretty; }
+  .lt-ask { display: block; color: var(--ink); font-size: var(--text-size); line-height: var(--small-lead); margin-bottom: calc(var(--s1) / 2); }
+  .lt-time { min-width: var(--s8); }
+
+  .lt-strip { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
   .lt-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "clip score" "range range"; gap: 0 var(--s2); align-items: center; }
   .lt-row .lt-clip { grid-area: clip; }
-  .lt-row .lt-score { grid-area: score; }
-  .lt-row .lt-range { grid-area: range; }
+  .lt-row .lt-score { grid-area: score; min-width: 3ch; font-size: var(--lede-size); }
+  .lt-row .lt-fader { grid-area: range; }
   .lt-row--scale { display: block; }
+  .lt-scale { grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; }
+  .lt-scale span, .lt-scale span:last-child { padding: 0; border: 0; }
   .lt-row--scale > span { display: none; }
+
+  /* play or stop, drawn; the line under a clip fills as its slider comes near to unlocking */
+  .lt-clip { position: relative; gap: var(--s2); }
+  .lt-clip .lt-dot, .lt-clip.is-heard .lt-dot, .lt-clip.is-on .lt-dot { width: calc(var(--s1) * 1.5); height: calc(var(--s1) * 1.5); background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .lt-clip.is-on .lt-dot { clip-path: none; }
+  .lt-clip:not(.is-on) { color: var(--ink-2); }
+  .lt-clip.is-on:not(.is-heard) { border-bottom-color: var(--rule); }
+  .lt-clip.is-on:not(.is-heard)::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: var(--ink); transform: scaleX(var(--heard, 0)); transform-origin: left; }
+
+  .lt-nav { position: sticky; bottom: 0; z-index: 1; order: 1; display: grid; grid-template-columns: auto 1fr; gap: var(--s4); padding-bottom: env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--rule); }
+  .lt-nav .open { min-width: var(--s8); min-height: var(--s6); }
+  .lt-nav .open:last-child { justify-content: flex-end; }
+  .lt-nav .open::after { content: none; }
+  .lt-piece .status { position: sticky; bottom: calc(var(--s6) + env(safe-area-inset-bottom)); z-index: 1; margin: 0; padding: var(--s1) 0; background: var(--bg); }
+  .lt-piece .status:empty { display: none; }
 }
 
 /* results (admin): each condition's mean on the 0-100 scale, with its 95% interval */
