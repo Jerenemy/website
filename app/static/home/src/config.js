@@ -212,7 +212,10 @@ export const MOTION = {
   wheelGestureMax: 2,     // stations: one stream, fling included, moves at most this far (soft, tanh)
   snapBias: 0.22,         // a gesture that travels at least this far past a station commits to the next
   dragPerStation: 110,    // CSS px of swipe that count as a full station...
-  swipeMax: 1,            // ...and one swipe moves exactly this many, however long (soft, tanh)
+  swipeMax: 1,            // ...and one swipe moves exactly this many, however long (soft, tanh)...
+  swipeFor: 0.45,         // s: ...as long as it is over within this: a finger that stays down is turning the loop by hand...
+  dragMax: 4,             // ...and takes it this many at most (soft, tanh)
+  dragSnap: 0.5,          // past the first station, let go by hand, it settles at the nearer one
   // Idle life, timed from the visitor's last touch while the monument is seated (src/idle.js).
   liftFirst: 9,           // idle seconds before the first step lifts on its own...
   liftEvery: 12,          // ...and between lifts
@@ -357,6 +360,13 @@ export const LAYOUT = {
                           // caption, light and rail stay one reading span instead of spreading to the corners
     railReach: 320,       // px: nor the rail further right of the monument's edge than this
   },
+  // A phone on its side (is-low, styles.css): the words keep to a column at the left, the links under the name,
+  // and the monument takes the rest, running off the top and the bottom by `bleed`.
+  low: {
+    heightBelow: 500, widthBelow: 1000,   // px: what counts as one
+    restX: 0.43, restMinX: 320, right: 56, bleed: 1.2,
+    margin: 20,           // px: the words' left margin; what a notch adds to it moves the light too
+  },
   // Portrait: the light rests below the monument, plumb above the caption, and the monument is as
   // tall as the room between the masthead and what must stay free below the light. Its sides run
   // off the screen's: a phone stands close to it, and the loop turns the rest into view. `bleed` is
@@ -431,10 +441,12 @@ export const UI = {
   rowMax: 24,             // px: tick spacing at most...
   rowMin: 12,             // px: ...and at least (24 works at 900 px tall still get 24 px)
   hitRow: 24,             // px: the least height of a rail anchor
-  railReserve: 220,       // px: height kept clear of the rail for the masthead and the bottom margin
+  railReserve: 220,       // px: height kept clear of the rail for the masthead and the bottom margin...
+  railReserveLow: 120,    // px: ...and on a phone on its side
   hitRadius: 22,          // px: on the rail a pointer reaches the nearest tick this far away (or half
                           // the spacing, whichever is more); the portrait strip's tap fallback
-  tapSlop: 6,             // px: a pointer may wander this far and still count as a tap
+  tapSlop: 6,             // px: a pointer may wander this far and still count as a tap...
+  touchSlop: 10,          // px: ...and a finger this far; past it nothing it started on is pressed
   tornReach: [3, 6],      // px: while the seam is torn a click on void takes a step drawn this close instead
   tapAfterDrag: 0.5,      // s: a click arriving this soon after a rail drag is the drag's own, ignored
   leaderGap: 16,          // px: between the caption and the leader line
@@ -446,7 +458,7 @@ export const UI = {
   tagRetreat: [1, 1.5, 2.1], // multiples of that reach tried, in four directions each, when the tag would run onto stone
                           // or onto the dock, the leader or the caption's head
   stripGap: 8,            // px: in portrait, OPEN (its whole 44 px target) stays this far above the strip's numeral zone
-  grabHold: 0.2,          // s: a finger rests on a block this long before it takes it (a swipe is still a swipe)
+  grabHold: 0.35,         // s: a finger rests on a block this long before it takes it (a swipe that starts slowly is still a swipe)
   throwOver: 0.07,        // s: the hand's speed when it lets go is measured over this
   fence: 46,              // px: a thrown block turns back this far from the screen's edge
   tickOut: 14,            // px: a tick trading places swings this far out of the rail

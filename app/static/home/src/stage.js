@@ -54,7 +54,7 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
   scene.add(rig);
 
   const layout = {
-    width: 1, height: 1, dpr: 1, ppu: 1, portrait: false, restAngle: Math.PI,
+    width: 1, height: 1, dpr: 1, ppu: 1, portrait: false, low: false, restAngle: Math.PI,
     restPx: { x: 0, y: 0 }, rest: { x: 0, y: 0 }, dir: { x: -1, y: 0 },
     capReach: Infinity,   // px: how far left of the light the caption may sit (landscape)
     railEdge: Infinity,   // px: the rail's right edge is at most here (landscape)
@@ -71,11 +71,13 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
   /**
    * @param reserve portrait: CSS px the interface needs below the light (at least LAYOUT.tall.below)
    * @param ceiling portrait: CSS px from the top that the masthead occupies (its lowest row's bottom)
+   * @param edge    a phone on its side: CSS px from the left where the words start (a notch pushes them in)
    */
-  function resize(reserve = 0, ceiling = 0) {
+  function resize(reserve = 0, ceiling = 0, edge = 0) {
     const width = canvas.clientWidth || window.innerWidth, height = canvas.clientHeight || window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, sharpest);
     const portrait = width / height < LAYOUT.portraitBelow;
+    const low = !portrait && height < LAYOUT.low.heightBelow && width < LAYOUT.low.widthBelow;
     const bound = tribar.radius + LAYOUT.roamPad;
     let ppu, restX, restY;
     if (portrait) {
@@ -91,6 +93,13 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
       restX = Math.round(width / 2);
       restY = Math.round(Math.min(height - below, top + spare * L.slack + above * ppu));   // what is too tall goes up, never down
       layout.restAngle = L.restAngle;
+    } else if (low) {
+      const L = LAYOUT.low;
+      restX = Math.round(Math.max(width * L.restX, L.restMinX) + Math.max(0, edge - L.margin));
+      restY = Math.round(height / 2);
+      ppu = Math.min((height * L.bleed) / (2 * bound), (width - L.right - restX) / (tribar.rhoMax + bound));
+      layout.restAngle = LAYOUT.wide.restAngle;
+      layout.capReach = layout.railEdge = Infinity;
     } else {
       const L = LAYOUT.wide;
       restX = Math.round(Math.max(width * L.restX, width < L.narrowBelow ? L.restMinXNarrow : L.restMinX));   // never crowd the caption
@@ -100,7 +109,7 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
       layout.capReach = L.capReach;
       layout.railEdge = restX + (tribar.rhoMax + tribar.radius) * ppu + L.railReach;   // the monument's far edge, plus the reach
     }
-    Object.assign(layout, { width, height, dpr, ppu, portrait });
+    Object.assign(layout, { width, height, dpr, ppu, portrait, low });
     layout.restPx.x = restX; layout.restPx.y = restY;
     layout.rest.x = (restX - width / 2) / ppu; layout.rest.y = (height / 2 - restY) / ppu;
     layout.dir.x = Math.cos(layout.restAngle); layout.dir.y = Math.sin(layout.restAngle);
@@ -148,6 +157,8 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
   function structToStage(p, out) {
     return out.set(p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2]).applyMatrix3(stageRot);
   }
+  /** Which way a finger moving down at x turns the loop with it: 1 on the monument's right, -1 on its left. */
+  const turnAt = (x) => (x >= layout.width / 2 + base.x * layout.ppu ? 1 : -1);
   function stageToWorld(stage, out) {
     return out.copy(stage).applyQuaternion(tiltQuat).add(rig.position);
   }
@@ -208,7 +219,7 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
     /** The blocks out of their slots (src/trade.js), once there are any to ask. */
     flights: null,
     renderer, scene, camera, rig, base, layout, stageRot, view,
-    resize, setPose, structToStage, stageToWorld, worldToPx, pick, sight,
+    resize, setPose, structToStage, stageToWorld, worldToPx, pick, sight, turnAt,
     /** True while the picture is tilted enough for the drawn and the untilted poses to differ by a pixel. */
     get tilted() { return Math.abs(tiltQuat.x) + Math.abs(tiltQuat.y) > 0.5 / (tribar.radius * layout.ppu); },
     /** Depth-buffer units per beam along the view (the camera is orthographic: depth is linear). */

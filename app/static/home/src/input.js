@@ -15,12 +15,13 @@
 import { MOTION, UI } from './config.js';
 
 /**
- * @param handlers { scrub(stations, max), settle(), step(dir), home(), end(), hover(x, y, dx, dy, type, dragging),
+ * @param handlers { scrub(stations, max), settle(past), turnAt(x): which way down turns the loop there, step(dir), home(), end(), hover(x, y, dx, dy, type, dragging),
  *                   leave(), press(x, y): what is under it, grab(body, x, y): whether it came, release(vx, vy),
  *                   tap(x, y, type, aside, body), enter(e), escape(), any() }
  *                 aside: the tap carried a modifier or the middle button: open beside, not through the door
+ * @param words    the caption: a finger that sets off from it turns the loop too; a tap on it is its own
  */
-export function bindInput(canvas, handlers) {
+export function bindInput(canvas, handlers, words = null) {
   const disposers = [];
   const on = (target, type, fn, opts) => { target.addEventListener(type, fn, opts); disposers.push(() => target.removeEventListener(type, fn, opts)); };
 
@@ -66,25 +67,43 @@ export function bindInput(canvas, handlers) {
     return [(b.x - a.x) / dt, (b.y - a.y) / dt];
   }
   const aside = (e) => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1;
-  on(canvas, 'pointerdown', (e) => {
-    if (e.button !== 0) return;
+  // A finger that moves was not pressing what it started on, whatever the browser makes of it: a swipe
+  // begun on OPEN, a link or the strip never follows it.
+  const finger = { id: -1, x: 0, y: 0, moved: false, at: -1e9 };
+  on(window, 'pointerdown', (e) => { finger.id = e.pointerType === 'touch' ? e.pointerId : -1; finger.x = e.clientX; finger.y = e.clientY; finger.moved = false; }, true);
+  const wander = (e) => {
+    if (e.pointerId !== finger.id) return;
+    if (Math.hypot(e.clientX - finger.x, e.clientY - finger.y) > UI.touchSlop) finger.moved = true;
+    finger.at = e.timeStamp;
+  };
+  for (const type of ['pointermove', 'pointerup']) on(window, type, wander, true);
+  on(window, 'click', (e) => {
+    if (e.detail === 0 || !finger.moved || e.timeStamp - finger.at > UI.tapAfterDrag * 1000) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+
+  const down = (e) => {
+    const onWords = e.currentTarget !== canvas;
+    if (e.button !== 0 || (onWords && e.pointerType !== 'touch')) return;
     handlers.any();
     clearTimeout(resting);
-    drag = { id: e.pointerId, body: handlers.press(e.clientX, e.clientY), held: false, way: [], x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, axis: 0, type: e.pointerType };
-    canvas.setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, onWords, t0: 0, turn: 0, body: onWords ? null : handlers.press(e.clientX, e.clientY), held: false, way: [], x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, axis: 0, type: e.pointerType };
+    if (!onWords) canvas.setPointerCapture(e.pointerId);
     // A finger's swipe turns the loop, so it takes a block by resting on it first; a mouse takes it as it drags.
     if (e.pointerType === 'touch' && drag.body) {
       const d = drag;
       resting = setTimeout(() => { if (drag === d && !d.moved) d.held = handlers.grab(d.body, d.x, d.y); }, UI.grabHold * 1000);
     }
-  });
-  on(canvas, 'pointermove', (e) => {
+  };
+  const move = (e) => {
     const dx = e.movementX ?? 0, dy = e.movementY ?? 0;
     if (drag && drag.id === e.pointerId) {
       const ddx = e.clientX - drag.x, ddy = e.clientY - drag.y;
-      if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > UI.tapSlop) {
-        drag.moved = true;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > (drag.type === 'touch' ? UI.touchSlop : UI.tapSlop)) {
+        drag.moved = true; drag.t0 = e.timeStamp;
         drag.axis = Math.abs(e.clientX - drag.x0) > Math.abs(e.clientY - drag.y0) ? 0 : 1;
+        // Across, a finger moves the loop on as it would a page; up and down, the side under it goes along with it.
+        drag.turn = drag.axis === 1 && drag.type === 'touch' ? handlers.turnAt(drag.x0) : -1;
       }
       if (drag.moved && !drag.held && drag.type !== 'touch' && drag.body) {
         drag.held = handlers.grab(drag.body, drag.x0, drag.y0);
@@ -92,17 +111,18 @@ export function bindInput(canvas, handlers) {
       }
       if (drag.held) { drag.way.push({ x: e.clientX, y: e.clientY, t: e.timeStamp }); if (drag.way.length > 24) drag.way.shift(); }
       else if (drag.moved) {
-        // A finger moves exactly one station per swipe, however far it travels; a mouse drag
-        // scrubs like a trackpad.
-        const along = -(drag.axis === 0 ? ddx : ddy) / MOTION.dragPerStation;
-        handlers.scrub(along, drag.type === 'touch' ? MOTION.swipeMax : MOTION.wheelGestureMax);
+        // A swipe moves exactly one station, however far it travels; a finger that stays down turns
+        // the loop as far as it goes; a mouse drag scrubs like a trackpad.
+        const along = drag.turn * (drag.axis === 0 ? ddx : ddy) / MOTION.dragPerStation;
+        drag.byHand = drag.type === 'touch' && e.timeStamp - drag.t0 > MOTION.swipeFor * 1000;
+        handlers.scrub(along, drag.byHand ? MOTION.dragMax : drag.type === 'touch' ? MOTION.swipeMax : MOTION.wheelGestureMax);
       }
       handlers.hover(e.clientX, e.clientY, ddx, ddy, e.pointerType, true);
       drag.x = e.clientX; drag.y = e.clientY;
-    } else {
+    } else if (e.currentTarget === canvas) {
       handlers.hover(e.clientX, e.clientY, dx, dy, e.pointerType, false);
     }
-  });
+  };
   const end = (e) => {
     if (!drag || drag.id !== e.pointerId) return;
     const d = drag; drag = null;
@@ -113,12 +133,16 @@ export function bindInput(canvas, handlers) {
       handlers.release(vx, vy);
       if (!d.moved && e.type !== 'pointercancel') handlers.tap(e.clientX, e.clientY, e.pointerType, aside(e), d.body);
     }
-    else if (e.type === 'pointercancel' || d.moved) handlers.settle();
-    else handlers.tap(e.clientX, e.clientY, e.pointerType, aside(e), d.body);
+    else if (e.type === 'pointercancel' || d.moved) handlers.settle(d.byHand ? MOTION.dragSnap : undefined);
+    else if (!d.onWords) handlers.tap(e.clientX, e.clientY, e.pointerType, aside(e), d.body);
     if (e.pointerType !== 'mouse') handlers.leave();
   };
-  on(canvas, 'pointerup', end);
-  on(canvas, 'pointercancel', end);
+  for (const surface of words ? [canvas, words] : [canvas]) {
+    on(surface, 'pointerdown', down);
+    on(surface, 'pointermove', move);
+    on(surface, 'pointerup', end);
+    on(surface, 'pointercancel', end);
+  }
   on(canvas, 'pointerleave', (e) => { if (!drag) handlers.leave(e); });
   // A finger resting on a block is taking hold of it, not asking for the browser's menu.
   on(canvas, 'contextmenu', (e) => { if (drag?.type === 'touch') e.preventDefault(); });
