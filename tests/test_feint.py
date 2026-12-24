@@ -34,6 +34,12 @@ class FeintPagesTests(unittest.TestCase):
         for path in ("/feint/support/", "/feint/privacy/"):
             self.assertEqual(self.client.get(path).status_code, 200, path)
 
+    def test_support_answers_open_without_a_script(self):
+        html = self.client.get("/feint/support").get_data(as_text=True)
+        self.assertEqual(html.count("<details"), html.count("<summary><h3>"))
+        self.assertIn("<summary><h3>How do I delete my account?</h3></summary>", html)
+        self.assertIn('href="/contact"', html)
+
     def test_the_game_servers_paths_are_not_flasks(self):
         # nginx proxies these to the game server; Flask must not claim them by accident.
         for path in ("/feint/", "/feint/play", "/feint/healthz", "/feint/f/ABCDEFGH"):
