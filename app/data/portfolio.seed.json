@@ -62,7 +62,7 @@
     },
     {
       "id": "curve-explorer",
-      "title": "Curve Explorer",
+      "title": "Chatham",
       "short_desc": "",
       "long_desc": "",
       "image_full": "",
@@ -73,8 +73,8 @@
       "created_at": "",
       "updated_at": "2026-10-15T15:56:06.623259+00:00",
       "kind": "engineering",
-      "line": "Curve workflow in ONYX Pro at Chatham Financial",
-      "href": "/blog/chatham-financial-internship"
+      "line": "My first technical internship, in Denver",
+      "href": "/chatham"
     },
     {
       "id": "karchive",

@@ -29,7 +29,7 @@ WEBSITE_ID = f"{ORIGIN}/#website"
 PAGES = (
     "public.index", "public.me", "public.blog", "public.contact",
     "public.zaychess", "public.zaychess_support", "public.zaychess_privacy",
-    "public.eqoscan", "public.game", "public.posters",
+    "public.eqoscan", "public.chatham", "public.game", "public.posters",
     "skylight.about", "skylight.support", "skylight.privacy",
     "feint.about", "feint.support", "feint.privacy",
     "blink.support", "blink.privacy",

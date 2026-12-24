@@ -117,12 +117,14 @@
 !app/static/site/fonts/*
 !app/static/site/works/
 !app/static/site/works/*.css
+!app/static/site/works/*.js
 # static images
 !app/static/img
 !app/static/img/*
 !app/static/img/projects/*
 !app/static/img/brand/*
 !app/static/img/blink/*
+!app/static/img/chatham/*
 # files
 !app/static/files
 !app/static/files/*
