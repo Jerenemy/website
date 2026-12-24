@@ -2,66 +2,54 @@
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}eQoScan · Reusable container tracking{% endblock %}
 {% block description %}eQoScan is a credit-based system for tracking reusable food containers on university campuses.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset_url('site/works/eqoscan.css') }}">{% endblock %}
 {% block content %}
-  {% call ui.head("eQoScan", line="A credit-based system for tracking reusable food containers on university campuses. Winner of the Internship Prize at WesHack.", where="Project", form="qr") %}
-    {{ ui.open("#contact", "Request access") }}
+  {#- The code drawn beside the title stands for one container: site/works/eqoscan.js scans it out and back. #}
+  {% call ui.head("eQoScan", line="Reusable food containers for campuses, tracked by QR code. Internship Prize, WesHack.", where="Project", form="qr") %}
+    <p class="scan__say" role="status" data-out="It's out, and linked to your account." data-back="It's back, and so are your credits.">This code is a container. Take it out.</p>
+    <button class="open scan" type="button"><span>Check it out</span>{{ ui.arrow() }}</button>
+    {{ ui.open("#contact", "Request access", quiet=True) }}
   {% endcall %}
 
-  {% call ui.show("01", "Demo", "Checking a container out and returning it in the eQoScan app.", device="window") %}
-    <video controls preload="metadata">
-      <source src="{{ url_for('static', filename='video/eqoscan_demo.mp4') }}" type="video/mp4">
-      <source src="{{ url_for('static', filename='video/eqoscan_demo.mp4') }}" type="video/quicktime">
-      Your browser does not support the video tag.
-    </video>
+  {% call ui.show("01", "Demo", "Checking a container out and returning it in the app.", device="window") %}
+    {#- #t: Safari on a phone draws no first picture without it. #}
+    <video controls playsinline preload="metadata" aria-label="eQoScan demo" src="{{ url_for('static', filename='video/eqoscan_demo.mp4') }}#t=0.1"></video>
   {% endcall %}
 
   {% call ui.sect("02", "How it works", id="how-it-works") %}
-    <h2 class="sect__title">Check out a container, then return it.</h2>
     <ol class="points">
-      <li><span class="no">01</span><h3>Scan the location</h3><p>At a dining hall or return station, scan the location QR code in the eQoScan app.</p></li>
-      <li><span class="no">02</span><h3>Scan the container</h3><p>Scan the unique QR code on the reusable food container to link it to your account.</p></li>
-      <li><span class="no">03</span><h3>Credits update</h3><p>Your credits update right away, and returning a container earns them back for your next meal.</p></li>
+      <li><span class="no">01</span><h3>Scan the location</h3><p>Each dining hall and return station has a QR code.</p></li>
+      <li><span class="no">02</span><h3>Scan the container</h3><p>Its own code links it to your account.</p></li>
+      <li><span class="no">03</span><h3>Credits update</h3><p>Right away. Return the container and you earn them back for your next meal.</p></li>
     </ol>
   {% endcall %}
 
-  {% call ui.sect("03", "Features", id="features") %}
-    <ol class="points">
-      <li><span class="no">01</span><h3>University sign-in</h3><p>Students sign in with their university Google accounts, so only they can use the system.</p></li>
-      <li><span class="no">02</span><h3>Location history</h3><p>A map shows where and when you last checked out or returned a container.</p></li>
-      <li><span class="no">03</span><h3>Real-time database</h3><p>Firebase keeps the student app and the administrative dashboard in sync.</p></li>
-    </ol>
-  {% endcall %}
-
-  {% call ui.sect("04", "Facts") %}
+  {% call ui.sect("03", "How we built it", id="features") %}
+    <div class="prose">
+      <p class="lede">Four of us built it in a weekend at WesHack, Wesleyan's hackathon.</p>
+      <p>Yehor Mishchyriak and I made the web app: the QR codes, a dashboard for the institution running the program, and the database both apps share. Ambrose Vannier and Samvit Prem Singhal made the mobile app.</p>
+    </div>
     <dl class="facts">
-      <div><dt>Recognition</dt><dd>Internship Prize, WesHack</dd></div>
-      <div><dt>Built for</dt><dd>University dining programs</dd></div>
-      <div><dt>Sign-in</dt><dd>University Google accounts</dd></div>
       <div><dt>Web app</dt><dd>Python, Flask, Bootstrap, JavaScript</dd></div>
       <div><dt>Mobile app</dt><dd>Swift</dd></div>
       <div><dt>Database</dt><dd>Firebase, real time</dd></div>
+      <div><dt>Sign-in</dt><dd>University Google accounts only</dd></div>
+      <div><dt>Map</dt><dd>Where and when you last took or returned a container</dd></div>
     </dl>
   {% endcall %}
 
   {#- The script below posts this form to /api/contact as JSON, the organisation folded into the message. #}
-  {% call ui.sect("05", "Team") %}
-    <div class="prose">
-      <p class="lede">Built in a weekend at WesHack, Wesleyan's hackathon, where it won the Internship Prize.</p>
-      <p>eQoScan is two apps. Yehor Mishchyriak and I built the web app: the dynamic QR codes, a dashboard for the institution running the program, and the real-time database the web and mobile apps share. Ambrose Vannier and Samvit Prem Singhal built the mobile app in Swift.</p>
-    </div>
-  {% endcall %}
-
-  {% call ui.sect("06", "Contact", id="contact") %}
+  {% call ui.sect("04", "Contact", id="contact") %}
     <h2 class="sect__title">Using eQoScan on your campus</h2>
     <p class="note">Request a demo or technical documentation.</p>
     <form id="contact-form" class="form">
       <p class="field">
-        <label for="contact-name">Contact name</label>
+        <label for="contact-name">Name</label>
         <input id="contact-name" name="name" type="text" autocomplete="name" required>
       </p>
       <p class="field">
         <label for="contact-email">University or work email</label>
-        <input id="contact-email" name="email" type="email" autocomplete="email" required>
+        <input id="contact-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" required>
       </p>
       <p class="field">
         <label for="org-input">University or organization</label>
@@ -78,6 +66,7 @@
   {% endcall %}
 {% endblock %}
 {% block scripts %}
+  <script type="module" src="{{ asset_url('site/works/eqoscan.js') }}"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const form = document.getElementById("contact-form");
