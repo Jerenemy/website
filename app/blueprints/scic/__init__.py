@@ -44,10 +44,16 @@ def scic_nav():
     return {'scic_tabs': tabs}
 
 
+def people_shown():
+    """Whether this visitor may see who has been at the SCIC. Nobody may, for now: the page then says
+    nothing about anyone but me, in its markup as well as on the screen."""
+    return False
+
+
 @bp.get('/scic', strict_slashes=False)
 def hub():
     tutors = history.tutors()
-    return render_template('scic/hub.html', history=history, tutors=tutors,
+    return render_template('scic/hub.html', history=history, shown=people_shown(), unnamed=history.UNNAMED, tutors=tutors,
                            people=history.everyone(tutors), chain=history.handover(tutors), views=pictures.VIEWS,
                            album=pictures.album(history.EVENTS), beside=pictures.beside(history.EVENTS))
 
