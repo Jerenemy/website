@@ -147,6 +147,18 @@ const LOOK = /* glsl */ `
     vec3 glint = unturn(tw, fromScreen(vec3(-0.527046, 0.737865, 0.421637)));
     vec2 bub = bubbles(b.block, OWN(b.ext), OWN(b.box), OWN(r), t, OWN(glint), length(fwidth(b.box)) * 0.6) * smoothstep(0.4, 0.1, b.blend);
     body = body * (1.0 - min(bub.y, 0.6)) + (0.25 + dye) * bub.x * 0.45;
+    // The work's glyph: a frosted thing set in the gel, a little under the skin of its top.
+    if (b.isStep > 0.5) {
+      float down = -dot(r, b.up), k = (dot(b.box, b.up) - 0.33) / max(down, 0.05);
+      if (down > 0.05 && k > 0.0 && k < t) {
+        vec3 at = (b.box + r * k) * b.ext / b.form;
+        float px = length(fwidth(b.box)) * 0.8;
+        float d = glyphAt(b.block, glyphPlace(at, b.travel, b.up), glyphFit(b.ext, b.travel));
+        float shade_ = glyphAt(b.block, glyphPlace(at - 0.05 * b.up, b.travel, b.up) + vec2(-0.02, -0.03), glyphFit(b.ext, b.travel));
+        body *= 1.0 - 0.35 * smoothstep(0.03, -0.03, shade_);
+        body = mix(body, (0.55 + 0.45 * dye) * (0.42 + 0.75 * keyTone(turn(tw, b.up))), 0.88 * smoothstep(px, -px, d));
+      }
+    }
     vec3 tone = mix(body * ao, refl, fres);
     tone *= 1.0 + 0.22 * b.emphasis + 0.7 * b.crest;
     // The light soaks in: through the skin it faces, and on through the body to the far side.

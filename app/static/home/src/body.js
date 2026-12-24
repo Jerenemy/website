@@ -47,6 +47,7 @@ import { PALETTE, SHADING, MOTION } from './config.js';
 import { GRADE } from './glsl.js';
 import { DOOR_GLSL } from './door.js';
 import { THEME, NOISE_GLSL, BODY_GLSL } from './theme.js';
+import { glyphGLSL } from './glyphTexture.js';
 
 const ROW = 12;                 // texels per block in the state texture (see `write` below)
 const OVERLAP = 0.006;          // beams: how much nearer another body is where a body leaves a neck to it: the halves just overlap
@@ -583,6 +584,7 @@ const fragmentShader = (soft, body, count, lite) => /* glsl */ `
   }
   ${body.notes ? `uniform sampler2D uNotes;    // what the theme's notes say of each body, a row a body
   vec4 noteOf(float body, int k) { return texelFetch(uNotes, ivec2(k, int(body + 0.5)), 0); }` : ''}
+  ${glyphGLSL(count)}
   ${body.look}
   ${soft ? SOFT_POINT : MESH_POINT}
   void main() {
@@ -671,7 +673,8 @@ function createSprings(count, motion) {
 }
 
 // ---------------------------------------------------------------- the renderer
-export function createBody(tribar) {
+/** @param glyphs the works' marks, by body (src/glyphTexture.js createGlyphs) */
+export function createBody(tribar, glyphs) {
   const body = THEME.body, soft = body.kind === 'soft', lite = isLite();
   const { blocks, gap, pivot, sideCentre } = tribar, count = blocks.length;
 
@@ -712,6 +715,7 @@ export function createBody(tribar) {
   };
 
   const uniforms = {
+    ...glyphs.uniforms,
     uBlocks: { value: texture }, uNotes: { value: notes },
     uStageRot: { value: new THREE.Matrix3() }, uRigRot: { value: new THREE.Matrix3() }, uPivot: { value: new THREE.Vector3(...pivot) },
     uSeamShift: { value: new THREE.Vector3(...gap) }, uSeamNear: { value: Math.hypot(...gap) },
@@ -882,6 +886,6 @@ export function createBody(tribar) {
       }
       send();
     },
-    dispose() { meshes.forEach((m) => { m.geometry.dispose(); [m.material].flat().forEach((x) => x.dispose()); }); texture.dispose(); notes?.dispose(); },
+    dispose() { meshes.forEach((m) => { m.geometry.dispose(); [m.material].flat().forEach((x) => x.dispose()); }); texture.dispose(); notes?.dispose(); glyphs.dispose(); },
   };
 }

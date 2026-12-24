@@ -68,6 +68,7 @@ report() { printf '%s (fps %s, bench %s ms/frame)' "$1" "$FPS" "$BENCH"; }
 # ---- geometry ------------------------------------------------------------------------------
 if node "$ROOT/tools/check-geometry.mjs" > "$OUT/geometry.log" 2>&1; then pass 'geometry: check-geometry.mjs'; else fail 'geometry: check-geometry.mjs (see shots/wip/regress/geometry.log)'; fi
 if node "$ROOT/tools/check-splay.mjs" > "$OUT/splay.log" 2>&1; then pass 'splay: check-splay.mjs'; else fail 'splay: check-splay.mjs (see shots/wip/regress/splay.log)'; fi
+if node "$ROOT/tools/check-glyphs.mjs" > "$OUT/glyphs.log" 2>&1; then pass 'glyphs: check-glyphs.mjs'; else fail 'glyphs: check-glyphs.mjs (see shots/wip/regress/glyphs.log)'; fi
 if node "$ROOT/tools/check-trade.mjs" > "$OUT/trade.log" 2>&1; then pass 'trade: check-trade.mjs'; else fail 'trade: check-trade.mjs (see shots/wip/regress/trade.log)'; fi
 
 # ---- frame rate ------------------------------------------------------------------------------

@@ -14,6 +14,7 @@ boxes, numbers for order, and **one point of colour per page that means "you are
 | `static/site/site.js` | Arrival (reveal) and leaving (page fade where View Transitions are missing). | change the motion's logic (timings are tokens). |
 | `static/site/works/<work>.css` | A work's *rendering of itself* (an app screen), scoped to `.app-<work>`. | draw a product. |
 | `static/site/works/<work>.js` | What moves in that rendering (Zaychess: its loose pieces and its search). | move a product. |
+| `static/site/research.css`, `static/site/research/` | /research's own look (clay) and what moves on it: the p53 pocket, the papers on the table, and Polydiff running in the page. | redraw them. |
 | `templates/layout.html` | The page: head, frame, main, pager, foot. | change every page's skeleton. |
 | `templates/partials/_ui.html` | The pieces as Jinja macros. | add a piece. |
 | `templates/partials/_theme.html` | The icon, the tokens and the active theme, for any `<head>`. | — |
@@ -36,7 +37,7 @@ boxes, numbers for order, and **one point of colour per page that means "you are
 * A theme that changes the **world** (the blocks, the air, the light, the dust) adds a `scene.js`
   beside its `theme.css`: a plain ES module with no imports, exporting `{ config, glsl, body }`.
   `config` lays values over `static/home/src/config.js` by name (the key light, the mist, the halo,
-  the motes…); `glsl` holds up to four shader chunks, `surface` (the blocks' material, and optionally
+  the motes…); `glsl` holds up to five shader chunks, `glyph` (how a work's glyph is made in that material), `surface` (the blocks' material, and optionally
   `surfaceCover`, which carves the blocks' outline: rounded corners, a lumpy edge), `air`, `light`
   and `mote`, each a function of a documented struct. The contract, the structs and
   the void's own implementations (the reference for each hook) are in `static/home/src/theme.js`.
@@ -48,6 +49,18 @@ boxes, numbers for order, and **one point of colour per page that means "you are
   its neighbours: they neck, stretch, let go and ripple as the blocks move (`jelly`). `kind: 'mesh'` takes a
   function that builds each block from rounded boxes and studs (`lego`). Both light themselves in
   one chunk, `look`. A theme without a `body` is drawn exactly as before.
+
+### Glyphs
+
+Every work's block carries its own glyph, on the tread, in the theme's material: cut into stone and wood, chiselled
+texel by texel in Minecraft, printed on a Lego tile, set inside the jelly. The drawings are in
+`static/home/src/glyphs.js`, by the work's **id**, so neither the order in `/admin/portfolio` nor a trade on the
+page changes whose glyph is whose. An id with no drawing gets one made from the id, the same every time.
+
+To draw one, add an entry there: a few strokes and exactly one dot, on 24 units, the dot being what the work is
+about. `node design/homepage-demo/tools/check-glyphs.mjs` checks the rules. A work's number is in the caption and
+the rail, never on the block. A new theme gets the cut glyph without doing anything; it can draw its own with
+`glsl.glyph`, or, with a `body`, by calling `glyphAt` in its `look`.
 
 ## Rules
 

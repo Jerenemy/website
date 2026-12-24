@@ -6,7 +6,7 @@
 {% block title %}Cross-entropy loss · EAR{% endblock %}
 {% block description %}An interactive view of cross-entropy loss: L = −ln(probability of the correct class).{% endblock %}
 {% block head %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='site/works/ear.css') }}">
+  <link rel="stylesheet" href="{{ asset_url('site/works/ear.css') if asset_url is defined else url_for('static', filename='site/works/ear.css') }}">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 {% endblock %}
 {% block content %}

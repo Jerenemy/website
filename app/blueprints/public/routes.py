@@ -135,6 +135,8 @@ def blog_zaybot():
 
 @bp.get("/blog/<slug>")
 def blog_post(slug: str):
+    if slug == "polydiff":   # the post became a part of /research
+        return redirect(url_for("public.research", _anchor="polydiff"), 301)
     post = get_blog_store().get_post(slug)
     if post is None:
         abort(404)
@@ -153,27 +155,31 @@ def resume():
             return send_from_directory(files_dir, "resume.pdf", mimetype="application/pdf")
         raise
     
-# The posters page: each poster's text and images are its portfolio item (editable in
-# /admin/portfolio, unpublished so the homepage shows them as the one Posters work); the year and
-# the PDF (its route and its file) are fixed here. Newest first.
+# The posters on the research page: each one's text is its portfolio item (editable in
+# /admin/portfolio, unpublished so the homepage shows them as the one Research work); the year and
+# the PDF's route are fixed here, and its picture is static/site/research/poster-<id>.webp. Newest first.
 POSTERS = (
-    ("diffusion", "2025", "public.poster_diffusion_2025", "files/poster-diffusion-2025.pdf"),
-    ("reinforcement-learning", "2024", "public.poster_rl_2024", "files/poster-rl-2024.pdf"),
+    ("diffusion", "2025", "public.poster_diffusion_2025"),
+    ("reinforcement-learning", "2024", "public.poster_rl_2024"),
 )
 
 
 @bp.get("/posters", strict_slashes=False)
 def posters():
+    """The posters had a page of their own before /research."""
+    return redirect(url_for("public.research", _anchor="posters"), 301)
+
+
+@bp.get("/research", strict_slashes=False)
+def research():
     store = get_portfolio_store()
     shown = []
-    for item_id, year, pdf, pdf_file in POSTERS:
+    for item_id, year, pdf in POSTERS:
         item = store.get_item(item_id)
         if item is None:
             continue
-        # The page draws each poster from its PDF (static, so nginx serves and caches it) and
-        # links to the poster's own address.
-        shown.append({**item, "year": year, "pdf": url_for(pdf), "pdf_file": url_for("static", filename=pdf_file)})
-    return render_template("works/posters.html", posters=shown)
+        shown.append({**item, "year": year, "pdf": url_for(pdf)})
+    return render_template("works/research.html", posters=shown)
 
 
 @bp.get("/poster-rl-2024")

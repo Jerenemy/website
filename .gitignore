@@ -113,11 +113,22 @@
 !app/static/site/themes/**
 !app/static/site/field/
 !app/static/site/field/*.js
+# /research: its two moving drawings, the data they read and its pictures
+!app/static/site/research/
+!app/static/site/research/*
 !app/static/site/fonts/
 !app/static/site/fonts/*
 !app/static/site/works/
 !app/static/site/works/*.css
 !app/static/site/works/*.js
+!app/static/site/works/ear.js
+# EAR's example pictures and sounds, and the scripts that made them
+!app/static/ear/
+!app/static/ear/*.jpg
+!app/static/ear/*.svg
+!app/static/ear/*.mp3
+!design/ear/
+!design/ear/*
 # static images
 !app/static/img
 !app/static/img/*

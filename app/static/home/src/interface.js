@@ -47,7 +47,7 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
   const masthead = $('masthead'), rail = $('rail'), links = $('links'), caption = $('caption'), head = $('head');
   const themes = $('themes');   // the theme switcher (templates/partials/_themes.html), when the page has one
   const soundToggle = $('sound');   // the speaker (src/sound.js), when the page has one
-  const leader = $('leader'), dock = $('dock'), tag = $('tag'), tagNo = $('tag-no'), tagTitle = $('tag-title');
+  const leader = $('leader'), dock = $('dock'), tag = $('tag'), tagTitle = $('tag-title');
   const layers = [$('cap-a'), $('cap-b')].map((el) => ({ el, no: el.querySelector('.no'), title: el.querySelector('.title') }));
   const detail = $('detail'), capKind = $('cap-kind'), capLine = $('cap-line'), capOpen = $('cap-open'), capMore = $('cap-more'), announcer = $('announce');
   const home = $('home');
@@ -301,7 +301,7 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
         if (rail.children[i] !== a.parentElement) rail.insertBefore(a.parentElement, rail.children[i] ?? null);
       });
       if (focused !== document.activeElement && anchors.includes(focused)) focused.focus({ preventScroll: true });
-      delete tag.dataset.index;   // the tag's number is stale
+      delete tag.dataset.index;   // the tag names another work now
       if (current < 0) return;
       const now = anchors.indexOf(was);
       if (now === current) return;
@@ -410,7 +410,7 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
       anchors.forEach((a, k) => a.classList.toggle('is-focus', k === i));
       rail.classList.toggle('is-hot', hot);
     },
-    /** Number and title pinned to a block; x, y in CSS pixels, or index = -1 to hide. */
+    /** A work's title pinned to its block (the block carries its glyph, the caption its number); x, y in CSS pixels, or index = -1 to hide. */
     setTag(index, x, y) {
       if (index < 0) { tag.classList.remove('is-on'); return; }
       this.tagSize(index);
@@ -429,7 +429,6 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
     tagSize(index, out = {}) {
       if (tag.dataset.index !== String(index)) {
         tag.dataset.index = String(index);
-        tagNo.textContent = pad2(index + 1);
         tagTitle.textContent = works[index].title;
         tag.dataset.w = tag.offsetWidth; tag.dataset.h = tag.offsetHeight;
       }
