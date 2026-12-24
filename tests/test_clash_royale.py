@@ -111,6 +111,14 @@ class ClashTests(unittest.TestCase):
             self.assertEqual(will['error'], 'Timed out')
             self.assertEqual(db.execute('SELECT gap FROM players WHERE tag=?', (SEEDS[0][1],)).fetchone()[0], 1)
 
+    def test_a_shared_failure_is_told_once(self):
+        self.ready()
+        with database() as db:
+            db.execute("UPDATE players SET error='Timed out'")
+        html = self.client.get('/scic/clash').text
+        self.assertEqual(html.count('Timed out'), 1)
+        self.assertIn('Jer, ', html)
+
     def test_add_normalization_duplicates_limits(self):
         self.ready()
         tag = '#PPY0289'

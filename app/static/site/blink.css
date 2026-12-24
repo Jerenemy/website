@@ -1,0 +1,29 @@
+/* Blink's own pages here: /blink/support, /blink/privacy and /blink/v. Built from site.css; this only
+   fits them to a phone. */
+
+/* The link's page is read by someone waiting for a photo: it is simply there, no arrival. */
+.blink-open [data-reveal] { opacity: 1; transform: none; transition: none; }
+.blink-open .head__mark { margin-bottom: var(--s3); }
+.blink-open .head + .prose { margin-top: var(--s3); }
+.blink-open .then { color: var(--ink); }
+.blink-open .why { margin-top: var(--s3); max-width: 40ch; }
+
+/* A link inside a sentence answers a thumb without moving the lines around it. */
+.blink .prose a { padding: 12px 0; }
+
+/* The question holds its own column; its plus sits at the end of the row, on a phone too. */
+.blink .index__row { grid-template-columns: 1fr auto; }
+.blink .index__meta { grid-column: 2; grid-row: 1; }
+.blink details.index__item .index__answer { padding-left: 0; max-width: var(--measure); }
+.blink summary h3 { font: inherit; letter-spacing: inherit; }
+
+@media (max-width: 640px) {
+  .blink .head { margin-top: var(--s6); }
+  .blink-open .head { margin-top: var(--s4); }
+  .blink .head__line { margin-top: var(--s2); }
+  .blink .head__actions { margin-top: var(--s3); }
+  .blink .tabs { margin-top: var(--s3); }
+  .blink .tabs a { padding: 14px 0; }
+  .blink .sect, .blink .sect + .sect { margin-top: var(--s6); }
+  .blink .sect { row-gap: var(--s2); }
+}

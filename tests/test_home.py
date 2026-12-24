@@ -172,6 +172,7 @@ class HomeTests(unittest.TestCase):
         html = self.client.get("/").text
         page = parse(html)
         self.assertIn("<title>Jeremy Zay</title>", html)
+        self.assertIn('<span class="k">About</span><span class="t">Me</span>', html)
         self.assertIn('<span class="sr">Me, About, </span><span class="line">A calm, non-technical alcove</span>', html)
         self.assertIn(f'<span class="no">01 / {len(self.published()):02d}</span><span class="title">Me</span>', html)
         self.assertIn('aria-label="Jeremy Zay, home"', html)
@@ -227,6 +228,39 @@ class HomeTests(unittest.TestCase):
         self.assertIn("addEventListener('error'", head)
         self.assertIn("window.__retry = function", head)
         self.assertIn("if (own) window.__retry()", head)
+
+    def test_the_list_can_be_chosen_and_is_kept(self):
+        """The switch between the scene and the list: ?view= asks for one and a cookie keeps it."""
+        def pressed(html):
+            return dict(re.findall(r'<button type="button" data-view="(3d|list)" aria-pressed="(true|false)">', html))
+
+        first = self.client.get("/")
+        self.assertEqual(pressed(first.text), {"3d": "true", "list": "false"})
+        self.assertNotIn("Set-Cookie", first.headers)
+        self.assertIn('role="group" aria-label="View"', first.text)
+        chosen = self.client.get("/?view=list")
+        self.assertIn("view=list", chosen.headers["Set-Cookie"])
+        self.assertNotIn("HttpOnly", chosen.headers["Set-Cookie"])   # view.js writes the same cookie
+        # Without asking again the list is still the page, and none of the scene is fetched for it.
+        later = self.client.get("/?theme=jelly")
+        page = parse(later.text)
+        self.assertEqual(pressed(later.text), {"3d": "false", "list": "true"})
+        self.assertEqual([plain(href) for href in page.preloads], ["/static/home/src/view.js", "/static/home/src/glyphs.js"])
+        self.assertEqual([a["data-id"] for a in page.rail], [w["id"] for w in self.published()])
+        # An unknown view is ignored; the scene can be asked for again.
+        self.assertNotIn("Set-Cookie", self.client.get("/?view=grid").headers)
+        self.assertEqual(pressed(self.client.get("/?view=grid").text)["list"], "true")
+        self.client.get("/?view=3d")
+        self.assertEqual(pressed(self.client.get("/").text), {"3d": "true", "list": "false"})
+
+    def test_the_switch_shows_only_with_two_views_to_switch_between(self):
+        page = parse(self.client.get("/").text)
+        self.assertIn("root.classList.add('two-views')", "\n".join(page.head_scripts))
+        css = (SITE_STATIC / "home-list.css").read_text()
+        self.assertIn(".view { display: none; }", css)
+        self.assertIn("html.two-views .view {", css)
+        # The scene's modules are imported only when the scene is opened: main.js itself imports nothing.
+        self.assertNotRegex((HOME_STATIC / "src" / "main.js").read_text(), r"(?m)^import ")
 
     def test_every_module_is_served_under_its_contents_version(self):
         """No page may run a module from another deploy: every import, preload and script carries the
@@ -333,6 +367,18 @@ class HomeTests(unittest.TestCase):
         self.assertRegex(html, r'class="tile__film"[^>]*>\s*<g><polygon')
         self.assertIn('href="/ear/"', html)
 
+    def test_a_post_shows_its_picture_in_the_list_and_leads_on_at_its_end(self):
+        """The front matter's `image` and `about`: real files and pages, as are the pictures in the text."""
+        listed = self.client.get("/blog").text
+        self.assertIn('alt="A pawn being dragged on the Zaychess board', listed)
+        post = self.client.get("/blog/zaychess").text
+        self.assertRegex(post, r'post__end">\s*<a class="open" href="/zaychess"')
+        pictures = re.findall(r'<img[^>]* src="([^"]+)"', listed + post)
+        self.assertGreaterEqual(len(pictures), 4)
+        for src in pictures:
+            with self.client.get(src) as response:
+                self.assertEqual(response.status_code, 200, src)
+
     def test_research_page_shows_every_poster(self):
         """Both posters are on the one page, newest first, each with its PDF."""
         for path in ("/research", "/research/"):
@@ -344,6 +390,7 @@ class HomeTests(unittest.TestCase):
             self.assertEqual(self.client.get(pdf).status_code, 200, pdf)
         for poster in ("diffusion", "reinforcement-learning"):
             self.assertIn(f'src="{versioned(f"/static/site/research/poster-{poster}.webp")}"', html)
+            self.assertIn(versioned(f"/static/site/research/poster-{poster}-800.webp") + " 800w", html)   # a phone's
 
     def test_contact_page_renders_the_form(self):
         for path in ("/contact", "/contact/"):
@@ -353,8 +400,10 @@ class HomeTests(unittest.TestCase):
         self.assertEqual([{k: f.get(k) for k in ("id", "method", "action")} for f in page.forms],
                          [{"id": "contact-form", "method": "post", "action": "/api/contact"}])
         self.assertEqual([(f.get("name"), "required" in f) for f in page.fields],
-                         [("name", True), ("email", True), ("message", True), ("website", False), ("t", False)])
-        self.assertIn({"src": "/static/js/contact.js", "defer": None}, page.scripts)
+                         [("message", True), ("name", True), ("email", True), ("website", False), ("t", False)])
+        # A phone's own keyboard moves from the name to the email, and sends from there.
+        self.assertEqual({f["name"]: f["enterkeyhint"] for f in page.fields if f.get("enterkeyhint")}, {"name": "next", "email": "send"})
+        self.assertIn({"src": versioned("/static/js/contact.js"), "defer": None}, page.scripts)
         self.assertIn('id="contact-status"', response.text)
         # The contact page is built on the design system (templates/layout.html), like every page.
         self.assertIn(f'href="{versioned("/static/site/tokens.css")}"', response.text)
@@ -777,7 +826,7 @@ class ShippedAssetsTests(unittest.TestCase):
     .gitignore is an allowlist: a file without its own entry silently never deploys)."""
 
     def needed(self):
-        files = [HOME_STATIC / "styles.css", SITE_STATIC / "tokens.css", SITE_STATIC / "site.css", SITE_STATIC / "site.js",
+        files = [HOME_STATIC / "styles.css", SITE_STATIC / "tokens.css", SITE_STATIC / "site.css", SITE_STATIC / "site.js", SITE_STATIC / "home-list.css",
                  HOME_STATIC / "vendor" / "three-r186" / "three.module.min.js"]
         files += sorted((HOME_STATIC / "src").glob("*.js"))
         files += sorted((SITE_STATIC / "themes").glob("*/theme.css")) + sorted((SITE_STATIC / "themes").glob("*/scene.js"))

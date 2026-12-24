@@ -233,15 +233,13 @@ html.gl.is-tall .links a { display: block; padding: 8px 0; }
 html.gl.is-tall .rail { top: auto; left: var(--margin); right: var(--margin); bottom: calc(58px + env(safe-area-inset-bottom)); transform: none; }
 html.gl.is-tall .rail ol { display: flex; }
 html.gl.is-tall .rail li { flex: 1 1 0; height: 44px; }
-html.gl.is-tall .rail a { inset: 0; top: -24px; width: auto; height: auto; margin: 0; }   /* the numeral above the tick is part of it */
+html.gl.is-tall .rail a { inset: 0; width: auto; height: auto; margin: 0; }
 html.gl.is-tall .rail a::before { right: auto; left: 50%; top: auto; bottom: 8px; width: 1px; height: 8px; margin: 0 0 0 -0.5px; transition: height 0.35s var(--ease), background-color 0.35s var(--ease); }
 html.gl.is-tall .rail a:focus-visible::before, html.gl.is-tall .rail a.is-focus::before { width: 1px; height: 13px; }
 html.gl.is-tall .rail li.is-trading a::before { width: 1px; height: 15px; }
 html.gl.is-tall .rail a[aria-current="true"]::before { width: 1px; height: 20px; }
 html.gl.is-tall .rail .label { right: auto; left: 50%; top: auto; bottom: 30px; transform: translateX(-50%); }
 html.gl.is-tall .rail .t { display: none; }
-/* On the strip two numerals would collide: while another tick is pointed at, only it is numbered. */
-html.gl.is-tall .rail ol:has(a.is-focus, a:focus-visible) a[aria-current="true"]:not(.is-focus):not(:focus-visible) .no { opacity: 0; }
 /* A phone too short for the monument, the caption and the strip at once (is-snug, src/interface.js):
    while a work is presented the strip steps aside, and the caption, which numbers the work, takes
    the room down to the links. A tap where the strip was lands on the caption or the void. Keyboard
@@ -262,18 +260,54 @@ html.gl.is-tall .open::after { left: 16px; right: 16px; bottom: 10px; }
 html.gl.is-tall .open--more { margin-left: 16px; }   /* the two 44 px targets meet without overlapping */
 html.gl.is-tall .leader { left: var(--rest-x) !important; width: 1px !important; height: 36px; top: calc(var(--rest-y) + 20px); margin: 0 0 0 -0.5px; }
 html.gl.is-tall .dock { width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; }
+/* ---------------------------------------------------------------- close up
+   Portrait, and a phone on its side (is-low): there is no pointer to ask with, so the caption says at rest
+   what the work is, one line and no kind, and OPEN joins it when the work is presented. The caption
+   numbers the work, so its tick does so only while the ticks are being used. */
+html.gl.is-close .caption { touch-action: none; }   /* a swipe that starts on it turns the loop (src/input.js) */
+html.gl.is-close a, html.gl.is-close button { touch-action: manipulation; }
+html.gl.is-close .kind { display: none; }
+html.gl.is-close .detail { opacity: 1; transform: none; visibility: visible; transition: opacity 0.25s var(--ease); }
+html.gl.is-close .caption .detail.is-dipped { opacity: 0; transition: opacity var(--detail-dip) linear; }
+html.gl.is-close .caption:not(.is-selected) .detail { pointer-events: none; }
+html.gl.is-close .caption .line { pointer-events: auto; cursor: pointer; }
+html.gl.is-close .open { transition: opacity 0.35s var(--ease) 0.12s, transform 0.5s var(--ease) 0.12s, visibility 0s; }
+html.gl.is-close .caption:not(.is-selected) .open { opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity 0.15s linear, transform 0s linear 0.15s, visibility 0s linear 0.15s; }
+html.gl.is-close .rail a[aria-current="true"]:not(.is-focus):not(:focus-visible) .no { opacity: 0; }
+/* Under a finger: the small words are pressed in the air around them. */
+html.gl.is-close .head::after { content: ""; position: absolute; inset: -14px -24px; }
+html.gl.is-close .name a, html.gl.is-close .themes a, html.gl.is-close .links a { position: relative; }
+html.gl.is-close .name a::after, html.gl.is-close .themes a::after, html.gl.is-close .links a::after { content: ""; position: absolute; inset: -14px -6px; }
+html.gl.is-tall .name a::after { inset: -22px -20px -7px; }
+html.gl.is-tall .themes a::after { inset: -7px -6px -24px; }
+html.gl.is-tall .links a::after { inset: -4px -6px -14px; }
+
+/* A phone on its side: the words are a column at the left, the links under the name, and the monument
+   has the rest of the screen, off its top and bottom. */
+html.gl.is-low { --margin: 20px; --edge: max(20px, env(safe-area-inset-left)); }
+html.gl.is-low .masthead { left: var(--edge); }
+html.gl.is-low .links { top: 52px; left: var(--edge); right: auto; }
+html.gl.is-low .links ul, html.gl.is-low .themes ul { flex-wrap: nowrap; gap: 11px; }
+html.gl.is-low .links a, html.gl.is-low .themes a { letter-spacing: 0.07em; }
+html.gl.is-low .themes { left: var(--edge); bottom: max(20px, env(safe-area-inset-bottom)); }
+html.gl.is-low .sound { right: max(6px, env(safe-area-inset-right)); bottom: 6px; width: 44px; height: 44px; padding: 14px; }
+html.gl.is-low .rail { right: max(var(--rail-right), env(safe-area-inset-right)); }
+html.gl.is-low .caption { left: var(--edge); }
+html.gl.is-low .detail { top: 18px; }
+html.gl.is-low .line { max-width: 34ch; }
+html.gl.is-low .open { margin: 0 -16px; padding: 14px 16px; }
+html.gl.is-low .open::after { left: 16px; right: 16px; bottom: 10px; }
+html.gl.is-low .open--more { margin-left: 16px; }
+
 /* The narrowest phones: the five links keep one row by tightening their tracking. */
 @media (max-width: 359px) { html.gl.is-tall .links a { letter-spacing: 0.07em; } }
 /* The monument's far corner may stand behind the masthead: there the picture thins to the air behind it. */
-@media (max-width: 480px) {
-  html.gl.is-tall #stage { -webkit-mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); }
-}
+html.gl.is-tall #stage { -webkit-mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); }
 /* On a phone every row spared is stone: the themes keep to one, and a short screen (a browser with its
    bars showing) hangs the caption close under the light. */
 @media (max-width: 480px) {
   html.gl.is-tall .themes ul { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
-  html.gl.is-tall .themes a { position: relative; letter-spacing: 0.07em; }
-  html.gl.is-tall .themes a::after { content: ""; position: absolute; inset: -12px -5px; }
+  html.gl.is-tall .themes a { letter-spacing: 0.07em; }
 }
 @media (max-height: 760px) {
   html.gl.is-tall .leader { height: 14px; top: calc(var(--rest-y) + 16px); }
@@ -296,7 +330,7 @@ html.gl.is-tall .dock { width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; }
 }
 @media (max-width: 359px) { html:not(.gl) .links a { letter-spacing: 0.07em; } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01s !important; transition-delay: 0s !important; }
+  *, *::before, *::after { transition: none !important; }   /* none, not short: a layout is measured the moment it changes */
   .dock.is-arrived { animation: none; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

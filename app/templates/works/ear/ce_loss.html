@@ -10,13 +10,14 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 {% endblock %}
 {% block content %}
-  {% call ui.head("Cross-entropy loss", line="L = −ln p: the loss depends only on the probability given to the correct class.", where="Research · EAR") %}
+<div class="ear-loss">
+  {% call ui.head("Cross-entropy loss", line="L = −ln p, where p is the probability given to the correct class.", where="Research · EAR") %}
     {{ ui.open("/ear/", "EAR search", back=True) }}
   {% endcall %}
 
   {% call ui.sect("01", "Loss") %}
     <dl class="facts ear-metrics">
-      <div><dt>Target probability (p)</dt><dd id="probDisplay">0.10</dd></div>
+      <div><dt>Probability (p)</dt><dd id="probDisplay">0.10</dd></div>
       <div><dt>Cross-entropy loss</dt><dd id="lossDisplay">2.3026</dd></div>
     </dl>
 
@@ -28,11 +29,12 @@
       <label for="confidenceSlider">Confidence in the target</label>
       <input type="range" id="confidenceSlider" min="1" max="99" value="10" step="0.1">
       <div class="labels label">
-        <span>High loss (confused)</span>
-        <span>Low loss (confident)</span>
+        <span>High loss</span>
+        <span>Low loss</span>
       </div>
     </div>
   {% endcall %}
+</div>
 {% endblock %}
 {% block scripts %}
 <script>

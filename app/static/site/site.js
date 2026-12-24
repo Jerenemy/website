@@ -1,4 +1,4 @@
-// The motion of every page built on templates/layout.html (the homepage has its own). Two jobs:
+// The motion of every page built on templates/layout.html (the homepage has its own). Three jobs:
 //
 // 1. Arrival. Everything marked data-reveal rises into place: what is on screen at load in
 //    reading order, a beat apart (--i), the rest as it scrolls into view. The timings are the
@@ -6,6 +6,7 @@
 // 2. Leaving. Browsers that cross documents with View Transitions (site.css, @view-transition)
 //    hold the frame still and fade the old page themselves. Elsewhere, a link to another page of
 //    this site fades the page out first (--t-fast), then is followed.
+// 3. Touch. A finger that was scrolling presses nothing.
 (function () {
   'use strict';
   var root = document.documentElement;
@@ -15,6 +16,27 @@
     var n = parseFloat(v);
     return isNaN(n) ? fallback : (/ms$/.test(v) ? n : n * 1000);
   };
+
+  // ---------------------------------------------------------------- touch
+  // A press counts only when the finger stayed put and what it touched did too: not when it moved,
+  // scrolled, or came down to stop a page still gliding.
+  var touch = null, moved = null, movedAt = -1e9;
+  var gliding = function (target) { return moved && moved.contains(target); };
+  addEventListener('scroll', function (e) {
+    moved = e.target; movedAt = performance.now();
+    if (touch && gliding(touch.target)) touch.stray = true;
+  }, { capture: true, passive: true });
+  addEventListener('pointerdown', function (e) {
+    touch = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY, target: e.target,
+      stray: performance.now() - movedAt < 80 && gliding(e.target) } : null;
+  }, { capture: true, passive: true });
+  addEventListener('pointermove', function (e) {
+    if (touch && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10) touch.stray = true;
+  }, { capture: true, passive: true });
+  addEventListener('click', function (e) {
+    var was = touch; touch = null;
+    if (was && was.stray && e.detail > 0) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
 
   // ---------------------------------------------------------------- arrival
   function arrive() {
@@ -61,7 +83,7 @@
     var to = new URL(a.href, location.href);
     if (to.origin !== location.origin) return;
     if (to.pathname === location.pathname && to.search === location.search) return;   // a hash on this page
-    if (/\.(pdf|zip|dmg|jar|png|jpe?g|svg)$/i.test(to.pathname) || a.dataset.noTransition !== undefined) return;
+    if (/(\.(pdf|zip|dmg|jar|png|jpe?g|svg)|^\/resume)$/i.test(to.pathname) || a.dataset.noTransition !== undefined) return;
     e.preventDefault();
     root.classList.add('is-leaving');
     setTimeout(function () { location.href = to.href; }, seconds('--t-fast', 160));

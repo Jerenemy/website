@@ -22,7 +22,7 @@ Door: a real recess lit only where rays reach; pointed at, light leans in | The 
 The second action arms once the caption is readable | A double-click is one click
 One history entry per departure; Back returns to the work left; no timers | Leaving is reversible
 Only Escape, the void, the name or the door end a presentation | What you reach for stays
-Wheel read by shape and timing; one station per swipe | No runaway flings or false notches
+Wheel read by shape and timing; one station per swipe; a finger that stays down turns the loop, and what moves is never a tap | No runaway flings or false notches
 The stone skips whole laps, never backwards | Held keys never leave it cruising
 Caption on the dock's line, cross-faded | Where you are, never blank
 Each work's glyph on its block's tread, by id, in the block's own stuff; upright at the light; numbers stay in the caption and the rail | A block says which work it is wherever it goes

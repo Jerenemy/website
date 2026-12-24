@@ -1,5 +1,6 @@
 // The papers on /research's table can be picked up, turned and thrown. Where each lies is in research.css;
 // this adds how far it has been carried. A press that does not move is still a click, so a poster opens.
+import { grab } from './touch.js';
 const FRICTION = 0.007, SPIN = 0.006;   // how fast a thrown sheet stops, for each millisecond
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const table = document.querySelector('.desk'), top = table?.querySelector('.desk__top');
@@ -30,31 +31,31 @@ function tick(now) {
 function loosen(el) {
   const s = { el, x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0 };
   let held = null, carried = false;
-  el.addEventListener('pointerdown', (e) => {
-    if (e.button) return;
-    moving.delete(s); s.vx = s.vy = s.va = 0; carried = false;
-    const box = el.getBoundingClientRect();
-    held = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, sx: e.clientX, sy: e.clientY, gx: (e.clientX - box.left) / box.width - 0.5, gy: (e.clientY - box.top) / box.height - 0.5 };
-    el.style.zIndex = ++above;
+  el.addEventListener('pointerdown', () => { carried = false; });
+  grab(el, {
+    hold: true, slop: 5,
+    start: (e) => {
+      moving.delete(s); s.vx = s.vy = s.va = 0;
+      const box = el.getBoundingClientRect();
+      held = { x: e.clientX, y: e.clientY, t: e.timeStamp, sx: e.clientX, sy: e.clientY, gx: (e.clientX - box.left) / box.width - 0.5, gy: (e.clientY - box.top) / box.height - 0.5 };
+      el.style.zIndex = ++above; el.classList.add('is-held');
+    },
+    move: (e) => {
+      if (Math.hypot(e.clientX - held.sx, e.clientY - held.sy) > 3) carried = true;
+      const dx = e.clientX - held.x, dy = e.clientY - held.y, dt = Math.max(1, e.timeStamp - held.t);
+      const da = (held.gx * dy - held.gy * dx) * 0.09;   // held off its middle, a sheet swings
+      s.x += dx; s.y += dy; s.a = Math.max(-28, Math.min(28, s.a + da)); keep(s);
+      const k = Math.min(1, dt / 60);
+      s.vx += (dx / dt - s.vx) * k; s.vy += (dy / dt - s.vy) * k; s.va += (da / dt - s.va) * k;
+      held.x = e.clientX; held.y = e.clientY; held.t = e.timeStamp;
+      place(s);
+    },
+    end: (e, thrown) => {
+      el.classList.remove('is-held');
+      if (!thrown || !carried || e.timeStamp - held.t > 80 || calm.matches) return;
+      moving.add(s); if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
+    },
   });
-  el.addEventListener('pointermove', (e) => {
-    if (!held || e.pointerId !== held.id) return;
-    if (!carried) { if (Math.hypot(e.clientX - held.sx, e.clientY - held.sy) < 5) return; carried = true; el.setPointerCapture(e.pointerId); el.classList.add('is-held'); }
-    const dx = e.clientX - held.x, dy = e.clientY - held.y, dt = Math.max(1, e.timeStamp - held.t);
-    const da = (held.gx * dy - held.gy * dx) * 0.09;   // held off its middle, a sheet swings
-    s.x += dx; s.y += dy; s.a = Math.max(-28, Math.min(28, s.a + da)); keep(s);
-    const k = Math.min(1, dt / 60);
-    s.vx += (dx / dt - s.vx) * k; s.vy += (dy / dt - s.vy) * k; s.va += (da / dt - s.va) * k;
-    held.x = e.clientX; held.y = e.clientY; held.t = e.timeStamp;
-    place(s);
-  });
-  const drop = (e) => {
-    if (!held || e.pointerId !== held.id) return;
-    const still = e.timeStamp - held.t > 80; held = null; el.classList.remove('is-held');
-    if (!carried || still || calm.matches) return;
-    moving.add(s); if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
-  };
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((name) => el.addEventListener(name, drop));
   el.addEventListener('click', (e) => { if (carried) { e.preventDefault(); e.stopPropagation(); carried = false; } }, true);
   el.addEventListener('dragstart', (e) => e.preventDefault());
   el.addEventListener('focusin', () => { el.style.zIndex = ++above; });

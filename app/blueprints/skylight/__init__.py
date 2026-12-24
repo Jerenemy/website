@@ -6,6 +6,8 @@ from flask import Blueprint, render_template, url_for
 
 bp = Blueprint('skylight', __name__)
 
+STORE_URL = 'https://apps.apple.com/us/app/skylight-markdown-reader/id6836041916?mt=12'
+
 # (endpoint, tab name): in tab order.
 PAGES = [
     ('skylight.about', 'Skylight'),
@@ -20,7 +22,7 @@ def tabs(current):
 
 @bp.get('/skylight', strict_slashes=False)
 def about():
-    return render_template('skylight/about.html', tabs=tabs('skylight.about'))
+    return render_template('skylight/about.html', tabs=tabs('skylight.about'), store_url=STORE_URL)
 
 
 @bp.get('/skylight/support', strict_slashes=False)

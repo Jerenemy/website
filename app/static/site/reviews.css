@@ -31,10 +31,42 @@
    star and every star before it light together on hover and once checked, with no script. */
 .star-pick { margin: 0; padding: 0; border: 0; min-width: 0; }
 .star-pick legend { display: block; padding: 0; margin-bottom: var(--s1); color: var(--ink-3); font-size: var(--label-size); line-height: var(--label-lead); letter-spacing: var(--track); text-transform: uppercase; }
-.star-pick__row { display: inline-flex; flex-direction: row-reverse; gap: var(--s1); }
+.star-pick__row { position: relative; display: inline-flex; flex-direction: row-reverse; gap: var(--s1); }
 .star-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .field.star-pick label { margin: 0; color: var(--hair); font-size: var(--h2-size); line-height: var(--h2-lead); letter-spacing: 0; text-transform: none; cursor: pointer; transition: color var(--t-mid) var(--ease); }
-.star-pick__row:not(:hover) input:checked ~ label,
-.star-pick__row label:hover, .star-pick__row label:hover ~ label { color: var(--ink); }
+.star-pick input:checked ~ label { color: var(--ink); }
+/* Only a mouse previews: on a touch screen the last star touched would go on hovering. */
+@media (hover: hover) {
+  .star-pick__row:hover input:checked ~ label { color: var(--hair); }
+  .star-pick__row input ~ label:hover, .star-pick__row input ~ label:hover ~ label { color: var(--ink) !important; }
+}
 .star-pick input:focus-visible + label { outline: 1px solid var(--ink); outline-offset: 2px; }
 .star-pick + .field { margin-top: var(--s4); }
+
+/* A finger: each star is a target of its own. */
+@media (pointer: coarse) {
+  .field.star-pick label { display: grid; place-items: center; width: var(--s6); height: var(--s6); font-size: var(--title-size); }
+}
+/* A phone: the stars reach across the first screen, and each review reads as what was said, then
+   who said it. */
+@media (max-width: 640px) {
+  .head { margin-top: var(--s5); }
+  .head__actions { display: none; }
+  .head + .tabs { margin-top: var(--s3); }
+  .tabs a { padding: 14px 0; }
+  .tabs + .sect { margin-top: var(--s3); padding-top: 0; border-top: 0; }
+  .sect { row-gap: var(--s2); }
+  .sect + .sect { margin-top: var(--s5); }
+  .spread { display: none; }
+  .rating { display: flex; align-items: baseline; justify-content: space-between; }
+  .rating__count { margin: 0; }
+  .sect__body > .note + .form { margin-top: var(--s2); }
+  .star-pick__row { display: flex; }
+  .field.star-pick label { display: grid; place-items: center; flex: 1; width: auto; height: var(--s8); font-size: calc(var(--title-size) * 1.2); }
+  .review { display: grid; padding: var(--s4) 0; }
+  .review__head { display: contents; }
+  .review__head .stars { justify-self: start; }
+  .review__text { order: 1; margin-top: var(--s2); color: var(--ink); font-size: var(--lede-size); line-height: var(--lede-lead); }
+  .review__who { order: 2; margin-top: var(--s2); color: var(--ink-2); font-size: var(--small-size); }
+  .review__when { order: 3; margin: 0; }
+}

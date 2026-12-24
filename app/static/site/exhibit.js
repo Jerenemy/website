@@ -7,6 +7,7 @@ import { REACH } from './field/forms.js';
 
 const root = document.documentElement, $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const narrow = matchMedia('(max-width: 900px)'), upright = matchMedia('(max-width: 900px) and (orientation: portrait)');
 const token = (name, el = document.body) => getComputedStyle(el).getPropertyValue(name).trim();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const endReel = () => { root.classList.remove('is-reel'); };
@@ -23,7 +24,10 @@ fit(); $('.lobby').prepend(canvas);
 const field = createField(canvas, { calm, ink: token('--hall-ink'), accent: token('--accent'), unit: () => Math.min(hall.clientWidth, view()) / 2, sharpest: (w, h) => Math.max(1, Math.min(2, Math.sqrt(9e6 / (w * h)))) });
 if (!field) { canvas.remove(); endReel(); $$('.room').forEach((r) => r.classList.add('is-on')); } else {
   root.classList.add('is-live');
-  const rooms = $$('.room'), h1 = $('.lobby h1'), photo = $('.room__photo');
+  const rooms = $$('.room');
+  // The page may already be part-way down (a slow script, or a Back): what is on screen stays.
+  rooms.forEach((r) => { const b = r.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) r.classList.add('is-on'); });
+  const h1 = $('.lobby h1'), photo = $('.room__photo');
   let current = null, shown = '', reeling = false, walls = 0;
 
   const hostOf = (el) => el.closest('.room__in, .lobby');
@@ -69,8 +73,10 @@ if (!field) { canvas.remove(); endReel(); $$('.room').forEach((r) => r.classList
   function look() {
     if (reeling) return;
     const h = innerHeight, seen = rooms.map((r) => [r, r.getBoundingClientRect()]).filter(([, b]) => b.bottom > 0 && b.top < h);
-    // Of two rooms, the one in the middle of the window; one coming from behind a wall begins as soon as a third of it shows.
-    const room = (seen.length > 1 ? seen.find(([, b]) => b.top <= h / 2 && b.bottom > h / 2) : seen.find(([, b]) => b.top <= h * 0.67 && b.bottom > h * 0.33))?.[0];
+    // Of two rooms, the one in the middle of the window; one coming from behind a wall begins as soon
+    // as a third of it shows, or on an upright phone its edge: a flick goes far, and the dark must not be empty.
+    const near = upright.matches ? 0.9 : 0.67, mid = upright.matches ? 0.7 : 0.5;   // upright, a drawing is the top of its room
+    const room = (seen.length > 1 ? seen.find(([, b]) => b.top <= h * mid && b.bottom > h * mid) : seen.find(([, b]) => b.top <= h * near && b.bottom > h * (1 - near)))?.[0];
     // Nothing is drawn behind a wall that covers the window.
     const covered = !seen.length;
     if (covered !== !!walls) { walls = covered ? 1 : 0; if (covered) field.stop(); else field.start(); }
@@ -86,7 +92,8 @@ if (!field) { canvas.remove(); endReel(); $$('.room').forEach((r) => r.classList
   async function timelapse() {
     reeling = true; let over = false;
     root.classList.add('is-reel'); root.classList.remove('is-drawn'); word.textContent = ''; year.textContent = '';
-    const ends = ['wheel', 'touchstart', 'pointerdown', 'keydown'], stop = () => { over = true; }, at = () => ({ x: 0, y: innerWidth < innerHeight ? 0.12 : 0.14, scale: 0.62 });
+    // A finger ends it by lifting or by scrolling, never by touching down: the page under it would take the tap.
+    const ends = ['wheel', 'scroll', 'touchmove', 'pointerup', 'keydown'], stop = () => { over = true; }, at = () => ({ x: 0, y: innerWidth < innerHeight ? 0.12 : 0.14, scale: 0.62 });
     ends.forEach((e) => addEventListener(e, stop, { passive: true }));
     const beat = async (ms) => { for (const t0 = performance.now(); !over && performance.now() - t0 < ms;) await wait(30); };
     // The light: a point, coming nearer.
@@ -110,16 +117,31 @@ if (!field) { canvas.remove(); endReel(); $$('.room').forEach((r) => r.classList
     try { sessionStorage.setItem('me:intro', '1'); } catch { /* storage may be off */ }
     reeling = false; current = null;
     drawName({ span: over ? 0.8 : 1.5, noise: 0.75 });
-    setTimeout(endReel, over ? 150 : 700);
+    setTimeout(endReel, over ? 400 : 700);
     look(); ahead();
   }
 
   // ---- the hand
   addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') field.pointer(e.clientX, e.clientY); }, { passive: true });
-  // A finger on a drawing is a scroll until it has rested there a moment.
-  let held = 0;
-  $$('.room__form').forEach((el) => el.addEventListener('pointerdown', (e) => { clearTimeout(held); held = setTimeout(() => field.hold(true), e.pointerType === 'touch' ? 260 : 0); }));
-  ['pointerup', 'pointercancel', 'blur'].forEach((e) => addEventListener(e, () => { clearTimeout(held); field.hold(false); }));
+  // A finger on a drawing is a scroll until it has slid sideways, or rested there without the page moving.
+  const SLIP = 10;
+  let held = 0, grip = null, scrolled = -1e9;
+  addEventListener('scroll', () => { scrolled = performance.now(); if (grip) letGo(); }, { passive: true });
+  function letGo() { clearTimeout(held); grip = null; field.hold(false); }
+  $$('.room__form').forEach((el) => el.addEventListener('pointerdown', (e) => {
+    clearTimeout(held);
+    if (e.pointerType !== 'touch') { field.hold(true); return; }
+    if (!e.isPrimary || performance.now() - scrolled < 150) return;   // this touch stops a glide
+    grip = { id: e.pointerId, x: e.clientX, y: e.clientY, slid: false };
+    held = setTimeout(() => field.hold(true), 350);
+  }));
+  addEventListener('pointermove', (e) => {
+    if (!grip || e.pointerId !== grip.id) return;
+    const x = Math.abs(e.clientX - grip.x), y = Math.abs(e.clientY - grip.y);
+    if (!grip.slid && Math.hypot(x, y) > SLIP) { clearTimeout(held); if (x > y) grip.slid = true; }
+    if (grip.slid) field.pointer(e.clientX, e.clientY);
+  }, { passive: true });
+  ['pointerup', 'pointercancel', 'blur'].forEach((e) => addEventListener(e, letGo));
 
   // ---- the smaller works: a second, lighter field that shows the row in hand
   const see = $('.also__see canvas'), rows = $$('.also [data-form]');
@@ -130,12 +152,13 @@ if (!field) { canvas.remove(); endReel(); $$('.room').forEach((r) => r.classList
     if (!f) return;
     const at = () => ({ x: 0, y: 0, scale: 0.86 }), pick = (row) => { if (f.key !== row.dataset.form) f.to(row.dataset.form, { at, span: 0.8 }); };
     pick(rows[0]);
-    rows.forEach((row) => ['pointerenter', 'focusin'].forEach((ev) => row.addEventListener(ev, () => pick(row))));
-    // A finger has no hover: the row nearest the middle of the window is the one in hand.
-    if (matchMedia('(hover: none)').matches) {
-      let due = 0;
-      addEventListener('scroll', () => { due ||= requestAnimationFrame(() => { due = 0; const d = rows.map((el) => Math.abs(el.getBoundingClientRect().top - innerHeight * 0.62)); pick(rows[d.indexOf(Math.min(...d))]); }); }, { passive: true });
-    }
+    rows.forEach((row) => { row.addEventListener('focusin', () => pick(row)); row.addEventListener('pointerenter', (ev) => { if (ev.pointerType !== 'touch') pick(row); }); });
+    // On a narrow screen the list is a rail to swipe: the work at its left edge is the one drawn.
+    const rail = rows[0].closest('ol'); let due = 0;
+    rail.addEventListener('scroll', () => { due ||= requestAnimationFrame(() => { due = 0; const left = rail.getBoundingClientRect().left, d = rows.map((el) => Math.abs(el.getBoundingClientRect().left - left)); pick(rows[d.indexOf(Math.min(...d))]); }); }, { passive: true });
+    // On a wide one without a hover, the row nearest the middle of the window is the one in hand.
+    let owed = 0;
+    if (matchMedia('(hover: none)').matches) addEventListener('scroll', () => { if (narrow.matches) return; owed ||= requestAnimationFrame(() => { owed = 0; const d = rows.map((el) => Math.abs(el.getBoundingClientRect().top - innerHeight * 0.62)); pick(rows[d.indexOf(Math.min(...d))]); }); }, { passive: true });
     see.addEventListener('pointermove', (ev) => f.pointer(ev.clientX, ev.clientY));
     new IntersectionObserver(([v]) => (v.isIntersecting ? f.start() : f.stop())).observe(see);
     addEventListener('resize', f.resize);
@@ -162,6 +185,6 @@ if (!field) { canvas.remove(); endReel(); $$('.room').forEach((r) => r.classList
 
   // The letters must be themselves before the points take their shape.
   const font = document.fonts ? Promise.race([document.fonts.load('800 100px "Archivo"', 'JEREMY ZAY'), wait(1500)]) : Promise.resolve();
-  if (root.classList.contains('is-reel') && !calm && scrollY < innerHeight / 2) font.then(timelapse);
+  if (root.classList.contains('is-reel') && performance.now() < 3500 && !calm && scrollY < innerHeight / 2) font.then(timelapse);
   else { endReel(); font.then(() => { field.start(); look(); ahead(); }); }
 }

@@ -206,6 +206,13 @@ def init_app(app: Flask) -> None:
     def not_found(_error):
         return render_template("error.html", code="404", heading="Nothing here"), 404
 
+    @app.errorhandler(500)
+    def broke(_error):
+        try:
+            return render_template("error.html", code="500", heading="Something broke"), 500
+        except Exception:  # the frame itself may be what broke
+            return "Something broke.", 500
+
     @app.after_request
     def keep_theme_preview(response):
         chosen = request.args.get("theme")

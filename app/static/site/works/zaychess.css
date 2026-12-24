@@ -1,17 +1,18 @@
-/* Zaychess drawn as itself (templates/works/zaychess/zaychess.html): the home screen's loose pieces,
-   and two boards in the app's squares and pieces. The colours are the app's; around the boards the
+/* Zaychess drawn as itself (templates/works/zaychess/zaychess.html): the board to play on, the home screen's
+   loose pieces and a second board in the app's squares and pieces. The colours are the app's; around the boards the
    page keeps the site's tokens. Only transforms and opacities move. */
 .app-zaychess {
   --zc-light: #b9dcea; --zc-dark: #466a7a; --zc-black: #0f0f0f; --zc-white: #fff;
-  --zc-last: rgba(255, 255, 0, 0.5); --zc-best: #2ee62e; --zc-check: rgba(255, 0, 0, 0.7);
+  --zc-last: rgba(255, 255, 0, 0.5); --zc-best: #2ee62e; --zc-check: rgba(255, 0, 0, 0.7); --zc-legal: rgba(0, 224, 40, 0.62);
 }
 
 /* ---------------------------------------------------------------- the home screen */
-.tabs + .zc-home { margin-top: var(--s8); }
+.tabs + .zc-first { margin-top: var(--s8); }
+.zc-home { margin-top: var(--s16); }
 .zc-home { position: relative; z-index: 2; }
 .zc-home .device--window { overflow: visible; }                 /* a piece in the hand leaves the window */
 .zc-home .device--window::before { border-radius: var(--radius-window) var(--radius-window) 0 0; }
-.zc-home__top { aspect-ratio: 2940 / 1453; overflow: hidden; }   /* the screenshot, down to its own row of pieces */
+.zc-home__top { aspect-ratio: 2200 / 1087; overflow: hidden; }   /* the screenshot, down to its own row of pieces */
 .zc-home__top img { display: block; width: 100%; height: auto; }
 .zc-row {
   display: grid; grid-template-columns: repeat(8, 1fr); overflow: visible;
@@ -19,7 +20,7 @@
 }
 .zc-toy {
   position: relative; aspect-ratio: 1; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--zc-light);
-  -webkit-appearance: none; appearance: none; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  -webkit-appearance: none; appearance: none; cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
 }
 .zc-toy:nth-child(odd) { background: var(--zc-dark); }
 .zc-toy:first-child { border-bottom-left-radius: calc(var(--radius-window) - 2px); }
@@ -28,19 +29,22 @@
 .zc-toy:focus-visible { outline: 3px solid var(--zc-black); outline-offset: -5px; }
 .zc-toy img {
   position: absolute; left: 10%; top: 10%; width: 80%; height: 80%; pointer-events: none;
-  transform: translate(var(--x, 0px), var(--y, 0px)) scale(var(--s, 1)); transition: transform 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+  transform: translate(var(--x, 0px), var(--y, 0px)) scale(var(--s, 1)); transition: transform 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
 .zc-toy.is-held { z-index: 3; cursor: grabbing; }
 .zc-toy.is-back { z-index: 2; }
 .zc-toy.is-held img { transition: none; }
+.zc-touch { display: none; }
+@media (pointer: coarse) { .zc-touch { display: inline; } .zc-mouse { display: none; } }
 .zc-toy__w, .zc-toy.is-white .zc-toy__b { opacity: 0; }
 .zc-toy.is-white .zc-toy__w { opacity: 1; }
 .zc-home__say { margin-top: var(--s3); color: var(--ink-2); font-size: var(--small-size); line-height: var(--small-lead); max-width: 60ch; }
 
 /* ---------------------------------------------------------------- the opponents: each screen, close up on its dialog */
-.zc-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--s6) var(--s4); margin: 0; padding: 0; list-style: none; }
+.zc-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--s6) var(--s4); margin: 0; padding: 0; list-style: none; }
 .zc-modes .zc-shot { display: block; position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-window); }
 .zc-modes img { position: absolute; left: -100%; top: -71%; width: 300%; max-width: none; height: auto; }
+.zc-modes .zc-shot--board img { left: -46%; top: -61%; width: 206%; }
 .zc-modes h2 { margin-top: var(--s3); color: var(--ink); font-size: var(--text-size); line-height: var(--text-lead); font-weight: var(--strong-weight); }
 .zc-modes p { margin-top: var(--s1); color: var(--ink-2); font-size: var(--small-size); line-height: var(--small-lead); max-width: 40ch; }
 
@@ -54,6 +58,19 @@
   transition: transform 0.45s var(--ease), opacity 0.25s linear 0.15s;
 }
 .zc-lit { background: var(--zc-last); opacity: 0; transition: opacity 0.25s linear; }
+
+/* Playing on it: a piece in the hand, the squares it may go to, the keyboard's square. */
+.js .zc-board--play { cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.zc-board--play:focus { outline: none; }
+.zc-board--play .zc-piece { pointer-events: none; }
+.zc-legal, .zc-from, .zc-cursor { position: absolute; left: calc(var(--f) * 12.5%); top: calc(var(--r) * 12.5%); width: 12.5%; height: 12.5%; }
+.zc-legal { background: var(--zc-legal); }
+.zc-legal.is-over { box-shadow: inset 0 0 0 3px var(--zc-white); }
+.zc-from { background: var(--zc-last); }
+.zc-from.is-mate { background: var(--zc-check); }
+.zc-cursor { z-index: 3; box-shadow: inset 0 0 0 3px var(--zc-black), inset 0 0 0 5px var(--zc-white); opacity: 0; }
+.zc-board--play:focus-visible .zc-cursor { opacity: 1; }
+.zc-piece.is-held { z-index: 4; transition: none; transform: translate(calc(var(--dx, 0) * 100%), calc(var(--dy, 0) * 100%)) scale(var(--lift, 1.15)); }
 
 /* ---------------------------------------------------------------- the two tempers: radios, no script */
 #zc-passive:checked ~ .zc-board :is([data-lit="d2"], [data-lit="d3"]),
@@ -73,19 +90,24 @@
 .zc-say b { color: var(--ink); font-weight: var(--strong-weight); }
 #zc-passive:checked ~ #zc-aggressive-say, #zc-aggressive:checked ~ #zc-passive-say { display: none; }
 
-/* ---------------------------------------------------------------- the search */
+/* ---------------------------------------------------------------- the search
+   With the script the board opens as the visitor's puzzle; is-search shows ZayBot's side of it. */
+.js .zc-search:not(.is-search) :is(.zc-seen, .zc-lines) { display: none; }
+.zc-swap { margin-top: var(--s1); }
+.zc-seen { margin-top: var(--s2); }
+.zc-note { margin-top: var(--s2); color: var(--ink-3); font-size: var(--small-size); line-height: var(--small-lead); max-width: 56ch; }
 .zc-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity 0.3s linear; }
 .zc-lines path { fill: none; stroke: var(--zc-white); stroke-width: 0.09; }
 .zc-lines circle { fill: var(--zc-white); }
 .zc-lines .is-best path { stroke: var(--zc-best); stroke-width: 0.16; }
 .zc-lines .is-best circle { fill: var(--zc-best); }
 .zc-search.is-played .zc-lines { opacity: 0; }
-.zc-panel { margin-top: var(--s3); }
+.zc-panel { margin-top: var(--s2); }
 .zc-scrub { display: grid; grid-template-columns: 9ch 1fr 6ch; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
 .zc-scrub[hidden] { display: none; }
 .zc-play { padding: 12px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--small-size); text-align: left; cursor: pointer; }
 .zc-play:focus-visible, .zc-scrub input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.zc-scrub input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); background: none; cursor: pointer; }
+.zc-scrub input { width: 100%; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); background: none; cursor: pointer; font-size: 16px; touch-action: pan-y; }
 .zc-step { color: var(--ink-2); font-size: var(--small-size); text-align: right; font-variant-numeric: tabular-nums; }
 .zc-bars { margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: var(--small-size); line-height: var(--small-lead); font-variant-numeric: tabular-nums; }
 .zc-bars li { display: grid; grid-template-columns: 9ch 1fr 6ch; align-items: center; gap: var(--s2); }
@@ -94,6 +116,46 @@
 .zc-bars .is-best b { background: var(--ink); }
 .zc-bars .is-best span:first-child { color: var(--ink); }
 .zc-bars .n { text-align: right; }
+
+.zc-swap[hidden], .zc-send[hidden] { display: none; }
+.zc-get { margin-top: var(--s5); }
+@media (min-width: 641px) { .zc-get { display: none; } }          /* the head and the tabs have these */
+
+/* ---------------------------------------------------------------- a phone
+   The first screen is the name and the board, edge to edge. A Mac app can't be installed here, so its
+   links wait at the end. */
+@media (max-width: 640px) {
+  .head { display: grid; grid-template-columns: 56px 1fr; column-gap: var(--s2); margin-top: var(--s4); }
+  .head__form, .head--form .head__actions, .head--form + .tabs { display: none; }
+  .head__mark { grid-row: 1 / 3; width: 56px; height: 56px; margin: 0; }
+  .head__title { margin-top: 0; }
+  .head__line { grid-column: 1 / -1; margin-top: var(--s1); }
+  .head + .tabs { margin-top: var(--s3); }
+  .tabs + .sect { margin-top: var(--s5); }
+
+  .tabs + .zc-first { margin-top: var(--s2); row-gap: var(--s2); }
+  .zc-first .show__copy { padding-top: 0; border-top: 0; }
+  .zc-first :is(.no, .zc-how) { display: none; }
+  .zc-first .show__copy h2 { margin-top: 0; font-size: var(--text-size); line-height: var(--text-lead); font-weight: var(--strong-weight); }
+  .zc-search, .zc-temper { width: auto; }
+  .app-zaychess .zc-board { margin-inline: calc(-1 * var(--margin)); }
+  .zc-say, .zc-how, .show__copy p, .zc-modes p, .zc-home__say { max-width: none; font-size: var(--text-size); line-height: var(--text-lead); }
+  .zc-say { min-height: calc(var(--text-lead) * 3); }
+  .zc-first .zc-say { margin-top: 0; }
+  .show { row-gap: var(--s3); }
+  .show__copy h2 { margin-top: var(--s1); }
+
+  /* the window comes close: its title and buttons are read, its pieces are a finger wide */
+  .zc-home { margin: var(--s12) calc(var(--s1) - var(--margin)) 0; }
+  .zc-home__top { aspect-ratio: 5 / 4; }
+  .zc-home__top img { width: 164%; max-width: none; margin-left: -32%; }
+  .zc-home__say { padding-inline: calc(var(--margin) - var(--s1)); }
+
+  /* the opponents lie side by side, the next one always showing */
+  .zc-modes { display: flex; gap: var(--s2); margin-inline: calc(-1 * var(--margin)); padding-inline: var(--margin); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: var(--margin); scrollbar-width: none; }
+  .zc-modes::-webkit-scrollbar { display: none; }
+  .zc-modes li { flex: 0 0 min(78%, 320px); scroll-snap-align: start; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .zc-toy img, .zc-piece, .zc-lit, .zc-lines { transition: none; }

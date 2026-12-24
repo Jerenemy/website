@@ -39,7 +39,7 @@ button { font: inherit; color: inherit; }
    between any two pages leaves every word of the frame in place. */
 /* The frame spans the window, as on the homepage; the content keeps to the left of it (where
    the homepage's caption and its plain index sit), never wider than --page-max. */
-.page { padding: var(--margin); }
+.page { padding: var(--margin) max(var(--margin), env(safe-area-inset-right)) max(var(--margin), env(safe-area-inset-bottom)) max(var(--margin), env(safe-area-inset-left)); }
 .page > main, .page > .pager, .page > .foot { max-width: var(--page-max); }
 .frame { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s4); }
 .masthead a { color: var(--ink); }
@@ -143,6 +143,7 @@ button { font: inherit; color: inherit; }
   color: var(--ink); background: none; border: 0; border-radius: 0; cursor: pointer;
   font-size: var(--label-size); line-height: var(--label-lead); letter-spacing: var(--track); text-transform: uppercase;
 }
+.open[hidden] { display: none; }
 .open::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--hair); transform-origin: left; transition: background-color var(--t-mid) var(--ease); }
 .open:hover::after, .open:focus-visible::after { background: var(--ink); }
 .open svg { width: 8px; height: 8px; transition: transform var(--t-mid) var(--ease); }
@@ -163,6 +164,7 @@ button { font: inherit; color: inherit; }
 /* ---------------------------------------------------------------- the index
    A numbered list of things to open: the homepage's list, everywhere a list of things is. */
 .index { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--rule); }
+.head + .index { margin-top: var(--s12); }
 .index > li { border-top: 1px solid var(--rule); }
 .index__row {
   display: grid; grid-template-columns: 4ch 1fr auto; column-gap: var(--s3); row-gap: 4px; align-items: baseline;
@@ -288,6 +290,7 @@ details.index__item .index__answer > * + * { margin-top: var(--s2); }
 
 /* ---------------------------------------------------------------- tables */
 .table { overflow-x: auto; }
+.table { position: relative; }  /* or its hidden labels widen the page */
 .table table { width: 100%; border-collapse: collapse; font-size: var(--small-size); line-height: var(--small-lead); }
 .table caption { padding-bottom: var(--s2); text-align: left; color: var(--ink-3); font-size: var(--label-size); letter-spacing: var(--track); text-transform: uppercase; }
 .table th { color: var(--ink-3); font-weight: 400; font-size: var(--label-size); letter-spacing: var(--track); text-transform: uppercase; text-align: left; }
@@ -372,6 +375,8 @@ html.from-void body::after {
   .show { margin-top: var(--s12); }
   .index__row { grid-template-columns: 3ch 1fr; }
   .index__meta { grid-column: 2; grid-row: auto; }
+  details.index__item > summary { grid-template-columns: 3ch 1fr auto; }
+  details.index__item .index__meta { grid-column: 3; grid-row: 1; }
   details.index__item .index__answer { padding-left: calc(3ch + var(--s3)); }
   .pager { grid-template-columns: 1fr 1fr; }
   .pager__index { grid-column: 1 / -1; grid-row: 2; text-align: left; }
@@ -379,13 +384,20 @@ html.from-void body::after {
 }
 @media (max-width: 480px) {
   .links ul { justify-content: space-between; gap: 0; flex-wrap: nowrap; }
+  .foot .themes { width: 100%; }
+  .foot .themes ul { justify-content: space-between; gap: 0; flex-wrap: nowrap; }
+  .foot .themes a { letter-spacing: 0.07em; }
 }
-@media (max-width: 359px) { .links a { letter-spacing: 0.07em; } }
+@media (max-width: 374px) { .links a { letter-spacing: 0.07em; } }
 /* A finger: 16 px text keeps iOS from zooming into a field; actions get 44 px rows. */
 @media (pointer: coarse) {
-  .field input, .field textarea { font-size: 16px; line-height: 24px; }
+  .field input, .field textarea, .field select { font-size: 16px; line-height: 24px; }
   .open { padding: 14px 0; }
   .open::after { bottom: 10px; }
-  .links a { display: inline-block; padding: 8px 0; margin: -8px 0; }
+  /* The words stay where they are; the finger gets 44 px around them. */
+  .masthead a, .links a, .foot a, .tabs a, .pager__index { position: relative; }
+  .masthead a::before, .links a::before, .foot a::before, .tabs a::before, .pager__index::before { content: ""; position: absolute; inset: -14px -6px; }
+  .links a::before { inset: -14px -5px; }
+  .tabs a::before { inset: 0 -12px; }
 }
 @media (forced-colors: active) { .here { background: Highlight; forced-color-adjust: none; } }

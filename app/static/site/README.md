@@ -35,7 +35,7 @@ boxes, numbers for order, and **one point of colour per page that means "you are
   the canvas fades from and to, so it should sit near the air's tone), and the light in the scene
   is `--accent`.
 * A theme that changes the **world** (the blocks, the air, the light, the dust) adds a `scene.js`
-  beside its `theme.css`: a plain ES module with no imports, exporting `{ config, glsl, body }`.
+  beside its `theme.css`: a plain ES module with no imports, exporting `{ config, glsl, body, paint }`.
   `config` lays values over `static/home/src/config.js` by name (the key light, the mist, the halo,
   the motes…); `glsl` holds up to five shader chunks, `glyph` (how a work's glyph is made in that material), `surface` (the blocks' material, and optionally
   `surfaceCover`, which carves the blocks' outline: rounded corners, a lumpy edge), `air`, `light`
@@ -52,8 +52,7 @@ boxes, numbers for order, and **one point of colour per page that means "you are
 
 ### Glyphs
 
-Every work's block carries its own glyph, on the tread, in the theme's material: cut into stone and wood, chiselled
-texel by texel in Minecraft, printed on a Lego tile, set inside the jelly. The drawings are in
+Every work's block carries its own glyph, on the tread, in the theme's material: cut into stone and wood, cut or inlaid in each kind of block in Minecraft, printed on a Lego tile, set inside the jelly. The drawings are in
 `static/home/src/glyphs.js`, by the work's **id**, so neither the order in `/admin/portfolio` nor a trade on the
 page changes whose glyph is whose. An id with no drawing gets one made from the id, the same every time.
 

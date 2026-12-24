@@ -25,12 +25,12 @@
 {% block content %}
 <div class="ear">
   <div class="ear-stage">
-    {% call ui.head("EAR", line="Show it a picture and it finds sounds to match. Play it a sound and it finds pictures.", where="Embedding Audio-visual Retrieval") %}{% endcall %}
+    {% call ui.head("EAR", line="Show it a picture to find sounds. Play it a sound to find pictures.", where="Embedding Audio-visual Retrieval") %}{% endcall %}
 
     <section class="ear-pool ear-pool--start" id="start" aria-labelledby="examples-title" data-reveal>
       <canvas class="ear-water" aria-hidden="true"></canvas>
-      <h2 class="ear-h" id="examples-title">Tap one to try it</h2>
-      <label class="ear-middle" for="fileInput" id="drop"><span class="ear-drop__fine">Drop your own picture or sound here</span><span class="ear-drop__touch">Or choose your own</span></label>
+      <h2 class="ear-h" id="examples-title" tabindex="-1">Tap one to try it</h2>
+      <label class="ear-middle" for="fileInput" id="drop"><span class="ear-drop__fine">Drop your own picture or sound here</span><span class="ear-drop__touch">Choose a file</span></label>
       <ul>
         {{ example("violin", "image", "violin.jpg") }}
         {{ example("drums", "audio", "drums.mp3") }}
@@ -45,6 +45,7 @@
       <div class="ear-row">
         <label class="ear-btn ear-btn--main">Choose a file<input type="file" id="fileInput" class="sr" accept="image/*,audio/*"></label>
         <button type="button" class="ear-btn" id="openCamera">Take a photo</button>
+        <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
         <button type="button" class="ear-btn" id="openMic">Record a sound</button>
       </div>
       <p class="note">EAR searches a set of music clips, so instruments work best. Your file is deleted after the search.</p>
@@ -69,6 +70,11 @@
       <ul class="ear-same" id="col-same" aria-labelledby="same-title"></ul>
     </div>
     <p class="note" id="found-note"><span class="ear-wide">On each side, the closest matches are nearest the middle.</span> An exact match scores 1. EAR gets some wrong.</p>
+    {#- On a phone your own thing scrolls away: this keeps it, and the way back, under the thumb. -#}
+    <div class="ear-dock" id="dock" hidden>
+      <button type="button" class="ear-dock__own" id="dock-own"><span class="ear-dock__disc" id="dock-disc">{{ play() }}</span><span class="ear-dock__name" id="dock-name"></span></button>
+      <button type="button" class="ear-btn ear-btn--main" id="again">New search</button>
+    </div>
   </section>
   <p class="sr" id="announce" role="status"></p>
 

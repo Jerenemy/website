@@ -43,6 +43,8 @@
 .room .open::after { background: var(--hall-hair); }
 [data-replay] { display: none; }
 .is-live [data-replay] { display: inline-flex; }
+.by-touch { display: none; }
+@media (hover: none) { .by-touch { display: inline; } .by-mouse { display: none; } }
 .room :focus-visible { outline-color: var(--hall-ink); }
 .lobby { position: relative; height: 100vh; height: 100svh; min-height: 560px; display: flex; flex-direction: column; justify-content: flex-end; padding: calc(var(--margin) * 2 + var(--s4)) var(--margin) var(--margin); }
 .lobby h1 { display: block; --tallest: 34svh; font-size: min(calc((100cqw - 2 * var(--margin)) / var(--em)), var(--tallest)); }
@@ -66,15 +68,15 @@
 .room__form { grid-area: form; min-height: 0; touch-action: pan-y; }
 .room__title { grid-area: title; }
 .room__title .huge { display: block; --tallest: 30svh; }
-.js .room__title .huge { font-stretch: 72%; transition: font-stretch 1.3s var(--ease); }
-.js .room.is-on .room__title .huge { font-stretch: 125%; }
+.is-live .room__title .huge { font-stretch: 72%; transition: font-stretch 1.3s var(--ease); }
+.is-live .room.is-on .room__title .huge { font-stretch: 125%; }
 .room__big { font-family: var(--display); font-weight: 300; font-stretch: 100%; font-size: clamp(52px, 7.4vw, 112px); line-height: 0.95; letter-spacing: -0.045em; color: var(--hall-ink); white-space: nowrap; }
 .room__unit { margin-top: var(--s1); color: var(--hall-ink); font-size: var(--small-size); line-height: var(--small-lead); }
 .room__copy .text { margin-top: var(--s4); text-wrap: pretty; }
 .room__copy .note { margin-top: var(--s2); color: var(--hall-ink-3); }
 .room__copy .actions { margin-top: var(--s3); }
-.js .room__copy > * { opacity: 0; transform: translateY(var(--rise)); transition: opacity var(--t-slow) var(--ease), transform var(--t-slow) var(--ease); }
-.js .room.is-on .room__copy > * { opacity: 1; transform: none; transition-delay: calc(0.25s + var(--stagger) * var(--n, 0)); }
+.is-live .room__copy > * { opacity: 0; transform: translateY(var(--rise)); transition: opacity var(--t-slow) var(--ease), transform var(--t-slow) var(--ease); }
+.is-live .room.is-on .room__copy > * { opacity: 1; transform: none; transition-delay: calc(0.25s + var(--stagger) * var(--n, 0)); }
 .room__copy > :nth-child(2) { --n: 1; } .room__copy > :nth-child(3) { --n: 2; } .room__copy > :nth-child(4) { --n: 3; } .room__copy > :nth-child(5) { --n: 4; }
 
 /* The photograph the points settle into, then become. */
@@ -104,9 +106,11 @@
 .record .facts dt { padding-top: 5px; }
 .record .facts dd { margin: 0; font-size: var(--text-size); line-height: var(--text-lead); color: var(--ink-2); max-width: var(--measure); text-wrap: pretty; }
 .record .facts dd b { display: block; color: var(--ink); font-weight: var(--strong-weight); }
+.record .actions { margin-top: var(--s4); }
 .record h3 { margin: var(--s8) 0 var(--s2); color: var(--ink); font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--heading-weight); }
 
 /* ---------------------------------------------------------------- the timelapse */
+.is-reel { touch-action: manipulation; }
 .reel { position: fixed; inset: 0; z-index: 4; pointer-events: none; color: var(--hall-ink); container-type: size; opacity: 0; }
 .is-reel .reel { opacity: 1; }
 .reel__year { position: absolute; left: var(--margin); top: var(--margin); font-family: var(--display); font-weight: 300; font-size: clamp(40px, 6vw, 92px); line-height: 0.8; letter-spacing: -0.04em; }
@@ -142,16 +146,56 @@ html.from-void .exhibit::after {
   .room__in { grid-template: "form" minmax(0, 1fr) "copy" auto "title" auto / 1fr; row-gap: var(--s3); padding-top: calc(var(--margin) * 2 + var(--s4)); }
   .room__copy { align-self: end; }
   .room__copy .text { margin-top: var(--s2); }
-  .also { grid-template-columns: 1fr; gap: var(--s4); }
-  .also__see { order: -1; position: relative; top: 0; height: 44vh; }
+  /* The drawing stands behind a rail of the works: swipe either. A card's link is its words, not the drawing. */
+  .also { --see: min(44svh, 420px); grid-template: auto auto / minmax(0, 1fr); gap: var(--s2) 0; }
+  .also > :first-child { display: contents; }
+  .also h2 { margin: 0; }
+  .also .index, .also__see { grid-area: 2 / 1; }
+  .also__see { position: static; height: var(--see); max-height: none; pointer-events: none; }
+  .also .index {
+    z-index: 1; display: flex; gap: var(--s3); margin: 0 calc(-1 * var(--margin)); padding: 0 var(--margin); border: 0;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--margin); scrollbar-width: none;
+  }
+  .also .index::-webkit-scrollbar { display: none; }
+  .also .index > li { --card: min(76vw, 340px); flex: 0 0 var(--card); display: flex; border: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+  .is-live .also .index > li { padding-top: calc(var(--see) + var(--s2)); }
+  .also .index > li:last-child { margin-right: calc(100vw - 2 * var(--margin) - var(--card)); }
+  .also .index__row { flex: 1; align-content: start; border-top: 1px solid var(--hair); }
+  .also a.index__row:hover { padding-left: 0; }
   .wall--word .in { width: 100%; justify-self: start; }
   .record .facts > div { grid-template-columns: 1fr; row-gap: 4px; }
   .lobby__foot { flex-direction: column; align-items: flex-start; }
   .lobby__acts { justify-content: flex-start; }
 }
 @media (max-width: 640px) {
-  .wall { padding-top: var(--s12); padding-bottom: var(--s12); }
+  /* His photographs run to the edges of the screen, and the words close up round them. */
+  .story .sect__body > * + * { margin-top: var(--s6); }
+  .story .head { margin-top: var(--s6); }
+  .story .head + .sect { margin-top: var(--s6); }
+  .story .figure--inset, .story .figure--inset.is-tall { max-width: none; margin-inline: calc(-1 * var(--margin)); }
+  .story .figure--inset img, .story .figure--video iframe { width: 100%; max-width: none; border-width: 0; }
+  .story .figure figcaption { padding-inline: var(--margin); }
+  .wall { padding-top: var(--s8); padding-bottom: var(--s8); }
+  .wall:has(> .also) { padding-bottom: 0; }
   .room__copy .text { font-size: 15px; line-height: 23px; }
+  .wall--word { min-height: 78svh; }
+  .record .facts > div { padding: var(--s2) 0; }
+  .record h3 { margin-top: var(--s6); }
+  .record .again { display: none; }
+  .also .index__line { font-size: 15px; line-height: 23px; }
+}
+/* Upright: the name is a poster, each word as wide as the screen; a room is mostly its drawing, edge to edge,
+   and its words are there before the scroll brings them. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .lobby h1 span { font-size: calc(100cqw / var(--em)); letter-spacing: -0.03em; }
+  .lobby h1 span:first-child { --em: 5.24; }
+  .lobby h1 span + span { --em: 2.48; margin-top: 0.1em; }
+  .room__in { padding-top: var(--s3); }
+  .room__form { margin: 0 calc(-1 * var(--margin)); }
+  #curves .room__form { margin-bottom: var(--s2); }
+  .is-live .room__copy > * { opacity: 1; transform: none; transition: none; }
+  .room--work { height: 150svh; }
+  .room--work[data-forms~="board"] { height: 200svh; }
 }
 /* A small phone, upright: the same room, set tighter. */
 @media (max-width: 640px) and (max-height: 640px) {
@@ -160,6 +204,8 @@ html.from-void .exhibit::after {
   .room__copy .note { font-size: 12px; line-height: 17px; }
   .room__copy .actions { margin-top: var(--s2); }
   .room__big { font-size: 40px; }
+  .lobby__line { font-size: 17px; line-height: 25px; }
+  .lobby__foot { margin-top: var(--s4); gap: var(--s3); }
 }
 /* Wider than tall, and not wide: the words beside the drawing. */
 @media (max-width: 900px) and (orientation: landscape) { .room__in { grid-template: "copy form" 1fr "title title" auto / 5fr 6fr; } .room__copy { align-self: center; } }

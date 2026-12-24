@@ -1,6 +1,7 @@
 /* The summer at Chatham (templates/works/chatham.html): photographs and scraps of paper that gather into the
    company's name (site/works/chatham.js). The page stays the site's own. */
 .summer { position: relative; isolation: isolate; }
+.summer.is-live { touch-action: pan-y pinch-zoom; }
 .scraps, .photos { margin: 0; padding: 0; list-style: none; }
 .paper { display: none; }
 
@@ -21,6 +22,18 @@
 .summer:not(.is-live) .photos li { break-inside: avoid; padding-bottom: var(--s2); }
 .photos img { display: block; width: 100%; height: auto; }
 
+@media (max-width: 760px) {
+  /* Across the page or two to a row: the three wide ones and six upright ones fill it. */
+  .summer:not(.is-live) .photos { columns: auto; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: dense; gap: var(--s2); }
+  .summer:not(.is-live) .photos li { padding: 0; } .summer:not(.is-live) .photos li:has([width="1300"]) { grid-column: 1 / -1; }
+}
+/* Until the papers are ready their room is kept, so nothing below it jumps. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .summer:not(.is-live, .is-laid) { min-height: calc(100svh - 120px); }
+  .summer:not(.is-live, .is-laid) :is(.table, .head__title) { visibility: hidden; position: absolute; top: 0; height: 1px; overflow: hidden; }
+  .summer:not(.is-live, .is-laid) .head { margin-top: var(--s6); } .summer:not(.is-live, .is-laid) .head__line { max-width: none; margin-top: var(--s1); }
+}
+
 /* The table: the whole first screen, from the top of the page. */
 .is-live .table { margin: 0; position: absolute; z-index: -1; overflow: hidden; left: calc(-1 * var(--margin)); top: var(--up, 0px); width: var(--table-w, 100vw); bottom: 0; pointer-events: none; }
 .is-live .paper { display: block; position: absolute; left: 0; top: 0; }
@@ -32,21 +45,25 @@
 .blow { position: absolute; left: 0; bottom: 0; display: flex; gap: var(--s4); }
 .blow[hidden] { display: none; }
 .blow button { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; transition: color var(--t-mid) var(--ease); }
+@media (hover: hover) and (min-width: 761px) { .blow [data-look] { display: none; } }   /* the mouse brings them near as it is */
 .blow button:hover, .blow button:focus-visible { color: var(--ink); }
 
 /* ---- Curve Explorer: a small curve to pull about */
+.by-thumb { display: none; } @media (hover: none) { .by-mouse { display: none; } .by-thumb { display: inline; } }
 .curves svg { width: 100%; touch-action: pan-y; overflow: visible; }
 .curves .grid { stroke: var(--rule); } .curves text { fill: var(--ink-3); font-size: 12px; }
 .curves .was { fill: none; stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 5 5; }
 .curves .now { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }
 .curves .between { fill: var(--ink); opacity: 0.09; }
-.curves .knot { cursor: ns-resize; touch-action: none; outline: none; }
+.curves .knot { cursor: ns-resize; outline: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .curves .knot .hit { fill: transparent; } .curves .knot .dot { fill: var(--bg); stroke: var(--ink); stroke-width: 2; transition: r var(--t-fast); }
 .curves .knot:hover .dot, .curves .knot:focus-visible .dot, .curves .knot.is-held .dot { fill: var(--ink); r: 9px; }
 .curves .knot text { fill: var(--ink); text-anchor: middle; opacity: 0; } .curves .knot:hover text, .curves .knot:focus-visible text, .curves .knot.is-held text { opacity: 1; }
 .curves figcaption { margin-top: var(--s2); color: var(--ink-3); font-size: var(--small-size); line-height: var(--small-lead); }
 
 @media (max-width: 760px) {
-  .is-live .ridge { width: 175%; left: -8%; }
-  .curves text { font-size: 18px; }
+  .is-live .ridge { width: 140%; left: -6%; }
+  .blow { left: calc(-1 * var(--s2)); gap: 0; } .blow button { min-width: 44px; padding: 0 var(--s2); touch-action: manipulation; }
+  .summer.is-live .head, .summer:not(.is-live, .is-laid) .head { margin-top: var(--s3); }
+  .curves text { font-size: 13px; } .curves .knot text { font-size: 16px; }
 }

@@ -4,7 +4,7 @@
 {% block description %}Standings and head-to-head records from our friendly Clash Royale battles.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='site/clash.css') }}">{% endblock %}
 {% block content %}
-  {% call ui.head("Clash", line="Every friendly Clash Royale battle between us, counted from the game's own battle logs.", where="SCIC") %}
+  {% call ui.head("Clash", line="Our friendly Clash Royale battles, counted from the game's own logs.", where="SCIC") %}
     {{ ui.open("#sync", "Sync", quiet=True) }}
     {{ ui.open("#add", "Add a player", quiet=True) }}
   {% endcall %}
@@ -19,10 +19,11 @@
     {%- endfor %}
     {%- if not configured %}<p class="status" role="status">Tracking is off: the server has no API token. The scores below are kept.</p>
     {%- elif not verified %}<p class="status" role="status">Scores start counting once a live friendly battle has been verified.</p>{% endif %}
-    {%- for p in table.ranked %}
-    {%- if p.error %}<p class="status" role="status">{{ p.name }}: {{ p.error }}</p>{% endif %}
-    {%- if p.gap %}<p class="status" role="status">{{ p.name }}: some games may be missing from the battle history.</p>{% endif %}
+    {%- for group in table.ranked | selectattr('error') | groupby('error') %}
+    <p class="status" role="status">{{ group.list | map(attribute='name') | join(', ') }}: {{ group.grouper }}</p>
     {%- endfor %}
+    {%- set gaps = table.ranked | selectattr('gap') | map(attribute='name') | join(', ') %}
+    {%- if gaps %}<p class="status" role="status">{{ gaps }}: some games may be missing from the battle history.</p>{% endif %}
   </div>
   {%- endif %}
 
@@ -49,7 +50,6 @@
     {%- endif %}
   {% endcall %}
 
-  {%- if table.pairs or table.unplayed or table.idle %}
   {% call ui.sect("02", "Head to head", wide=True) %}
     {%- if table.pairs %}
     <ul class="versus">
@@ -71,10 +71,8 @@
     {%- if table.idle %}
     <p class="note">{% for p in table.idle %}{{ p.name }}{{ ' and ' if loop.revindex == 2 else (', ' if not loop.last else '') }}{% endfor %} {{ "hasn't" if table.idle | length == 1 else "haven't" }} played anyone here yet.</p>
     {%- endif %}
-  {% endcall %}
-  {%- endif %}
-
-  {% call ui.sect("03", "Every matchup", wide=True) %}
+    {#- The same games as a grid. A phone has no room for it, and the pairs above already say it all. #}
+    <div class="grid-all">
     <p class="note" id="matrix-caption">Read across: each cell is the row player's wins and losses against the column player.</p>
     <div class="matrix" tabindex="0" role="region" aria-labelledby="matrix-caption">
       <table aria-labelledby="matrix-caption">
@@ -104,26 +102,27 @@
         </tbody>
       </table>
     </div>
+    </div>
   {% endcall %}
 
-  {% call ui.sect("04", "Sync", id="sync") %}
+  {% call ui.sect("03", "Sync", id="sync") %}
     <div class="prose">
       <p>{% if last_sync %}Last synced <time datetime="{{ last_sync }}" data-ago>{{ last_sync[:16].replace('T', ' ') }} UTC</time>.{% else %}Not synced yet.{% endif %} It also syncs on its own every day at 4 a.m. Eastern.</p>
-      <p class="note">Only 1v1 friendlies between players on this page count. The game keeps about 30 battles per player, so sync after a long session before the older games drop off.</p>
+      <p class="note">Only 1v1 friendlies between players on this page count. The game keeps about 30 battles per player, so sync after a long session.</p>
     </div>
-    <form class="form" method="post" action="{{ url_for('clash.change', action='sync') }}">
+    <form class="form form--sync" method="post" action="{{ url_for('clash.change', action='sync') }}" data-busy="Syncing">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <button class="open send" type="submit" {% if not configured %}disabled{% endif %}><span>Sync now</span>{{ ui.arrow() }}</button>
     </form>
   {% endcall %}
 
-  {% call ui.sect("05", "Add a player", id="add") %}
-    <p class="note">Your tag is under your name on your in-game profile. Friendlies you've already played against people here count too, as long as the game's battle logs still have them.</p>
-    <form class="form" method="post" action="{{ url_for('clash.change', action='accounts') }}">
+  {% call ui.sect("04", "Add a player", id="add") %}
+    <p class="note">Your tag is under your name on your in-game profile. Friendlies you've already played against people here count too, if the game's logs still have them.</p>
+    <form class="form" method="post" action="{{ url_for('clash.change', action='accounts') }}" data-busy="Adding">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <p class="field">
         <label for="player-tag">Player tag</label>
-        <input id="player-tag" name="tag" placeholder="#2PYLQGRJ" maxlength="16" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <input id="player-tag" name="tag" placeholder="#2PYLQGRJ" maxlength="16" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
       </p>
       <button class="open send" type="submit" {% if not configured %}disabled{% endif %}><span>Add player</span>{{ ui.arrow() }}</button>
     </form>
@@ -136,6 +135,7 @@
       if (!m) return;
       function clear() { m.classList.remove('is-pointing'); m.querySelectorAll('.is-row, .is-col').forEach(function (el) { el.classList.remove('is-row', 'is-col'); }); }
       m.addEventListener('pointerover', function (e) {
+        if (e.pointerType !== 'mouse') return;  // a finger here is scrolling
         var cell = e.target.closest('td, th');
         clear();
         if (!cell || !cell.dataset.col && cell.parentNode.parentNode.tagName !== 'TBODY') return;
@@ -146,6 +146,16 @@
       });
       m.addEventListener('pointerleave', clear);
     })();
+    // Both forms wait on the game's servers for some seconds: say so, and send only once.
+    document.querySelectorAll('form[data-busy]').forEach(function (form) {
+      var button = form.querySelector('.send'), words = button.querySelector('span'), rest = words.textContent;
+      form.addEventListener('submit', function (e) {
+        if (button.getAttribute('aria-disabled')) return e.preventDefault();
+        button.setAttribute('aria-disabled', 'true');
+        words.textContent = form.dataset.busy;
+      });
+      window.addEventListener('pageshow', function () { button.removeAttribute('aria-disabled'); words.textContent = rest; });
+    });
     // The last sync in the reader's own clock, and how long ago it was.
     (function () {
       var t = document.querySelector('time[data-ago]');

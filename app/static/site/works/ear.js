@@ -20,17 +20,25 @@
   player.preload = 'none';
   function release() {
     if (!playing) return;
-    playing.classList.remove('is-playing');
-    playing.setAttribute('aria-label', 'Play ' + playing.dataset.what);
+    playing.classList.remove('is-playing', 'is-waiting');
+    playing.setAttribute('aria-label', playing.dataset.label || 'Play ' + playing.dataset.what);
     playing = null;
+    dock();
+  }
+  function mark(button) {
+    playing = button;
+    button.classList.add('is-playing');
+    if (!button.dataset.label) button.setAttribute('aria-label', 'Stop ' + button.dataset.what);
+    dock();
   }
   function stop() { player.pause(); release(); }
   function toggle(button) {
-    if (playing === button) { stop(); return; }
+    if (playing === button) stop(); else start(button);
+  }
+  function start(button) {
     stop();
-    playing = button;
-    button.classList.add('is-playing');
-    button.setAttribute('aria-label', 'Stop ' + button.dataset.what);
+    mark(button);
+    button.classList.add('is-waiting');   // until it can be heard
     player.src = button.dataset.sound;
     var started = player.play();
     if (started) started.catch(function (e) {
@@ -42,7 +50,16 @@
     });
   }
   player.addEventListener('ended', release);
-  player.addEventListener('playing', function () { if (playing) sing(playing); });
+  player.addEventListener('playing', function () { if (playing) { playing.classList.remove('is-waiting'); sing(playing); } });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); });
+  // The same sound goes on under another button: an example's, once its search is on screen.
+  function hand(button) {
+    var waiting = playing.classList.contains('is-waiting');
+    release();
+    mark(button);
+    button.classList.toggle('is-waiting', waiting);
+    if (!waiting) sing(button);
+  }
   function hears(button, sound, what) {
     button.dataset.sound = sound;
     button.dataset.what = what;
@@ -176,11 +193,10 @@
     return new Promise(function (ok) { canvas.toBlob(function (b) { ok(new File([b], 'picture.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.92); });
   }
   async function decode(file) {
-    if (!AudioCtx || file.size > MAX_DECODE) return null;
-    var ctx = new AudioCtx();
-    try { return await ctx.decodeAudioData(await file.arrayBuffer()); }
+    if (!window.OfflineAudioContext || file.size > MAX_DECODE) return null;
+    // Offline: phones allow only a few live contexts, and a page of matches can decode five at once.
+    try { return await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await file.arrayBuffer()); }
     catch (e) { return null; }
-    finally { ctx.close(); }
   }
   async function toWav(sound) {
     var rate = 16000, seconds = Math.min(LISTEN, sound.duration);
@@ -230,7 +246,7 @@
     if (abort) abort.abort();
     abort = new AbortController();
     last = from;
-    stop();
+    if (!from.button || playing !== from.button) stop();
     clearTimeout(slow);
     document.querySelectorAll('.ear-try').forEach(function (b) { b.setAttribute('aria-current', String(b === from.button)); });
 
@@ -277,6 +293,8 @@
     media.textContent = '';
     media.hidden = !kind;
     $('query-title').textContent = from.name || (kind === 'image' ? 'Your picture' : kind ? 'Your sound' : 'Your file');
+    $('dock-name').textContent = $('query-title').textContent;
+    $('dock-own').disabled = kind !== 'audio';
     if (!kind) return;
     var picture = kind === 'image' ? queryUrl : from.picture;
     if (picture) {
@@ -284,7 +302,9 @@
       img.src = picture; img.alt = kind === 'image' ? 'What you searched with' : '';
       img.onerror = function () { media.hidden = true; };
       media.append(img);
+      $('dock-disc').style.backgroundImage = 'url("' + picture + '")';
     } else {
+      $('dock-disc').style.backgroundImage = '';
       var canvas = document.createElement('canvas');
       canvas.width = canvas.height = 520;
       media.append(canvas);
@@ -296,14 +316,31 @@
     button.append(icon());
     hears(button, queryUrl, 'the sound you searched with');
     media.append(button);
-    if (from.button) toggle(button);   // an example: its tile says it plays
+    if (from.button && playing === from.button) hand(button);   // an example has played since its tap
   }
+  // The dock's button is the query's own, moved within reach.
+  function dock() {
+    var on = !!playing && playing.classList.contains('ear-hear');
+    $('dock-own').classList.toggle('is-playing', on);
+    if (!$('dock-own').disabled) $('dock-own').setAttribute('aria-label', (on ? 'Stop' : 'Play') + ' the sound you searched with');
+    else $('dock-own').removeAttribute('aria-label');
+  }
+  $('dock-own').addEventListener('click', function () { var b = $('query-media').querySelector('.ear-hear'); if (b) toggle(b); });
+  $('again').addEventListener('click', function () {
+    stop();
+    scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' });
+    $('examples-title').focus({ preventScroll: true });
+  });
+  // Shown only once the query itself has left the screen.
+  if (window.IntersectionObserver) new IntersectionObserver(function (seen) {
+    $('dock').classList.toggle('is-up', !seen[seen.length - 1].isIntersecting);
+  }).observe($('query-media')); else $('dock').classList.add('is-up');
   function showWave(levels) { var c = $('query-media').querySelector('canvas'); if (c) bars(c, levels, levels.length); }
   function icon() { return $('match').content.querySelector('.ear-play').cloneNode(true); }
 
   function open(title, note) {
     results.hidden = false;
-    $('error').hidden = true;
+    $('error').hidden = $('dock').hidden = true;
     $('found').hidden = $('found-note').hidden = false;
     $('cross-title').textContent = $('same-title').textContent = '';
     $('col-cross').textContent = ''; $('col-same').textContent = '';
@@ -321,7 +358,7 @@
     wake();
     say(title);
     slow = setTimeout(function () {
-      var text = 'The model sleeps when nobody is using it. Waking it takes about ten seconds.';
+      var text = 'Waking the model, about ten seconds.';
       $('results-note').textContent = text; say(text);
     }, 2500);
     results.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'start' });
@@ -346,10 +383,12 @@
     var image = data.query_type === 'image';
     var cross = list(data.cross_modality), same = list(data.same_modality);
     open(!cross.length ? 'No matches' : question(image), !cross.length ? 'Nothing came back for this one. Try another picture or sound.' :
-      image ? 'Press play to listen. The pictures are frames from the recordings.' : 'Press play to hear the recording a picture came from.');
+      'Press a picture to hear its recording.');
     draw($('col-cross'), cross);
     draw($('col-same'), same);
     $('found').hidden = $('found-note').hidden = !cross.length && !same.length;
+    $('dock').hidden = $('found').hidden;
+    dock();
     $('cross-title').textContent = image ? 'Sounds' : 'Pictures';
     $('same-title').textContent = image ? 'Similar pictures' : 'Similar sounds';
     say('Found ' + cross.length + (image ? ' sounds and ' : ' pictures and ') + same.length + (image ? ' pictures.' : ' sounds.'));
@@ -400,8 +439,11 @@
 
   // ---------------------------------------------------------------- examples, files, drops, pastes
   document.querySelectorAll('.ear-try').forEach(function (button) {
+    button.dataset.label = button.getAttribute('aria-label');
+    if (button.dataset.kind === 'audio') button.dataset.sound = button.dataset.src;
     button.addEventListener('click', async function () {
       var d = button.dataset, title = d.name.charAt(0).toUpperCase() + d.name.slice(1);
+      if (d.sound) start(button); else stop();   // at once: iOS plays only what the tap itself starts
       var mine = ++search;   // the last one tapped wins, however fast each loads
       try {
         var res = await fetch(d.src);
@@ -411,6 +453,7 @@
         ask({ file: new File([blob], d.src.split('/').pop().split('?')[0], { type: blob.type }), name: title, picture: d.kind === 'audio' ? button.querySelector('img').src : null, button: button });
       } catch (e) {
         if (mine !== search) return;
+        stop();
         fail(new Trouble('That example would not load. Check your connection and tap it again.'));
         $('error').hidden = true;   // tapping it again is the retry
       }
@@ -419,6 +462,10 @@
   $('fileInput').addEventListener('change', function (e) {
     if (e.target.files[0]) ask({ file: e.target.files[0] });
     e.target.value = '';   // the same file can be chosen again
+  });
+  $('photoInput').addEventListener('change', function (e) {
+    if (e.target.files[0]) ask({ file: e.target.files[0], name: 'Your photo' });
+    e.target.value = '';
   });
   var drop = $('drop'), over = 0;
   var hasFile = function (e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0; };
@@ -476,6 +523,8 @@
 
   $('openCamera').addEventListener('click', async function () {
     var video = $('camera-stream');
+    // A phone's own camera focuses, zooms and turns around, and needs no permission.
+    if (matchMedia('(pointer: coarse)').matches && 'capture' in $('photoInput')) { stop(); $('photoInput').click(); return; }
     if (!await begin($('camera'), $('camera-msg'), { video: { facingMode: 'environment' } }, 'camera')) return;
     $('camera-msg').textContent = '';
     video.srcObject = stream;
@@ -497,11 +546,14 @@
   $('openMic').addEventListener('click', async function () {
     $('mic-time').textContent = '';
     bars($('level'), [], BARS);
+    // Made in the tap: iOS leaves a context made after the permission question suspended, and it hears nothing.
+    var ctx = AudioCtx ? new AudioCtx() : null, shut = function () { if (ctx) ctx.close(); };
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(function () {});
     // Speech clean-up would strip the music out.
-    if (!await begin($('mic'), $('mic-msg'), { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }, 'microphone')) return;
+    if (!await begin($('mic'), $('mic-msg'), { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }, 'microphone')) { shut(); return; }
     var type = window.MediaRecorder && ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/mp4;codecs=mp4a.40.2'].find(function (t) { return MediaRecorder.isTypeSupported(t); });
-    if (!type) { halt($('mic'), $('mic-msg'), 'This browser cannot record sound. You can choose a file instead.'); quiet(); return; }
-    var mine = take = { recorder: new MediaRecorder(stream, { mimeType: type }), chunks: [], levels: [], loudest: 0, dropped: false, timer: 0, ctx: null };
+    if (!type) { halt($('mic'), $('mic-msg'), 'This browser cannot record sound. You can choose a file instead.'); quiet(); shut(); return; }
+    var mine = take = { recorder: new MediaRecorder(stream, { mimeType: type }), chunks: [], levels: [], loudest: 0, dropped: false, timer: 0, ctx: ctx };
     mine.recorder.ondataavailable = function (e) { if (e.data.size) mine.chunks.push(e.data); };
     mine.recorder.onstop = function () {
       if (mine.dropped) return;
@@ -510,8 +562,8 @@
       ask({ file: file, name: 'Your recording' });
     };
     var began = performance.now(), analyser = null, wave = new Uint8Array(1024);
-    if (AudioCtx) {
-      mine.ctx = new AudioCtx(); analyser = mine.ctx.createAnalyser(); analyser.fftSize = 1024;
+    if (ctx) {
+      analyser = mine.ctx.createAnalyser(); analyser.fftSize = 1024;
       mine.ctx.createMediaStreamSource(stream).connect(analyser);
     }
     mine.recorder.start();
@@ -529,7 +581,7 @@
       mine.levels[at] = Math.max(mine.levels[at], level);
       bars($('level'), mine.levels, BARS);
       $('mic-time').textContent = Math.min(LISTEN, Math.floor(t)) + ' of ' + LISTEN + ' seconds';
-      var hint = analyser && t > 2 && mine.loudest < 0.04 ? 'It is very quiet. Is the microphone on?' : 'Recording';
+      var hint = analyser && ctx.state === 'running' && t > 2 && mine.loudest < 0.04 ? 'It is very quiet. Is the microphone on?' : 'Recording';
       if ($('mic-msg').textContent !== hint) $('mic-msg').textContent = hint;
       if (t >= LISTEN) endRecording(false);
     }, 50);

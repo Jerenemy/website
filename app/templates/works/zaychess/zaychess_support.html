@@ -5,84 +5,23 @@
     JavaScript the browser posts it itself and /api/contact answers with the contact page. -#}
 {% block title %}Zaychess Support · Jeremy Zay{% endblock %}
 {% block description %}Help with Zaychess for macOS: requirements, networking, known issues, logs and how to contact support.{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ asset_url('site/works/zaychess.css') }}">
+{% endblock %}
 {% block content %}
   {{ zaychess.zaychess_head('public.zaychess_support', title="Support") }}
 
-  {% call ui.sect("01", "About") %}
-    <div class="prose">
-      <p class="lede">Zaychess is a macOS chess app. You can play a friend on the same Mac, play the built-in AI (the Serendipity engine), or find an opponent online through a relay matchmaking server.</p>
-      <p>Games save as <code>.chesslog</code> files, and you can pick a saved game back up against a person or the AI.</p>
-    </div>
-  {% endcall %}
-
-  {% call ui.sect("02", "Facts") %}
-    <dl class="facts">
-      <div><dt>App name</dt><dd>Zaychess</dd></div>
-      <div><dt>Platform</dt><dd>macOS (Mac App Store)</dd></div>
-      <div><dt>Current version</dt><dd>{{ zaychess_current_version }}</dd></div>
-      <div><dt>Minimum macOS</dt><dd>{{ zaychess_min_macos }} or later</dd></div>
-    </dl>
-  {% endcall %}
-
-  {% call ui.sect("03", "Features") %}
+  {% call ui.sect("01", "Known issues") %}
     <div class="prose">
       <ul>
-        <li>Local hot-seat play with automatic board flipping, SAN move list and captured piece tracking.</li>
-        <li>Play against the Serendipity AI with adjustable difficulty and style-biased lower levels.</li>
-        <li>Queue for online multiplayer through the relay server.</li>
-        <li>Save and load <code>.chesslog</code> games, then continue the same position against a human or the AI.</li>
-        <li>Undo and redo, including in games against the AI.</li>
+        <li>If matchmaking stalls, cancel and queue again from the multiplayer screen.</li>
+        <li>Very rarely, entering and leaving the multiplayer queue quickly can match you to your own session on the next try. If that happens, return to the main menu, then queue again.</li>
+        <li>Some Bluetooth audio devices delay the first move sound after a long silence.</li>
       </ul>
     </div>
   {% endcall %}
 
-  {% call ui.sect("04", "Requirements") %}
-    <div class="prose">
-      <p>macOS {{ zaychess_min_macos }} or later.</p>
-      <h3>Networking</h3>
-      <p>Online multiplayer uses the relay matchmaking server for queueing and game session routing.</p>
-    </div>
-  {% endcall %}
-
-  {% call ui.sect("05", "Data and privacy") %}
-    <div class="prose">
-      <ul>
-        <li>Data collection: no account, no tracking, no analytics; all data is stored locally.</li>
-        <li>Network use: only for optional online multiplayer through the relay server.</li>
-        <li>Privacy policy: <a href="{{ url_for('public.zaychess_privacy') }}">jeremyzay.com/zaychess/privacy</a></li>
-      </ul>
-    </div>
-  {% endcall %}
-
-  {% call ui.sect("06", "Known issues") %}
-    <div class="prose">
-      <ul>
-        <li>No known relay multiplayer networking issues at this time.</li>
-        <li>If matchmaking stalls, cancel and re-queue from the multiplayer screen.</li>
-        <li>Very rarely, rapidly entering and leaving the multiplayer queue can desync the loading state; the next queue attempt may incorrectly match you to your own session. If this happens, return to the main menu, then re-enter multiplayer and queue again.</li>
-        <li>Some Bluetooth audio devices may delay the first move sound after long silence.</li>
-      </ul>
-    </div>
-  {% endcall %}
-
-  {% call ui.sect("07", "Logs for support") %}
-    <div class="prose">
-      <ul>
-        <li>Development builds: <code>zaychess.log</code> in the app directory.</li>
-        <li>Packaged app: check <code>~/Library/Logs/Zaychess/</code> (if present) or share a crash report from Console.app.</li>
-        <li>If the issue is game-state related, include the affected <code>.chesslog</code> file if available.</li>
-      </ul>
-    </div>
-  {% endcall %}
-
-  {% call ui.sect("08", "Downloads") %}
-    <ul class="index index--compact">
-      <li><a class="index__row" href="{{ url_for('static', filename='zaychess/Zaychess-Mac.zip') }}" download><span class="index__no">01</span><span class="index__title">Zaychess for Mac</span><span class="index__meta">.zip</span></a></li>
-      <li><a class="index__row" href="{{ url_for('static', filename='zaychess/Zaychess.jar') }}" download><span class="index__no">02</span><span class="index__title">Zaychess for Java</span><span class="index__meta">.jar</span></a></li>
-    </ul>
-  {% endcall %}
-
-  {% call ui.sect("09", "Contact support", id="contact") %}
+  {% call ui.sect("02", "Contact support", id="contact") %}
     <div class="prose">
       <p>Include your macOS version, Zaychess version, game mode (local, AI or multiplayer) and the steps to reproduce.</p>
     </div>
@@ -105,7 +44,32 @@
       <button type="submit" class="open send"><span>Send</span>{{ ui.arrow() }}</button>
       <p id="contact-status" class="status" role="status" aria-live="polite"></p>
     </form>
-    <p class="note">Support URL: <a class="link" href="https://jeremyzay.com/zaychess/support">jeremyzay.com/zaychess/support</a></p>
+  {% endcall %}
+
+  {% call ui.sect("03", "Logs for support") %}
+    <div class="prose">
+      <ul>
+        <li>Packaged app: check <code>~/Library/Logs/Zaychess/</code> (if present) or share a crash report from Console.app.</li>
+        <li>Development builds: <code>zaychess.log</code> in the app directory.</li>
+        <li>If something went wrong in a game, keep its <code>.chesslog</code> file.</li>
+      </ul>
+    </div>
+  {% endcall %}
+
+  {% call ui.sect("04", "Facts") %}
+    <dl class="facts">
+      <div><dt>Requires</dt><dd>macOS {{ zaychess_min_macos }} or later</dd></div>
+      <div><dt>Version</dt><dd>{{ zaychess_current_version }}</dd></div>
+      <div><dt>Data</dt><dd>Stored on your Mac</dd></div>
+      <div><dt>Network</dt><dd>Only for online multiplayer</dd></div>
+    </dl>
+  {% endcall %}
+
+  {% call ui.sect("05", "Downloads for a computer") %}
+    <ul class="index index--compact">
+      <li><a class="index__row" href="{{ url_for('static', filename='zaychess/Zaychess-Mac.zip') }}" download><span class="index__no">01</span><span class="index__title">Zaychess for Mac</span><span class="index__meta">.zip</span></a></li>
+      <li><a class="index__row" href="{{ url_for('static', filename='zaychess/Zaychess.jar') }}" download><span class="index__no">02</span><span class="index__title">Zaychess for Java</span><span class="index__meta">.jar</span></a></li>
+    </ul>
   {% endcall %}
 {% endblock %}
 {% block foot %}

@@ -12,6 +12,7 @@
   {%- include "partials/_seo.html" %}
   {%- include "partials/_theme.html" %}
   <link rel="stylesheet" href="{{ asset_url('home/styles.css') }}">
+  <link rel="stylesheet" href="{{ asset_url('site/home-list.css') }}">
   <script>
     // Before first paint. An old link to the contact section goes to the contact page. The scene's
     // layout is adopted as soon as the scene can run (WebGL 2, import maps), so the index never
@@ -22,11 +23,14 @@
       if (location.hash === '#contact') { location.replace({{ url_for('public.contact') | tojson }}); return; }
       var root = document.documentElement, S = window.HTMLScriptElement, retrying = false;
       if (/[?&]nogl=1(&|$)/.test(location.search) || !('WebGL2RenderingContext' in window) || !(S && S.supports && S.supports('importmap'))) return;
-      root.classList.add('gl');
+      // Both views can be had, so the switch shows; the one chosen last (or asked for with ?view=) is the page.
+      var view = /[?&]view=(3d|list)(?=&|$)/.exec(location.search) || /(?:^|; )view=(3d|list)(?=;|$)/.exec(document.cookie);
+      root.classList.add('two-views');
+      if (!view || view[1] !== 'list') root.classList.add('gl');
       window.__retry = function (stand) {
         if (retrying) return;
         retrying = true;
-        var settle = function () { root.classList.remove('gl'); if (stand) stand(); };
+        var settle = function () { root.classList.remove('gl', 'two-views'); if (stand) stand(); };
         try {
           var last = +sessionStorage.getItem('tribar:retry') || 0;
           sessionStorage.setItem('tribar:retry', Date.now());
@@ -50,11 +54,13 @@
   {#- The modules import each other by plain name; the map gives each its version (app/design.py). #}
   <script type="importmap">{{ {"imports": dict({"three": three}, **module_map("home/src"))} | tojson }}</script>
   {#- Every module up front, so the browser fetches them together instead of one import depth at a time. #}
+  {%- if home_view != "list" %}
   <link rel="modulepreload" href="{{ three }}">
+  {%- endif %}
   {%- for module in home_modules %}
   <link rel="modulepreload" href="{{ asset_url('home/src/' ~ module) }}">
   {%- endfor %}
-  {%- if site_theme_scene %}
+  {%- if site_theme_scene and home_view != "list" %}
   <link rel="modulepreload" href="{{ site_theme_scene }}">
   {%- endif %}
   {%- include "partials/_prefetch.html" %}
@@ -71,10 +77,16 @@
     <h1 class="name"><a href="{{ url_for('public.index') }}" id="home" aria-label="{{ person.name }}, home">{{ person.name }}</a></h1>
   </header>
 
+  {#- The switch between the scene and the list below, for whoever can have both (static/home/src/view.js). #}
+  <div class="view" id="view" role="group" aria-label="View">
+    <button type="button" data-view="3d" aria-pressed="{{ 'false' if home_view == 'list' else 'true' }}">3D</button>
+    <button type="button" data-view="list" aria-pressed="{{ 'true' if home_view == 'list' else 'false' }}">List</button>
+  </div>
+
   <main>
     <nav class="rail" aria-label="Works"><ol id="rail">
       {%- for w in works %}
-      <li><a href="{{ w.href }}" data-index="{{ loop.index0 }}" data-id="{{ w.id }}"{% if loop.first %} aria-current="true"{% endif %}><span class="label" aria-hidden="true"><span class="no">{{ '%02d' % loop.index }}</span><span class="t">{{ w.title }}</span></span><span class="sr">{{ w.title }}, {% if w.kind_label %}{{ w.kind_label }}, {% endif %}</span><span class="line">{{ w.line }}</span></a></li>
+      <li><a href="{{ w.href }}" data-index="{{ loop.index0 }}" data-id="{{ w.id }}"{% if loop.first %} aria-current="true"{% endif %}><span class="label" aria-hidden="true"><span class="no">{{ '%02d' % loop.index }}</span>{% if w.kind_label %}<span class="k">{{ w.kind_label }}</span>{% endif %}<span class="t">{{ w.title }}</span></span><span class="sr">{{ w.title }}, {% if w.kind_label %}{{ w.kind_label }}, {% endif %}</span><span class="line">{{ w.line }}</span></a></li>
       {%- endfor %}
     </ol></nav>
     <section class="caption" id="caption" aria-label="Current work">
@@ -111,5 +123,6 @@
   {#- The scene's data: the same works as the rail above, read by static/home/src/content.js. #}
   <script type="application/json" id="site-data">{{ site_data | tojson }}</script>
   <script type="module" id="scene" src="{{ asset_url('home/src/main.js') }}"></script>
+  <script type="module" src="{{ asset_url('home/src/view.js') }}"></script>
 </body>
 </html>

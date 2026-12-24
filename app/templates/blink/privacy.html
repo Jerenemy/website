@@ -2,6 +2,8 @@
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}Blink privacy policy · Jeremy Zay{% endblock %}
 {% block description %}What Blink stores, who can read it and when it's deleted.{% endblock %}
+{% block body_class %}blink{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset_url('site/blink.css') }}">{% endblock %}
 {% block content %}
   {% call ui.head("Blink privacy policy", line="What Blink stores, who can read it and when it's deleted.", where="Updated November 15, 2026") %}
   {% endcall %}

@@ -5,13 +5,21 @@
 // themed values. A theme that cannot be loaded leaves the scene's own world (a warning in the
 // console, never a broken page). A scene that cannot load is handed to the page's __retry
 // (templates/home.html): one fresh load, then the list.
-import { loadTheme } from './theme.js';
-
-try {
-  await loadTheme();
-  await import('./app.js');
-} catch (err) {
-  if (!window.__retry) throw err;   // the standalone demo: its own error listener
-  console.error('the scene did not load', err);
-  window.__retry();
+//
+// While the list is the page (src/view.js) none of it is fetched: the scene is opened when it is asked for.
+/** src/app.js once it runs, else null. */
+export let scene = null;
+export async function openScene() {
+  try {
+    const { loadTheme } = await import('./theme.js');
+    await loadTheme();
+    scene = await import('./app.js');
+  } catch (err) {
+    if (!window.__retry) throw err;   // the standalone demo: its own error listener
+    console.error('the scene did not load', err);
+    window.__retry();
+  }
 }
+
+const looks = document.documentElement.classList;
+if (!looks.contains('two-views') || looks.contains('gl')) await openScene();

@@ -11,14 +11,48 @@
   <link rel="stylesheet" href="{{ asset_url('site/works/zaychess.css') }}">
   <script type="module" src="{{ asset_url('site/works/zaychess.js') }}"></script>
 {% endblock %}
-{% macro shot(file, alt) %}<span class="zc-shot"><img src="{{ url_for('static', filename='zaychess/img/' ~ file) }}" alt="{{ alt }}" width="2940" height="1844" loading="lazy"></span>{% endmacro %}
+{% macro shot(file, alt, board=False) %}<span class="zc-shot{% if board %} zc-shot--board{% endif %}"><img src="{{ url_for('static', filename='zaychess/img/' ~ file) }}" alt="{{ alt }}" width="2200" height="1380" loading="lazy"></span>{% endmacro %}
 {% block content %}
   {{ zaychess.zaychess_head('public.zaychess') }}
+
+  {#- One board, twice: the visitor looks for the mate, then ZayBot's search looks for it. Without the
+      script it shows the search's last step. -#}
+  <section class="show app-zaychess zc-first" id="play" aria-label="White mates in two">
+    <div class="show__copy" data-reveal>
+      <span class="no">01</span>
+      <h2>White mates in two</h2>
+      <p class="zc-how">Can you find it before my engine does?</p>
+    </div>
+    <div class="show__media" data-reveal>
+      <div class="zc-search">
+        {% call chess.board("r4r1k/1ppb2pp/p1nq3N/8/2Q5/1P6/P4PPP/4R1K1", "White to move, with a queen on c4 and a knight on h6. Black's king is in the corner on h8.") %}
+          {% include "works/zaychess/_search.html" %}
+        {% endcall %}
+        <div class="zc-panel">
+          <p class="zc-say zc-verdict" role="status">At first ZayBot likes Qxc6, which takes a knight. Then it finds that giving up the queen on g8 forces mate: the rook has to take, and Nf7 ends the game.</p>
+          <button type="button" class="open zc-swap" hidden>Watch ZayBot find it</button>
+          <div class="zc-seen">
+            <div class="zc-scrub" hidden>
+              <button type="button" class="zc-play">Pause</button>
+              <input type="range" min="0" max="1" value="0" step="1" aria-label="Step of the search">
+              <output class="zc-step"></output>
+            </div>
+            <ul class="zc-bars" aria-label="How often the search tried each move">
+              {%- for uci, san, n in [("c4g8", "Qg8+", 667), ("c4c6", "Qxc6", 104), ("c4a6", "Qxa6", 45), ("c4e6", "Qe6", 32)] %}
+              <li data-move="{{ uci }}"{% if loop.first %} class="is-best"{% endif %}><span>{{ san }}</span><i aria-hidden="true"><b style="transform:scaleX({{ '%.3f' % (n / 667) }})"></b></i><span class="n">{{ n }}</span></li>
+              {%- endfor %}
+            </ul>
+            <p class="zc-note">Every line on the board is a move for White. The stronger the line, the more often the search has come back to it.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
   {#- The app's home screen: its screenshot down to the row of pieces, and that row for real. -#}
   <section class="app-zaychess zc-home" aria-label="Home screen" data-reveal>
     <div class="device--window">
-      <div class="zc-home__top"><img src="{{ url_for('static', filename='zaychess/img/home-screen.png') }}" alt="Zaychess home screen with Local Game, ZayBot, Load Game and Multiplayer" width="2940" height="1844"></div>
+      <div class="zc-home__top"><img src="{{ url_for('static', filename='zaychess/img/home-screen.webp') }}" alt="Zaychess home screen with Local Game, ZayBot, Load Game and Multiplayer" width="2200" height="1380"></div>
       <div class="zc-row" role="group" aria-label="The home screen's loose pieces">
         {%- for piece, name in [("br", "rook"), ("bn", "knight"), ("bb", "bishop"), ("wq", "queen"), ("bk", "king"), ("bb", "bishop"), ("bn", "knight"), ("br", "rook")] %}
         <button type="button" class="zc-toy{% if piece[0] == 'w' %} is-white{% endif %}" aria-label="Change the {{ name }}'s color" disabled>
@@ -27,20 +61,19 @@
         {%- endfor %}
       </div>
     </div>
-    <p class="zc-home__say">The pieces on the home screen are loose. Pick one up and it springs back to its square; click it and it changes color.</p>
+    <p class="zc-home__say">The pieces on the home screen are loose. <span class="zc-mouse">Drag one and it springs back to its square; click it and it changes color.</span><span class="zc-touch">Hold one, drag it, and it springs back to its square. Tap it and it changes color.</span></p>
   </section>
 
-  {% call ui.show("01", "Drag and drop", "Drag a piece, or click it and then a square. Legal moves light up, and when two people share one Mac the board turns around after every move.", flip=True) %}
-    {{ shot("drag-pawn.png", "A pawn being dragged on the Zaychess board, its legal squares highlighted") }}
-  {% endcall %}
   {% call ui.sect("02", "Opponents", wide=True) %}
     <ul class="zc-modes app-zaychess">
-      <li>{{ shot("waiting-for-opponent.png", "Waiting for opponent, with a Cancel button") }}
+      <li>{{ shot("drag-pawn.webp", "A pawn being dragged on the Zaychess board, its legal squares highlighted", board=True) }}
+        <h2>Someone beside you</h2><p>Share one Mac, and the board turns around after every move.</p></li>
+      <li>{{ shot("waiting-for-opponent.webp", "Waiting for opponent, with a Cancel button") }}
         <h2>Someone online</h2><p>Join the queue on my relay server and it pairs you with another player.</p></li>
-      <li>{{ shot("vs-human-ai.png", "Continue this game against a human or the AI") }}
-        <h2>Someone from last week</h2><p>Games save to .chesslog files. Reopen one and play on against a person, or hand the other side to the AI.</p></li>
-      <li>{{ shot("choose-difficulty-aggr.png", "Choose difficulty: a slider set to 1, Aggressive") }}
-        <h2>ZayBot</h2><p>Levels run from 0 to 10. It plays with Serendipity, an open-source engine, and I gave the easiest levels a temper.</p></li>
+      <li>{{ shot("vs-human-ai.webp", "Continue this game against a human or the AI") }}
+        <h2>Someone from last week</h2><p>Reopen a saved game and play on, or hand the other side to the AI.</p></li>
+      <li>{{ shot("choose-difficulty-aggr.webp", "Choose difficulty: a slider set to 1, Aggressive") }}
+        <h2>ZayBot</h2><p>Levels run from 0 to 10. It plays with Serendipity, an open-source engine, and you can take moves back.</p></li>
     </ul>
   {% endcall %}
 
@@ -48,8 +81,7 @@
     <div class="show__copy" data-reveal>
       <span class="no">03</span>
       <h2>One position, two tempers</h2>
-      <p>Level 0 avoids taking anything. Level 1 goes looking for it. Here is what each of them plays as White in the Fried Liver.</p>
-      <p>Level 2 switches between the two at random, and level 3 mixes in some normal chess.</p>
+      <p>I gave the easiest levels a temper. Level 0 avoids taking anything, and level 1 goes looking for it. This is each of them as White in the Fried Liver.</p>
     </div>
     <div class="show__media" data-reveal>
       <fieldset class="zc-temper">
@@ -67,55 +99,31 @@
     </div>
   </section>
 
-  <section class="show app-zaychess zc-engine" id="zaybot" aria-label="The ZayBot I trained">
-    <div class="show__copy" data-reveal>
-      <span class="no">04</span>
-      <h2>The ZayBot I trained</h2>
-      <p>I wanted to know how an engine learns, so I wrote one in Python and called it ZayBot too. It works like AlphaZero: a neural network suggests moves, and a tree search plays them forward to see where they lead.</p>
-      <p>Here is the search, 2,000 steps of it. Every line is a move for White. The stronger the line, the more often the search has come back to it.</p>
-      <p class="zc-note">The search is ZayBot's own code. Its trained network isn't public, so here a plain count of the pieces judges each position.</p>
-    </div>
-    <div class="show__media" data-reveal>
-      <div class="zc-search">
-        {% call chess.board("r4r1k/1ppb2pp/p1nq3N/8/2Q5/1P6/P4PPP/4R1K1", "White to move, with a queen on c4 and a knight on h6. Black's king is in the corner on h8. The search settles on queen to g8.") %}
-          {% include "works/zaychess/_search.html" %}
-        {% endcall %}
-        <div class="zc-panel">
-          <div class="zc-scrub" hidden>
-            <button type="button" class="zc-play">Pause</button>
-            <input type="range" min="0" max="1" value="0" step="1" aria-label="Step of the search">
-            <output class="zc-step"></output>
-          </div>
-          <ul class="zc-bars" aria-label="How often the search tried each move">
-            {%- for uci, san, n in [("c4g8", "Qg8+", 667), ("c4c6", "Qxc6", 104), ("c4a6", "Qxa6", 45), ("c4e6", "Qe6", 32)] %}
-            <li data-move="{{ uci }}"{% if loop.first %} class="is-best"{% endif %}><span>{{ san }}</span><i aria-hidden="true"><b style="transform:scaleX({{ '%.3f' % (n / 667) }})"></b></i><span class="n">{{ n }}</span></li>
-            {%- endfor %}
-          </ul>
-          <p class="zc-say zc-verdict">At first it likes Qxc6, which takes a knight. Then it finds that giving up the queen on g8 forces mate: the rook has to take, and Nf7 ends the game.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  {% call ui.sect("05", "Training") %}
+  {% call ui.sect("04", "The ZayBot I trained", id="zaybot") %}
     <h2 class="sect__title">It got better by playing itself 500,000 times.</h2>
     <div class="prose">
-      <p>The trained network rates 600 Elo above the one it started from. That only compares ZayBot with its own beginning, and it's no match for Stockfish. It searches 3,000 nodes a second, and it speaks UCI, so I can play it in chess programs like Cute Chess.</p>
-      <p>The same search and training code also plays tic-tac-toe, where I could try things out quickly.</p>
+      <p>I wanted to know how an engine learns, so I wrote one in Python and called it ZayBot too. It works like AlphaZero: a neural network suggests moves, and a tree search plays them forward to see where they lead.</p>
+      <p>The trained network rates 600 Elo above the one it started from. That only compares ZayBot with its own beginning, and it's no match for Stockfish.</p>
+      <p class="zc-aside">The search <a href="#play">on the board above</a> is ZayBot's own code. Its trained network isn't public, so there a plain count of the pieces judges each position.</p>
     </div>
     <div class="actions">{{ ui.open("https://github.com/Jerenemy/zaychess-engine", "ZayBot's code", external=True) }}</div>
   {% endcall %}
 
-  {% call ui.sect("06", "Facts") %}
+  {% call ui.sect("05", "Facts") %}
     <dl class="facts">
       <div><dt>Platform</dt><dd>macOS{% if zaychess_min_macos %} {{ zaychess_min_macos }}+{% endif %}</dd></div>
       {%- if zaychess_current_version %}
       <div><dt>Version</dt><dd>{{ zaychess_current_version }}</dd></div>
       {%- endif %}
       <div><dt>Written in</dt><dd>Java</dd></div>
-      <div><dt>Distribution</dt><dd>Mac App Store</dd></div>
       <div><dt>Data</dt><dd>No account, no tracking</dd></div>
     </dl>
+    <div class="actions zc-get">
+      {{ ui.open("https://apps.apple.com/us/app/zaychess/id6751706040?mt=12", "Mac App Store", external=True) }}
+      <button type="button" class="open zc-send" data-url="https://apps.apple.com/us/app/zaychess/id6751706040?mt=12" hidden>Send it to your Mac</button>
+      {{ ui.open(url_for('public.zaychess_support'), "Support", quiet=True) }}
+      {{ ui.open(url_for('public.zaychess_privacy'), "Privacy", quiet=True) }}
+    </div>
   {% endcall %}
 {% endblock %}
 {% block foot %}

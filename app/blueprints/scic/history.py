@@ -9,7 +9,7 @@ not count, and neither does last semester's list left up at the start of the nex
 `told` is for the semesters the SCIC's site never updated its list, taken from tutors' own public
 profiles. Those lists are partial, and the page draws them differently."""
 
-from .people import initials, links
+from .people import links
 
 SITE = 'http://www.wesleyan.edu/scic/services/tutoring.html'
 IMAGES = 'https://www.wesleyan.edu/scic/Images/'
@@ -181,7 +181,7 @@ def tutors():
         people.append({'name': name, 'id': name.lower().replace(' ', '-'), 'year': YEARS.get(name), 'job': JOBS.get(name), 'first': first, 'last': last, 'now': now, 'when': when,
                        'told': 'told' in semesters.values(), 'runs': _runs(semesters),
                        'at': sorted(semesters), 'terms': [TERMS[i] for i in sorted(semesters)],
-                       'since': TERMS[first][-4:], 'years': sorted({TERMS[i][-4:] for i in semesters}), 'initials': initials(name), 'links': links(name)})
+                       'since': TERMS[first][-4:], 'years': sorted({TERMS[i][-4:] for i in semesters}), 'links': links(name)})
     return sorted(people, key=lambda p: (p['first'], p['last'], p['name'].split()[-1]))
 
 
@@ -249,6 +249,6 @@ JOBS = {
 
 def everyone(tutored):
     """Every person the page draws, by name: the tutors, and the faculty and staff in ROLES."""
-    others = [{'name': name, 'job': role, 'runs': [], 'links': links(name), 'initials': initials(name)}
+    others = [{'name': name, 'job': role, 'runs': [], 'links': links(name)}
               for name, role in ROLES.items()]
     return {p['name']: p for p in tutored + others}

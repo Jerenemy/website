@@ -28,14 +28,15 @@
   <link rel="modulepreload" href="{{ asset_url('site/field/field.js') }}">
   <link rel="modulepreload" href="{{ asset_url('site/field/forms.js') }}">
   <script>
-    // Before first paint: is the timelapse about to play? Once a visit, from the top, never over a Back.
+    // Before first paint: is the timelapse about to play? Once a visit, from the top, never over a Back,
+    // and not when the page has already kept its visitor waiting.
     (function () {
       var seen, nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
       try { seen = sessionStorage.getItem('me:intro'); } catch (e) { seen = '1'; }
-      if (seen || location.hash || (nav && nav.type === 'back_forward') || matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGL2RenderingContext) return;
+      if (seen || performance.now() > 2500 || location.hash || (nav && nav.type === 'back_forward') || matchMedia('(prefers-reduced-motion: reduce)').matches || !window.WebGL2RenderingContext) return;
       var root = document.documentElement;
       root.classList.add('is-reel');
-      window.__reelGuard = setTimeout(function () { root.classList.remove('is-reel'); }, 5000);   // the script never came
+      window.__reelGuard = setTimeout(function () { root.classList.remove('is-reel'); }, 2500);   // the script is late: the name, now
     })();
   </script>
   <script type="module" src="{{ asset_url('site/exhibit.js') }}"></script>
@@ -55,7 +56,7 @@
     ["thaw", "Thaw", 3.9, ""],
     ["tribar", "This site", 6.06, ""],
   ] | tojson }}'>
-    <p class="reel__year"></p><p class="reel__word huge"></p><p class="reel__skip label">Click to skip</p>
+    <p class="reel__year"></p><p class="reel__word huge"></p><p class="reel__skip label"><span class="by-mouse">Click</span><span class="by-touch">Tap</span> to skip</p>
   </div>
 
   <section class="room lobby" data-name aria-label="Jeremy Zay">
@@ -66,8 +67,6 @@
       <p class="lobby__line">Software engineer and machine learning researcher. I build whole products, from the model to the interface.</p>
       <div class="lobby__acts">
         {{ ui.open(url_for('public.resume'), "Résumé", external=True) }}
-        {{ ui.open("https://github.com/Jerenemy", "GitHub", external=True) }}
-        {{ ui.open("https://www.linkedin.com/in/jeremy-zay/", "LinkedIn", external=True) }}
         {{ ui.open(url_for('public.contact'), "Contact") }}
         <button type="button" class="open open--quiet" data-replay>Replay</button>
       </div>
@@ -75,38 +74,38 @@
   </section>
 
   <section class="wall wall--word" aria-label="Summary"><div class="in">
-    <p data-reveal>I'm finishing a master's in computer science at Wesleyan. I like owning a thing end to end: the research, the backend, the interface, the tests, and the release.</p>
-    <p data-reveal>The next rooms hold five things I built, drawn in points. Move the pointer through a drawing to push it around, or press and hold to turn it back into noise.</p>
+    <p data-reveal>I'm finishing a master's in computer science at Wesleyan. These are five things I've built, drawn in points.</p>
+    <p data-reveal><span class="by-mouse">Move the pointer through a drawing</span><span class="by-touch">Slide a finger across a drawing</span> to push it around. Press and hold to turn it back into noise.</p>
   </div></section>
 
   {% call room("molecules", "Molecules", 7.9, "molecule", "Research · 2024 to now", "−8.94", "kcal/mol, the best docking score so far") %}
-      <p class="text">In the Thayer Lab I use diffusion models and reinforcement learning to design drug candidates for p53, a protein that suppresses tumors until it mutates. My PyTorch framework generates 4,000 molecules per experiment. I've evaluated more than 10,000, and 97% come out chemically valid.</p>
-      <p class="note">Wesleyan has funded the work with over $25,000 in fellowships and grants. Drawn here: PhiKan083, a known binder of the p53 Y220C pocket.</p>
-      <div class="actions">{{ ui.open(url_for('public.research'), "Posters") }}</div>
+      <p class="text">In the Thayer Lab I use diffusion models and reinforcement learning to design drug candidates for p53, a protein that suppresses tumors until it mutates. I've evaluated more than 10,000 molecules, and 97% come out chemically valid.</p>
+      <p class="note">Drawn here: PhiKan083, a known binder of the p53 Y220C pocket.</p>
+      <div class="actions">{{ ui.open(url_for('public.research'), "The research") }}</div>
   {% endcall %}
 
   {% call room("chess", "Chess", 4.38, "board tree", "Zaychess and ZayBot · 2025 to 2026", "500,000", "games my engine played against itself") %}
-      <p class="text">Zaychess is a chess app on the Mac App Store, with opponents that run on your machine and a matchmaking server I wrote for playing other people. I also trained an engine of my own, ZayBot, by self-play. Its policy and value network ended 600 Elo above where it started, and it searches 3,000 nodes a second.</p>
+      <p class="text">Zaychess is a chess app on the Mac App Store, with a matchmaking server I wrote for playing other people. ZayBot is the engine I trained by self-play. Its network ended 600 Elo above where it started.</p>
       <div class="actions">{{ ui.open(url_for('public.zaychess'), "Zaychess") }}{{ ui.open(url_for('public.zaychess', _anchor='zaybot'), "How ZayBot works") }}</div>
   {% endcall %}
 
   <section class="wall wall--word" aria-label="Teaching"><div class="in">
     <p data-reveal>I've spent more than 300 hours helping people one on one with their code.</p>
-    <p data-reveal>That's at Wesleyan's Scientific Computing and Informatics Center, with over 50 students, graduate researchers and faculty. I've also been a teaching assistant in six computer science courses, where I taught AI to more than 200 students.</p>
+    <p data-reveal>That's at Wesleyan's Scientific Computing and Informatics Center. I've also been a teaching assistant in six computer science courses, where I taught AI to more than 200 students.</p>
   </div></section>
 
   {% call room("sonar", "Sonar", 4.58, "sonar", "Founder · 2026 to now", "55,000", "lines of code, roughly, and over 550 unit tests") %}
-      <p class="text">Sonar is an iPhone app for rating and reviewing podcasts, and seeing what your friends listen to. I designed it and wrote it in Swift and SwiftUI, with a Postgres backend on Supabase. In its first six months, more than 40 people joined, logged 570 episodes and wrote 160 reviews.</p>
+      <p class="text">Sonar is an iPhone app for rating and reviewing podcasts, and seeing what your friends listen to. I designed it and wrote all of the code, in Swift with a Postgres backend. More than 40 people joined in its first six months.</p>
       <div class="actions">{{ ui.open("https://sonar.show", "Sonar", external=True) }}</div>
   {% endcall %}
 
   {% call room("karchive", "Karchive", 6.65, "archive", "Search · 2026 to now", "4,000,000", "tokens of transcript, searched for each question") %}
-      <p class="text">Ask karchive a question and it answers from more than 1,000 video transcripts, with links to the moments it's quoting. It narrows four million tokens to about 6,000 before the model writes a word.</p>
+      <p class="text">Ask karchive a question and it answers from more than 1,000 video transcripts, with links to the moments it's quoting.</p>
       <div class="actions">{{ ui.open("https://karchive.dad", "Karchive", external=True) }}</div>
   {% endcall %}
 
   {% call room("curves", "Curves", 5.3, "curves", "Chatham Financial · Summer 2026", "10+", "manual steps gone from one workflow") %}
-      <p class="text">As a software engineering intern in Denver I owned Curve Explorer, a feature of Chatham's ONYX Pro. It puts viewing, comparing and rebuilding a curve on one screen. I built it in React and TypeScript over C#/.NET APIs, with tests covering 90% of the new code.</p>
+      <p class="text">As an intern in Denver I owned Curve Explorer, which puts viewing, comparing and rebuilding a curve on one screen. I built it in React and TypeScript over C#/.NET APIs.</p>
       <p class="note">The curves drawn here are invented.</p>
       <div class="actions">{{ ui.open(url_for('public.chatham'), "The internship") }}</div>
   {% endcall %}
@@ -143,14 +142,15 @@
     <h3>Education</h3>
     <dl class="facts">
       <div data-reveal><dt>Expected May 2027</dt><dd><b>MA in Computer Science, Wesleyan University</b></dd></div>
-      <div data-reveal><dt>May 2026</dt><dd><b>BA in Computer Science (Honors), Mathematics, and Integrative Sciences (Honors), Wesleyan University</b> GPA 3.74. Coursework in machine learning, artificial intelligence, program analysis, computer networks, real analysis, automata theory, algorithms and complexity, probability and statistics, and linear algebra.</dd></div>
+      <div data-reveal><dt>May 2026</dt><dd><b>BA in Computer Science (Honors), Mathematics, and Integrative Sciences (Honors), Wesleyan University</b> GPA 3.74</dd></div>
     </dl>
-    <h3>Experience</h3>
-    <dl class="facts">
-      <div data-reveal><dt>Mar 2026 to now</dt><dd><b>Founder and software engineer, Sonar</b> Product, branding, marketing and all of the code. The database is secured with 58 row-level policies, and releases to TestFlight and the App Store are automated.</dd></div>
-      <div data-reveal><dt>Jun to Aug 2026</dt><dd><b>Software engineer intern, Chatham Financial</b> Built Curve Explorer in ONYX Pro.</dd></div>
-      <div data-reveal><dt>Sep 2025 to now</dt><dd><b>Tutor, Scientific Computing and Informatics Center, Wesleyan</b> Research code, parallel jobs on the cluster, and software design.</dd></div>
-      <div data-reveal><dt>May 2024 to now</dt><dd><b>Machine learning research fellow, Thayer Lab, Wesleyan</b> Guided diffusion for molecule generation, with containerized training and evaluation pipelines on the university's HPC cluster.</dd></div>
+    {#- The rooms have said most of this: a phone goes without it. #}
+    <h3 class="again">Experience</h3>
+    <dl class="facts again">
+      <div data-reveal><dt>Mar 2026 to now</dt><dd><b>Founder and software engineer, Sonar</b></dd></div>
+      <div data-reveal><dt>Jun to Aug 2026</dt><dd><b>Software engineer intern, Chatham Financial</b></dd></div>
+      <div data-reveal><dt>Sep 2025 to now</dt><dd><b>Tutor, Scientific Computing and Informatics Center, Wesleyan</b></dd></div>
+      <div data-reveal><dt>May 2024 to now</dt><dd><b>Machine learning research fellow, Thayer Lab, Wesleyan</b> Funded by Wesleyan with over $25,000 in fellowships and grants.</dd></div>
     </dl>
     <h3>Tools</h3>
     <dl class="facts">
@@ -158,6 +158,7 @@
       <div data-reveal><dt>Frameworks</dt><dd>React, FastAPI, Flask, .NET, PyTorch, scikit-learn, NumPy, pandas</dd></div>
       <div data-reveal><dt>Infrastructure</dt><dd>Docker, GitHub Actions, CI/CD, Git, Jira, Linux, HPC</dd></div>
     </dl>
+    <div class="actions">{{ ui.open(url_for('public.resume'), "The full résumé", external=True) }}</div>
   </section></div>
 
   <section class="room room--work" id="elsewhere" data-photo aria-labelledby="elsewhere-t">
@@ -166,7 +167,7 @@
         <p class="text">There is a longer story about where I come from, for anyone curious.</p>
         <div class="actions">{{ ui.open(url_for('public.me_story'), "Background") }}</div>
       </div>
-      <div class="room__form"><img class="room__photo" src="{{ url_for('static', filename='img/me-drawing.jpeg') }}" alt="Jeremy at a kitchen table, drawing a face in a sketchbook" width="1200" height="1600" decoding="async"></div>
+      <div class="room__form"><img class="room__photo" src="{{ url_for('static', filename='img/me-drawing.jpeg') }}" srcset="{{ asset_url('img/me-drawing-960.webp') }} 960w, {{ url_for('static', filename='img/me-drawing.jpeg') }} 1200w" sizes="(max-width: 900px) 80vw, 480px" alt="Jeremy at a kitchen table, drawing a face in a sketchbook" width="1200" height="1600" loading="lazy" decoding="async"></div>
       <h2 class="room__title" id="elsewhere-t"><span class="huge" style="--em:7.94">Elsewhere</span></h2>
     </div>
   </section>

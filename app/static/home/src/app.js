@@ -86,7 +86,7 @@ function abandonScene() {
   const gone = app;
   app = null;
   gone?.dispose();
-  root.classList.remove('gl', 'is-live', 'is-tall', 'is-snug', 'is-drawn', 'is-leaving');
+  root.classList.remove('two-views', 'gl', 'is-live', 'is-tall', 'is-low', 'is-close', 'is-snug', 'is-drawn', 'is-leaving');
   ui.reveal();
   resolveReady(true);
 }
@@ -132,7 +132,9 @@ function createApp(canvas, context) {
   return {
     intents, frame,
     warm: () => stage.warm(RECOVERY.warmLimit),
-    start() { unbind = bindInput(canvas, intents.input); frame.start(); },
+    start() { unbind = bindInput(canvas, intents.input, document.getElementById('caption')); frame.start(); },
+    putAway() { unbind(); unbind = () => {}; intents.setFocus(-1, ''); frame.putAway(true); },
+    bringBack(i) { unbind = bindInput(canvas, intents.input, document.getElementById('caption')); frame.putAway(false); intents.travel(i); },
     dispose() { unbind(); window.removeEventListener('pageshow', onPageShow); frame.dispose(); sound.dispose(); },
   };
 }
@@ -149,6 +151,12 @@ async function openScene() {
   } catch (err) { console.error('the scene could not be built', err); recoverScene(); }
 }
 if (!flags.noGL && works.length) openScene(); else abandonScene();
+
+// The switch between the scene and the list (src/view.js), which has set the page's classes first.
+/** The list is the page: the scene stops where it is, keeping its work, its door and its context. */
+export function putAway() { app?.putAway(); }
+/** The scene is the page again, the light on its way to the work the list was read to. */
+export function bringBack(id) { app?.bringBack(indexOf(id)); }
 
 // Test hooks.
 const qa = () => import('./probe.js');
