@@ -7,14 +7,8 @@
   height: min(100svh, 900px); min-height: 560px;
   color: var(--air-ink); background: #2b3763;
 }
-.sky__air { position: absolute; inset: 0; z-index: -2; background: linear-gradient(#26315c 0%, #4d4f83 26%, #9a6a8c 48%, #dd8b78 64%, #f8bd7c 78%, #ffdc9c 90%); }
-/* The beams: soft rays turning very slowly round the sun, which sits behind the range. */
-.sky__beams {
-  position: absolute; left: 66%; top: 78%; width: 260vmax; height: 260vmax; margin: -130vmax 0 0 -130vmax;
-  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 160, 0) 0deg, rgba(255, 226, 160, 0.34) 4deg, rgba(255, 226, 160, 0) 9deg, rgba(255, 226, 160, 0) 13deg, rgba(255, 214, 150, 0.2) 17deg, rgba(255, 226, 160, 0) 24deg);
-  -webkit-mask: radial-gradient(closest-side, #000 4%, rgba(0, 0, 0, 0.4) 30%, transparent 62%); mask: radial-gradient(closest-side, #000 4%, rgba(0, 0, 0, 0.4) 30%, transparent 62%);
-}
-.sky__sun { position: absolute; left: 66%; top: 78%; width: 520px; height: 520px; margin: -260px 0 0 -260px; border-radius: 50%; background: radial-gradient(closest-side, #fffbe9 0 15%, rgba(255, 238, 184, 0.85) 21%, rgba(255, 212, 140, 0.35) 48%, transparent); }
+/* The dawn is one picture (air, beams and sun, the sun at 66% 78%): painted live, its gradients stalled Firefox. */
+.sky__air { position: absolute; inset: 0; z-index: -2; background: url("../../img/chatham/sky.webp") 66% 78% / cover no-repeat; }
 .sky__range { position: absolute; left: 0; bottom: -1px; z-index: -1; width: 100%; height: 44%; max-width: none; }
 .sky__range .far { fill: #a86f80; } .sky__range .mid { fill: #66507a; } .sky__range .near { fill: #2c2a4d; }
 
