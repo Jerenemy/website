@@ -86,7 +86,7 @@ export function createTrade(tribar, splay, random = Math.random) {
     from: null, progress: 0, origin: i, spin: [0, 0, 1], rate: 0, sway: [0, 0, 0], swayRate: [0, 0, 0], grip: [0, 0, 0],
   }));
   const at = bodies.slice();      // station -> the body whose slot it is
-  let groups = [], held = null, clock = 0, due = TRADE.first, lastPair = '', layers = 0;
+  let groups = [], held = null, clock = 0, due = TRADE.first, own = true, lastPair = '', layers = 0;
   let lifts = new Float32Array(n);
 
   const trade = {
@@ -338,8 +338,8 @@ export function createTrade(tribar, splay, random = Math.random) {
       lifts = s.lifts;
       if (s.calm) { trade.settle(); layOut(); return trade; }
       dt *= s.pace ?? 1;
-      clock += s.free ? dt : 0;
-      if (s.free && clock >= due && !held && !groups.length) {
+      clock += s.free && own ? dt : 0;
+      if (s.free && own && clock >= due && !held && !groups.length) {
         clock = 0; due = TRADE.every[0] + (TRADE.every[1] - TRADE.every[0]) * random();
         great(bodies.filter((b) => idle(b) && !s.spare(b.slot)), s.at ?? 0);
       }
@@ -424,6 +424,8 @@ export function createTrade(tribar, splay, random = Math.random) {
     },
     /** Trade now (QA). @param size how many blocks, or none for the whole loop */
     now(s, size) { const free = bodies.filter((b) => idle(b) && !s.spare(b.slot)); return size ? begin(free, size) : great(free, s.at ?? 0); },
+    /** Whether they change places of their own accord; `soon`: the next time as soon as they may. */
+    unasked(on, soon) { own = on; if (soon) clock = on ? due : 0; },
     /** Everything into its slot at once (reduced motion). */
     settle() {
       for (const g of groups) if (!g.done && !g.loose) commit(g);

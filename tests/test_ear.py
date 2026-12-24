@@ -51,6 +51,9 @@ class EarServiceTests(unittest.TestCase):
             with self.subTest(src=src), client.get(src) as response:
                 self.assertEqual(response.status_code, 200)
 
+    def test_a_deploy_is_seen_without_a_restart(self):
+        self.assertTrue(load_service("https://model.invalid").app.jinja_env.auto_reload)
+
     def test_missing_config_never_loads_the_model(self):
         before = "torch" in sys.modules
         client = load_service().app.test_client()

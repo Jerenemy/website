@@ -92,6 +92,9 @@ html.gl .sound:focus-visible { outline: 1px solid var(--stone); outline-offset: 
 .sound svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round; }
 .sound .wave, .sound[aria-pressed="true"] .mute { display: none; }
 .sound[aria-pressed="true"] .wave { display: inline; }
+/* The shuffle switch (src/shuffle.js) stands beside it: struck through when off, and not there when nothing moves. */
+html.gl .shuffle { right: calc(var(--margin) + 28px); }
+@media (prefers-reduced-motion: reduce) { html.gl .shuffle { display: none; } }
 
 /* ---------------------------------------------------------------- between pages
    As on every other page (static/site/site.css): the page being left fades off this one. */
@@ -228,6 +231,7 @@ html.gl.is-tall .links { top: auto; left: var(--margin); right: var(--margin); b
 html.gl.is-tall .themes { bottom: auto; top: 50px; left: var(--margin); right: var(--margin); }   /* the row under the name */
 html.gl.is-tall .themes ul { gap: 12px 14px; }
 html.gl.is-tall .sound { bottom: auto; top: 6px; right: 6px; width: 44px; height: 44px; padding: 14px; }   /* the name's row, opposite it */
+html.gl.is-tall .shuffle { right: 50px; }
 html.gl.is-tall .links ul { justify-content: space-between; gap: 0; flex-wrap: nowrap; }   /* one row: a second would lie on the strip */
 html.gl.is-tall .links a { display: block; padding: 8px 0; }
 html.gl.is-tall .rail { top: auto; left: var(--margin); right: var(--margin); bottom: calc(58px + env(safe-area-inset-bottom)); transform: none; }
@@ -291,6 +295,7 @@ html.gl.is-low .links ul, html.gl.is-low .themes ul { flex-wrap: nowrap; gap: 11
 html.gl.is-low .links a, html.gl.is-low .themes a { letter-spacing: 0.07em; }
 html.gl.is-low .themes { left: var(--edge); bottom: max(20px, env(safe-area-inset-bottom)); }
 html.gl.is-low .sound { right: max(6px, env(safe-area-inset-right)); bottom: 6px; width: 44px; height: 44px; padding: 14px; }
+html.gl.is-low .shuffle { right: calc(max(6px, env(safe-area-inset-right)) + 44px); }
 html.gl.is-low .rail { right: max(var(--rail-right), env(safe-area-inset-right)); }
 html.gl.is-low .caption { left: var(--edge); }
 html.gl.is-low .detail { top: 18px; }
