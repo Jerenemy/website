@@ -44,6 +44,7 @@ LINKS = {
     'Aleks Jacewicz': 'https://www.linkedin.com/in/aleksandra-jacewicz/',
     'Ambrose Vannier': 'https://assessment.wescreates.wesleyan.edu/lab/team/ambrose-v/',
     'Chi Phan': 'https://www.linkedin.com/in/chiphann/',
+    'Tara Pandey': 'https://www.linkedin.com/in/tara-pandey/',
     'Jeremy Zay': 'https://www.linkedin.com/in/jeremy-zay/ https://jeremyzay.com',
     'Winston Massey': 'https://www.linkedin.com/in/winston-massey-b3b180322/',
     # faculty and staff
