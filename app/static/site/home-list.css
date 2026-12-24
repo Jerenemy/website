@@ -60,7 +60,6 @@ html:not(.gl) .masthead {
 }
 html:not(.gl) .name a { display: inline-block; padding: 14px 0; }
 html:not(.gl) .links { position: fixed; z-index: 4; top: calc(var(--margin) - 14px); right: calc(max(var(--margin), env(safe-area-inset-right)) - 13px); margin: 0; }
-html:not(.gl) .themes a { display: block; padding: 14px 0; }
 html:not(.gl) main { max-width: var(--page-max); margin: 0 auto; }
 
 html:not(.gl) .rail { margin: var(--s5) 0 0; }
@@ -139,7 +138,6 @@ html:not(.gl) .themes { margin-top: var(--s8); }
   /* A last plate left alone in its row takes the row. */
   html:not(.gl) .rail li:last-child:nth-child(5n + 2), html:not(.gl) .rail li:last-child:nth-child(5n + 4) { grid-column: span 2; }
   html:not(.gl) .themes { margin-top: var(--s5); }
-  html:not(.gl) .themes ul { justify-content: space-between; gap: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mark path { stroke-dashoffset: 0; opacity: 1; }

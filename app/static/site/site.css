@@ -315,9 +315,16 @@ details.index__item .index__answer > * + * { margin-top: var(--s2); }
 .foot a { transition: color var(--t-mid) var(--ease); }
 .foot a:hover, .foot a:focus-visible { color: var(--ink); }
 .foot ul { display: flex; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
-/* The theme switcher (templates/partials/_themes.html): the themes by name, the current one in ink. */
-.foot .themes ul { flex-wrap: wrap; gap: var(--s2); }
-.foot .themes a[aria-current="true"] { color: var(--ink); }
+/* The theme switcher (templates/partials/_themes.html): a block for each, its name over it when pointed at, a dot under the
+   current one. */
+.foot .themes { margin: -10px -8px 0; }
+.foot .themes ul { flex-wrap: wrap; gap: 0; }
+.foot .themes a { display: block; position: relative; width: 44px; height: 44px; padding: 8px; color: var(--ink); }
+.foot .themes svg { display: block; width: 28px; height: 28px; transition: transform var(--t-mid) var(--ease); }
+.foot .themes a[aria-current="true"]::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.foot .themes .tip { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.foot .themes a:focus-visible .tip { opacity: 1; }
+@media (hover: hover) { .foot .themes a:hover .tip { opacity: 1; } .foot .themes a:hover svg { transform: translateY(-2px) scale(1.08); } }
 
 /* ---------------------------------------------------------------- motion
    Between pages: the frame (name and links) holds still; the rest of the old page falls away
@@ -384,9 +391,6 @@ html.from-void body::after {
 }
 @media (max-width: 480px) {
   .links ul { justify-content: space-between; gap: 0; flex-wrap: nowrap; }
-  .foot .themes { width: 100%; }
-  .foot .themes ul { justify-content: space-between; gap: 0; flex-wrap: nowrap; }
-  .foot .themes a { letter-spacing: 0.07em; }
 }
 @media (max-width: 374px) { .links a { letter-spacing: 0.07em; } }
 /* A finger: 16 px text keeps iOS from zooming into a field; actions get 44 px rows. */

@@ -19,6 +19,7 @@ boxes, numbers for order, and **one point of colour per page that means "you are
 | `templates/partials/_ui.html` | The pieces as Jinja macros. | add a piece. |
 | `templates/partials/_theme.html` | The icon, the tokens and the active theme, for any `<head>`. | — |
 | `templates/partials/_themes.html` | The theme switcher: every theme on disk, the current one marked; in every page's foot, and behind a button in the homepage's corner. | — |
+| `templates/partials/_theme_icon.html` | Each theme's block, as the switcher shows it; a theme with none drawn gets a plain cube. | — |
 | `app/design.py` | The active theme, the switcher's rows, the frame's links, the page's place in the works loop. | — |
 
 ### Themes
