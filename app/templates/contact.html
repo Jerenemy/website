@@ -1,36 +1,47 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
-{#- The contact form; static/js/contact.js posts it to /api/contact as JSON. method/action matter
-    only without JavaScript: the browser then posts the form itself (never into a URL) and
-    /api/contact answers with this page again, its outcome in the status line. #}
+{#- The contact form: a sheet to write on, signed at the foot. static/js/contact.js posts it to
+    /api/contact as JSON. method/action matter only without JavaScript: the browser then posts the
+    form itself (never into a URL) and /api/contact answers with this page again, its outcome in the
+    status line. The email comes last so that a phone's own Send key (enterkeyhint) sends it. #}
 {% block title %}Contact · {{ frame.name }}{% endblock %}
 {% block description %}{{ site_settings.home_description | striptags }}{% endblock %}
 {% block preview %}
   {%- set preview_title = "Contact · Jeremy Zay" %}
   {%- include "partials/_preview_meta.html" %}
 {%- endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ asset_url('site/contact.css') }}">
+{% endblock %}
+{% block body_class %}writing{% endblock %}
 {% block content %}
-  {{ ui.head("Contact", where="Contact") }}
-  <form id="contact-form" class="form" method="post" action="{{ url_for('api.api_contact') }}" data-reveal>
-    <p class="field">
-      <label for="contact-name">Name</label>
-      <input id="contact-name" name="name" autocomplete="name" required>
-    </p>
-    <p class="field">
-      <label for="contact-email">Email</label>
-      <input id="contact-email" name="email" type="email" autocomplete="email" required>
-    </p>
+  {{ ui.head("Write to me", where="Contact") }}
+  <form id="contact-form" class="form sheet" method="post" action="{{ url_for('api.api_contact') }}" data-reveal>
     <p class="field">
       <label for="contact-message">Message</label>
-      <textarea id="contact-message" name="message" rows="6" required></textarea>
+      <textarea id="contact-message" name="message" rows="4" required></textarea>
+    </p>
+    <p class="field field--line">
+      <label for="contact-name">Name</label>
+      <input id="contact-name" name="name" autocomplete="name" autocapitalize="words" spellcheck="false" enterkeyhint="next" required>
+    </p>
+    <p class="field field--line">
+      <label for="contact-email">Email</label>
+      <input id="contact-email" name="email" type="email" autocomplete="email" enterkeyhint="send" required>
     </p>
     {#- Not rendered, so no person (or autofill) fills it; a form-filling bot does, and is not mailed. #}
     <p hidden><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
     <input type="hidden" name="t" value="{{ contact_token() }}">
-    <button type="submit" class="open send"><span>Send</span>{{ ui.arrow() }}</button>
-    <p id="contact-status" class="status" role="status" aria-live="polite">{{ status }}</p>
+    <div class="sheet__end">
+      <button type="submit" class="open send"><span>Send</span>{{ ui.arrow() }}</button>
+      <p id="contact-status" class="status" role="status" aria-live="polite">{{ status }}</p>
+    </div>
   </form>
+  <div id="contact-sent" class="sent" hidden>
+    <p class="sent__line"></p>
+    <button type="button" class="open"><span>Write another</span>{{ ui.arrow() }}</button>
+  </div>
 {% endblock %}
 {% block scripts %}
-  <script src="{{ url_for('static', filename='js/contact.js') }}" defer></script>
+  <script src="{{ asset_url('js/contact.js') }}" defer></script>
 {% endblock %}

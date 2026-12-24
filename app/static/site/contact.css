@@ -1,0 +1,33 @@
+/* /contact and /wtt: pages for writing on. The contact page is a sheet: the message is most of the
+   screen, signed below with a name and an address, and on a phone it all fits above the bar at the
+   bottom. Built from site.css's fields and from tokens alone: no value here is its own.
+   Templates: templates/contact.html, templates/wtt/signup.html. Script: js/contact.js. */
+
+.sheet.form { max-width: var(--measure); }
+.sheet .field textarea { min-height: 26svh; font-size: var(--lede-size); line-height: var(--lede-lead); field-sizing: content; resize: none; }
+/* Who it is from: the label and the answer share one line, and the whole line answers a thumb. */
+.sheet .field--line { display: flex; align-items: stretch; margin-top: 0; border-bottom: 1px solid var(--hair); transition: border-color var(--t-mid) var(--ease); }
+.sheet .field--line:hover { border-bottom-color: var(--ink-3); }
+.sheet .field--line:focus-within { border-bottom-color: var(--ink); }
+.sheet .field--line:has(:user-invalid):not(:focus-within) { border-bottom-color: var(--ink-2); }
+.sheet .field--line label { flex: none; display: flex; align-items: center; width: var(--s8); margin: 0; }
+.sheet .field--line input { flex: 1; min-width: 0; min-height: var(--s6); border-bottom: 0; font-size: var(--text-size); }
+
+/* Send, and beside it what became of it. */
+.sheet__end { display: flex; align-items: center; gap: var(--s3); min-height: var(--s8); margin-top: var(--s2); }
+.sheet__end .open { flex: none; margin: 0; }
+.sheet__end .status { flex: 1; margin: 0; text-wrap: pretty; }
+.is-busy .send::after { background: var(--ink); animation: going calc(2 * var(--t-slow)) var(--ease) infinite; }
+@keyframes going { from { transform: scaleX(0); } }
+
+/* Gone: the sheet leaves upward, then the page says where it went. */
+.sheet.is-gone { opacity: 0; transform: translateY(calc(-1 * var(--s6))); transition: opacity var(--t-mid) var(--ease-out), transform var(--t-mid) var(--ease-out); }
+.sent__line { margin-top: var(--s3); max-width: 40ch; color: var(--ink-2); font-size: var(--lede-size); line-height: var(--lede-lead); overflow-wrap: anywhere; }
+.sent .open { margin-top: var(--s5); }
+.head__title:focus { outline: none; }
+
+@media (max-width: 640px), (max-height: 500px) {
+  .writing .head { margin-top: var(--s5); }
+  .writing .head + * { margin-top: var(--s3); }
+  .sheet .field textarea { min-height: 30svh; }
+}

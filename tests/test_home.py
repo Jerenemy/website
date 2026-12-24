@@ -353,8 +353,10 @@ class HomeTests(unittest.TestCase):
         self.assertEqual([{k: f.get(k) for k in ("id", "method", "action")} for f in page.forms],
                          [{"id": "contact-form", "method": "post", "action": "/api/contact"}])
         self.assertEqual([(f.get("name"), "required" in f) for f in page.fields],
-                         [("name", True), ("email", True), ("message", True), ("website", False), ("t", False)])
-        self.assertIn({"src": "/static/js/contact.js", "defer": None}, page.scripts)
+                         [("message", True), ("name", True), ("email", True), ("website", False), ("t", False)])
+        # A phone's own keyboard moves from the name to the email, and sends from there.
+        self.assertEqual({f["name"]: f["enterkeyhint"] for f in page.fields if f.get("enterkeyhint")}, {"name": "next", "email": "send"})
+        self.assertIn({"src": versioned("/static/js/contact.js"), "defer": None}, page.scripts)
         self.assertIn('id="contact-status"', response.text)
         # The contact page is built on the design system (templates/layout.html), like every page.
         self.assertIn(f'href="{versioned("/static/site/tokens.css")}"', response.text)
