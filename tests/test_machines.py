@@ -1,4 +1,5 @@
 import copy
+import importlib.util
 import json
 import os
 import subprocess
@@ -103,8 +104,20 @@ class ReporterTests(unittest.TestCase):
         report = json.loads(out)
         self.assertEqual(report["name"], "ci")
         self.assertGreater(report["health"]["memory_mb"][1], 0)
-        self.assertTrue(any(job["kind"] == "Process" for job in report["jobs"]), out)
         self.assertNotIn(secret, out)
+
+        # asked directly: where the tests run inside a service, as on GitHub, the busy process counts as that service's
+        spec = importlib.util.spec_from_file_location("machines_report", ROOT / "deploy/machines/report.py")
+        reporter = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(reporter)
+        reporter.PROCESSES = reporter.processes()
+        for pid, info in reporter.PROCESSES.items():
+            info["cpu"] = 100 if pid == busy.pid else 0
+        found = [job for job in reporter.strays(set(), [], set()) if job["pids"] == [busy.pid]]
+        self.assertEqual([job["kind"] for job in found], ["Process"])
+        self.assertNotIn(secret, json.dumps(found))
+        group = Path(f"/proc/{busy.pid}/cgroup").read_text().splitlines()[-1].split(":", 2)[2]
+        self.assertFalse([job for job in reporter.strays(set(), [group], set()) if job["pids"] == [busy.pid]])
 
 
 if __name__ == "__main__":
