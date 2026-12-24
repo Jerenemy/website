@@ -50,6 +50,8 @@ function draw() {
     const x = (w.x - eyeX) * W * 0.62 - look.x * (1 + far) * 16, y = (w.y - eyeY) * H - look.y * (1 + far) * 9 - (w.lift ?? 0);
     w.el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, ${z.toFixed(2)}px) translate(-50%, -50%) rotateY(${(w.turn * clamp(Math.abs(far))).toFixed(3)}deg)`;
     w.el.style.opacity = shown.toFixed(3); w.el.style.zIndex = 100 - i + here;
+    const near = far > -0.12 && far < 0.03;   // standing: drawn afresh at its own size, so its words are sharp
+    if (near !== w.near) { w.el.style.willChange = near ? 'auto' : ''; w.near = near; }
   }
   for (const w of works) if (w.on !== w.was) { w.el.style.visibility = w.on ? 'visible' : ''; w.was = w.on; }
 }
@@ -66,7 +68,7 @@ function settle() {
   const live = !still.matches, run = live && seen && !document.hidden;
   if (live !== root.classList.contains('is-live')) {
     root.classList.toggle('is-live', live); walk.hidden = !live;
-    if (live) { measure(); draw(); } else for (const w of works) { w.el.removeAttribute('style'); w.was = undefined; }
+    if (live) { measure(); draw(); } else for (const w of works) { w.el.removeAttribute('style'); w.was = w.near = undefined; }
   }
   if (run && !raf) { last = 0; raf = requestAnimationFrame(frame); } else if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
 }
