@@ -555,7 +555,7 @@ class AdminTests(unittest.TestCase):
         self.assertIn('name="href"', html)
         html = self.client.get("/admin/portfolio/zaychess/edit").text
         self.assertIn('<option value="product" selected>', html)
-        self.assertIn('value="A chess app, and an engine that taught itself"', html)
+        self.assertIn('value="Chess with a modern-retro feel"', html)
         self.assertIn('value="/zaychess"', html)
 
     def test_create_and_update_persist_kind_line_href(self):
