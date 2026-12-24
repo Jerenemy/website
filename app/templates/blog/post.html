@@ -2,9 +2,11 @@
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}{{ post.title }} · {{ frame.name }}{% endblock %}
 {% block description %}{{ post.summary | striptags }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset_url('site/blog.css') }}">{% endblock %}
+{% block body_class %}writing writing--post{% endblock %}
 {% block content %}
   {#- A post that is one of the works is placed in the loop by its head (app/design.py); any
-      other post belongs to Writing. -#}
+      other post belongs to Writing. On a phone the way back waits at the end of the post. -#}
   {% call ui.head(post.title, where="Writing · " ~ post.date_label,
                  form={"zaychess": "board"}.get(post.slug)) %}
     {{ ui.open(url_for('public.blog'), "All writing", quiet=True, back=True) }}
@@ -12,4 +14,8 @@
   <article class="prose post" data-reveal>
     {{ post.html | safe }}
   </article>
+  <div class="actions post__end{% if not post.about %} post__end--back{% endif %}">
+    {%- if post.about %}{{ ui.open(post.about, post.about_label or "See the project") }}{% endif %}
+    {{ ui.open(url_for('public.blog'), "All writing", quiet=True, back=True) }}
+  </div>
 {% endblock %}

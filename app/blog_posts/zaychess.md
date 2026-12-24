@@ -2,6 +2,10 @@
 title: "Zaychess: A Chess App Built to Feel Good to Play"
 date: 2026-02-23
 summary: A chess app I designed, wrote in Java and shipped on the Mac App Store.
+image: zaychess/img/post-board.webp
+image_alt: A pawn being dragged on the Zaychess board, its legal squares in green
+about: /zaychess
+about_label: See Zaychess
 ---
 
 # Zaychess: A Chess App Built to Feel Good to Play
@@ -9,6 +13,10 @@ summary: A chess app I designed, wrote in Java and shipped on the Mac App Store.
 Most chess apps are built around ratings, puzzles and analysis. I built Zaychess for the part where you sit down and play a game, and I wanted that to feel tactile and fun from the first click.
 
 Zaychess is on the Mac App Store. I wrote it in Java, with local hot-seat play, games against an AI, and online matchmaking. It implements the full rules, keeps a move history, saves and loads games, and runs multiplayer through a relay server.
+
+<figure class="figure figure--inset">
+<img src="/static/zaychess/img/post-home.webp" alt="The Zaychess home screen: Local Game, ZayBot, Load Game and Multiplayer above a row of chess pieces" width="980" height="1143" loading="lazy" decoding="async">
+</figure>
 
 ## Why I made it
 
@@ -41,11 +49,19 @@ The lower difficulty levels play with a bias instead of just playing weaker:
 - Level 2: a mix of passive and aggressive
 - Level 3: a mix of passive, normal and aggressive
 
+<figure class="figure figure--inset">
+<img src="/static/zaychess/img/post-difficulty.webp" alt="Choose Difficulty: a slider set to 1, Aggressive, and a Start Game button" width="856" height="600" loading="lazy" decoding="async">
+</figure>
+
 Each of the easy levels has its own style as well as its own strength, which gives casual games more personality.
 
 ## Details
 
 You can move by clicking or by dragging, and the board highlights legal moves, the last move, check and checkmate. Promotion, loading, draw offers, resignation and the end of the game each get an overlay dialog.
+
+<figure class="figure figure--inset">
+<img src="/static/zaychess/img/post-board.webp" alt="A pawn being dragged on the Zaychess board, its legal squares in green" width="1040" height="1040" loading="lazy" decoding="async">
+</figure>
 
 There are sound effects for moves, captures, checks, castling, promotions and the end of the game. Some wireless devices drop the first sound after a silence, so the app keeps the Bluetooth connection awake to avoid that.
 
