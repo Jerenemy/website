@@ -77,20 +77,14 @@ def trumpet():
     return room(mix(4.9, notes), 0.3, 1.2)
 
 
-GROUND = {"drums": "#c4533a", "trumpet": "#3f6688", "xylophone": "#7a4466"}
-
-
-def tile(x, ground, bars=48):
-    """The sound's own waveform (loudness over time), clockwise around a circle from the top."""
-    loud = np.array([np.sqrt((part ** 2).mean()) for part in np.array_split(x, bars)])
+def tile(x, bars=26):
+    """The sound's own waveform, loudness from its start to its end. The page sets it on the sound's colour (ear.css)."""
+    loud = [float(np.sqrt((np.asarray(x[i * len(x) // bars:(i + 1) * len(x) // bars]) ** 2).mean())) for i in range(bars)]
     marks = []
-    for i, v in enumerate((loud / loud.max()) ** 0.8):
-        a = 2 * np.pi * i / bars - np.pi / 2
-        near, far = 175, 178 + 125 * v
-        marks.append(f"M{360 + near * np.cos(a):.1f} {360 + near * np.sin(a):.1f}L{360 + far * np.cos(a):.1f} {360 + far * np.sin(a):.1f}")
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720" width="720" height="720"><defs><radialGradient id="l" cx=".35" cy=".25" r=".95">'
-            f'<stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#1a0800" stop-opacity=".28"/></radialGradient></defs>'
-            f'<path fill="{ground}" d="M0 0h720v720H0z"/><path fill="url(#l)" d="M0 0h720v720H0z"/><path d="{"".join(marks)}" stroke="#fff3dc" stroke-width="10" stroke-linecap="round"/></svg>')
+    for i, v in enumerate(loud):
+        tall = max(7, 116 * (v / max(loud)) ** 0.8)
+        marks.append(f"M{10 + i * 14} {60 - tall / 2 + 3.5:.1f}V{60 + tall / 2 - 3.5:.1f}")
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 370 120" width="370" height="120"><path d="{"".join(marks)}" stroke="#fff3dc" stroke-width="7" stroke-linecap="round"/></svg>'
 
 
 if __name__ == "__main__":
@@ -100,4 +94,4 @@ if __name__ == "__main__":
         x[-int(SR * .3):] *= np.linspace(1, 0, int(SR * .3))
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-",
                         "-c:a", "libmp3lame", "-b:a", "64k", str(out / f"{make.__name__}.mp3")], input=x.astype("<f4").tobytes(), check=True)
-        (out / f"{make.__name__}.svg").write_text(tile(x, GROUND[make.__name__]))
+        (out / f"{make.__name__}.svg").write_text(tile(x))
