@@ -518,6 +518,17 @@ Use SQLite's backup API, as in the WTT backup instructions, with source `CLASH_R
 
 Run `.venv/bin/python -m unittest discover -s tests -v`. After deployment, verify the exact starting matrix, activate tracking and baseline, play a new friendly between two registered accounts, and click Sync Now. Only the winner's cell should increment. After the cooldown, repeat the sync and confirm it does not increment again. Check mobile horizontal scrolling, keyboard form access, duplicate-tag handling, scheduler status, and the journal for failures.
 
+## What runs where (/admin/machines)
+
+Each machine's report is a JSON file in `instance/machines/`, written every two minutes by `deploy/machines/push.sh` from a systemd user timer. Lab PCs copy theirs to the server over SSH, so the site has no endpoint for it. A report holds job names, never command lines. `--keep-clear` marks a machine where nothing should run, and the page warns if something does.
+
+On the server, `ExecStart` is `push.sh server "Linode, 2 GB"`. On theo there are two: one for itself, and one that reports on lobster through theo's SSH login:
+
+```bash
+push.sh theo "Lab PC" --to <server>
+push.sh lobster "Lab PC" --via <lobster> --keep-clear --to <server>
+```
+
 ## Backups
 
 `deploy/backup/backup.sh` runs nightly from `site-backup.timer`. It writes one encrypted archive to `/home/jzay/personal_website_data/backups` (7 days kept) and copies it to Cloudflare R2 (30 days kept). The archive holds the SQLite databases, `.env` files, the admin's JSON, résumés, uploads and the Zaychess downloads. `projects/ear/ear_data` is left out for its size. KArchive, `tran_website` and getmeajob aren't covered.

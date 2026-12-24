@@ -63,6 +63,9 @@ class Config:
     OUTREACH_SYNC_TOKEN = os.getenv("OUTREACH_SYNC_TOKEN")
     OUTREACH_DATA_DIR = os.getenv("OUTREACH_DATA_DIR", os.path.join(_project_root, "instance", "outreach"))
 
+    # /admin/machines: one JSON report per machine, copied here over SSH by deploy/machines/push.sh
+    MACHINES_DIR = os.getenv("MACHINES_DIR", os.path.join(_project_root, "instance", "machines"))
+
     SECRET_KEY = os.getenv("SECRET_KEY", os.urandom(32).hex())
     ADMIN_USERNAME = os.getenv("ADMIN_USERNAME")
     ADMIN_PASSWORD_HASH = os.getenv("ADMIN_PASSWORD_HASH")
