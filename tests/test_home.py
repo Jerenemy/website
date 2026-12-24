@@ -174,6 +174,16 @@ class HomeTests(unittest.TestCase):
                          ["/resume", "/blog", "https://github.com/Jerenemy", "https://www.linkedin.com/in/jeremy-zay/", "/contact"])
         self.assertEqual([a["href"] for a in page.links], [l["href"] for l in page.site_data["person"]["links"]])
 
+    def test_the_links_are_icons_that_say_their_names(self):
+        html = self.client.get("/").text
+        nav = html.split('id="links-nav"')[1].split("</nav>")[0]
+        for name in ("Résumé", "Writing", "GitHub", "LinkedIn", "Contact"):
+            self.assertRegex(nav, rf'<a [^>]*aria-label="{name}"><svg [^>]*aria-hidden="true"><path[^<]*/></svg><span class="tip" aria-hidden="true">{name}</span></a>')
+        self.assertNotIn("M3 8h10M9 4l4 4-4 4", nav)   # the icon of a link that has none of its own
+        # The themes are behind a button here, and stand in the foot of every other page.
+        self.assertRegex(html, r'<button [^>]*id="themes-button"[^>]*aria-expanded="false" aria-controls="themes-list"')
+        self.assertNotIn("themes-button", self.client.get("/contact").text)
+
     def test_home_markup_is_the_contract_the_scene_adopts(self):
         html = self.client.get("/").text
         page = parse(html)

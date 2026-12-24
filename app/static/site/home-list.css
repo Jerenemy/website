@@ -59,8 +59,8 @@ html:not(.gl) .masthead {
   position: sticky; top: 0; z-index: 3; margin: 0 calc(-1 * var(--margin)); padding: calc(var(--margin) - 14px) var(--margin) 14px; background: var(--void);
 }
 html:not(.gl) .name a { display: inline-block; padding: 14px 0; }
-html:not(.gl) .links { position: fixed; z-index: 4; top: calc(var(--margin) - 14px); right: max(var(--margin), env(safe-area-inset-right)); margin: 0; }
-html:not(.gl) .links a, html:not(.gl) .themes a { display: block; padding: 14px 0; }
+html:not(.gl) .links { position: fixed; z-index: 4; top: calc(var(--margin) - 14px); right: calc(max(var(--margin), env(safe-area-inset-right)) - 13px); margin: 0; }
+html:not(.gl) .themes a { display: block; padding: 14px 0; }
 html:not(.gl) main { max-width: var(--page-max); margin: 0 auto; }
 
 html:not(.gl) .rail { margin: var(--s5) 0 0; }
@@ -124,10 +124,9 @@ html:not(.gl) .themes { margin-top: var(--s8); }
   html:not(.gl) .masthead { padding-top: 8px; padding-bottom: 4px; }
   /* The name, the links, the works: Résumé and Contact are in view however long the list grows. */
   html:not(.gl) body { display: flex; flex-direction: column; align-items: stretch; }
-  html:not(.gl) .links { position: static; order: 1; }
+  html:not(.gl) .links { position: static; order: 1; margin-left: -13px; }
   html:not(.gl) main { order: 2; width: 100%; }
   html:not(.gl) .themes { order: 3; }
-  html:not(.gl) .links ul { justify-content: space-between; gap: 0; flex-wrap: nowrap; }
   html:not(.gl) .rail { margin-top: var(--s1); }
   html:not(.gl) .rail ol { column-gap: var(--s3); row-gap: var(--s3); }
 }

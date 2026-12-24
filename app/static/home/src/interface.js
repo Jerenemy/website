@@ -385,10 +385,10 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
       stripRoom = Math.ceil(presented + (height - strip));   // presented with the strip kept
       return Math.ceil(Math.max(resting, presented + (height - links.getBoundingClientRect().top)));
     },
-    /** Portrait: the bottom of the masthead's lowest row (the name, the theme switcher, the speaker), in CSS px. */
+    /** Portrait: the bottom of the masthead's lowest row (the name, the speaker), in CSS px. */
     portraitCeiling() {
       let bottom = 0;
-      for (const node of [masthead, themes, soundToggle]) if (node) bottom = Math.max(bottom, node.getBoundingClientRect().bottom);
+      for (const node of [masthead, soundToggle]) if (node) bottom = Math.max(bottom, node.getBoundingClientRect().bottom);
       return Math.ceil(bottom);
     },
     /** @param moveFocus keyboard: focus goes to Open on presenting, back to the rail on dismissing */
