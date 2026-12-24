@@ -105,12 +105,15 @@
     </section>
   </main>
 
+  {%- from "partials/_link_icon.html" import link_icon %}
   <nav class="links" id="links-nav" aria-label="Elsewhere"><ul id="links">
     {%- for l in person.links %}
-    <li><a href="{{ l.href }}" rel="noopener" aria-label="{{ l.label }}">{{ l.label }}</a></li>
+    <li><a href="{{ l.href }}" rel="noopener" aria-label="{{ l.label }}">{{ link_icon(l.id) }}<span class="tip" aria-hidden="true">{{ l.label }}</span></a></li>
     {%- endfor %}
   </ul></nav>
 
+  {#- In the scene the themes are behind one button (static/home/src/themes.js). #}
+  {%- set theme_button = true %}
   {%- include "partials/_themes.html" %}
   {#- Sound, off until turned on (static/home/src/sound.js keeps the choice); the scene's only, so the
       plain index never shows it. #}
