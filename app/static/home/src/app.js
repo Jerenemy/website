@@ -19,6 +19,7 @@ import { createSeam } from './seam.js';
 import { createStage, openContext } from './stage.js';
 import { createMonument } from './monument.js';
 import { createBody } from './body.js';
+import { createGlyphs } from './glyphTexture.js';
 import { THEME } from './theme.js';
 import { createLantern } from './lantern.js';
 import { createDust } from './dust.js';
@@ -100,7 +101,8 @@ function createApp(canvas, context) {
   const calm = reducedMotion.matches;
   const state = createState({ calm, skipArrival: flags.skipIntro || calm || represent >= 0 || revisit, arrivalDuration: INTRO.duration });
   const stage = createStage(canvas, context, tribar, { onContextLost: () => frame.contextLost(), onContextRestored: () => frame.contextRestored() });
-  const monument = THEME.body ? createBody(tribar) : createMonument(tribar), lantern = createLantern(), dust = createDust(), backdrop = createBackdrop();
+  const glyphs = createGlyphs(tribar, works);
+  const monument = THEME.body ? createBody(tribar, glyphs) : createMonument(tribar, glyphs), lantern = createLantern(), dust = createDust(), backdrop = createBackdrop();
   stage.scene.add(backdrop.mesh, dust.points, ...lantern.sprites);
   stage.rig.add(...monument.meshes);
   const splay = createSplay(tribar), trade = createTrade(tribar, splay), echo = createEcho(tribar, trade);

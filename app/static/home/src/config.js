@@ -61,6 +61,10 @@ export const PLACE = {
 };
 
 export const SHADING = {
+  // The works' glyphs (src/glyphs.js), cut into the treads.
+  glyphShade: 0.34,       // how much of the stone's lightness is left in a cut
+  glyphLean: 0.7,         // how steep its walls are
+  glyphRim: 0.16,         // how much lighter the worn edge round it is
   // Light directions are in STRUCTURE space, fixed to the stone, so the three visible face
   // families (+x, +y, +z) keep three fixed tones at every roll: with a screen-fixed key two
   // families must tie somewhere in every 120 degrees of turn. Chosen so that at the first

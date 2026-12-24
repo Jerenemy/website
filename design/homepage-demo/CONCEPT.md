@@ -25,6 +25,7 @@ Only Escape, the void, the name or the door end a presentation | What you reach 
 Wheel read by shape and timing; one station per swipe | No runaway flings or false notches
 The stone skips whole laps, never backwards | Held keys never leave it cruising
 Caption on the dock's line, cross-faded | Where you are, never blank
+Each work's glyph on its block's tread, by id, in the block's own stuff; upright at the light; numbers stay in the caption and the rail | A block says which work it is wherever it goes
 Rail: bare ticks, current numbered, pointed-at named; 24 px rows, 44 px phone strip | No words at rest, no missed clicks
 Phone: the monument fills the width, sized by its true reach; on short phones the strip steps aside for a presented work | Every step a finger target; the world, not the chrome
 Server markup adopted; normal-case names; one live region | Real links first
