@@ -174,14 +174,22 @@ export function pointsOf(el, field, { darkGround = false, tone = 1 } = {}) {
   const photo = el instanceof HTMLImageElement;
   if (photo) g.drawImage(el, 0, 0, box.width, box.height);
   else {
-    const s = getComputedStyle(el); g.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
-    if ('letterSpacing' in g) g.letterSpacing = s.letterSpacing === 'normal' ? '0px' : s.letterSpacing;
-    if ('fontStretch' in g && s.fontStretch) { try { g.fontStretch = { '62%': 'ultra-condensed', '75%': 'condensed', '100%': 'normal', '125%': 'expanded' }[s.fontStretch] || 'normal'; } catch { /* the plain width */ } }
+    const WIDTH = { '62%': 'ultra-condensed', '75%': 'condensed', '100%': 'normal', '125%': 'expanded' };
+    g.fillStyle = '#000'; g.textBaseline = 'alphabetic';
+    const wear = (s) => {
+      const width = WIDTH[s.fontStretch] || 'normal';
+      g.font = `${s.fontStyle} ${s.fontWeight} ${width} ${s.fontSize} ${s.fontFamily}`;
+      if ('letterSpacing' in g) g.letterSpacing = s.letterSpacing === 'normal' ? '0px' : s.letterSpacing;
+      if ('fontStretch' in g) { try { g.fontStretch = width; } catch { /* the plain width */ } }
+    };
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = document.createRange();
     for (let n; (n = walk.nextNode());) {
       if (!n.data.trim()) continue;
+      const s = getComputedStyle(n.parentElement); wear(s);   // a word may be larger than its neighbour
       range.selectNodeContents(n); const r = range.getBoundingClientRect(), text = s.textTransform === 'uppercase' ? n.data.toUpperCase() : n.data, m = g.measureText(text);
-      g.fillText(text, r.left - box.left, r.top - box.top + (r.height - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent);
+      // Safari's canvas knows neither the width of a face nor its spacing: the word is drawn out to the one on the page.
+      const wide = Math.abs(r.width / m.width - 1) > 0.02 ? r.width / m.width : 1;
+      g.save(); g.translate(r.left - box.left, r.top - box.top + (r.height - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent); g.scale(wide, 1); g.fillText(text, 0, 0); g.restore();
     }
   }
   const d = g.getImageData(0, 0, c.width, c.height).data, cum = new Float32Array(c.width * c.height); let sum = 0;

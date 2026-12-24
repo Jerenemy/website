@@ -20,7 +20,7 @@
       <p class="lede">I come from an environment where technology was highly discouraged, if not banned. In a way it benefitted me; meant that instead of being addicted to video games as a child I was addicted to reading, legos, and strat-o-matic baseball cards. My dad even gave me his cards from the 80’s, and I treasured the mythical AAA base-runner Rickey Henderson. For a time I lost it and I’d make wishes at 4:44pm that I’d one day find the card. It’s lost now.</p>
     </div>
     <figure class="figure figure--plain figure--inset">
-      <img src="{{ url_for('static', filename='img/me-little.jpeg') }}" alt="Jeremy as a child, grinning at the rail of a lookout tower above a forest" width="1600" height="1195" loading="lazy" decoding="async">
+      <img src="{{ url_for('static', filename='img/me-little.jpeg') }}" srcset="{{ asset_url('img/me-little-960.webp') }} 960w, {{ url_for('static', filename='img/me-little.jpeg') }} 1600w" sizes="(max-width: 760px) 100vw, 760px" alt="Jeremy as a child, grinning at the rail of a lookout tower above a forest" width="1600" height="1195" loading="lazy" decoding="async">
       <figcaption><span class="no">Fig 01</span><span class="t">2011</span></figcaption>
     </figure>
     <div class="prose">
@@ -38,11 +38,11 @@
       <p>I decided I’d attend the college closest to Waldorf: Wesleyan. I didn’t want to choose between art and CS. I made an art instagram account with the bio “Aspiring starving artist”. It’s since been abandoned. I realized that CS is art too: “Every creative thought is art” said Beuys.</p>
     </div>
     <figure class="figure figure--plain figure--inset is-tall">
-      <img src="{{ url_for('static', filename='img/me-drawing.jpeg') }}" alt="Jeremy at a kitchen table, drawing a face in a sketchbook" width="1200" height="1600" loading="lazy" decoding="async">
+      <img src="{{ url_for('static', filename='img/me-drawing.jpeg') }}" srcset="{{ asset_url('img/me-drawing-960.webp') }} 960w, {{ url_for('static', filename='img/me-drawing.jpeg') }} 1200w" sizes="(max-width: 760px) 100vw, 420px" alt="Jeremy at a kitchen table, drawing a face in a sketchbook" width="1200" height="1600" loading="lazy" decoding="async">
       <figcaption><span class="no">Fig 03</span><span class="t">2026</span></figcaption>
     </figure>
     <figure class="figure figure--plain figure--inset">
-      <img src="{{ url_for('static', filename='img/me.jpeg') }}" alt="Jeremy Zay in a red graduation cap, looking down" width="1920" height="1280" loading="lazy" decoding="async">
+      <img src="{{ url_for('static', filename='img/me.jpeg') }}" srcset="{{ asset_url('img/me-960.webp') }} 960w, {{ url_for('static', filename='img/me.jpeg') }} 1920w" sizes="(max-width: 760px) 100vw, 760px" alt="Jeremy Zay in a red graduation cap, looking down" width="1920" height="1280" loading="lazy" decoding="async">
       <figcaption><span class="no">Fig 04</span><span class="t">2026</span></figcaption>
     </figure>
     <div class="prose">
