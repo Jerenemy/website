@@ -84,6 +84,7 @@ class BlinkAppClipTests(unittest.TestCase):
         self.assertNotIn("apple-itunes-app", self.client.get("/blink/v?id=x").get_data(as_text=True))
         self.app.config["BLINK_APP_STORE_ID"] = "123456"
         html = self.client.get("/blink/v?id=x").get_data(as_text=True)
+        self.assertIn('href="https://apps.apple.com/app/id123456"', html)
         self.assertIn("app-id=123456, app-clip-bundle-id=com.jeremyzay.blink.Clip", html)
 
     def test_viewed_deletes_with_a_valid_signature(self):

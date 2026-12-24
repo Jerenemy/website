@@ -1,21 +1,19 @@
+{#- jeremyzay.com's Cloudflare worker (in the blink repo) answers /blink/v with Blink's own page before
+    a request gets here. This one stands behind it, so it says the same in the site's voice. -#}
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}Open this Blink · Jeremy Zay{% endblock %}
-{% block description %}A Blink is a photo that opens once, inside Messages.{% endblock %}
+{% block description %}A Blink is a photo or video that opens once, then disappears.{% endblock %}
+{% block body_class %}blink blink-open{% endblock %}
 {% block head %}<meta name="robots" content="noindex">
-{% if app_store_id %}<meta name="apple-itunes-app" content="app-id={{ app_store_id }}, app-clip-bundle-id=com.jeremyzay.blink.Clip, app-clip-display=card">{% endif %}{% endblock %}
+{% if app_store_id %}<meta name="apple-itunes-app" content="app-id={{ app_store_id }}, app-clip-bundle-id=com.jeremyzay.blink.Clip, app-clip-display=card">{% endif %}
+<link rel="stylesheet" href="{{ asset_url('site/blink.css') }}">{% endblock %}
 {% block content %}
-  {% call ui.head("Open this Blink in Messages", line="A Blink is a photo that opens once, and only inside Messages.", where="Blink", mark=url_for('static', filename='img/blink/icon.png'), mark_alt="Blink's icon: a white chat bubble that winks, with two sparkles, on a pink and purple background") %}
-    {{ ui.open('https://iblinked.app/', "What's Blink?") }}
+  {% call ui.head("Open this Blink in Messages", line="It's a photo or video that opens once. Go back to the conversation and tap it there.", where="Blink", mark=asset_url('img/blink/icon.svg'), mark_alt="") %}
+    {{ ui.open('https://apps.apple.com/app/id' ~ app_store_id if app_store_id else 'https://iblinked.app/', "Get Blink") }}
   {% endcall %}
-
-  {% call ui.sect("01", "How to open it") %}
-    <div class="prose">
-      <ol>
-        <li>Go back to the conversation in Messages on your iPhone, iPad or Mac.</li>
-        <li>Tap the "Tap to view" bubble. If Blink isn't installed yet, Messages offers to download it.</li>
-      </ol>
-      <p>The photo can't be shown on the web. Its key travels only inside the message, and this page never receives it.</p>
-    </div>
-  {% endcall %}
+  <div class="prose">
+    <p class="then">Don't have the app? Get it, then tap the Blink in Messages again.</p>
+    <p class="note why">The photo can't be shown on the web. Its key travels only inside the message, and this page never receives it.</p>
+  </div>
 {% endblock %}
