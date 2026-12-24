@@ -1,16 +1,23 @@
+import array
+import functools
 import importlib.util
 import json
 import os
+import sys
 import subprocess
 import logging
+import wave
 import requests
 from flask import Flask, Response, request, jsonify, send_from_directory, render_template, url_for as flask_url_for
-from werkzeug.utils import secure_filename
+from werkzeug.utils import safe_join, secure_filename
 
 # --- CONFIGURATION ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Note: Matching your server folder name 'ear_data'
 DATASET_ROOT = os.path.join(BASE_DIR, 'ear_data') 
+sys.path.insert(0, BASE_DIR)   # the two beside this file, however it was started
+import ear_heic
+import ear_shares
 UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
 # We look for the .pt file in the root first, or inside ear_data
 CACHE_PATH = os.path.join(BASE_DIR, 'indexed_db.pt')
@@ -47,6 +54,7 @@ app.config['TEMPLATES_AUTO_RELOAD'] = True
 # Forwarding holds the whole upload in memory
 app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+SHARES = ear_shares.Shares(os.path.join(BASE_DIR, 'shares'))
 
 # Intercept url_for requests so the standalone EAR app
 # doesn't crash when rendering the main website's navigation bar
@@ -263,6 +271,84 @@ def ce_loss():
 def serve_data(filename):
     # Serve files from the ear_data folder
     return send_from_directory(DATASET_ROOT, filename)
+
+@functools.lru_cache(maxsize=4096)
+def loudness(path, bars=48):
+    """A recording's loudness from its start to its end, 0 to 100, and its length: what a sound looks like on the page."""
+    with wave.open(path) as w:
+        if w.getsampwidth() != 2:
+            raise ValueError('not 16 bit')
+        seconds, x = w.getnframes() / w.getframerate(), array.array('h', w.readframes(w.getnframes()))
+    if sys.byteorder == 'big':
+        x.byteswap()
+    size = max(1, len(x) // bars)
+    levels = [(sum(v * v for v in x[i * size:(i + 1) * size:4]) * 4 / size) ** 0.5 for i in range(bars)]
+    most = max(levels) or 1
+    return {'levels': [round(100 * (v / most) ** 0.8) for v in levels], 'seconds': round(seconds, 1)}
+
+@app.route('/wave/<path:filename>')
+@app.route('/ear/wave/<path:filename>')
+def serve_wave(filename):
+    path = safe_join(DATASET_ROOT, 'audio', filename)
+    try:
+        if path is None:
+            raise ValueError('outside the folder')
+        answer = jsonify(loudness(path))
+    except (OSError, EOFError, ValueError, wave.Error):
+        return jsonify({'error': 'No such sound'}), 404
+    answer.headers['Cache-Control'] = 'public, max-age=604800'
+    return answer
+
+@app.route('/picture', methods=['POST'])
+@app.route('/ear/picture', methods=['POST'])
+def picture():
+    """A HEIC photograph as JPEG, for a browser that cannot open it. Nothing is kept."""
+    if 'file' not in request.files: return jsonify({'error': 'No file'}), 400
+    try:
+        jpeg = ear_heic.to_jpeg(request.files['file'].read())
+    except (ear_heic.Unreadable, MemoryError) as e:
+        logger.warning("HEIC not read: %s", e)
+        return jsonify({'error': 'EAR could not open that photo.'}), 400
+    return Response(jpeg, content_type='image/jpeg', headers={'Cache-Control': 'no-store'})
+
+@app.route('/share', methods=['POST'])
+@app.route('/ear/share', methods=['POST'])
+def share():
+    if 'file' not in request.files or 'card' not in request.files: return jsonify({'error': 'No file'}), 400
+    try:
+        made = SHARES.add(request.files['file'].read(), request.files['card'].read(), request.form.get('result', ''),
+                          request.headers.get('X-Real-IP') or request.remote_addr)
+    except ear_shares.Refused as e:
+        return jsonify({'error': str(e)}), e.status
+    return jsonify(made)
+
+@app.route('/s/<name>')
+@app.route('/ear/s/<name>')
+def shared(name):
+    found = SHARES.get(name)
+    if not found:
+        return render_template('works/ear/index.html', debug=app.debug, gone=True), 404
+    where = f"{'http' if request.host.startswith(('localhost', '127.')) else 'https'}://{request.host}/ear/s/{name}"
+    page = Response(render_template('works/ear/index.html', debug=app.debug, shared_at=where,
+                                    shared={k: found[k] for k in ('query_type', 'cross', 'same', 'pick')}))
+    page.headers['X-Robots-Tag'] = 'noindex'
+    return page
+
+@app.route('/s/<name>/<any("media", "card.jpg"):file>')
+@app.route('/ear/s/<name>/<any("media", "card.jpg"):file>')
+def shared_file(name, file):
+    found = SHARES.get(name)
+    if not found: return jsonify({'error': 'No such link'}), 404
+    kind = 'audio/mpeg' if file == 'media' and found['query_type'] == 'audio' else 'image/jpeg'
+    answer = send_from_directory(SHARES.folder / name, file, mimetype=kind)
+    answer.headers.update({'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Cache-Control': 'private, max-age=3600'})
+    return answer
+
+@app.route('/s/<name>/delete', methods=['POST'])
+@app.route('/ear/s/<name>/delete', methods=['POST'])
+def unshare(name):
+    gone = SHARES.delete(name, request.form.get('key', ''))
+    return jsonify({'deleted': gone}), 200 if gone else 404
 
 @app.route('/query', methods=['POST'])
 @app.route('/ear/query', methods=['POST'])

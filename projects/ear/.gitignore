@@ -1,6 +1,8 @@
 *
 !.gitignore
 !service.py
+!ear_heic.py
+!ear_shares.py
 !gunicorn.conf.py
 !docu/
 !docu/*

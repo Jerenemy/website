@@ -229,6 +229,8 @@ app/blog/*.pyc
 !tests/test_dont_fret.py
 !tests/test_asteroids.py
 !tests/test_ear.py
+!tests/data/
+!tests/data/tiles.heic
 !tests/test_seo.py
 
 # macOS folder metadata, wherever an allowlist above reaches

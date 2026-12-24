@@ -9,6 +9,14 @@
   var MAX_DECODE = 80 * 1024 * 1024;  // a longer file is not worth opening in the browser
   var SENDS = { image: /\.(jpe?g|png)$/i, audio: /\.(wav|mp3|webm|mp4|m4a|ogg)$/i };
   var CREAM = getComputedStyle(document.querySelector('.ear')).getPropertyValue('--ear-cream').trim();
+  var ROOT = location.pathname.replace(/s\/[\w-]*$/, '');   // the page itself, also from a shared link
+  // A sound's colour, by its instrument, so that a list of them is told apart at a glance.
+  var GROUNDS = ['#c4533a', '#7a4466', '#3f6688', '#2f7568', '#96612a', '#5a568c'], OWN = { drum: 0, drums: 0, xylophone: 1, trumpet: 2, violin: 4, cello: 3, acoustic_guitar: 5 };
+  function ground(label) {
+    if (label in OWN) return GROUNDS[OWN[label]];
+    for (var i = 0, sum = 0; i < label.length; i++) sum += label.charCodeAt(i);
+    return GROUNDS[sum % GROUNDS.length];
+  }
   var AudioCtx = window.AudioContext || window.webkitAudioContext;
   var reduced = matchMedia('(prefers-reduced-motion: reduce)');
   var results = $('results');
@@ -21,6 +29,7 @@
   function release() {
     if (!playing) return;
     playing.classList.remove('is-playing', 'is-waiting');
+    if (playing.wave) playing.wave(1);
     playing.setAttribute('aria-label', playing.dataset.label || 'Play ' + playing.dataset.what);
     playing = null;
     dock();
@@ -50,6 +59,8 @@
     });
   }
   player.addEventListener('ended', release);
+  function follow() { if (playing && playing.wave && player.duration) playing.wave(player.currentTime / player.duration, player.currentTime); }
+  player.addEventListener('timeupdate', follow);
   player.addEventListener('playing', function () { if (playing) { playing.classList.remove('is-waiting'); sing(playing); } });
   document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); });
   // The same sound goes on under another button: an example's, once its search is on screen.
@@ -155,6 +166,7 @@
     if (awake || reduced.matches) return;
     awake = true;
     requestAnimationFrame(function flow(now) {
+      follow();
       var moving = pools.map(function (pool) { return paint(pool, now); }).some(Boolean);
       if (moving || playing || waits) requestAnimationFrame(flow); else awake = false;
     });
@@ -179,6 +191,16 @@
       img.onerror = function () { no(new Trouble('Your browser could not open that picture. Try a JPEG or PNG.')); };
       img.src = url;
     });
+  }
+  // An iPhone's own format, which most browsers cannot open: the service turns it into a JPEG.
+  var HEIC = function (file) { return /^image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name || ''); };
+  async function openHeic(file, signal) {
+    if (file.size > MAX_BYTES) throw new Trouble('That photo is too large. The limit is 20 MB.');
+    var form = new FormData();
+    form.append('file', file, 'photo.heic');
+    var res = await fetch(ROOT + 'picture', { method: 'POST', body: form, signal: signal });
+    if (!res.ok) throw new Trouble(res.status === 413 ? 'That photo is too large. The limit is 20 MB.' : 'EAR could not open that photo. Try a JPEG or PNG.');
+    return new File([await res.blob()], 'photo.jpg', { type: 'image/jpeg' });
   }
   async function readyImage(file, url) {
     var img = await loadImage(url);
@@ -215,30 +237,40 @@
   }
 
   // ---------------------------------------------------------------- the waveform
-  // Around a circle, clockwise from the top.
-  function bars(canvas, levels, total) {
-    var g = canvas.getContext('2d'), w = canvas.width, wide = w * 1.25 / total;
+  // From its start on the left to its end on the right; `at` of the way through it is bright, the rest waits.
+  function bars(canvas, levels, total, at) {
+    var g = canvas.getContext('2d'), w = canvas.width, h = canvas.height, step = w / total, thick = step * 0.5;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, w, w);
-    g.strokeStyle = CREAM; g.lineCap = 'round'; g.lineWidth = Math.max(2, wide * 0.5);
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = CREAM; g.lineCap = 'round'; g.lineWidth = thick;
     for (var i = 0; i < total; i++) {
-      var on = i < levels.length, a = i / total * 2 * Math.PI - Math.PI / 2, out = w * (0.26 + (on ? 0.17 * levels[i] : 0) + 0.004);
-      g.globalAlpha = on ? 1 : 0.35;
-      g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * w * 0.26, w / 2 + Math.sin(a) * w * 0.26); g.lineTo(w / 2 + Math.cos(a) * out, w / 2 + Math.sin(a) * out); g.stroke();
+      var on = i < levels.length, x = (i + 0.5) * step, tall = Math.max(0.1, (on ? levels[i] : 0) * h - thick) / 2;
+      g.globalAlpha = on && (at === undefined || i / total < at) ? 1 : 0.4;
+      g.beginPath(); g.moveTo(x, h / 2 - tall); g.lineTo(x, h / 2 + tall); g.stroke();
     }
   }
-  function loudness(sound, n) {
-    var x = sound.getChannelData(0), size = Math.max(1, Math.floor(x.length / n)), out = [], most = 0;
+  /** The strip on a sound's button, drawn once its loudness is known, and again as it plays. */
+  function strip(button, into, seconds) {
+    var canvas = document.createElement('canvas'), levels = [], length = 0, clock = seconds;
+    canvas.width = 480; canvas.height = 120; into.append(canvas);
+    var time = function (s) { if (clock && s) clock.textContent = '0:' + ('0' + Math.min(59, Math.round(s))).slice(-2); };
+    button.wave = function (at, now) { bars(canvas, levels, levels.length || 32, at); time(now === undefined ? length : Math.max(0.6, now)); };
+    button.wave(1);
+    return function (known, s) { levels = known; length = s; button.wave(1); };
+  }
+  function loudness(sound, n, most) {
+    var x = sound.getChannelData(0); if (most) x = x.subarray(0, Math.floor(most * sound.sampleRate));
+    var size = Math.max(1, Math.floor(x.length / n)), out = [], top = 0;
     for (var i = 0; i < n; i++) {
       var sum = 0;
       for (var j = i * size; j < Math.min(x.length, (i + 1) * size); j++) sum += x[j] * x[j];
-      out.push(Math.sqrt(sum / size)); most = Math.max(most, out[i]);
+      out.push(Math.sqrt(sum / size)); top = Math.max(top, out[i]);
     }
-    return out.map(function (v) { return most ? Math.pow(v / most, 0.8) : 0; });
+    return out.map(function (v) { return top ? Math.pow(v / top, 0.8) : 0; });
   }
 
   // ---------------------------------------------------------------- a search
-  var last = null, search = 0, abort = null, slow = 0, queryUrl = null;
+  var last = null, search = 0, abort = null, slow = 0, queryUrl = null, found = null, tell = null;
 
   // `from` is {file, name, picture}; name and picture come with an example or a recording.
   async function ask(from) {
@@ -257,11 +289,21 @@
     if (!kind) return fail(new Trouble('EAR takes pictures and sounds, and that file is neither.'));
     waiting(kind);
     try {
-      if (kind === 'image') file = await readyImage(file, queryUrl);
+      var sound = null;
+      if (kind === 'image') {
+        if (HEIC(file) && !await loadImage(queryUrl).catch(function () { return null; })) {
+          file = await openHeic(file, abort.signal);
+          if (mine !== search) return;
+          URL.revokeObjectURL(queryUrl);
+          queryUrl = URL.createObjectURL(file);
+          showQuery(kind, from);
+        }
+        file = await readyImage(file, queryUrl);
+      }
       else {
-        var sound = from.picture ? null : await decode(file);
+        sound = await decode(file);
         if (mine !== search) return;
-        if (sound) showWave(loudness(sound, 48));
+        if (sound && tell) tell(loudness(sound, 32), sound.duration);
         if (!SENDS.audio.test(file.name) || file.size > MAX_BYTES) {
           if (!sound) throw new Trouble('Your browser could not open that sound. Try an MP3 or WAV under 20 MB.');
           file = await toWav(sound);
@@ -270,11 +312,11 @@
       if (mine !== search) return;
       var form = new FormData();
       form.append('file', file, file.name);
-      var res = await fetch('query', { method: 'POST', body: form, signal: abort.signal });
+      var res = await fetch(ROOT + 'query', { method: 'POST', body: form, signal: abort.signal });
       var data = await res.json().catch(function () { return null; });
       if (mine !== search) return;
       if (!res.ok || !data || data.error) throw new Trouble(reason(res.status, data, kind));
-      show(data);
+      show(data, { search: mine, example: from.button && from.button.dataset.name, media: async function () { return kind === 'audio' && sound && file.size > 1.5e6 ? toWav(sound) : file; } });
     } catch (e) {
       if (mine !== search || e.name === 'AbortError') return;
       fail(e instanceof Trouble ? e : new Trouble(navigator.onLine === false ? 'You seem to be offline.' : 'The search could not be reached. Try again in a minute.'));
@@ -296,24 +338,23 @@
     $('dock-name').textContent = $('query-title').textContent;
     $('dock-own').disabled = kind !== 'audio';
     if (!kind) return;
-    var picture = kind === 'image' ? queryUrl : from.picture;
+    var picture = kind === 'image' ? queryUrl : null;
+    media.style.setProperty('--ground', ground(from.button ? from.button.dataset.name : ''));
+    $('dock-disc').style.backgroundColor = ground(from.button ? from.button.dataset.name : '');
     if (picture) {
       var img = document.createElement('img');
       img.src = picture; img.alt = kind === 'image' ? 'What you searched with' : '';
-      img.onerror = function () { media.hidden = true; };
+      img.onerror = function () { img.remove(); };   // a photo the browser cannot open, until the service has
       media.append(img);
       $('dock-disc').style.backgroundImage = 'url("' + picture + '")';
     } else {
       $('dock-disc').style.backgroundImage = '';
-      var canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 520;
-      media.append(canvas);
-      bars(canvas, [], 48);
     }
     if (kind !== 'audio') return;
     var button = document.createElement('button');
     button.type = 'button'; button.className = 'ear-hear';
     button.append(icon());
+    tell = strip(button, button);
     hears(button, queryUrl, 'the sound you searched with');
     media.append(button);
     if (from.button && playing === from.button) hand(button);   // an example has played since its tap
@@ -327,6 +368,7 @@
   }
   $('dock-own').addEventListener('click', function () { var b = $('query-media').querySelector('.ear-hear'); if (b) toggle(b); });
   $('again').addEventListener('click', function () {
+    if (found && found.shared) { location.href = ROOT; return; }
     stop();
     scrollTo({ top: 0, behavior: reduced.matches ? 'auto' : 'smooth' });
     $('examples-title').focus({ preventScroll: true });
@@ -335,12 +377,11 @@
   if (window.IntersectionObserver) new IntersectionObserver(function (seen) {
     $('dock').classList.toggle('is-up', !seen[seen.length - 1].isIntersecting);
   }).observe($('query-media')); else $('dock').classList.add('is-up');
-  function showWave(levels) { var c = $('query-media').querySelector('canvas'); if (c) bars(c, levels, levels.length); }
   function icon() { return $('match').content.querySelector('.ear-play').cloneNode(true); }
 
   function open(title, note) {
     results.hidden = false;
-    $('error').hidden = $('dock').hidden = true;
+    $('error').hidden = $('dock').hidden = $('share-open').hidden = true;
     $('found').hidden = $('found-note').hidden = false;
     $('cross-title').textContent = $('same-title').textContent = '';
     $('col-cross').textContent = ''; $('col-same').textContent = '';
@@ -378,16 +419,18 @@
     results.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'start' });
     $('results-title').focus({ preventScroll: true });
   }
-  function show(data) {
+  function show(data, given) {
     settle();
     var image = data.query_type === 'image';
     var cross = list(data.cross_modality), same = list(data.same_modality);
     open(!cross.length ? 'No matches' : question(image), !cross.length ? 'Nothing came back for this one. Try another picture or sound.' :
-      'Press a picture to hear its recording.');
+      image ? 'Press a sound to hear it.' : 'Press a picture to hear its recording.');
+    found = { search: given.search, kind: data.query_type, url: queryUrl, cross: cross, same: same, pick: given.pick || 0, example: given.example, shared: given.shared, media: given.media, root: ROOT, ground: ground, loudness: loudness };
     draw($('col-cross'), cross);
     draw($('col-same'), same);
     $('found').hidden = $('found-note').hidden = !cross.length && !same.length;
     $('dock').hidden = $('found').hidden;
+    $('share-open').hidden = !cross.length || !window.earShare;
     dock();
     $('cross-title').textContent = image ? 'Sounds' : 'Pictures';
     $('same-title').textContent = image ? 'Similar pictures' : 'Similar sounds';
@@ -396,26 +439,30 @@
   }
 
   function list(items) { return (items || []).filter(function (m) { return !/My(%20| )Everything\.jpg/.test(m.url); }); }
-  // A recording's sound is audio/<label>/<id>.wav and its frames are frames/<label>/<id>/0000n.jpg,
-  // so every match has both: the one that matched, and the other from the same recording.
+  // A recording's sound is audio/<label>/<id>.wav and its frames are frames/<label>/<id>/0000n.jpg, so a picture
+  // that matched can be heard too.
   function pair(match) {
     var m = match.type === 'audio' ? /^(.*)\/audio\/(.+)\.wav$/.exec(match.url) : /^(.*)\/frames\/(.+)\/[^/]+$/.exec(match.url);
     return {
-      sound: match.type === 'audio' ? match.url : m && m[1] + '/audio/' + m[2] + '.wav',
-      picture: match.type === 'image' ? match.url : m && m[1] + '/frames/' + m[2] + '/00001.jpg'
+      sound: match.type === 'audio' ? match.url : m && m[1] + '/audio/' + m[2] + '.wav'
     };
   }
-  // Some recordings have no frame on the server: those tiles show the sound's own waveform.
-  async function waveform(button, img, sound) {
-    var canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 400;
-    button.parentNode.classList.add('is-round');
-    button.parentNode.style.setProperty('--ratio', 1);
-    bars(canvas, [], 40);   // a ring of dots until the sound is read
-    img.replaceWith(canvas);
-    var file = await fetch(sound).then(function (r) { return r.ok ? r.blob() : null; }, function () { return null; });
-    var sounded = file && await decode(file);
-    if (sounded) bars(canvas, loudness(sounded, 40), 40);
+  // A sound is shown as a sound: its waveform, its length and a play button, on its instrument's colour. The service
+  // knows the waveform; without it the file itself is read.
+  async function waveform(button, url) {
+    var time = document.createElement('span');
+    time.className = 'ear-time'; time.setAttribute('aria-hidden', 'true');
+    var into = strip(button, button, time);
+    button.append(time);
+    try {
+      var r = await fetch(url.replace(/^.*\/data\/audio\//, ROOT + 'wave/'));
+      if (!r.ok) throw new Error(r.status);
+      var known = await r.json();
+      into(known.levels.map(function (v) { return v / 100; }), known.seconds);
+    } catch (e) {
+      var sounded = await fetch(url).then(function (r) { return r.ok ? r.blob().then(decode) : null; }).catch(function () { return null; });
+      if (sounded) into(loudness(sounded, 48), sounded.duration);
+    }
   }
   function draw(into, items) {
     items.forEach(function (match, i) {
@@ -425,13 +472,17 @@
       tile.style.setProperty('--n', i);
       img.onload = function () { tile.style.setProperty('--ratio', img.naturalWidth / img.naturalHeight); };   // whole, in its own shape
       tile.classList.add('ear-match--' + (match.type === 'audio' ? 'audio' : 'image'));
-      img.onerror = function () { if (match.type === 'audio') waveform(button, img, match.url); else img.remove(); };
-      if (both.picture) img.src = both.picture; else img.remove();
+      if (match.type === 'audio') {
+        img.remove();
+        button.style.setProperty('--ground', ground(match.label));
+        waveform(button, match.url);
+      } else { img.onerror = function () { img.remove(); }; img.src = match.url; }
       if (match.type === 'image') img.alt = name;
       text[0].textContent = name;
       text[1].textContent = Number(match.score).toFixed(2);
       text[1].title = 'How close a match it is';
       if (both.sound) hears(button, both.sound, name + ', match ' + (i + 1)); else button.disabled = true;
+      if (into === $('col-cross')) button.addEventListener('click', function () { if (found) found.pick = i; });   // the one heard last is the one to share
       into.append(tile);
     });
   }
@@ -450,7 +501,7 @@
         if (!res.ok) throw new Error(res.status);
         var blob = await res.blob();
         if (mine !== search) return;
-        ask({ file: new File([blob], d.src.split('/').pop().split('?')[0], { type: blob.type }), name: title, picture: d.kind === 'audio' ? button.querySelector('img').src : null, button: button });
+        ask({ file: new File([blob], d.src.split('/').pop().split('?')[0], { type: blob.type }), name: title, button: button });
       } catch (e) {
         if (mine !== search) return;
         stop();
@@ -459,6 +510,21 @@
       }
     });
   });
+  $('share-open').addEventListener('click', function () { stop(); if (found && window.earShare) window.earShare(found); });
+  // A shared link's page has its result with it; a link to an example searches with it again.
+  (function () {
+    var told = document.querySelector('.ear').dataset.shared, ex = /[?&]try=([a-z]+)/.exec(location.search);
+    if (told) {
+      told = JSON.parse(told);
+      queryUrl = location.pathname + '/media';
+      showQuery(told.query_type, { name: told.query_type === 'image' ? 'The picture' : 'The sound' });
+      if (tell) fetch(queryUrl).then(function (r) { return r.blob(); }).then(decode).then(function (s) { if (s) tell(loudness(s, 32), s.duration); }).catch(function () {});
+      show({ query_type: told.query_type, cross_modality: told.cross, same_modality: told.same }, { search: 0, shared: true, pick: told.pick });
+    } else if (ex) {
+      var b = document.querySelector('.ear-try[data-name="' + ex[1] + '"]');
+      if (b) b.click();
+    }
+  }());
   $('fileInput').addEventListener('change', function (e) {
     if (e.target.files[0]) ask({ file: e.target.files[0] });
     e.target.value = '';   // the same file can be chosen again
