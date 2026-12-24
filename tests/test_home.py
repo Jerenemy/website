@@ -268,14 +268,20 @@ class HomeTests(unittest.TestCase):
         for path in ("/", "/contact"):
             with self.subTest(path=path):
                 page = parse(self.client.get(path + "?n=3").text)
-                self.assertEqual(page.properties["og:image"], "http://localhost/static/img/brand/tribar-preview.jpg")
+                self.assertEqual(page.properties["og:image"], "http://localhost/static/img/brand/share.jpg")
                 self.assertEqual((page.properties["og:image:width"], page.properties["og:image:height"]), ("1200", "630"))
                 self.assertNotIn("fluid", page.properties["og:image:alt"])
                 self.assertEqual(page.metas["twitter:card"], "summary_large_image")
                 self.assertEqual(page.properties["og:url"], "https://jeremyzay.com" + path)   # no query string
         from PIL import Image
-        with Image.open(ROOT / "app" / "static" / "img" / "brand" / "tribar-preview.jpg") as image:
+        with Image.open(ROOT / "app" / "static" / "img" / "brand" / "share.jpg") as image:
             self.assertEqual((image.format, image.size), ("JPEG", (1200, 630)))
+
+    def test_the_mark_is_at_its_usual_addresses(self):
+        for path, kind in (("/favicon.ico", "image/"), ("/apple-touch-icon.png", "image/png")):
+            with self.subTest(path=path), self.client.get(path) as response:
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.mimetype.startswith(kind))
 
     def test_unpublished_and_legacy_items(self):
         data = json.loads(self.portfolio.read_text())
@@ -798,7 +804,7 @@ class ShippedAssetsTests(unittest.TestCase):
         paths += ["app/templates/home.html", "app/templates/contact.html", "app/templates/partials/_preview_meta.html",
                   "app/templates/layout.html", "app/templates/partials/_ui.html", "app/templates/partials/_theme.html", "app/templates/partials/_themes.html",
                   "app/design.py",
-                  "app/static/img/brand/tribar-preview.jpg", "tests/test_home.py"]
+                  "app/static/img/brand/share.jpg", "tests/test_home.py"]
         # The design record and the proofs that guard the paradox rule (design/homepage-demo).
         demo = "design/homepage-demo/"
         paths += [demo + name for name in ("CONCEPT.md", "INTEGRATION.md", "index.html", "data.js", "package.json",

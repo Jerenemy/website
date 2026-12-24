@@ -246,3 +246,10 @@ def moinllm():
 @bp.get('/deltalab')
 def deltalab():
     return render_template('works/deltalab.html')
+
+
+@bp.get("/favicon.ico")
+@bp.get("/apple-touch-icon.png")
+def icon():
+    """The mark, for whatever asks for it by its usual address (pages name their own in partials/_theme.html)."""
+    return send_from_directory(Path(current_app.static_folder) / "img" / "brand", request.path.lstrip("/"), max_age=86400)

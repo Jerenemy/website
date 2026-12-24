@@ -45,7 +45,7 @@ still answers to `?theme=<name>` (`nature` and `ice` are hidden this way). Shipp
 
 ## Homepage (TRIBAR)
 
-`/` renders `app/templates/home.html`: the published items of `app/data/portfolio.json` as a server-rendered list (the whole page without JavaScript or WebGL 2, or if the scene's files fail to load) plus the same data as JSON in `#site-data`, which the WebGL scene in `app/static/home/` reads. Each published item is one step of the monument, in `sort_order`; adding or reordering works in `/admin/portfolio` needs no code change. `/contact` is the contact form in the same style (it also works without JavaScript); old `/#contact` links land there. The scene is plain ES modules (`app/static/home/src/`, no build step, all preloaded by `home.html`); three.js is one minified file, `app/static/home/vendor/three-r186/three.module.min.js`, versioned by its folder. Link previews use `app/static/img/brand/tribar-preview.jpg` (1200 x 630, a frame of the homepage). The design notes and the proofs (`tools/check-geometry.mjs`, `tools/regress.sh`) live in `design/homepage-demo/`, whose `src`, `styles.css` and `vendor` are symlinks to the production files.
+`/` renders `app/templates/home.html`: the published items of `app/data/portfolio.json` as a server-rendered list (the whole page without JavaScript or WebGL 2, or if the scene's files fail to load) plus the same data as JSON in `#site-data`, which the WebGL scene in `app/static/home/` reads. Each published item is one step of the monument, in `sort_order`; adding or reordering works in `/admin/portfolio` needs no code change. `/contact` is the contact form in the same style (it also works without JavaScript); old `/#contact` links land there. The scene is plain ES modules (`app/static/home/src/`, no build step, all preloaded by `home.html`); three.js is one minified file, `app/static/home/vendor/three-r186/three.module.min.js`, versioned by its folder. Link previews use `app/static/img/brand/share.jpg` (1200 x 630, a frame of the homepage). The design notes and the proofs (`tools/check-geometry.mjs`, `tools/regress.sh`) live in `design/homepage-demo/`, whose `src`, `styles.css` and `vendor` are symlinks to the production files.
 
 ### Deploying the homepage
 
@@ -117,7 +117,7 @@ curl -s https://jeremyzay.com/ | grep -c 'id="site-data"'                     # 
 curl -s -o /dev/null -w '%{http_code}\n' https://jeremyzay.com/contact        # 200
 curl -s -o /dev/null -w '%{http_version}\n' https://jeremyzay.com/            # 2
 # every file the homepage loads is served by nginx (prints only the summary line)
-for f in app/static/home/src/*.js app/static/home/*.css app/static/home/vendor/three-r186/three.module.min.js app/static/img/brand/tribar-preview.jpg; do
+for f in app/static/home/src/*.js app/static/home/*.css app/static/home/vendor/three-r186/three.module.min.js app/static/img/brand/share.jpg; do
   printf '%s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' "https://jeremyzay.com/${f#app/}")" "$f"; done | grep -v '^200 ' || echo 'all 200'
 curl -s -o /dev/null -D - -H 'Accept-Encoding: gzip' https://jeremyzay.com/static/home/vendor/three-r186/three.module.min.js | grep -iE 'content-encoding|cache-control|vary'
 #   content-encoding: gzip / cache-control: public, max-age=31536000, immutable / vary: Accept-Encoding
