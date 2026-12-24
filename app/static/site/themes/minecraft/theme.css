@@ -1,7 +1,8 @@
 /* THEME: minecraft. The site as the game's interface: its pixel typeface, its dark dirt
    backdrop with white text, square corners, chunky device frames. Loaded after
    static/site/tokens.css, it overrides only what it changes; see that file for the contract.
-   The homepage's world (the game's stone, its day sky, an experience orb, square particles) is scene.js.
+   The homepage's world (a block of its own kind for every work, the day sky, an experience orb, square
+   particles) is scene.js, its textures drawn there. Dirt is under everything there too.
 
    Type: Minecraft (IdreesInc/Minecraft-Font, SIL OFL 1.1, LICENSE-minecraft-font.txt), the game's
    proportional face, for everything; Monocraft (IdreesInc/Monocraft, SIL OFL 1.1,
