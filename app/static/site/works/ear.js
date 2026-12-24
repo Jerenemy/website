@@ -310,9 +310,11 @@
     $('results-title').textContent = title;
     $('results-note').textContent = note;
   }
+  // The title is the question being asked, which depends on what was given.
+  function question(image) { return image ? 'What does the image sound like?' : 'What does the sound look like?'; }
   function waiting(kind) {
     var title = kind === 'image' ? 'Finding sounds to match' : 'Finding pictures to match';
-    open(title, '');
+    open(question(kind === 'image'), title + '.');
     results.classList.add('is-loading');
     results.setAttribute('aria-busy', 'true');
     waits = performance.now();
@@ -343,7 +345,7 @@
     settle();
     var image = data.query_type === 'image';
     var cross = list(data.cross_modality), same = list(data.same_modality);
-    open(!cross.length ? 'No matches' : image ? 'Sounds that match your picture' : 'Pictures that match your sound', !cross.length ? 'Nothing came back for this one. Try another picture or sound.' :
+    open(!cross.length ? 'No matches' : question(image), !cross.length ? 'Nothing came back for this one. Try another picture or sound.' :
       image ? 'Press play to listen. The pictures are frames from the recordings.' : 'Press play to hear the recording a picture came from.');
     draw($('col-cross'), cross);
     draw($('col-same'), same);
