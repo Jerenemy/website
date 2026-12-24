@@ -1,9 +1,9 @@
 // The summer at Chatham (templates/works/chatham.html): the papers, and the curve.
 //
 // Nine photographs and twenty-eight scraps with words on them, each there once, tend to spell the company's name.
-// A photograph rolls up the long way to be a thick stroke (a 3:4 print rolled into a tube is just as wide as one),
-// or bends to be the C; a scrap is a thin stroke, folded if it must be. The mouse knocks them loose, and a loose
-// photograph unrolls, comes near and turns upright to be looked at before it goes back.
+// They do it as paper can: a sheet lying flat tips up about its long side until it stands on its edge, and from above
+// it is only a line. Standing, it can bend, and is a curve. The mouse knocks them down, and they lie flat and come
+// near to be looked at before they go back.
 
 const root = document.getElementById('summer'), table = document.getElementById('table'), canvas = document.getElementById('paper'), blow = document.getElementById('blow');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,50 +13,50 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), rand = (a, b) =>
 // Each is drawn one high, y down: its width, its thick strokes and its thin ones, every stroke a path for one paper.
 const arc = (cx, cy, rx, ry, from, to, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = (from + (to - from) * i / n) * Math.PI / 180; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
 const LETTERS = {
-  C: [0.86, [arc(0.5, 0.5, 0.39, 0.4, -40, -320)], []],
-  H: [0.92, [[[0.12, 0], [0.12, 1]], [[0.8, 0], [0.8, 1]]], [[[0.2, 0.5], [0.72, 0.5]]]],
-  A: [0.98, [[[0.5, 0], [0.86, 1]]], [[[0.02, 1], [0.39, 0]], [[0.16, 0.69], [0.66, 0.69]]]],
-  T: [0.86, [[[0.43, 0.13], [0.43, 1]]], [[[0, 0.06], [0.86, 0.06]]]],
-  M: [1.16, [[[1.03, 0], [1.05, 1]]], [[[0.04, 1], [0.08, 0]], [[0.19, 0], [0.52, 0.97]], [[0.61, 0.97], [0.93, 0]]]],
-  F: [0.52, [], [[[0.06, 1], [0.06, 0.06], [0.52, 0.06]], [[0.1, 0.5], [0.44, 0.5]]]],
-  I: [0.12, [], [[[0.06, 1], [0.06, 0]]]], N: [0.74, [], [[[0.06, 1], [0.06, 0]], [[0.06, 0], [0.68, 1]], [[0.68, 1], [0.68, 0]]]],
-  a: [0.8, [], [[[0.04, 1], [0.38, 0]], [[0.42, 0], [0.76, 1]], [[0.17, 0.7], [0.63, 0.7]]]],
-  c: [0.8, [], [arc(0.46, 0.5, 0.38, 0.45, -45, -315)]], L: [0.5, [], [[[0.06, 0], [0.06, 0.94], [0.5, 0.94]]]],
+  C: [0.8, [arc(0.46, 0.5, 0.46, 0.5, -42, -318)], []],
+  H: [0.7, [[[0, 0], [0, 1]], [[0.7, 0], [0.7, 1]]], [[[0, 0.49], [0.7, 0.49]]]],
+  A: [0.86, [[[0.43, 0], [0.86, 1]]], [[[0, 1], [0.43, 0]], [[0.14, 0.67], [0.72, 0.67]]]],
+  T: [0.76, [[[0.38, 0], [0.38, 1]]], [[[0, 0], [0.76, 0]]]],
+  M: [0.94, [[[0.88, 0], [0.94, 1]]], [[[0, 1], [0.06, 0]], [[0.06, 0], [0.47, 0.94]], [[0.47, 0.94], [0.88, 0]]]],
+  F: [0.5, [], [[[0, 1], [0, 0], [0.5, 0]], [[0, 0.48], [0.42, 0.48]]]],
+  I: [0, [], [[[0, 1], [0, 0]]]], N: [0.7, [], [[[0, 1], [0, 0]], [[0, 0], [0.7, 1]], [[0.7, 1], [0.7, 0]]]],
+  a: [0.8, [], [[[0, 1], [0.4, 0]], [[0.4, 0], [0.8, 1]], [[0.13, 0.67], [0.67, 0.67]]]],
+  c: [0.78, [], [arc(0.46, 0.5, 0.46, 0.5, -45, -315)]], L: [0.48, [], [[[0, 0], [0, 1], [0.48, 1]]]],
 };
-const THICK = 0.235, THIN = 0.12, PARTS = 28;       // how many pieces a paper's length bends in
-/** A place for one paper: its middle, which way it runs, how each part of it turns from that, and how wide it is. */
-function place(path, x, y, h, wide, taper = 0) {
+const PARTS = 32;       // how many pieces a paper's length bends in
+/** A place for one paper: its middle, which way it runs, how each part of it turns from that, and how thick its edge is. */
+function place(path, x, y, h, wide) {
   const pts = path.map(([a, b]) => [x + a * h, y + b * h]), at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const long = at.at(-1), on = (s) => { let i = 1; while (at[i] < s && i < pts.length - 1) i++; const u = (s - at[i - 1]) / (at[i] - at[i - 1]); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u]; };
   const even = Array.from({ length: PARTS + 1 }, (_, i) => on(long * i / PARTS)), bend = []; let mx = 0, my = 0, turn = 0;
   for (let i = 0; i < PARTS; i++) { let a = Math.atan2(even[i + 1][1] - even[i][1], even[i + 1][0] - even[i][0]); if (i) a += TAU * Math.round((bend[i - 1] - a) / TAU); bend.push(a); turn += a / PARTS; }
   for (const [a, b] of even) { mx += a / (PARTS + 1); my += b / (PARTS + 1); }
-  return { x: mx, y: my, turn, bend: bend.map((a) => a - turn), long, wide: Array.from({ length: PARTS + 1 }, (_, i) => wide * (1 - taper + taper * Math.sin(Math.PI * i / PARTS))) };
+  return { x: mx, y: my, turn, bend: bend.map((a) => a - turn), long, wide: Math.max(1.6, wide), bent: path.length > 2 };
 }
-function spell(word, x, y, h, gap, thin = THIN) {
+function spell(word, x, y, h, gap, thin) {
   const prints = [], strips = [];
-  for (const ch of word) {
+  for (const [i, ch] of [...word].entries()) {
     const [w, thick, fine] = LETTERS[ch];
-    for (const path of thick) prints.push(place(path, x, y, h, h * THICK, ch === 'C' ? 0.42 : 0)); for (const path of fine) strips.push(place(path, x, y, h, h * thin));
-    x += h * (w + gap);
+    for (const path of thick) prints.push(place(path, x, y, h, h * 0.042)); for (const path of fine) strips.push(place(path, x, y, h, h * thin));
+    x += h * (w + after(word, i, gap));
   }
   return { prints, strips };
 }
-const width = (word, gap) => [...word].reduce((s, c) => s + LETTERS[c][0] + gap, -gap);
+/** The room after a letter: less where an A leans away from its neighbour. */
+const after = (word, i, gap) => gap - ({ AT: 0.2, HA: 0.06, AM: 0.06 }[word[i] + word[i + 1]] || 0);
+const width = (word, gap) => [...word].reduce((s, c, i) => s + LETTERS[c][0] + after(word, i, gap), -gap);
 /** The whole name, in the room there is: its nine thick strokes, C first, and its twenty-eight thin ones. */
 function name(x, y, h) {
-  const a = spell('CHATHAM', x, y, h, 0.11), k = 0.4, w = width('CHATHAM', 0.11), b = spell('FINaNcIaL', x + h * (w - k * width('FINaNcIaL', 0.5)) / 2, y + h * 1.3, h * k, 0.5, 0.16);
-  return { prints: a.prints, strips: [...a.strips, ...b.strips] };
+  const a = spell('CHATHAM', x, y, h, 0.26, 0.032), k = 0.36, w = width('CHATHAM', 0.26), b = spell('FINaNcIaL', x + h * (w - k * width('FINaNcIaL', 0.72)) / 2, y + h * 1.36, h * k, 0.72, 0.062);
+  return { prints: a.prints, strips: [...a.strips, ...b.strips], lens: 1 / 3600 };
 }
-/** CF, as large as it can be: five photographs bent into the C, three down the F, and the words laid in rows. */
+/** CF, as large as it can be: every paper a line of it, six photographs and twelve scraps round the C, the rest in the F. */
 function mark(x, y, h) {
-  const prints = [], strips = [], C = arc(0.5, 0.5, 0.38, 0.4, -40, -320, 100), t = h * THICK;
-  for (let i = 0; i < 5; i++) prints.push(place(C.slice(i * 20, i * 20 + 21), x, y, h, t * (i === 0 || i === 4 ? 0.9 : 1.08)));
-  x += h * 0.98; for (let i = 0; i < 3; i++) prints.push(place([[0.14, i / 3 + 0.004], [0.14, (i + 1) / 3 - 0.004]], x, y, h, t));
-  for (const [top, long, cut] of [[0.005, 0.5, [0.5, 0.42, 0.58, 0.47]], [0.42, 0.38, [0.55, 0.4, 0.5, 0.45]]]) for (const [r, u] of cut.entries()) {
-    const v = top + 0.026 + r * 0.05; strips.push(place([[0.265, v], [0.265 + long * u, v]], x, y, h, h * 0.048), place([[0.265 + long * u + 0.006, v], [0.265 + long, v]], x, y, h, h * 0.048));
-  }
-  return { prints, strips };
+  const prints = [], strips = [], ring = (r, n, to, wide) => { for (let i = 0; i < n; i++) { const from = -44 - 272 * i / n; to.push(place(arc(0.5, 0.5, r, r, from - 1.2, from - 272 / n + 1.2), x, y, h, h * wide)); } };
+  for (const r of [0.5, 0.41, 0.32]) ring(r, 2, prints, 0.013); for (const r of [0.455, 0.365]) ring(r, 6, strips, 0.007);
+  x += h * 1.02; for (const v of [0, 0.09, 0.18]) prints.push(place([[v, 0], [v, 1]], x, y, h, h * 0.013));
+  for (const [top, long] of [[0, 0.44], [0.41, 0.34]]) for (let r = 0; r < 4; r++) { const v = top + 0.005 + r * 0.057, u = 0.225 + long * (r % 2 ? 0.42 : 0.58); strips.push(place([[0.215, v], [u, v]], x, y, h, h * 0.009), place([[u + 0.012, v], [0.215 + long, v]], x, y, h, h * 0.009)); }
+  return { prints, strips, lens: 1 / 9000 };
 }
 
 // ---- the papers, printed on one sheet ---------------------------------------------------------------
@@ -70,9 +70,10 @@ async function press() {
     const long = Math.max(w, h) + 2 * e, short = Math.min(w, h) + 2 * e;
     papers.push({ photo: true, tall: h > w, thin: short / long, uv: [px + PAD, py + PAD, w + 2 * e, h + 2 * e] });
   }
+  g.fillStyle = css.getPropertyValue('--ink').trim(); g.fillRect(2040, 3064, 8, 8); const tint = g.getImageData(2044, 3068, 1, 1).data;
   // A scrap is cut to the shape of its own stroke in the name, the longest words for the longest strokes.
   const FONTS = ['500 1px ' + css.fontFamily, '500 1px ui-monospace, Menlo, Consolas, monospace', '400 1px Georgia, "Times New Roman", serif', '700 1px ' + css.fontFamily, 'italic 400 1px Georgia, "Times New Roman", serif'];
-  const strokes = name(0, 0, 100).strips.map((s, i) => ({ i, need: s.long / s.wide[0] })).sort((a, b) => b.need - a.need);
+  const strokes = name(0, 0, 100).strips.map((s, i) => ({ i, need: s.long / (i < 10 ? 12 : 5.8) })).sort((a, b) => b.need - a.need);
   const words = [...document.querySelectorAll('.scrap')].map((li, i) => { const text = li.textContent.trim(), font = FONTS[i % 5].replace('1px', '46px'); g.font = font; return { text, font, w: g.measureText(text).width }; }).sort((a, b) => b.w - a.w);
   x = 0; y += row; row = 0; g.textBaseline = 'middle'; const cut = [];
   for (const [k, word] of words.entries()) {
@@ -82,77 +83,78 @@ async function press() {
     for (const ch of word.text) { g.fillText(ch, at, 0); at += g.measureText(ch).width + space; } g.restore();
     cut[s.i] = { photo: false, tall: false, thin: h / w, uv: [px + PAD, py + PAD, w, h] };
   }
-  return { sheet, papers: [...papers, ...cut] };
+  return { sheet, papers: [...papers, ...cut], edge: [...tint] };
 }
 
 // ---- drawing them ----------------------------------------------------------------------------------
-const ACROSS = 26, BODY = (PARTS + 1) * (ACROSS + 1), SHADE = (PARTS + 1) * 3, FLOATS = 8;
+const ACROSS = 14, COLS = ACROSS + 2, BODY = (PARTS + 1) * (COLS + 1), SHADE = (PARTS + 1) * 3, FLOATS = 8;
 const VERTEX = `#version 300 es
 in vec3 aAt; in vec2 aUv; in vec3 aN; uniform vec2 uTable; out vec2 vUv; out vec3 vN; out vec2 vXy;
 void main() { vUv = aUv; vN = aN; vXy = aAt.xy; gl_Position = vec4(aAt.xy / uTable * vec2(2.0, -2.0) + vec2(-1.0, 1.0), clamp(-aAt.z / 1200.0, -1.0, 1.0), 1.0); }`;
 const FRAGMENT = `#version 300 es
-precision highp float; in vec2 vUv; in vec3 vN; in vec2 vXy; uniform sampler2D uSheet; uniform float uShadow, uSun; out vec4 ink;
+precision highp float; in vec2 vUv; in vec3 vN; in vec2 vXy; uniform sampler2D uSheet; uniform float uShadow; uniform vec3 uEdge; out vec4 ink;
 void main() {
   if (uShadow > 0.0) { vec2 e = smoothstep(0.0, 1.0, vUv); ink = vec4(0.0, 0.0, 0.0, e.x * e.y * uShadow); return; }
+  if (dot(vN, vN) < 0.01) { ink = vec4(uEdge, 1.0); return; }                 // the edge of the paper
   vec3 n = normalize(vN), c = texture(uSheet, vUv, -0.5).rgb; if (n.z < 0.0) { n = -n; c = vec3(0.93, 0.92, 0.89); }
-  float lit = dot(n, normalize(vec3(-0.42, -0.45, 0.8))), light = 0.38 + 0.62 * clamp(lit / 0.8, 0.0, 1.12);
+  float lit = dot(n, normalize(vec3(-0.42, -0.45, 0.8))), light = 0.5 + 0.5 * clamp(lit / 0.8, 0.0, 1.12);
   float gloss = pow(max(0.0, dot(n, normalize(vec3(-0.24, -0.26, 0.94)))), 70.0) * 0.10 * step(n.z, 0.995);
-  float sun = smoothstep(120.0, 0.0, abs(vXy.x + vXy.y * 0.35 - uSun));
-  ink = vec4(c * light + gloss + sun * vec3(0.10, 0.07, 0.02), 1.0);
+  ink = vec4(c * light + gloss, 1.0);
 }`;
-function painter(sheet, papers) {
+function painter(sheet, papers, edge) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true }); if (!gl) return null;
   const program = gl.createProgram();
   for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); gl.attachShader(program, s); }
   gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
   gl.useProgram(program); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
-  const U = Object.fromEntries(['uTable', 'uShadow', 'uSun'].map((n) => [n, gl.getUniformLocation(program, n)])), each = BODY + SHADE, data = new Float32Array(papers.length * each * FLOATS), index = [];
+  const U = Object.fromEntries(['uTable', 'uShadow', 'uEdge'].map((n) => [n, gl.getUniformLocation(program, n)])), each = BODY + SHADE, data = new Float32Array(papers.length * each * FLOATS), index = [];
   const weave = (from, cols) => { for (let i = 0; i < PARTS; i++) for (let j = 0; j < cols; j++) { const a = from + i * (cols + 1) + j, b = a + cols + 1; index.push(a, b, a + 1, a + 1, b, b + 1); } };
-  for (let k = 0; k < papers.length; k++) { weave(k * each, ACROSS); weave(k * each + BODY, 2); }
-  const nBody = PARTS * ACROSS * 6, nShade = PARTS * 2 * 6;
+  for (let k = 0; k < papers.length; k++) { weave(k * each, COLS); weave(k * each + BODY, 2); }
+  const nBody = PARTS * COLS * 6, nShade = PARTS * 2 * 6;
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(index), gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
   for (const [n, size, at] of [['aAt', 3, 0], ['aUv', 2, 3], ['aN', 3, 5]]) { const l = gl.getAttribLocation(program, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, FLOATS * 4, at * 4); }
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet); gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const fine = gl.getExtension('EXT_texture_filter_anisotropic'); if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-  let W = 1, H = 1;
-  /** One paper: its length runs along its spine; across, it is rolled about the spine. */
-  function shape(p, k) {
-    let o = k * each * FLOATS; const flat = 1 - p.loose, s = p.slot, [u0, v0, uw, vh] = p.look.uv, paper = p.long * p.look.thin, cx = Math.cos(p.tx), sx = Math.sin(p.tx), cy = Math.cos(p.ty), sy = Math.sin(p.ty), base = o + BODY * FLOATS;
-    const lift = Math.min(60, p.z * 0.3), blur = 5 + p.z * 0.09 + p.loose * 4;
+  gl.uniform3f(U.uEdge, edge[0] / 255, edge[1] / 255, edge[2] / 255); let W = 1, H = 1;
+  /** One paper: its length runs along its spine, and it stands up about its upper edge, which is the line it draws. */
+  function shape(p, k, lens) {
+    let o = k * each * FLOATS; const [u0, v0, uw, vh] = p.look.uv, paper = p.long * p.look.thin, cx = Math.cos(p.tx), sx = Math.sin(p.tx), cy = Math.cos(p.ty), sy = Math.sin(p.ty), base = o + BODY * FLOATS;
+    const rise = p.stand * (Math.PI / 2 - p.lean), up = Math.sin(rise), out = Math.cos(rise), tall = paper * up, way = p.side, eye = lens * p.stand + (1 - p.stand) / 1500, wide = 1.2 + (p.slot.wide - 1.2) * p.stand;
+    const lift = Math.min(60, p.z * 0.3), blur = 4 + p.z * 0.09 + p.loose * 5, roll = 0.02 + p.loose * ((p.look.photo ? 0.16 : 0.1) + p.bow), r = paper / 2 / roll, cast = Math.min(16, tall * 0.13);
     for (let i = 0; i <= PARTS; i++) {
-      const [px, py] = p.spine[i], a = p.turn + flat * (s.bend[Math.min(i, PARTS - 1)] + s.bend[Math.max(0, i - 1)]) / 2, ca = Math.cos(a), sa = Math.sin(a), along = i / PARTS;
-      const roll = p.look.photo ? flat * rolled(paper, s.wide[i] * p.long / s.long) + p.loose * (0.16 + p.bow) : 0.1 + p.loose * p.bow, r = paper / 2 / roll, curl = p.loose * p.bow * 0.5 * p.long * (along - 0.5) ** 2; let reach = 0;
-      for (let j = 0; j <= ACROSS; j++) {
-        const t = j / ACROSS * 2 - 1, f = t * roll, reel = r * (1 - 0.05 * Math.max(0, Math.abs(f) - 2.2)), q = Math.sin(f) * reel, up = Math.cos(f) * reel - r + (roll > 1 ? 2 * r : roll * r) * 0.98 + curl; reach = Math.max(reach, Math.abs(q));
-        let x = px - sa * q, y = py + ca * q, z = up, nx = -sa * Math.sin(f), ny = ca * Math.sin(f), nz = Math.cos(f), v = y * cx - z * sx, w = y * sx + z * cx; y = v; z = w; v = ny * cx - nz * sx; w = ny * sx + nz * cx; ny = v; nz = w;
+      const [px, py] = p.spine[i], a = p.turn + p.curl * (p.slot.bend[Math.min(i, PARTS - 1)] + p.slot.bend[Math.max(0, i - 1)]) / 2, ca = Math.cos(a), sa = Math.sin(a), along = i / PARTS;
+      const curl = p.loose * p.bow * 0.5 * p.long * (along - 0.5) ** 2; let bx = 0, by = 0, X = 0, Y = 0, Z = 0;
+      const Nx = sa * way * up, Ny = -ca * way * up, Nz = out;                 // which way its face looks
+      for (let j = 0; j <= COLS; j++) {
+        const t = way * (Math.min(j, ACROSS) / ACROSS * 2 - 1), f = t * roll, q = Math.sin(f) * r, puff = (Math.cos(f) - 1) * r + roll * r * 0.98 * (1 - p.stand) + curl, reach = (q - p.stand * way * paper / 2) * out;
+        let x = px - sa * reach + Nx * puff, y = py + ca * reach + Ny * puff, z = q * way * up + tall / 2 + Nz * puff, nx = Nx * Math.cos(f) - sa * out * Math.sin(f), ny = Ny * Math.cos(f) + ca * out * Math.sin(f), nz = Nz * Math.cos(f) + way * up * Math.sin(f), v = y * cx - z * sx, w = y * sx + z * cx; y = v; z = w; v = ny * cx - nz * sx; w = ny * sx + nz * cx; ny = v; nz = w;
         v = x * cy + z * sy; w = -x * sy + z * cy; x = v; z = w; v = nx * cy + nz * sy; w = -nx * sy + nz * cy; nx = v; nz = w;
-        const high = 1 + (p.z + z) / 1500, X = W / 2 + (p.x + x - W / 2) * high, Y = H / 2 + (p.y + y - H / 2) * high;
-        data[o] = X; data[o + 1] = Y; data[o + 2] = p.z + z;
+        // Seen from above the middle of the table, so what stands off to the side shows a sliver of its face.
+        const high = 1 + (p.z + z - tall) * eye; X = W / 2 + (p.x + x - W / 2) * high; Y = H / 2 + (p.y + y - H / 2) * high; Z = p.z + z; if (!j) { bx = X; by = Y; }
+        if (j >= ACROSS) { const e = (j === ACROSS ? 0 : j === ACROSS + 1 ? -0.5 : 0.5) * wide * up; X -= sa * e; Y += ca * e; if (j > ACROSS) { nx = ny = nz = 0; Z += 1; } }
+        data[o] = X; data[o + 1] = Y; data[o + 2] = Z;
         data[o + 3] = (p.look.tall ? u0 + uw * (0.5 - t / 2) : u0 + uw * along) / sheet.width; data[o + 4] = (p.look.tall ? v0 + vh * along : v0 + vh * (0.5 + t / 2)) / sheet.height; data[o + 5] = nx; data[o + 6] = ny; data[o + 7] = nz; o += FLOATS;
       }
-      const end = i === 0 ? -blur : i === PARTS ? blur : 0, lx = px * cy + ca * end, ly = py * cx + sa * end, half = reach * 0.94 + blur; let q = base + i * 3 * FLOATS;
-      for (let j = -1; j <= 1; j++) { data[q] = p.x + lx - sa * half * j + 1.5 + lift * 0.7; data[q + 1] = p.y + ly + ca * half * j + 3 + lift * 1.3; data[q + 2] = 0; data[q + 3] = j ? 0 : half / (2 * blur); data[q + 4] = (Math.min(along, 1 - along) * p.long + (end ? 0 : blur)) / (2 * blur); q += FLOATS; }
+      // Its shadow falls from its foot to where the light throws its upper edge, away to the lower right.
+      const end = i === 0 ? -blur : i === PARTS ? blur : 0, sx1 = X + 1.5 + lift * 0.7 + cast, sy1 = Y + 3 + lift * 1.3 + cast * 1.1, mx = (bx + 1.5 + lift * 0.7 + sx1) / 2 + ca * end, my = (by + 3 + lift * 1.3 + sy1) / 2 + sa * end;
+      let hx = sx1 - mx + ca * end, hy = sy1 - my + sa * end; const half = Math.hypot(hx, hy) || 1; hx *= 1 + blur / half; hy *= 1 + blur / half; let q = base + i * 3 * FLOATS;
+      for (let j = -1; j <= 1; j++) { data[q] = mx + hx * j; data[q + 1] = my + hy * j; data[q + 2] = 0; data[q + 3] = j ? 0 : (half + blur) / (2 * blur); data[q + 4] = (Math.min(along, 1 - along) * p.long + (end ? 0 : blur)) / (2 * blur); q += FLOATS; }
     }
   }
   return {
     size(w, h) { W = w; H = h; const k = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); canvas.style.width = `${w}px`; canvas.style.height = `${h}px`; gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform2f(U.uTable, w, h); },
-    draw(sun) {
-      for (const [k, p] of papers.entries()) shape(p, k);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); gl.uniform1f(U.uSun, sun); gl.depthRange(0, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    draw(lens) {
+      for (const [k, p] of papers.entries()) shape(p, k, lens);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); gl.depthRange(0, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       // From the lowest up, each with its shadow on what is under it, and each in its own slice of the depth.
-      const order = papers.map((p, k) => [p.z + (p.look.photo ? 6 : 0) + p.seed, k]).sort((a, b) => a[0] - b[0]), n = order.length, start = (k) => k * (nBody + nShade) * 2;
+      const order = papers.map((p, k) => [p.z + p.seed + p.loose * (p.look.photo ? 6 : 0) + (1 - p.loose) * (p.look.photo ? 0 : 4) - (1 - p.loose) * Math.hypot(p.x - W / 2, p.y - H / 2) / 60, k]).sort((a, b) => a[0] - b[0]), n = order.length, start = (k) => k * (nBody + nShade) * 2;
       order.forEach(([, k], i) => {
         gl.disable(gl.DEPTH_TEST); gl.uniform1f(U.uShadow, 0.3 - 0.14 * clamp(papers[k].z / 160)); gl.drawElements(gl.TRIANGLES, nShade, gl.UNSIGNED_SHORT, start(k) + nBody * 2);
         gl.enable(gl.DEPTH_TEST); gl.depthRange((n - 1 - i) / n, (n - i) / n); gl.uniform1f(U.uShadow, 0); gl.drawElements(gl.TRIANGLES, nBody, gl.UNSIGNED_SHORT, start(k));
       });
     },
   };
-}
-/** How far (half its angle) a paper must roll to look `wide`: a little arched, or into a tube, or round more than once. */
-function rolled(paper, wide) {
-  const k = wide / paper; if (k >= 0.99) return 0.12; if (k <= 2 / Math.PI) return 1 / k;
-  let a = 0.1, b = Math.PI / 2; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if (Math.sin(m) / m > k) a = m; else b = m; } return a;
 }
 
 // ---- the table ------------------------------------------------------------------------------------
@@ -163,32 +165,23 @@ function measure() {
   const up = root.getBoundingClientRect().top + scrollY, tall = Math.max(620, innerHeight); wide = innerWidth > 760; W = document.documentElement.clientWidth;
   root.style.minHeight = `${tall - up}px`; table.style.setProperty('--up', `${-up}px`); table.style.setProperty('--table-w', `${W}px`); H = tall; paint.size(W, H);
   const head = root.querySelector('.head__line').getBoundingClientRect().bottom + scrollY, ridge = (wide ? 1 : 1.75) * W * 300 / 1600;
-  const big = () => { const top = head + (wide ? 22 : 34), low = H - (wide ? 110 : 60 + ridge * 0.7), w = 0.98 + 0.77, h = Math.min(low - top, W * (wide ? 0.6 : 0.88) / w); return mark((W - h * w) / 2, top + (low - top - h) / 2, h); };
-  const whole = () => { const w = width('CHATHAM', 0.11), h = Math.min((W - 110) / w, 250), all = h * 1.72; return name((W - h * w) / 2, Math.max(head + 30, Math.min(H - 60 - ridge * 0.93 - all, H * 0.4 - all * 0.4)), h); };
-  shows = wide ? [whole(), big()] : [big()];
+  const big = () => { const top = head + (wide ? 26 : 34), low = H - (wide ? 90 : 60 + ridge * 0.7), w = 1.02 + 0.655, h = Math.min(low - top, W * (wide ? 0.6 : 0.86) / w); return mark((W - h * w) / 2, top + (low - top - h) / 2, h); };
+  const whole = () => { const w = width('CHATHAM', 0.26), h = Math.min((W - (wide ? 130 : 44)) / w, 250), all = h * 1.72; return name((W - h * w) / 2, Math.max(head + 30, Math.min(H - 60 - ridge * 0.93 - all, H * (wide ? 0.4 : 0.47) - all * 0.4)), h); };
+  shows = [whole(), big()];
   for (const p of papers) p.own = p.look.photo ? (wide ? clamp(W * 0.19, 200, 330) : 158) * p.vary : (wide ? 27 : 19) / p.look.thin * p.vary;
 }
-/** Give every paper its place in one of the shows; whoever is left over lies about at the foot of the page. */
+/** Give every paper its place in one of the shows, with its face to the middle of the table. */
 function call(i, wait) {
-  on = i % shows.length; const { prints, strips } = shows[on], whole = strips.length > 20, photos = papers.filter((p) => p.look.photo), words = papers.filter((p) => !p.look.photo), left = new Set(papers);
-  const give = (p, s) => { left.delete(p); p.slot = s; p.pull = 0; p.free = wait(p); };
-  prints.forEach((s, k) => give(photos[k], s));
-  if (whole) strips.forEach((s, k) => give(words[k], s));                      // each was cut for its stroke
-  else for (let k = 0; k < strips.length; k += 2) {                            // two words to a row, which together are as long as it is
-    const [s, e] = [strips[k], strips[k + 1]], tall = s.wide[0], full = s.long + e.long, start = s.x - s.long / 2, free = words.filter((p) => left.has(p)); let best = null, off = 1e9;
-    for (const p of free) for (const q of free) if (p !== q) { const d = Math.abs((1 / p.look.thin + 1 / q.look.thin) * tall - full) + Math.random() * 2; if (d < off) { off = d; best = [p, q]; } }
-    const [p, q] = best, size = full / (1 / p.look.thin + 1 / q.look.thin), one = size / p.look.thin, two = size / q.look.thin, gap = tall * 0.1;
-    give(p, { ...s, long: one, x: start + one / 2 }); give(q, { ...e, long: two, x: start + one + gap + two / 2 });
-  }
-  const rest = [...left], from = wide ? 300 : 190;
-  rest.forEach((p, k) => { const long = p.own * (p.look.photo ? 0.55 : 0.8); give(p, { x: from + (W - 60 - from) * (k + 0.5) / rest.length, y: H - rand(38, wide ? 100 : 84), turn: (p.look.tall ? Math.PI / 2 : 0) + rand(-0.4, 0.4), bend: new Array(PARTS).fill(0), long, wide: new Array(PARTS + 1).fill(long * p.look.thin) }); });
-  hold = shows.length > 1 ? (on ? 9 : 12) : 1e9;
+  on = i % shows.length; const { prints, strips } = shows[on];
+  const give = (p, s) => { p.slot = s; p.side = Math.sin(s.turn) * (W / 2 - s.x) - Math.cos(s.turn) * (H / 2 - s.y) < 0 ? -1 : 1; p.pull = 0; p.free = wait(p); };
+  papers.filter((p) => p.look.photo).forEach((p, k) => give(p, prints[k])); papers.filter((p) => !p.look.photo).forEach((p, k) => give(p, strips[k]));
+  hold = on ? 9 : 12;
 }
 function strew() {
   const laid = [];
   for (const p of papers) {
     let best = -1; for (let k = 0; k < 30; k++) { const x = rand(60, W - 60), y = rand(90, H - 70), d = Math.min(p.look.photo ? 1e9 : 1e4, ...laid.filter((q) => q.look.photo === p.look.photo).map((q) => Math.hypot(q.x - x, q.y - y))) * (x < Math.min(W, 560) && y < (wide ? 210 : 280) ? 0.1 : 1); if (d > best) { best = d; p.x = x; p.y = y; } }
-    laid.push(p); Object.assign(p, { z: p.look.photo ? rand(0, 20) : rand(20, 45), turn: (p.look.tall ? Math.PI / 2 : 0) + rand(-0.45, 0.45), long: p.own, vx: 0, vy: 0, vz: 0, spin: 0, tx: 0, ty: 0, loose: 1, bow: 0.15 });
+    laid.push(p); Object.assign(p, { z: p.look.photo ? rand(0, 20) : rand(20, 45), turn: (p.look.tall ? Math.PI / 2 : 0) + rand(-0.45, 0.45), long: p.own, vx: 0, vy: 0, vz: 0, spin: 0, tx: 0, ty: 0, loose: 1, stand: 0, curl: 0, lean: 0, bow: 0.15 });
   }
 }
 function hit(p, vx, vy, force) {
@@ -218,37 +211,37 @@ function move(dt) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + p.vz * dt); p.turn += p.spin * dt;
     p.loose += (far - p.loose) * (1 - Math.exp(-dt * (far > p.loose ? 6 : 4.5))); if (p.loose < 0.0005) p.loose = 0; p.long = s.long + (p.own - s.long) * p.loose;
     const g = Math.exp(-(((p.x + p.y * 0.35 - breeze) / 90) ** 2)) * (1 - p.loose), e = 1 - Math.exp(-dt * 9), sway = p.loose * 0.2 * clamp(p.z / 40);
-    p.tx += (clamp(p.vy * 0.0013, -0.9, 0.9) + sway * Math.sin(clock * 1.7 + p.seed * 20) + 0.1 * g - p.tx) * e; p.ty += (clamp(-p.vx * 0.0013, -0.9, 0.9) + sway * Math.cos(clock * 1.4 + p.seed * 30) - 0.22 * g - p.ty) * e;
+    p.tx += (clamp(p.vy * 0.0013, -0.9, 0.9) + sway * Math.sin(clock * 1.7 + p.seed * 20) - p.tx) * e; p.ty += (clamp(-p.vx * 0.0013, -0.9, 0.9) + sway * Math.cos(clock * 1.4 + p.seed * 30) - p.ty) * e;
     p.bow += (0.15 + clamp(Math.hypot(p.vx, p.vy) / 1100) * 0.9 + 0.12 * Math.sin(clock * 2 + p.seed * 40) - p.bow) * e;
-    follow(p);
+    // First it stands, and only then can it bend; a breeze going by leans the straight ones over a little.
+    p.stand = step(0, 0.6, 1 - p.loose); p.curl = step(0.5, 1, 1 - p.loose); p.lean = s.bent ? 0 : g * 0.5; follow(p);
   }
-  return breeze;
 }
 /** Where its spine lies, from its middle: straight when it is loose, along its stroke when it is home. */
 function follow(p) {
-  const part = p.long / PARTS, flat = 1 - p.loose; let x = 0, y = 0, mx = 0, my = 0; p.spine[0][0] = p.spine[0][1] = 0;
-  for (let i = 0; i < PARTS; i++) { const a = p.turn + flat * p.slot.bend[i]; x += Math.cos(a) * part; y += Math.sin(a) * part; p.spine[i + 1][0] = x; p.spine[i + 1][1] = y; mx += x; my += y; }
+  const part = p.long / PARTS; let x = 0, y = 0, mx = 0, my = 0; p.spine[0][0] = p.spine[0][1] = 0;
+  for (let i = 0; i < PARTS; i++) { const a = p.turn + p.curl * p.slot.bend[i]; x += Math.cos(a) * part; y += Math.sin(a) * part; p.spine[i + 1][0] = x; p.spine[i + 1][1] = y; mx += x; my += y; }
   mx /= PARTS + 1; my /= PARTS + 1; for (const q of p.spine) { q[0] -= mx; q[1] -= my; }
 }
 function frame(now) {
   raf = requestAnimationFrame(frame);
   const dt = Math.min(0.033, last ? (now - last) / 1000 : 0); last = now; if (!dt) return; clock += dt;
   if (!halted && (hold -= dt) < 0) { call(on + 1, (p) => 0.4 + 0.9 * p.x / W + rand(0, 0.4)); for (const p of papers) { p.vz = rand(160, 380); p.vx += rand(-180, 180); p.vy += rand(-200, 80); } }
-  paint.draw(move(dt));
+  move(dt); paint.draw(shows[on].lens);
   if (now - mouse.when > 60) mouse.vx = mouse.vy = 0;
 }
 function settle() {
   const want = !still.matches && !!paint, run = want && seen && !document.hidden;
   if (want !== live) {
     live = want; root.classList.toggle('is-live', live); blow.hidden = !live;
-    if (live) { measure(); strew(); call(0, (p) => 1.7 + 1.1 * p.x / W + rand(0, 0.5)); hold += 4; } else root.style.minHeight = '';
+    if (live) { measure(); strew(); call(0, (p) => 2.4 + 1.1 * p.x / W + rand(0, 0.5)); hold += 4; } else root.style.minHeight = '';
   }
   if (run && !raf) { last = 0; raf = requestAnimationFrame(frame); } else if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
 }
 async function start() {
-  const { sheet, papers: looks } = await press();
+  const { sheet, papers: looks, edge } = await press();
   papers = looks.map((look) => ({ look, vary: rand(0.92, 1.08), seed: Math.random(), way: Math.random() < 0.5 ? -1 : 1, slot: null, pull: 0, free: 0, spine: Array.from({ length: PARTS + 1 }, () => [0, 0]) }));
-  paint = painter(sheet, papers); if (!paint) return;
+  paint = painter(sheet, papers, edge); if (!paint) return;
   canvas.addEventListener('webglcontextlost', () => { paint = null; settle(); });
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observe(root);
   blow.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if ('scatter' in b.dataset) burst(W / 2, H / 2, Math.hypot(W, H) * 0.7, 1200); else { halted = !halted; b.textContent = halted ? 'Go on' : 'Stop'; } });
