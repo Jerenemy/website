@@ -82,7 +82,7 @@
   {% call room("molecules", "Molecules", 7.9, "molecule", "Research · 2024 to now", "−8.94", "kcal/mol, the best docking score so far") %}
       <p class="text">In the Thayer Lab I use diffusion models and reinforcement learning to design drug candidates for p53, a protein that suppresses tumors until it mutates. My PyTorch framework generates 4,000 molecules per experiment. I've evaluated more than 10,000, and 97% come out chemically valid.</p>
       <p class="note">Wesleyan has funded the work with over $25,000 in fellowships and grants. Drawn here: PhiKan083, a known binder of the p53 Y220C pocket.</p>
-      <div class="actions">{{ ui.open(url_for('public.posters'), "Posters") }}</div>
+      <div class="actions">{{ ui.open(url_for('public.research'), "Posters") }}</div>
   {% endcall %}
 
   {% call room("chess", "Chess", 4.38, "board tree", "Zaychess and ZayBot · 2025 to 2026", "500,000", "games my engine played against itself") %}
@@ -117,7 +117,7 @@
         <h2 id="also-t">Also built</h2>
         <ol class="index">
           {%- for form, title, meta, line, href, external in [
-            ("polygons", "Polydiff", "Research", "A diffusion model that draws polygons.", url_for('public.blog_post', slug='polydiff'), False),
+            ("polygons", "Polydiff", "Research", "A diffusion model that draws polygons.", url_for('public.research', _anchor='polydiff'), False),
             ("qr", "eQoScan", "WesHack prize", "QR codes that track reusable containers. I led the team of four. The code drawn here works, if you'd like to scan it.", url_for('public.eqoscan'), False),
             ("asteroids", "Asteroids", "Game", "My senior project in high school, where there were no computer science classes.", url_for('public.game'), False),
             ("blink", "Blink", "iMessage app", "Photos that vanish after one look.", "https://iblinked.app", True),

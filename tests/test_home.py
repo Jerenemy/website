@@ -312,19 +312,32 @@ class HomeTests(unittest.TestCase):
                     response.close()
                     self.assertEqual(response.status_code, 200)
 
-    def test_posters_page_shows_every_poster(self):
-        """The two research posters are one work: one page with both, newest first, each with its PDF."""
-        for path in ("/posters", "/posters/"):
+    def test_the_pages_research_replaced_lead_to_their_parts_of_it(self):
+        html = self.client.get("/research").text
+        for path, part in (("/posters", "posters"), ("/posters/", "posters"), ("/blog/polydiff", "polydiff")):
+            response = self.client.get(path)
+            self.assertEqual((response.status_code, response.location), (301, f"/research#{part}"), path)
+            self.assertIn(f'id="{part}"', html)
+
+    def test_research_page_reads_whole_without_scripts(self):
+        """The two moving drawings replace stills and a film strip that are in the page itself."""
+        html = self.client.get("/research").text
+        for state in ("healthy", "mutant", "molecule"):
+            self.assertIn(f'src="{versioned(f"/static/site/research/pocket-{state}.webp")}"', html)
+        self.assertRegex(html, r'class="tile__film"[^>]*>\s*<g><polygon')
+        self.assertIn('href="/ear/"', html)
+
+    def test_research_page_shows_every_poster(self):
+        """Both posters are on the one page, newest first, each with its PDF."""
+        for path in ("/research", "/research/"):
             self.assertEqual(self.client.get(path).status_code, 200, path)
-        html = self.client.get("/posters").text
+        html = self.client.get("/research").text
         self.assertLess(html.index('id="diffusion"'), html.index('id="reinforcement-learning"'))
         for pdf in ("/poster-diffusion-2025", "/poster-rl-2024"):
             self.assertIn(f'href="{pdf}"', html)
             self.assertEqual(self.client.get(pdf).status_code, 200, pdf)
-            # Each poster is drawn from its PDF file (static/site/pdf-figure.js), its image standing in.
-            self.assertIn(f'data-pdf="/static/files{pdf}.pdf"', html)
-            self.assertEqual(self.client.get(f"/static/files{pdf}.pdf").status_code, 200, pdf)
-        self.assertIn(f'src="{versioned("/static/site/pdf-figure.js")}"', html)
+        for poster in ("diffusion", "reinforcement-learning"):
+            self.assertIn(f'src="{versioned(f"/static/site/research/poster-{poster}.webp")}"', html)
 
     def test_contact_page_renders_the_form(self):
         for path in ("/contact", "/contact/"):
