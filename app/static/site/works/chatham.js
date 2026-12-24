@@ -24,7 +24,7 @@ const LETTERS = {
   a: [0.8, [], [[[0, 1], [0.4, 0]], [[0.4, 0], [0.8, 1]], [[0.13, 0.67], [0.67, 0.67]]]],
   c: [0.78, [], [arc(0.46, 0.5, 0.46, 0.5, -45, -315)]], L: [0.48, [], [[[0, 0], [0, 1], [0.48, 1]]]],
 };
-const PARTS = 32;       // how many pieces a paper's length bends in
+const PARTS = 64;       // how many pieces a paper's length bends in
 /** A place for one paper: its middle, which way it runs, how each part of it turns from that, and how thick its edge is. */
 function place(path, x, y, h, wide) {
   const pts = path.map(([a, b]) => [x + a * h, y + b * h]), at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -109,7 +109,8 @@ precision highp float; in vec2 vUv; in vec3 vN; in vec2 vXy; uniform sampler2D u
 void main() {
   if (uShadow > 0.0) { vec2 e = smoothstep(0.0, 1.0, vUv); ink = vec4(0.0, 0.0, 0.0, e.x * e.y * uShadow); return; }
   if (dot(vN, vN) < 0.01) { ink = vec4(uEdge, 1.0); return; }                 // the edge of the paper
-  vec3 n = normalize(vN), c = texture(uSheet, vUv, -0.5).rgb; if (n.z < 0.0) { n = -n; c = vec3(0.93, 0.92, 0.89); }
+  vec3 n = normalize(vN), c = texture(uSheet, vUv, -0.5).rgb;
+  if (gl_FrontFacing != (dot(vN, vN) > 2.0)) { n = -n; c = vec3(0.93, 0.92, 0.89); }      // its back: which side is seen, not which way it leans
   float lit = dot(n, normalize(vec3(-0.42, -0.45, 0.8))), light = 0.5 + 0.5 * clamp(lit / 0.8, 0.0, 1.12);
   float gloss = pow(max(0.0, dot(n, normalize(vec3(-0.24, -0.26, 0.94)))), 70.0) * 0.10 * step(n.z, 0.995);
   ink = vec4(c * light + gloss, 1.0);
@@ -138,6 +139,7 @@ function painter(sheet, papers, edge) {
     for (let i = 0; i <= PARTS; i++) {
       const [px, py] = p.spine[i], a = p.turn + p.curl * (p.slot.bend[Math.min(i, PARTS - 1)] + p.slot.bend[Math.max(0, i - 1)]) / 2, ca = Math.cos(a), sa = Math.sin(a), along = i / PARTS;
       const curl = p.loose * p.bow * 0.5 * p.long * (along - 0.5) ** 2; let bx = 0, by = 0, X = 0, Y = 0, Z = 0;
+      const hand = way > 0 ? 1 : 2;     // a paper stood on its other edge is wound the other way: its normals say so by their length
       const Nx = sa * way * up, Ny = -ca * way * up, Nz = out;                 // which way its face looks
       for (let j = 0; j <= COLS; j++) {
         const t = way * (Math.min(j, ACROSS) / ACROSS * 2 - 1), f = t * roll, q = Math.sin(f) * r, puff = (Math.cos(f) - 1) * r + roll * r * 0.98 * (1 - p.stand) + curl, reach = (q - p.stand * way * paper / 2) * out;
@@ -147,7 +149,7 @@ function painter(sheet, papers, edge) {
         const high = 1 + (p.z + z - tall) * eye; X = W / 2 + (p.x + x - W / 2) * high; Y = H / 2 + (p.y + y - H / 2) * high; Z = p.z + z; if (!j) { bx = X; by = Y; }
         if (j >= ACROSS) { const e = (j === ACROSS ? 0 : j === ACROSS + 1 ? -0.5 : 0.5) * wide * up; X -= sa * e; Y += ca * e; if (j > ACROSS) { nx = ny = nz = 0; Z += 1; } }
         data[o] = X; data[o + 1] = Y; data[o + 2] = Z;
-        data[o + 3] = (p.look.tall ? u0 + uw * (0.5 - t / 2) : u0 + uw * along) / SHEET[0]; data[o + 4] = (p.look.tall ? v0 + vh * along : v0 + vh * (0.5 + t / 2)) / SHEET[1]; data[o + 5] = nx; data[o + 6] = ny; data[o + 7] = nz; o += FLOATS;
+        data[o + 3] = (p.look.tall ? u0 + uw * (0.5 - t / 2) : u0 + uw * along) / SHEET[0]; data[o + 4] = (p.look.tall ? v0 + vh * along : v0 + vh * (0.5 + t / 2)) / SHEET[1]; data[o + 5] = nx * hand; data[o + 6] = ny * hand; data[o + 7] = nz * hand; o += FLOATS;
       }
       // Its shadow falls from its foot to where the light throws its upper edge, away to the lower right.
       const end = i === 0 ? -blur : i === PARTS ? blur : 0, sx1 = X + 1.5 + lift * 0.7 + cast, sy1 = Y + 3 + lift * 1.3 + cast * 1.1, mx = (bx + 1.5 + lift * 0.7 + sx1) / 2 + ca * end, my = (by + 3 + lift * 1.3 + sy1) / 2 + sa * end;
