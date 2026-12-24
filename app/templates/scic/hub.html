@@ -5,101 +5,183 @@
 {%- macro cites(keys) -%}
 <span class="cites">{% for key in keys %}<a href="#source-{{ key }}"><span class="sr">Source </span>{{ order.index(key) + 1 }}</a>{% endfor %}</span>
 {%- endmacro %}
+{#- Who made a picture that is not mine, and on what terms. -#}
+{%- macro credit(c) -%}
+<span class="plate__credit"><a href="{{ c.href }}" target="_blank" rel="noopener">{{ c.by }}<span class="sr"> (opens in a new tab)</span></a>
+  {%- if c.licence %}, <a href="{{ c.licence[1] }}" target="_blank" rel="noopener license">{{ c.licence[0] }}<span class="sr"> (opens in a new tab)</span></a>{% endif %}</span>
+{%- endmacro %}
+{#- Pictures with their words. A set by one maker is credited once, under the last. -#}
+{%- macro plates(pictures) -%}
+{%- for p in pictures %}
+<figure class="plate">
+  <img src="{{ asset_url('img/scic/' ~ p.file) }}" alt="{{ p.alt }}" width="{{ p.width }}" height="{{ p.height }}" decoding="async" loading="lazy">
+  {%- set own = p.credit and (loop.last or loop.nextitem.credit != p.credit) and (loop.first or loop.previtem.credit != p.credit) %}
+  {%- if p.caption or own %}
+  <figcaption>{% if p.caption %}<span class="plate__words">{{ p.caption }}</span>{% endif %}{% if own %}{{ credit(p.credit) }}{% endif %}</figcaption>
+  {%- endif %}
+</figure>
+{%- if p.credit and not own and (loop.last or loop.nextitem.credit != p.credit) %}
+<p class="plates__credit">{{ credit(p.credit) }}</p>
+{%- endif %}
+{%- endfor %}
+{%- endmacro %}
+{#- A person's ring: the seventeen years from fall 2009 at the top, clockwise, and in it the time they
+    were here. The faculty and staff have a ring and no time in it. -#}
+{%- macro ring(p) -%}
+<span class="ring" aria-hidden="true"><svg viewBox="0 0 44 44"><g transform="rotate(-90 22 22)"><circle class="ring__track" cx="22" cy="22" r="20" />
+  {%- for r in p.runs if r.kind != 'gap' %}<circle class="arc arc--{{ r.kind }}" cx="22" cy="22" r="20" pathLength="{{ slots }}" stroke-dasharray="{{ r.len }} {{ slots }}" stroke-dashoffset="-{{ r.at }}" />{% endfor -%}
+</g></svg><span>{{ p.initials }}</span></span>
+{%- endmacro %}
+{#- A person: their ring, name, year (or what they did) and links. -#}
+{%- macro person(p) -%}
+{{ ring(p) }}<span class="person__body"><span class="person__name">{{ p.name }}</span>
+  <span class="person__more">{% if p.year %}<span class="person__year">{{ p.year | replace("'", "’") }}</span>{% endif %}
+  {%- for l in p.links %}<a class="person__link" href="{{ l.href }}" target="_blank" rel="noopener" title="{{ l.label }}"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#icon-{{ l.icon }}" /></svg><span class="sr">{{ p.name }}: {{ l.label }} (opens in a new tab)</span></a>{% endfor %}</span></span>
+{%- endmacro %}
+{#- The people an event names. Faculty and staff in full; tutors as rings that lead to the list. -#}
+{%- macro crowd(names) -%}
+{%- set known = names | select('in', history.ROLES) | list -%}
+{%- if known -%}
+<ul class="crowd">{% for name in known %}<li class="person">{{ person(people[name]) }}</li>{% endfor %}</ul>
+{%- endif -%}
+{%- if names | length > known | length -%}
+<ul class="pile">{% for name in names if name not in known %}<li><a href="#{{ people[name].id }}" title="{{ name }}">{{ ring(people[name]) }}<span class="sr">{{ name }}</span></a></li>{% endfor %}</ul>
+{%- endif -%}
+{%- endmacro %}
+{%- set slots = history.TERMS | length + 1 -%}
+{%- set linked = chain | map(attribute=0) | list -%}
+{%- set count = namespace(n=0) -%}
+{%- macro next_no() -%}{% set count.n = count.n + 1 %}{{ '%02d' % count.n }}{%- endmacro %}
 {% block title %}SCIC · Jeremy Zay{% endblock %}
 {% block description %}A history of Wesleyan's Scientific Computing and Informatics Center since 2006, and the {{ tutors | length }} people I found who have tutored there.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='site/scic.css') }}">{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset_url('site/scic.js') }}"></script>{% endblock %}
 {% block content %}
+  <svg class="sr" aria-hidden="true">
+    <symbol id="icon-linkedin" viewBox="0 0 16 16"><path d="M1.5 5.6h2.8V15H1.5zM2.9 1a1.65 1.65 0 1 1 0 3.3 1.65 1.65 0 0 1 0-3.3zM6.1 5.6h2.7v1.3c.5-.9 1.5-1.6 2.9-1.6 2.6 0 3.3 1.6 3.3 4V15h-2.8v-5.1c0-1.2-.2-2.2-1.5-2.2-1.400 0-1.800 1-1.800 2.200V15H6.100z"/></symbol>
+    <symbol id="icon-github" viewBox="0 0 16 16"><path d="M8 0c4.420 0 8 3.580 8 8a8.013 8.013 0 0 1-5.450 7.590c-.4.080-.55-.17-.55-.38 0-.27.010-1.130.010-2.200 0-.75-.25-1.230-.54-1.480 1.780-.2 3.650-.88 3.650-3.950 0-.88-.31-1.590-.82-2.150.080-.2.360-1.020-.080-2.120 0 0-.67-.22-2.200.82-.64-.18-1.320-.27-2-.27s-1.360.090-2 .27c-1.530-1.030-2.200-.82-2.200-.82-.44 1.100-.16 1.920-.080 2.120-.51.560-.82 1.280-.82 2.150 0 3.060 1.860 3.750 3.640 3.950-.23.2-.44.550-.51 1.070-.46.210-1.610.550-2.330-.66-.15-.24-.6-.83-1.230-.82-.67.010-.27.380.010.530.340.190.730.9.820 1.130.160.450.680 1.310 2.690.940 0 .67.010 1.300.010 1.490 0 .210-.15.450-.55.380A7.995 7.995 0 0 1 0 8c0-4.420 3.580-8 8-8z"/></symbol>
+    <symbol id="icon-web" viewBox="0 0 16 16"><path d="M8 1.200a6.800 6.800 0 1 0 0 13.600A6.800 6.800 0 0 0 8 1.200zM1.400 8h13.200M8 1.200c2 1.900 2.900 4.200 2.900 6.800S10 12.900 8 14.800C6 12.900 5.100 10.600 5.100 8S6 3.100 8 1.200z" fill="none" stroke="currentColor" stroke-width="1.300"/></symbol>
+  </svg>
+  <div class="opening">
   {% call ui.head("SCIC", line="Wesleyan's Scientific Computing and Informatics Center, where I tutor: its history, and everyone I could find who has worked there.", where="Wesleyan") %}
     {{ ui.open("#tutors", "Tutors", quiet=True) }}
     {{ ui.open("https://www.wesleyan.edu/scic/", "SCIC at Wesleyan", external=True) }}
   {% endcall %}
+  {%- set inner, outer = 122, 366 %}
+  <figure class="shell" data-reveal>
+    <div class="shell__stage">
+      <svg class="shell__arcs" viewBox="-375 -400 600 710" role="img" aria-label="A spiral of {{ tutors | length }} arcs, one for each tutor's time at the SCIC, from fall 2009 to now. The list of tutors below has the same dates.">
+        <g transform="rotate(-90)">
+          {%- for p in tutors %}{% set r = (inner + (outer - inner) * loop.index0 / (tutors | length - 1)) | round(1) %}
+          <g class="spell{% if p.name in linked %} spell--chain{% endif %}" data-name="{{ p.name }}" data-r="{{ r }}">{% for run in p.runs %}<circle class="arc arc--{{ run.kind }}" r="{{ r }}" pathLength="{{ slots }}" stroke-dasharray="{{ run.len - 0.15 }} {{ slots }}" stroke-dashoffset="-{{ run.at }}" style="--at: {{ run.at }}" />{% endfor %}</g>
+          {%- endfor %}
+        </g>
+        {%- for term in history.TERMS %}{% if term.startswith('Fall') %}
+        {%- set turn = 360 * loop.index0 / slots %}
+        {%- set last = namespace(r=inner) %}{% for p in tutors %}{% if p.first <= history.TERMS.index(term) <= p.last %}{% set last.r = inner + (outer - inner) * loop.index0 / (tutors | length - 1) %}{% endif %}{% endfor %}
+        <text class="shell__year" transform="rotate({{ turn }}) translate(0 -{{ (last.r + 24) | round(1) }}) rotate(-{{ turn }})" text-anchor="middle" dominant-baseline="central">’{{ term[-2:] }}</text>
+        {%- endif %}{% endfor %}
+      </svg>
+      <p class="shell__middle" aria-hidden="true"><span class="shell__big">{{ tutors | length }}</span><span class="shell__small">tutors since 2009</span></p>
+    </div>
+    <figcaption>Each arc is one tutor's time here, clockwise from fall 2009 at the top. The dark ones are a chain from the first roster to me: each shared a semester with the next.</figcaption>
+  </figure>
+  </div>
   {{ ui.tabs(scic_tabs('scic.hub'), label="SCIC pages") }}
 
-  {% call ui.sect("01", "About") %}
+  {% call ui.sect(next_no(), "About") %}
     <div class="prose">
       <p class="lede">The SCIC is Wesleyan's drop-in help for scientific computing.</p>
       <p>Tutors sit in ESC 105 and help anyone on campus with programming, MATLAB, Mathematica, SQL and the HPC cluster. I've been one since September 2025.</p>
     </div>
+    <ul class="also">
+      {%- for page in pages %}
+      <li>{{ ui.open(page.href, page.name) }}<p class="small">{{ page.line }}</p></li>
+      {%- endfor %}
+    </ul>
   {% endcall %}
 
-  {% call ui.sect("02", "Pages") %}
-    <ol class="index">
-      {%- for page in pages %}
-      <li><a class="index__row" href="{{ page.href }}">
-        <span class="index__no">{{ '%02d' % loop.index }}</span>
-        <span class="index__title">{{ page.name }}</span>
-        <span class="index__meta">Open</span>
-        <span class="index__line">{{ page.line }}</span>
-      </a></li>
+  {%- if album %}
+  {% call ui.sect(next_no(), "Photos", id="photos", wide=True) %}
+    <div class="plates plates--album">{{ plates(album) }}</div>
+  {% endcall %}
+  {%- endif %}
+
+  {% call ui.sect(next_no(), "Tutors", id="tutors", wide=True) %}
+    <div class="prose">
+      <h2 class="sect__title">{{ tutors | length }} people, from fall 2009 to now</h2>
+      <p>The SCIC opened by 2008, but the oldest roster I found is from September 2009, so the first tutors are missing. Its site also left old lists up in 2014 and 2024. For those semesters I only have the tutors whose own profiles mention the job, and their arcs are paler there.</p>
+      <p>If you worked here and I left you out, got something wrong, or you'd rather not be listed or linked, <a href="{{ url_for('public.contact') }}">tell me</a> and I'll fix it.</p>
+    </div>
+    <h3 class="label chain__title">{{ chain | length }} people from the first roster to me</h3>
+    <p class="chain__line small">Each shared a semester with the one before. The date is the last one they had together.</p>
+    <ol class="chain">
+      {%- for name, term in chain %}
+      <li class="chain__link">{{ ring(people[name]) }}<span class="person__name">{{ name }}</span>{% if term %}<span class="chain__term"><span class="sr">shared </span>{{ term }}<span class="sr"> with {{ chain[loop.index0 - 1][0] }}</span></span>{% endif %}</li>
       {%- endfor %}
     </ol>
+    <a class="skip-people link" href="#history">Skip the list of tutors</a>
+    <p class="roll__say" role="status" data-say hidden></p>
+    <ul class="crowd roll">
+      {%- for group in tutors | groupby('since') %}{% for p in group.list %}
+      {%- if loop.first %}
+      <li class="roll__year" aria-hidden="true">{{ group.grouper }}</li>
+      {%- endif %}
+      <li class="person" id="{{ p.id }}" data-name="{{ p.name }}" data-at="{{ p.at | join(' ') }}" data-when="{{ p.when }}{% if p.told %} (partly from a public profile){% endif %}">{{ person(p) }}<span class="sr">{{ p.when }}{% if p.told %} (partly from a public profile){% endif %}</span></li>
+      {%- endfor %}{% endfor %}
+    </ul>
   {% endcall %}
 
-  {% call ui.sect("03", "History", id="history") %}
-    <ol class="annals">
-      {%- for year, title, text, keys in history.EVENTS %}
-      <li class="annals__row">
-        <span class="annals__key label">{{ year }}</span>
-        <h2 class="annals__title">{{ title }}</h2>
-        <p class="annals__text">{{ text }} {{ cites(keys) }}</p>
+  {% call ui.sect(next_no(), "History", id="history", wide=True) %}
+    <ol class="events">
+      {%- for year, title, text, keys, names in history.EVENTS %}
+      {%- set pictures = beside[loop.index0] %}
+      <li class="moment">
+        <span class="moment__year">{{ year }}</span>
+        <div class="moment__words">
+          <h2 class="moment__title">{{ title }}</h2>
+          <p class="moment__text">{{ text }} {{ cites(keys) }}</p>
+          {%- if title in views %}{% set view = views[title] %}
+          <details class="view" data-view="{{ view.embed }}">
+            <summary><span>Exley from Church Street, {{ view.day }}</span></summary>
+            <p class="small"><a class="link" href="{{ view.href }}" target="_blank" rel="noopener">Open it in Google Street View<span class="sr"> (opens in a new tab)</span></a></p>
+          </details>
+          {%- endif %}
+          {%- if pictures and names %}{{ crowd(names) }}{% endif %}
+        </div>
+        <div class="moment__things{% if pictures | length > 1 %} moment__things--row{% endif %}">
+          {%- if pictures %}{{ plates(pictures) }}{% elif names %}{{ crowd(names) }}{% endif -%}
+        </div>
       </li>
       {%- endfor %}
     </ol>
   {% endcall %}
 
-  {% call ui.sect("04", "Who ran it", id="staff") %}
+  {% call ui.sect(next_no(), "Who ran it", id="staff", wide=True) %}
     <dl class="annals">
-      {%- for role, text, keys in history.LEADERS %}
+      {%- for role, text, keys, names in history.LEADERS %}
       <div class="annals__row">
         <dt class="annals__title">{{ role }}</dt>
         <dd class="annals__text">{{ text }} {{ cites(keys) }}</dd>
+        <dd class="annals__people">{{ crowd(names) }}</dd>
       </div>
       {%- endfor %}
     </dl>
   {% endcall %}
 
-  {% call ui.sect("05", "Tutors", id="tutors", wide=True) %}
-    <div class="prose">
-      <h2 class="sect__title">{{ tutors | length }} people, from fall 2009 to now</h2>
-      <p>The SCIC opened by 2008, but the oldest roster I found is from September 2009, so the first tutors are missing. Its site also left old lists up in 2014 and 2024. For those semesters I only have the tutors whose own profiles mention the job.</p>
-      <p>If you worked here and I left you out, got something wrong, or you'd rather not be listed, <a href="{{ url_for('public.contact') }}">tell me</a> and I'll fix it.</p>
-    </div>
-    <ul class="tenure-key" aria-hidden="true">
-      <li><span class="run run--seen"></span>On a roster</li>
-      <li><span class="run run--told"></span>From a public profile</li>
-      <li><span class="run run--gap"></span>Away, or no record</li>
-    </ul>
-    <div class="tenures" style="--terms: {{ history.TERMS | length }}">
-      <div class="tenures__axis" aria-hidden="true">
-        <span class="tenures__years">
-          {%- for term in history.TERMS %}{% if term.startswith('Fall') %}<span class="label" style="--at: {{ loop.index0 }}">’{{ term[-2:] }}</span>{% endif %}{% endfor -%}
-        </span>
-      </div>
-      <ol class="tenures__list">
-        {%- for p in tutors %}
-        <li class="tenure" title="{{ p.name }}: {{ p.terms | join(', ') }}">
-          <span class="tenure__who">{{ p.name }}{% if p.year %} <span class="tenure__year">{{ p.year | replace("'", "’") }}</span>{% endif %}</span>
-          <span class="tenure__line" aria-hidden="true">{% for r in p.runs %}<span class="run run--{{ r.kind }}" style="--at: {{ r.at }}; --len: {{ r.len }}"></span>{% endfor %}</span>
-          <span class="tenure__when">{{ p.when }}{% if p.told %}<span class="sr"> (partly from a public profile)</span>{% endif %}</span>
-        </li>
-        {%- endfor %}
-      </ol>
-    </div>
-  {% endcall %}
-
-  {% call ui.sect("06", "Sources", id="sources") %}
+  {% call ui.sect(next_no(), "Sources", id="sources") %}
     <ol class="sources">
       {%- for key, (name, href) in history.SOURCES.items() %}
       <li id="source-{{ key }}"><span class="sources__no label">{{ '%02d' % loop.index }}</span>{% if href %}<a class="link" href="{{ href }}"{% if not href.startswith('#') %} target="_blank" rel="noopener"{% endif %}>{{ name }}</a>{% else %}<span>{{ name }}</span>{% endif %}</li>
       {%- endfor %}
     </ol>
-    <div class="rosters" id="rosters">
-      <h2 class="label">Rosters by semester</h2>
+    <details class="view rosters" id="rosters">
+      <summary><span>Rosters by semester</span></summary>
       <ul>
         {%- for term, links, names in history.ROSTERS %}{% for href in links %}
         <li><a class="link" href="{{ href }}" target="_blank" rel="noopener">{{ term }}{% if links | length > 1 %} ({{ loop.index }}){% endif %}</a></li>
         {%- endfor %}{% endfor %}
       </ul>
-    </div>
+    </details>
   {% endcall %}
 {% endblock %}

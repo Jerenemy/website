@@ -345,6 +345,13 @@ the player's browser, so this stops casual cheating and not a determined cheater
    python -c "from werkzeug.security import generate_password_hash; print(generate_password_hash('your-password'))"
    ```
 
+## People and photos on /scic
+- The links beside people's names are in `app/blueprints/scic/people.py`, one line per person. To take someone's links down, delete their line. To take a tutor off the page, delete the name from `history.py` too.
+- Add a link only when its page names Wesleyan together with the person's years, field or job there.
+- `flask --app app scic photo ~/Downloads/IMG_1234.jpg desk` shrinks a photo, strips its metadata (GPS too), saves it in `app/static/img/scic/` and prints one line. Paste the line into `PHOTOS` in `app/blueprints/scic/pictures.py` with your alt text and caption, then commit both files.
+- Add `year='2025'` to put a photo beside that year in the history.
+- Someone else's picture needs an open licence and a `credit`. Google's Street View is only embedded or linked, never saved.
+
 ## Portfolio Admin
 - Data lives in `app/data/portfolio.json` (configurable via `PORTFOLIO_DATA_PATH`), untracked; a missing file starts as a copy of the tracked `app/data/portfolio.seed.json` (see "Editing works on the server").
 - Portfolio items are rendered on the homepage from this JSON store.
@@ -401,7 +408,8 @@ app/
     jobbot/              /admin/jobs: redirects to Sisyphus, and the texts route
     clash_royale/        /scic/clash table + its sync CLI commands
     scic/                /scic hub: lists the SCIC pages (PAGES) and gives them their tabs; history.py is
-                         the SCIC's record (rosters by semester, events, sources) the hub is drawn from
+                         the SCIC's record (rosters by semester, events, sources) the hub is drawn from,
+                         people.py the links beside people's names, pictures.py the pictures
   blog/  portfolio/  site_settings/    the stores (markdown posts, JSON files)
   blog_posts/            the posts, one .md each
   data/portfolio.seed.json  the works' seed (the live portfolio.json is untracked)

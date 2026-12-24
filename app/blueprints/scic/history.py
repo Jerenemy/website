@@ -1,4 +1,5 @@
 """The SCIC's record: who tutored when, who started and ran it, and where each fact comes from.
+Links to its people are in people.py, the pictures beside its history in pictures.py.
 
 ROSTERS holds what the sources say, one semester at a time; everyone's dates on /scic are worked
 out from it, so a correction is made here and nowhere else. The rule for a semester: a name counts
@@ -7,6 +8,8 @@ not count, and neither does last semester's list left up at the start of the nex
 
 `told` is for the semesters the SCIC's site never updated its list, taken from tutors' own public
 profiles. Those lists are partial, and the page draws them differently."""
+
+from .people import initials, links
 
 SITE = 'http://www.wesleyan.edu/scic/services/tutoring.html'
 IMAGES = 'https://www.wesleyan.edu/scic/Images/'
@@ -145,6 +148,22 @@ def _runs(kinds):
     return [{'kind': kind, 'at': at, 'len': length} for kind, at, length in runs]
 
 
+def handover(people):
+    """The shortest chain from the first roster to me in which each shared a semester with the next:
+    [(name, the last semester they shared with the one before)]. None if the record breaks."""
+    at = {p['name']: {TERMS.index(term) for term in p['terms']} for p in people}
+    chains = [[(name, None)] for name in at if 0 in at[name]]
+    reached = {chain[0][0] for chain in chains}
+    for chain in chains:  # grows as it is read: the nearest first
+        name = chain[-1][0]
+        if name == 'Jeremy Zay':
+            return chain
+        for other in at:
+            if other not in reached and at[name] & at[other]:
+                reached.add(other)
+                chains.append(chain + [(other, TERMS[max(at[name] & at[other])])])
+
+
 def tutors():
     """Everyone who has tutored, in the order they first appear, with the line the page draws."""
     kinds = {}
@@ -159,21 +178,28 @@ def tutors():
         first, last = min(semesters), max(semesters)
         now = last == len(TERMS) - 1
         when = TERMS[first] if first == last and not now else f"{TERMS[first]} – {'now' if now else TERMS[last]}"
-        people.append({'name': name, 'year': YEARS.get(name), 'first': first, 'last': last, 'now': now, 'when': when,
+        people.append({'name': name, 'id': name.lower().replace(' ', '-'), 'year': YEARS.get(name), 'first': first, 'last': last, 'now': now, 'when': when,
                        'told': 'told' in semesters.values(), 'runs': _runs(semesters),
-                       'terms': [TERMS[i] for i in sorted(semesters)]})
+                       'at': sorted(semesters), 'terms': [TERMS[i] for i in sorted(semesters)],
+                       'since': TERMS[first][-4:], 'initials': initials(name), 'links': links(name)})
     return sorted(people, key=lambda p: (p['first'], p['last'], p['name'].split()[-1]))
 
 
 # ---------------------------------------------------------------- how it got here
 
+def on(term):
+    """The names on one semester's roster."""
+    return ROSTERS[TERMS.index(term)][2].split(', ')
+
+
 NEWS = 'https://newsletter.blogs.wesleyan.edu/'
 # Two sources are not one page: `roster` is the list of archived rosters and `profiles` the tutors'
-# own public profiles (not linked, as they are people's, not the SCIC's).
+# own public profiles (each linked beside its owner's name, when it was certain; see people.py).
 SOURCES = {
     'roster': ('The SCIC’s posted rosters, linked by semester below', '#rosters'),
     'profiles': ('Tutors’ own public profiles, for the semesters no roster covers', None),
     'minutes': ('ITS and science faculty meeting report, March 30, 2007', 'https://dokuwiki.wesleyan.edu/doku.php?id=its:nsm_minutes'),
+    'arrival': ('Wesleyan’s HPC wiki, “Cluster Arrival Day,” February 1, 2007', 'https://dokuwiki.wesleyan.edu/doku.php?id=cluster:22'),
     'cluster': ('Wesleyan Connection, “New Computer Cluster Will Improve Research Campus-Wide,” 2007', NEWS + '2007/02/16/0207cluster-htm/'),
     'open-house': ('Wesleyan Connection, “Open House Reveals ITS Backstage on Nov. 12,” 2008', NEWS + '2008/11/11/open-house-reveals-its-backstage-on-nov-12'),
     'posters': ('Michael Weir’s comment on Michael Roth’s blog, July 2009', 'https://roth.blogs.wesleyan.edu/2009/07/22/live-biology/'),
@@ -187,48 +213,69 @@ SOURCES = {
     'kaparakis': ('Manolis Kaparakis’s bio at the Delta Lab', 'https://deltalab.wescreates.wesleyan.edu/our-people'),
 }
 
+# (year, title, what happened, sources, the people it names). A year may come twice.
 EVENTS = [
     ('2006', 'The cluster',
      'In July, Francis Starr, David Beveridge and Kathryn Johnston win a $190,000 NSF grant for a 288-processor '
-     'computing cluster that Wesleyan’s faculty and students can share.', ['minutes', 'cluster']),
+     'computing cluster that Wesleyan’s faculty and students can share.', ['minutes', 'cluster'],
+     ['Francis Starr', 'David Beveridge', 'Kathryn Johnston']),
+    ('2007', 'The racks arrive',
+     'On February 1 the cluster reaches the fifth floor of Exley, where Henk Meij will run it. The cluster’s wiki has '
+     'photos of the day, with these captions.', ['arrival', 'minutes', 'grant-news'], ['Henk Meij']),
     ('2007', 'The proposal',
      'By March, seven professors and ITS staff have asked a university innovation fund for a center to go with the '
      'cluster. They want a half-time staff member, a summer program, and undergraduate tutors, on the model of the '
-     'Writing Workshop and the Math Workshop.', ['minutes']),
+     'Writing Workshop and the Math Workshop.', ['minutes'],
+     ['David Beveridge', 'Danny Krizanc', 'Francis Starr', 'Michael Weir', 'Ganesan Ravishanker', 'Michael Roy', 'Jolee West']),
     ('2008', 'Up and running',
-     'By November it has a coordinator, Yun Liu, and a stop on the ITS open house tour of Exley’s first floor.',
-     ['open-house']),
+     'By November it has a coordinator, Yun Liu, and a stop on the ITS open house tour of Exley’s first floor. The '
+     'program lists it as Act III, Scene 1.', ['open-house'], ['Yun Liu']),
     ('2009', 'The oldest roster I found',
      'In July, SCIC students are due to show their summer work at a research poster session in Exley. The September '
      'roster has five tutors: Justin Bours, Wei Dai, Wade Hsu, Jeffrey Polanco and Kristopher Truncali. They cover '
-     'every day but Saturday, and meet on Thursdays at 12:30.', ['posters', 'roster']),
+     'every day but Saturday, and meet on Thursdays at 12:30.', ['posters', 'roster'],
+     on('Fall 2009')),
     ('2010', 'A bigger cluster',
      'A second NSF grant, for $298,736, pays to roughly double the cluster and add a genomics database server. Some '
-     'of the tutors know molecular simulation, and list Amber, VMD, AutoDock and Gaussian.', ['grant-news', 'grant', 'members']),
+     'of the tutors know molecular simulation, and list Amber, VMD, AutoDock and Gaussian.', ['grant-news', 'grant', 'members'], []),
     ('2015', 'Computer science takes over',
      'Eight of the ten tutors in the fall are computer science majors, and the skills they list are Python, Java and '
-     'SML. The other two study physics and still help with the cluster.', ['roster']),
+     'SML. The other two study physics and still help with the cluster.', ['roster'], on('Fall 2015')),
     ('2016', 'Twelve tutors at once',
      'The spring roster is the longest I found. In June Tiffany Coons becomes head tutor, with a staff of nine and '
-     'more than 30 visitors a week.', ['roster', 'coons']),
+     'more than 30 visitors a week.', ['roster', 'coons'], on('Spring 2016')),
     ('2020', 'Under the QAC',
      'By now the director of the Quantitative Analysis Center picks who leads the SCIC, and the cluster is officially '
-     'part of it.', ['wiki']),
+     'part of it.', ['wiki'], []),
     ('2025', 'I start',
-     'In September I join Tara Pandey, Ambrose Vannier and Minji Woo. A year later there are six of us.', ['roster']),
+     'In September I join Tara Pandey, Ambrose Vannier and Minji Woo. A year later there are six of us.', ['roster'],
+     on('Fall 2025')),
 ]
 
+# (role, who held it and when, sources, the people it names)
 LEADERS = [
-    ('Proposed it',
-     'David Beveridge (chemistry), Danny Krizanc (computer science), Francis Starr (physics), Michael Weir (biology), '
-     'and Ganesan Ravishanker, Michael Roy and Jolee West (ITS), in 2007.', ['minutes']),
     ('Coordinators',
      'Yun Liu, in the records from November 2008 to September 2009. Manolis Kaparakis, who has directed Wesleyan’s '
-     'Centers for Advanced Computing since 2008, has coordinated the SCIC too and still oversees it.', ['open-house', 'roster', 'kaparakis', 'bio']),
+     'Centers for Advanced Computing since 2008, has coordinated the SCIC too and still oversees it.',
+     ['open-house', 'roster', 'kaparakis', 'bio'], ['Yun Liu', 'Manolis Kaparakis']),
     ('Staff',
      'Adam Robbins-Pianka helped with databases and informatics in 2010 and 2011. Henk Meij, who ran the '
-     'cluster, taught tutors to use it in a workshop every June.', ['roster', 'meij']),
+     'cluster, taught tutors to use it in a workshop every June.', ['roster', 'meij'], ['Adam Robbins-Pianka', 'Henk Meij']),
     ('Head tutors',
      'Francis Chien was student manager from 2010 to 2013, Mansoor Alam was a head tutor, and Tiffany Coons took '
-     'the job in June 2016.', ['profiles', 'coons']),
+     'the job in June 2016.', ['profiles', 'coons'], ['Francis Chien', 'Mansoor Alam', 'Tiffany Coons']),
 ]
+
+# What each person proposed or ran, where the page has room for a word beside the name.
+ROLES = {
+    'Francis Starr': 'physics', 'David Beveridge': 'chemistry', 'Kathryn Johnston': 'astronomy', 'Danny Krizanc': 'computer science',
+    'Michael Weir': 'biology', 'Ganesan Ravishanker': 'ITS', 'Michael Roy': 'ITS', 'Jolee West': 'ITS', 'Yun Liu': 'coordinator',
+    'Henk Meij': 'ran the cluster', 'Manolis Kaparakis': 'QAC',
+}
+
+
+def everyone(tutored):
+    """Every person the page draws, by name: the tutors, and the faculty and staff in ROLES."""
+    others = [{'name': name, 'year': role, 'runs': [], 'links': links(name), 'initials': initials(name)}
+              for name, role in ROLES.items()]
+    return {p['name']: p for p in tutored + others}
