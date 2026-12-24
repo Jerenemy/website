@@ -1,6 +1,5 @@
 """EAR's standalone service renders the site's templates without the site's app, so a variable
 added to layout.html can break it alone. These render its pages as the server does."""
-import ctypes.util
 import importlib.util
 import io
 import json
@@ -172,10 +171,12 @@ class EarMediaTests(unittest.TestCase):
         client = load_service("https://model.invalid").app.test_client()
         self.assertEqual(client.post("/picture", data=upload(5000)).status_code, 400)
 
-    @unittest.skipUnless(ctypes.util.find_library("heif"), "no libheif here")
     def test_heic_comes_out_as_an_upright_jpeg(self):
         from PIL import Image
-        client = load_service("https://model.invalid").app.test_client()
+        service = load_service("https://model.invalid")
+        if not service.ear_heic.ready():
+            self.skipTest("no HEVC decoder for libheif here")
+        client = service.app.test_client()
         with open(Path(__file__).parent / "data" / "tiles.heic", "rb") as f:
             answer = client.post("/picture", data={"file": (f, "a.heic")})
         self.assertEqual(Image.open(io.BytesIO(answer.data)).size, (600, 720))   # 720 x 600, turned

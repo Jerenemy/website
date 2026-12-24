@@ -30,6 +30,7 @@ def _load():
         p, i = ctypes.c_void_p, ctypes.c_int
         for fn, result, args in [
             ("heif_init", _Error, [p]),
+            ("heif_have_decoder_for_format", i, [i]),
             ("heif_context_alloc", p, []), ("heif_context_free", None, [p]),
             ("heif_context_read_from_memory_without_copy", _Error, [p, ctypes.c_char_p, ctypes.c_size_t, p]),
             ("heif_context_get_primary_image_handle", _Error, [p, ctypes.POINTER(p)]),
@@ -48,6 +49,14 @@ def _load():
 def _check(error):
     if error.code:
         raise Unreadable((error.message or b"").decode("utf-8", "replace"))
+
+
+def ready():
+    """Whether this machine can: libheif is here, and the part of it that reads HEVC."""
+    try:
+        return bool(_load().heif_have_decoder_for_format(1))
+    except (Unreadable, OSError, AttributeError):
+        return False
 
 
 def to_jpeg(data, side=1600):
