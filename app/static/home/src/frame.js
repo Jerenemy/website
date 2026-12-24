@@ -93,7 +93,7 @@ export function createFrame(parts, hooks) {
   };
   // The trade (src/trade.js): the picture's axes in structure space, the hand, and what must be left alone.
   const carry = {
-    calm: false, lifts: lifts.now, view: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], hand: null, free: false, pace: 1,
+    calm: false, lifts: lifts.now, view: [0, 0, 1], right: [1, 0, 0], up: [0, 1, 0], hand: null, free: false, pace: 1, at: 0,
     /** @param struck by a thrown block (or put aside for a carried one): only the presented step stays put */
     spare(station, struck = false) {
       const block = blockOf(station);
@@ -136,6 +136,7 @@ export function createFrame(parts, hooks) {
 
   // ---- effects ---------------------------------------------------------------------------
   function mark() { state.dirty = true; }
+  let hush = 0;   // the picture held dark while the whole loop is up (TRADE.hush)
   function strike(scale) { impact.age = 0; impact.scale = scale; sound.thud(scale); }
   /** Where a structure point lies across the screen, for the sound (-1 left .. 1 right, held in from the edges). */
   function panAt(structPoint) {
@@ -449,7 +450,7 @@ export function createFrame(parts, hooks) {
     u.uRigRot.value.setFromMatrix4(stage.rig.matrixWorld);   // the tilt: a bumped normal into world space
     u.uLantern.value = outside;
     u.uTime.value = clock;
-    u.uExposure.value = fade * (1 + flash * IMPACT.flashExposure);
+    u.uExposure.value = fade * (1 - TRADE.hush * hush) * (1 + flash * IMPACT.flashExposure);
     u.uDim.value = dim.value;
     u.uSelected.value = blockOf(state.selected);
     u.uSwell.value.set(idle.swellHead, idle.swellAmp);
@@ -653,6 +654,7 @@ export function createFrame(parts, hooks) {
     carry.calm = state.calm;
     // Of its own accord only when the monument is seated, and never under someone aiming at the rail.
     carry.free = state.phase === 'idle' && arrival.done && departure.t < 0 && !pointer.dragging && state.focusSource !== 'rail' && ui.focusedIndex() < 0;
+    carry.at = voyage.current();
     carry.pace = departure.t >= 0 ? 3 : 1;   // the light waits for no block
     carry.hand = handDepth ? handAt(pointer.x, pointer.y, handDepth) : null;
     trade.step(dt, carry);
@@ -664,12 +666,15 @@ export function createFrame(parts, hooks) {
     if (!state.calm) {
       for (const s of trade.left) sound.lift(s, panAt(tribar.blocks[blockOf(s)].center));
       for (const s of trade.struck) sound.contact(1);
-      for (const { station: s } of trade.landed) {
-        burstAt(treadOf(blockOf(s)), 0.9);
-        strike(TRADE.jolt);
+      for (const { station: s, slam } of trade.landed) {
+        burstAt(treadOf(blockOf(s)), slam ? 1.6 : 0.9);
+        strike(slam ? TRADE.slam : TRADE.jolt);
+        if (slam) sound.ignite();
         sound.land(s, panAt(tribar.blocks[blockOf(s)].center));
       }
     }
+    hush += ((trade.great ? 1 : 0) - hush) * (1 - Math.exp(-dt * (trade.great ? TRADE.hushRate : 9)));
+    if (!trade.great && hush < 0.002) hush = 0;
     trade.heard();
     trade.ticks(ui.driftTick);
     echo.step(dt, stage.view, stage.stageRot);

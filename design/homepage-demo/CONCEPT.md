@@ -15,7 +15,7 @@ The current step rolls to a fixed dock | Light, leader and caption share one lin
 Pointer motion tilts about the light and splays the blocks: every joint opens along its own axis, most near the hand, the light inside showing; at rest the joints fall shut round the loop, dead; picking as drawn | Solid blocks parting, never through one another; the step under the light stays put; targets hold
 Light fast, stone heavy: minimum-jerk, sized by angle | Weight at every scale
 Steps rise, stop dead, sink, raise dust | Every step seats itself
-Now and then works trade slots: they rise, circle one another, turn over, drop and lock, light running round the loop from the contact. A slot is fixed, a trade only reorders the works, and rail, caption, hash and picking read the new order from one frame, in mid-air | Alive, never lost: the index and the building are still one
+Rarely (after 45 s at rest, then every three to five minutes) all the works trade slots at once: they lift out in a ripple from the light, cross in the air, and lock in one after another, faster and faster, the last one alone with a slam. A slot is fixed, a trade only reorders the works, and rail, caption, hash and picking read the new order from one frame, in mid-air | Alive, never lost: the index and the building are still one
 A block can be dragged and thrown: put down on another it takes its slot, thrown it knocks others loose. The presented work stays put unless it is the one taken, and then the light follows it | Organised chaos; every slot has one block again within seconds
 Idle: a step lifts; a crest laps the loop | Intent and scroll direction, wordlessly
 Door: a real recess lit only where rays reach; pointed at, light leans in | The second action, physical, previewed

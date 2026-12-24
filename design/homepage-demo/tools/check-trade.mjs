@@ -17,6 +17,7 @@ const rot = (q, v) => {
   const [x, y, z, w] = q, t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])];
   return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]];
 };
+TRADE.first = 5; TRADE.every = [9, 14];   // far more often than a visitor sees it, so a run holds many
 const FASTEST = 75;   // beams/s any corner may move (a throw at its limit, spinning)
 
 for (const n of [3, 4, 5, 8, 10, 16, 24]) {
@@ -39,7 +40,7 @@ for (const n of [3, 4, 5, 8, 10, 16, 24]) {
     });
   };
   const was = new Map(trade.bodies.map((b) => [b, corners(b)]));
-  let trades = 0, throws = 0, puts = 0, landings = 0, holding = 0, most = 0;
+  let slams = 0, trades = 0, throws = 0, puts = 0, landings = 0, holding = 0, most = 0;
   for (let f = 0; f < 60 * 150; f++) {
     const dt = f % 97 === 0 ? 1 / 20 : 1 / (random() < 0.5 ? 60 : 120);
     if (trade.airborne) splay.breathe(TRADE.breath);
@@ -56,11 +57,12 @@ for (const n of [3, 4, 5, 8, 10, 16, 24]) {
         trade.release([0, 0, 0], s); puts++;
       }
     } else if (trade.holding) for (let k = 0; k < 3; k++) s.hand[k] += (random() - 0.5) * 0.4;
+    if (f % 700 === 699) trade.now(s, Math.min(n - 1, 2 + (f % 3)));
     trade.step(dt, s); check(dt);
   }
   function check(dt) {
     for (const map of trade.commits) { permute(order, map); trades++; if (new Set(map).size !== n) fail(`n=${n}: an order that is not one`); }
-    landings += trade.landed.length;
+    landings += trade.landed.length; slams += trade.landed.filter((l) => l.slam).length;
     trade.heard();
     const slots = new Set(trade.bodies.map((b) => b.slot));
     if (slots.size !== n) fail(`n=${n}: two bodies in one slot`);
@@ -83,8 +85,8 @@ for (const n of [3, 4, 5, 8, 10, 16, 24]) {
   for (let f = 0; f < 60 * 8; f++) { splay.step(1 / 60, parting); trade.step(1 / 60, s); check(1 / 60); }
   if (!trade.resting || trade.active) fail(`n=${n}: not at rest at the end`);
   if (trade.offset.some((v) => v !== 0) || trade.aloft.some((v) => v !== 0) || trade.stretch.some((v) => v !== 1)) fail(`n=${n}: not exactly home`);
-  if (!trades || !throws || !puts) fail(`n=${n}: nothing happened`);
-  console.log(`n=${n}: ${trades} orders, ${throws} throws, ${puts} puts, ${landings} landings; fastest corner ${most.toFixed(1)} beams/s`);
+  if (!trades || !throws || !puts || !slams) fail(`n=${n}: nothing happened`);
+  console.log(`n=${n}: ${trades} orders, ${throws} throws, ${puts} puts, ${landings} landings, ${slams} of the whole loop; fastest corner ${most.toFixed(1)} beams/s`);
 }
 console.log(failed ? `\nFAIL: ${failed}` : '\nPASS: one body per slot throughout, no jumps, all home.');
 process.exit(failed ? 1 : 0);
