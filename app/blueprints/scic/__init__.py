@@ -19,7 +19,7 @@ import click
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 
 from ..admin.routes import _csrf_token, _validate_csrf, admin_required
-from . import history, pictures
+from . import access, history, pictures
 
 bp = Blueprint('scic', __name__)
 
@@ -44,12 +44,78 @@ def scic_nav():
     return {'scic_tabs': tabs}
 
 
+def people_shown():
+    """Whether this visitor may see who has been at the SCIC: someone on my list who proved it
+    (access.py), or me. For anyone else the page says nothing about anyone but me, in its markup too."""
+    return bool(session.get('admin_authenticated') or access.viewer())
+
+
 @bp.get('/scic', strict_slashes=False)
-def hub():
+def hub(error=None):
     tutors = history.tutors()
-    return render_template('scic/hub.html', history=history, tutors=tutors,
+    return render_template('scic/hub.html', history=history, shown=people_shown(), unnamed=history.UNNAMED,
+                           asked=session.get('scic_asked'), signed=access.viewer(), error=error, csrf_token=_csrf_token(), tutors=tutors,
                            people=history.everyone(tutors), chain=history.handover(tutors), views=pictures.VIEWS,
                            album=pictures.album(history.EVENTS), beside=pictures.beside(history.EVENTS))
+
+
+def _step(action):
+    """One step of signing in: do it and go back to the page, or show the page saying why not."""
+    from ..clash_royale import client_ip
+    try:
+        if not _validate_csrf(request.form.get('csrf_token')):
+            raise access.AccessError('Your form expired. Try again.')
+        action(client_ip())
+    except access.AccessError as exc:
+        return hub(error=str(exc)), 400
+    except (sqlite3.Error, OSError):
+        current_app.logger.exception('SCIC access storage unavailable')
+        return hub(error='That did not work on my side. Try again later.'), 503
+    return redirect(url_for('scic.hub', _anchor='tutors'), code=303)
+
+
+@bp.post('/scic/code')
+def ask_code():
+    return _step(lambda visitor: access.ask(request.form.get('email'), visitor))
+
+
+@bp.post('/scic/enter')
+def enter_code():
+    return _step(lambda visitor: access.enter(request.form.get('code'), visitor))
+
+
+@bp.post('/scic/leave')
+def leave():
+    return _step(lambda visitor: access.leave())
+
+
+@bp.get('/admin/scic')
+@admin_required
+def people_admin():
+    return render_template('admin/scic.html', emails=access.allowed(), csrf_token=_csrf_token())
+
+
+@bp.post('/admin/scic/allow')
+@admin_required
+def people_allow():
+    if not _validate_csrf(request.form.get('csrf_token')):
+        flash('Your form expired. Reload the page and try again.', 'error')
+    else:
+        added, bad = access.allow(request.form.get('emails'))
+        flash(f'Added {added}.', 'success')
+        if bad:
+            flash(f"Not Wesleyan addresses, so left out: {', '.join(bad[:20])}", 'error')
+    return redirect(url_for('scic.people_admin'), code=303)
+
+
+@bp.post('/admin/scic/disallow')
+@admin_required
+def people_disallow():
+    if not _validate_csrf(request.form.get('csrf_token')):
+        flash('Your form expired. Reload the page and try again.', 'error')
+    elif access.disallow(request.form.get('email', '')):
+        flash('Removed. They can no longer see the people.', 'success')
+    return redirect(url_for('scic.people_admin'), code=303)
 
 
 @bp.cli.command('photo')
@@ -131,7 +197,7 @@ def summary(rows):
 
 @bp.after_request
 def fresh_response(response):
-    if request.endpoint in ('scic.reviews', 'scic.review_admin'):
+    if request.endpoint != 'scic.hub' or session:  # no copy of what one visitor may see is kept for another
         response.headers['Cache-Control'] = 'no-store'
     return response
 

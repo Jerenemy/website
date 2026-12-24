@@ -72,6 +72,11 @@ button.person__name:hover, .person.is-picked .person__name, .person:target .pers
 .who__all[hidden] { display: none; }
 .roll__year { flex-basis: 100%; margin-top: var(--s2); color: var(--ink-3); font-size: var(--small-size); line-height: var(--s4); font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .roll.is-ready:not(.is-all) .roll__year { display: none; }
+/* Signing in to see them. */
+.who--in .form { max-width: 360px; margin-top: var(--s3); }
+.who__leave { margin-top: var(--s3); color: var(--ink-3); }
+.who__leave button { min-height: 44px; margin: -10px 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.opening:has(.who--in) .shell__arcs { cursor: default; }
 .who__fix { margin-top: var(--s3); color: var(--ink-3); }
 /* Only the chain, until the script is here to choose: no list that shows and then folds. */
 @media (scripting: enabled) {
