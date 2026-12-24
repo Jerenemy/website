@@ -1,11 +1,11 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {#- The summer at Chatham Financial: prints of the photographs and paper scraps with the names of things on them,
-    which gather into the company's name and are blown apart by the mouse. site/works/chatham.js does it, drawing
-    each photograph and scrap several times over. Without it, or with reduced motion, they lie on the page once.
-
-    Each photograph is a .webp in static/img/chatham/ with its size and its alt text. The scraps are Jeremy's own
-    words: change them only if he asks. #}
+    which gather into the company's name and are blown apart by the mouse. site/works/chatham.js does it. Each is
+    there once: a photograph rolls up or bends to be a thick stroke, a scrap is cut as long as its thin one, so
+    there must be nine photographs (the first is the C) and twenty-eight scraps. Without the script, or with reduced
+    motion, they lie on the page. A photograph is a .webp in static/img/chatham/ with its size and its alt text. The
+    scraps are Jeremy's own words: change them only if he asks. #}
 {%- set photos = [
   ("interns", 1300, 729, "The interns lined up outside a cream building with tall windows"),
   ("elevator", 825, 1100, "A mirror photo in an elevator, one hand on a scooter, with two other people"),
