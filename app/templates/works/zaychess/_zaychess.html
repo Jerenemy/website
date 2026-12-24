@@ -3,11 +3,10 @@
     and the tabs between them. `current` is the page's endpoint. -#}
 {% macro zaychess_head(current, title=None) -%}
 {% call ui.head(title or "Zaychess", line=work_nav.work.line if work_nav else "A chess app, and an engine that taught itself",
-                mark=url_for('static', filename='zaychess/img/app-icon.png'), mark_alt="Zaychess app icon",
+                mark=url_for('static', filename='zaychess/img/app-icon.webp'), mark_alt="Zaychess app icon",
                 form="board" if current == 'public.zaychess' else None) %}
   {%- if current == 'public.zaychess' %}
   {{ ui.open("https://apps.apple.com/us/app/zaychess/id6751706040?mt=12", "Mac App Store", external=True) }}
-  {{ ui.open(url_for('public.zaychess_support'), "Support", quiet=True) }}
   {%- endif %}
 {% endcall %}
 {{ ui.tabs([
