@@ -49,7 +49,7 @@ export function createFrame(parts, hooks) {
   const dim = new Spring(0, MOTION.dimOmega, 1);
   let arrivedAt = voyage.position, stoneMoving = false;
   let lastStamp = 0, raf = 0, ticks = 0, drawn = false;
-  let started = false, contextDown = false, restoreTimer = 0, drew = false;
+  let started = false, away = false, contextDown = false, restoreTimer = 0, drew = false;
   // The last hit test, reused while neither the pointer nor the stone has moved (the pose, the
   // tilt, every lift and the shake all still, this frame and the last): the idle life's swell
   // and grain change the picture, not what is under the pointer.
@@ -163,6 +163,7 @@ export function createFrame(parts, hooks) {
   let reserve = 0;   // portrait: what the caption and the strip need below the light (measured)
   let ceiling = 0;   // portrait: where the masthead ends (measured)
   function resize() {
+    if (away) return;         // the canvas is not on the page: there is nothing to measure
     let layout = stage.resize(reserve, ceiling);
     ui.setLayout(layout);
     if (layout.portrait) {
@@ -684,13 +685,13 @@ export function createFrame(parts, hooks) {
     cancelAnimationFrame(raf);
     lastStamp = 0; drew = false;
     pace.rest();
-    if (run && started && !contextDown) raf = requestAnimationFrame(tick);
+    if (run && started && !contextDown && !away) raf = requestAnimationFrame(tick);
   }
   const onVisibility = () => { mark(); setRunning(!document.hidden); awaitContext(); };
   /** A lost context has this long to come back, counted only in view: a hidden page may get it back when shown. */
   function awaitContext() {
     clearTimeout(restoreTimer);
-    if (contextDown && !document.hidden) restoreTimer = setTimeout(() => { if (contextDown) hooks.abandon(); }, RECOVERY.restoreTimeout * 1000);
+    if (contextDown && !document.hidden && !away) restoreTimer = setTimeout(() => { if (contextDown) hooks.abandon(); }, RECOVERY.restoreTimeout * 1000);
   }
   const onMotionPreference = () => { state.calm = reducedMotion.matches; mark(); };
 
@@ -721,6 +722,15 @@ export function createFrame(parts, hooks) {
     pause() { setRunning(false); sound.hush(); },
     /** The page is here again after a departure: the loop runs on. */
     resume() { mark(); setRunning(!document.hidden); },
+    /** The list is the page (src/view.js): nothing runs until the scene is asked back. */
+    putAway(on) {
+      away = on;
+      if (on) { clearTimeout(restoreTimer); setRunning(false); sound.hush(); sound.rest(true); return; }
+      sound.rest(false);
+      if (started) resize();
+      setRunning(!document.hidden);
+      awaitContext();
+    },
     /** Attach to the page and start the loop. */
     start() {
       started = true;

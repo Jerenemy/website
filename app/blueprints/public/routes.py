@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from flask import abort, current_app, redirect, render_template, request, send_from_directory, url_for
+from flask import abort, current_app, make_response, redirect, render_template, request, send_from_directory, url_for
 from werkzeug.exceptions import NotFound
 
 from ...blog import get_blog_store
@@ -22,6 +22,19 @@ CONTACT_STATUS = {
     "missing": "Please fill in every field.",
     "failed": "Failed to send message. Please try again.",
 }
+
+
+# The homepage's two views of the same works: the scene and the list (static/home/src/view.js).
+HOME_VIEWS = ("3d", "list")
+VIEW_COOKIE = "view"
+
+
+def _home_view() -> str:
+    """The view asked for (?view=list), else the one the visitor last chose, else the scene."""
+    for candidate in (request.args.get("view"), request.cookies.get(VIEW_COOKIE)):
+        if candidate in HOME_VIEWS:
+            return candidate
+    return HOME_VIEWS[0]
 
 
 @lru_cache(maxsize=4)
@@ -79,8 +92,14 @@ def index():
         "person": person,
         "works": [{key: w[key] for key in ("id", "title", "kind", "line", "href", "more_label", "more_href")} for w in works],
     }
-    return render_template("home.html", works=works, person=person, site_settings=settings, site_data=site_data,
-                           home_modules=_home_modules(current_app.static_folder))
+    view = _home_view()
+    # The list needs neither the scene's modules nor its theme: they are fetched when it is asked for.
+    modules = _home_modules(current_app.static_folder) if view != "list" else ("view.js", "glyphs.js")
+    response = make_response(render_template("home.html", works=works, person=person, site_settings=settings,
+                                             site_data=site_data, home_view=view, home_modules=modules))
+    if request.args.get("view") in HOME_VIEWS:   # kept for the next visit; view.js writes the same cookie, so it is not HttpOnly
+        response.set_cookie(VIEW_COOKIE, view, max_age=60 * 60 * 24 * 365, samesite="Lax")
+    return response
 
 
 @bp.get("/health")

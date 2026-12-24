@@ -26,7 +26,7 @@ const SCALE = [293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.26, 783.99];
 
 /** @param button the toggle (aria-pressed), or null: the sound then stays off */
 export function createSound(button) {
-  let on = false;
+  let on = false, resting = false;   // resting: the list is the page (src/view.js)
   try { on = !!button && localStorage.getItem(KEY) === 'on'; } catch { /* storage may be off */ }
   let ctx = null, master = null, wet = null, noise = null, v = null, sleepTimer = 0;
   let sentAt = -1, lastBlock = -1;
@@ -130,7 +130,7 @@ export function createSound(button) {
   const live = () => on && !!ctx && ctx.state === 'running';
   /** Make or resume the context and fade the master up; resolves once it runs (false if it cannot). */
   function wake() {
-    if (!on || (!ctx && !build())) return Promise.resolve(false);
+    if (!on || resting || (!ctx && !build())) return Promise.resolve(false);
     clearTimeout(sleepTimer);
     master.gain.setTargetAtTime(SOUND.master, ctx.currentTime, SOUND.fade);
     return (ctx.state === 'running' ? Promise.resolve() : ctx.resume()).then(live, () => false);
@@ -139,7 +139,7 @@ export function createSound(button) {
     if (!ctx) return;
     master.gain.setTargetAtTime(0, ctx.currentTime, SOUND.fade);
     clearTimeout(sleepTimer);
-    sleepTimer = setTimeout(() => { if (!on && ctx.state === 'running') ctx.suspend().catch(() => {}); }, SOUND.fade * 8000);
+    sleepTimer = setTimeout(() => { if ((!on || resting) && ctx.state === 'running') ctx.suspend().catch(() => {}); }, SOUND.fade * 8000);
   }
   /** With sound kept on from a last visit, the first gesture anywhere makes the context. */
   function onGesture() { if (on) wake().then((running) => { if (running) unlisten(); }); }
@@ -147,7 +147,7 @@ export function createSound(button) {
   const unlisten = () => GESTURES.forEach((type) => window.removeEventListener(type, onGesture, true));
   function onVisibility() {
     if (!ctx) return;
-    if (document.hidden) ctx.suspend().catch(() => {}); else if (on) ctx.resume().catch(() => {});
+    if (document.hidden) ctx.suspend().catch(() => {}); else if (on && !resting) ctx.resume().catch(() => {});
   }
   function show() { button?.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   function onToggle() {
@@ -197,6 +197,8 @@ export function createSound(button) {
       if (!ctx) return;
       for (const g of [v.rumble, v.air, v.drone]) { g.gain.setTargetAtTime(0, ctx.currentTime, SOUND.follow); sent.delete(g.gain); }
     },
+    /** The scene is put away (or back): with sound on, it fades out and sleeps, and wakes with it. */
+    rest(away) { resting = away; if (away) sleep(); else wake(); },
     /** The paradox locking shut: 1 is the arrival's, a tilt springing shut is a fraction of it. */
     thud(scale) {
       if (!live() || !(scale > 0)) return;
