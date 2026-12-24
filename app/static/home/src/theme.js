@@ -53,6 +53,9 @@
 // corner), half: [along, up, across], mark(x, y) }, the last its glyph's signed distance at a point, all in the
 // glyph's own units (24 across, y down, from its centre; below 0 inside a stroke).
 //
+// THE UNIFORMS. What a theme changes while the page stands (an hour, a weather) it keeps in `uniforms`, three.js's
+// { name: { value } }: the air and the blocks both have them, and a chunk that reads one declares it.
+//
 // THE BODY. Without one the blocks are the boxes of src/monument.js and `surface` is their stuff. A
 // theme whose blocks have another form gives a `body` instead (its `surface` is then moot), and
 // src/body.js draws it, with the seam, the lens, the splay, the door's frame and the light already
@@ -489,6 +492,7 @@ export function applyTheme(theme, name = 'theme') {
     if (typeof theme.paint !== 'function') throw new Error('paint is a function');
     THEME.paint = theme.paint;
   }
+  if (theme.uniforms) THEME.uniforms = theme.uniforms;
   THEME.name = name;
   return THEME;
 }

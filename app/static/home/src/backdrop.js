@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { PLACE } from './config.js';
 import { GRADE } from './glsl.js';
-import { hook, VOID_AIR } from './theme.js';
+import { hook, THEME, VOID_AIR } from './theme.js';
 
 const f = (v) => v.toFixed(5);
 
@@ -24,6 +24,7 @@ export function createBackdrop() {
     uRadius: { value: 600 },                         // monument bounding radius, device pixels
     uTime: { value: 0 },
     uExposure: { value: 1 },
+    ...THEME.uniforms,
   };
   const material = new THREE.ShaderMaterial({
     uniforms,

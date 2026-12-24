@@ -1,6 +1,6 @@
-// THEME: minecraft. The homepage's world as the game builds it: every work a block of its own kind
-// (16 x 16 texels a face, drawn below), flat-shaded under the game's three face tones; a clean day
-// sky; an experience orb for the light; square particles.
+// THEME: minecraft. The homepage's world as the game builds it: grass, oak planks and stone (16 x 16
+// texels a face, drawn below), flat-shaded under the game's three face tones; a sky that keeps the
+// visitor's own hour, season and weather (head.js); an experience orb for the light; square particles.
 // A plain ES module with no imports, of the shape static/home/src/theme.js describes.
 
 // sRGB hex to the linear light the surface and air hooks return, as a GLSL literal.
@@ -18,12 +18,10 @@ const disp = (hex) => `vec3(${[1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2)
 //
 // Which way is up: up is out of the tread, on every side of the loop. The monument turns, so no block could
 // keep its grass to the sky; but the light always hangs over a tread, and the three treads face outward,
-// away from the triangle. So the loop is a small world with its own ground: grass, snow and a log's
-// rings are on the outside all the way round, and dirt and bark hang from them toward the middle.
+// away from the triangle. So the loop is a small world with its own ground.
 const T = 16;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const shade = (c, k) => c.map((v) => Math.max(0, Math.min(255, v * k)));
-const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 /** Numbers from a seed, the same on every machine (mulberry32). */
 const dice = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -44,154 +42,42 @@ function runs(roll, long, upright = false) {
 }
 /** The palette's colour for a number 0..1. */
 const from = (palette) => { const c = palette.map(rgb); return (v) => c[Math.min(c.length - 1, Math.floor(v * c.length))]; };
-/** Rounded pieces fitted together: for each texel its piece, how near its edge, and which way that edge lies. */
-function pieces(roll, across) {
-  const seeds = [], cell = T / across;
-  for (let j = -1; j <= across; j++) for (let i = -1; i <= across; i++) seeds.push([(i + 0.5 + (j % 2 ? 0.25 : -0.25) + (roll() - 0.5) * 0.5) * cell, (j + 0.5 + (roll() - 0.5) * 0.5) * cell, roll()]);
-  return (x, y) => {
-    const [a, b] = seeds.map(([sx, sy, own]) => ({ d: Math.hypot(x + 0.5 - sx, (y + 0.5 - sy) * 1.15), own, lit: (sx - x) + (sy - y) })).sort((p, q) => p.d - q.d);
-    return { own: a.own, edge: b.d - a.d, lit: a.lit };
-  };
-}
+// The stuff, in the game's own range of colours. Repeats weigh a colour.
+const DIRT = from(['#593d29', '#593d29', '#79553a', '#79553a', '#79553a', '#966c4a', '#966c4a', '#966c4a', '#b9855c', '#b9855c']);
+const STONE = from(['#686868', '#747474', '#747474', '#747474', '#7f7f7f', '#7f7f7f', '#7f7f7f', '#7f7f7f', '#7f7f7f', '#8f8f8f']);
+const GRASS = from(['#527a31', '#5f8c39', '#699a40', '#699a40', '#74a848', '#74a848', '#7fb551', '#8dc25e']);
+const OAK = from(['#9f844d', '#af8f55', '#af8f55', '#b8945f', '#b8945f', '#b8945f', '#c29d62', '#c29d62']);
+const SEAM = from(['#674d2e', '#7e6237', '#7e6237']);
 
-const DIRT = from(['#5b3f29', '#6e4d33', '#7d583b', '#7d583b', '#8c6646', '#9a7352']);
-const STONE = from(['#6a6b6d', '#77787a', '#828385', '#828385', '#8f9092']);
-const dirt = (roll) => { const n = runs(roll, 1.5); return face((x, y) => (roll() < 0.02 ? rgb('#8d8a86') : DIRT(n(x, y)))); };
-const stone = (roll) => { const n = runs(roll, 3.6); return face((x, y) => STONE(n(x, y))); };
-/** Soil with something lying on it, hanging over the edge by a few texels, unevenly. */
-const turf = (roll, cover) => {
-  const soil = dirt(roll);
-  let hang = 3;
-  const deep = Array.from({ length: T }, () => (hang = Math.max(2, Math.min(5, hang + Math.floor(roll() * 5) - 2))));
-  return face((x, y) => (y < deep[x] ? shade(cover(x, y), y === deep[x] - 1 ? 0.84 : 1) : y === deep[x] ? shade(soil[y * T + x], 0.72) : soil[y * T + x]));
+const grass = (roll) => face(() => GRASS(roll()));
+/** Clods of one to three texels, and a pebble here and there. */
+const dirt = (roll) => { const n = runs(roll, 1.35); return face((x, y) => (roll() < 0.035 ? rgb(roll() < 0.5 ? '#878787' : '#6c6c6c') : DIRT(n(x, y)))); };
+/** Soil under a fringe of grass two to four texels deep, its hem in shade. */
+const turf = (roll) => {
+  const soil = dirt(roll), deep = Array.from({ length: T }, () => [2, 3, 3, 3, 4, 4, 5][Math.floor(roll() * 7)]);
+  return face((x, y) => (y < deep[x] ? shade(GRASS(roll()), y === deep[x] - 1 ? 0.78 : 0.94) : soil[y * T + x]));
 };
-const planks = (roll, palette) => {
-  const tone = from(palette), n = runs(roll, 5), joint = [3, 11, 6, 14], own = [0, 1, 2, 3].map(() => 0.94 + roll() * 0.12);
+/** Long flat smears of four greys. */
+const stone = (roll) => { const n = runs(roll, 3.4); return face((x, y) => STONE(n(x, y))); };
+/** Four boards, the grain along them, a dark seam under each and one butt joint in it. */
+const planks = (roll) => {
+  const n = runs(roll, 4.2), joint = [7, 15, 5, 13];
   return face((x, y) => {
-    const board = y >> 2, c = shade(tone(n(x, y)), own[board]);
-    return y % 4 === 3 ? shade(c, 0.66) : x === joint[board] ? shade(c, 0.74) : y % 4 === 0 ? shade(c, 1.06) : c;
+    if (y % 4 === 3) return SEAM(roll());
+    if (x === joint[y >> 2]) return rgb(y % 4 === 0 ? '#967441' : '#7e6237');
+    return x === (joint[y >> 2] + 1) % T ? rgb('#c29d62') : OAK(n(x, y));
   });
 };
-const OAK = ['#97794a', '#a68654', '#b08f5b', '#b89865', '#bb9b69'];
-const bark = (roll) => {
-  const n = runs(roll, 4.5, true), groove = Array.from({ length: T }, (_, x) => (x % 4 === 1 ? 0.62 : x % 4 === 2 ? 0.86 : 1));
-  const tone = from(['#5a4427', '#67502f', '#735a36', '#7f653e']);
-  return face((x, y) => shade(tone(n(x, y)), roll() < 0.1 ? 1 : groove[x]));
-};
-const rings = (roll) => {
-  const n = runs(roll, 3);
-  return face((x, y) => {
-    const r = Math.floor(Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)));   // 7 at the bark .. 0 at the heart
-    const round = Math.abs(x - 7.5) + Math.abs(y - 7.5) > 13.5;
-    if (r === 7 || round) return shade(rgb('#6b5331'), 0.85 + 0.3 * n(x, y));
-    return shade(rgb(r % 2 ? '#c09d63' : '#997745'), 0.95 + 0.1 * n(x, y));
-  });
-};
-const masonry = (roll, { tall, wide, tones, mortar, lit = 1.1, dark = 0.8 }) => {
-  const tone = from(tones), n = runs(roll, 3), own = Array.from({ length: 64 }, () => roll());
-  return face((x, y) => {
-    const row = Math.floor(y / tall), at = (x + (row % 2 ? wide / 2 : 0)) % T, brick = row * 8 + Math.floor(at / wide), dx = at % wide, dy = y % tall;
-    if (dy === tall - 1 || dx === wide - 1) return shade(rgb(mortar), 0.94 + 0.12 * n(x, y));
-    return shade(tone(0.6 * own[brick] + 0.4 * n(x, y)), dy === 0 ? lit : dy === tall - 2 && tall > 4 ? dark : 1);
-  });
-};
-/** Lumps of something in stone: a bright heart, a dark hollow on its lower right. */
-const ore = (roll, gem, spots) => {
-  const g = gem.map(rgb), f = stone(roll);
-  for (const [cx, cy] of spots) for (const [dx, dy, k] of [[0, 0, 0], [1, 0, 1], [0, 1, 1], [-1, 1, 2], [1, 1, 2], [2, 0, 3], [2, 1, 3], [0, 2, 3], [1, 2, 3], [-1, 0, 1]]) {
-    const x = cx + dx, y = cy + dy;
-    if (x >= 0 && y >= 0 && x < T && y < T) f[y * T + x] = k === 3 ? shade(f[y * T + x], 0.62) : g[k];
-  }
-  return f;
-};
-const books = (roll) => {
-  const wood = planks(roll, OAK), spines = ['#8e2f2a', '#2f5d8c', '#c9a13b', '#3f6b45', '#6b3f77', '#b9b2a0', '#a4562a', '#27457a'].map(rgb), f = wood.slice();
-  for (const top of [2, 9]) {
-    let last = -1;
-    for (let x = 1; x < T - 1;) {
-      const wide = Math.min(roll() < 0.45 ? 1 : 2, T - 1 - x), low = roll() < 0.3 ? 1 : 0;
-      let k = Math.floor(roll() * spines.length); if (k === last) k = (k + 3) % spines.length; last = k;
-      for (let dx = 0; dx < wide; dx++) for (let y = top; y < top + 5; y++) {
-        f[y * T + x + dx] = y < top + low ? rgb('#2a1c10') : shade(spines[k], (dx ? 0.78 : 1) * (y === top + 4 ? 0.75 : y === top + low + 1 ? 1.25 : 1));
-      }
-      x += wide;
-    }
-  }
-  return f.map((c, i) => { const x = i % T, y = Math.floor(i / T); return y === 1 || y === 8 || y === 15 || ((x === 0 || x === 15) && y > 1) ? shade(wood[i], 0.72) : y === 7 || y === 14 || y === 0 ? shade(rgb('#b89865'), 0.95) : c; });
-};
-/** Smooth stuff with a worked edge. */
-const slab = (roll, tones, rim = 0.9, long = 5) => { const tone = from(tones), n = runs(roll, long); return face((x, y) => shade(tone(n(x, y)), x === 0 || y === 0 ? 1.03 : x === 15 || y === 15 ? rim : 1)); };
 
-// The kinds: what is on top, on the walls and beneath; `ink`, what the glyph is cut or set in; `plate`, the calm
-// ground kept round it, so that no speck of the stuff can pass for a stroke.
-const kind = (top, side, bottom, ink, plate) => ({ top, side, bottom: bottom || side, ink, plate });
-const plain = (draw, ink, plate) => kind(draw, draw, draw, ink, plate);
-const GRASS = from(['#5f8a3c', '#6b9844', '#76a34c', '#76a34c', '#82ae57']), SNOW = from(['#dfe9ee', '#eaf2f5', '#f4f8fa', '#f8fbfc']);
-const over = (tone, long) => (roll) => { const n = runs(roll, long); return face((x, y) => tone(n(x, y))); };
+// Three kinds and no more: what is on top, on the walls and beneath; and how the glyph is cut into the top: how
+// much of the block's own colour is left in it, and in the lip that catches the light.
 const KINDS = {
-  log: kind(rings, bark, rings, '#3a2814', '#ad8a55'),
-  grass: kind(over(GRASS, 1.5), (roll) => { const n = runs(roll, 1.5); return turf(roll, (x, y) => GRASS(n(x, y))); }, dirt, '#20330f', '#76a34c'),
-  snow: kind(over(SNOW, 3), (roll) => { const n = runs(roll, 3); return turf(roll, (x, y) => SNOW(n(x, y))); }, dirt, '#33475a', '#f0f5f8'),
-  sand: plain((roll) => { const n = runs(roll, 2.6), tone = from(['#cfc08e', '#d8ca9a', '#dfd2a4', '#dfd2a4', '#e7dcb3']); return face((x, y) => tone(n(x, y))); }, '#5e4a22', '#ddd0a2'),
-  prismarine: plain((roll) => {
-    const at = pieces(roll, 4), tone = from(['#4d9488', '#5aa595', '#69b3a2', '#7cc0ad']);
-    return face((x, y) => { const p = at(x, y); return p.edge < 0.9 ? rgb('#3c7a74') : shade(tone(p.own), p.lit > 1.5 ? 1.08 : 1); });
-  }, '#e2fff4', '#478d82'),
-  diamond: plain((roll) => ore(roll, ['#c9fbf4', '#4fe0d8', '#2bb3b4'], [[2, 2], [11, 1], [6, 6], [13, 7], [2, 9], [9, 11], [4, 13], [13, 13]]), '#1d2226', '#87888a'),
-  bricks: plain((roll) => masonry(roll, { tall: 4, wide: 8, tones: ['#86402f', '#944a37', '#a05440', '#a95c47'], mortar: '#b5a79b' }), '#f6e6d2', '#94493a'),
-  bookshelf: kind((roll) => planks(roll, OAK), books, (roll) => planks(roll, OAK), '#3a2814', '#b08f5b'),
-  quartz: plain((roll) => slab(roll, ['#e6dfd6', '#ece6de', '#f0ebe4', '#f3efe9'], 0.86), '#45403c', '#eee8e0'),
-  pumpkin: kind((roll) => {
-    const n = runs(roll, 2.4), tone = from(['#c4700f', '#d07b14', '#db871b']);
-    return face((x, y) => { const a = Math.atan2(y - 7.5, x - 7.5) / Math.PI * 4 + 8.5, r = Math.hypot(x - 7.5, y - 7.5); return shade(tone(n(x, y)), r > 3.4 && Math.abs(a - Math.round(a)) < 0.13 ? 0.72 : 1); });
-  }, (roll) => {
-    const n = runs(roll, 4, true), tone = from(['#cb7411', '#d98217', '#e58f21']);
-    return face((x, y) => shade(tone(n(x, y)), ([0.7, 0.92, 1.04, 1, 0.84][(x + 2) % 5]) * (y === 0 ? 0.86 : y > 14 ? 0.8 : 1)));
-  }, null, '#3d1c04', '#d7831a'),
-  obsidian: plain((roll) => { const n = runs(roll, 2.2), m = runs(roll, 3, true), tone = from(['#0f0b18', '#161022', '#1d152e', '#271c3d', '#3a2a58']); return face((x, y) => tone(0.55 * n(x, y) + 0.45 * m(x, y))); }, '#e6d8ff', '#1a132a'),
-  cobblestone: plain((roll) => {
-    const at = pieces(roll, 4), n = runs(roll, 2), tone = from(['#76777a', '#858689', '#939497', '#a1a2a5']);
-    return face((x, y) => { const p = at(x, y); return p.edge < 1.3 ? shade(rgb('#54555a'), 0.9 + 0.2 * n(x, y)) : shade(tone(p.own), p.lit > 1.2 ? 1.12 : p.lit < -2 ? 0.86 : 1); });
-  }, '#17181b', '#96979a'),
-  planks: plain((roll) => planks(roll, OAK), '#3a2814', '#b08f5b'),
-  stoneBricks: plain((roll) => {
-    const f = masonry(roll, { tall: 8, wide: 16, tones: ['#77787a', '#7f8082', '#88898b'], mortar: '#58595c', lit: 1.18, dark: 0.84 }), n = runs(roll, 2.5), moss = from(['#5c7038', '#6a7f41']);
-    return f.map((c, i) => { const x = i % T, y = Math.floor(i / T); return n(x, y) > 0.84 && (y % 8 > 4 || y % 8 === 0) ? moss(roll()) : c; });
-  }, '#17181b', '#88898b'),
-  // Kept for works to come.
-  gold: plain((roll) => ore(roll, ['#fff3a0', '#f2c62f', '#c98d17'], [[3, 1], [12, 3], [7, 6], [2, 10], [12, 11], [7, 13]]), '#1d2226', '#87888a'),
-  terracotta: plain((roll) => { const n = runs(roll, 6), band = ['#a4562f', '#a4562f', '#b8693b', '#8c4427', '#c98a5c', '#a4562f', '#9a4e2b', '#d9b48f']; return face((x, y) => shade(rgb(band[y >> 1]), 0.96 + 0.08 * n(x, y))); }, '#30120a', '#ac6038'),
-  amethyst: plain((roll) => { const at = pieces(roll, 4), tone = from(['#7a55b5', '#8a65c6', '#9d79d6', '#b796e6']); return face((x, y) => { const p = at(x, y); return shade(tone(p.own), p.edge < 1 ? 0.76 : p.lit > 1.5 ? 1.12 : 1); }); }, '#24123f', '#9672d0'),
-  hay: kind((roll) => { const n = runs(roll, 1.6), tone = from(['#b08a1d', '#c49c26', '#d6af35']); return face((x, y) => { const r = Math.floor(Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5))); return shade(tone(n(x, y)), r % 2 ? 0.86 : 1); }); },
-    (roll) => { const n = runs(roll, 4, true), tone = from(['#a8821a', '#c49c26', '#d9b43a']); return face((x, y) => (y === 3 || y === 4 || y === 11 || y === 12 ? shade(rgb('#a5372a'), y % 2 ? 1 : 0.8) : tone(n(x, y)))); }, null, '#3c2a06', '#c9a22c'),
-  iron: plain((roll) => { const n = runs(roll, 7); return face((x, y) => shade(rgb(y % 4 === 3 ? '#b4b6ba' : '#d2d4d8'), 0.97 + 0.05 * n(x, y))); }, '#2c2f36', '#d2d4d8'),
-  darkPlanks: plain((roll) => planks(roll, ['#3d2612', '#452b15', '#4d3119', '#543720']), '#e2c48e', '#472d16'),
-  lapis: plain((roll) => slab(roll, ['#1d3f94', '#2349a6', '#2b55b6', '#3a66c6'], 0.8, 2.2), '#dfe8ff', '#2650ae'),
+  grass: { top: grass, side: turf, bottom: dirt, cut: 0.3, lip: 1.32 },
+  planks: { top: planks, side: planks, bottom: planks, cut: 0.32, lip: 1.22 },
+  stone: { top: stone, side: stone, bottom: stone, cut: 0.32, lip: 1.4 },
 };
-
-// Who gets which. The three corners are logs, the posts of the frame. Between them, as the works are set out:
-// first the land, from the lawn past the sea and the beach down to the mine and up to its brickworks; then the
-// house and its garden; then the cold keep: snow, cobbles, boards, dressed stone. Within a side no two
-// neighbours share a hue or a weight. A kind belongs to the work's id, so it is the work's own wherever it stands.
-const WORKS = {
-  me: 'grass', sonar: 'prismarine', blink: 'sand', posters: 'diamond', 'curve-explorer': 'bricks',
-  karchive: 'bookshelf', zaychess: 'quartz', eqoscan: 'pumpkin', asteroids: 'obsidian',
-  thaw: 'snow', sisyphus: 'cobblestone', cue: 'planks', scic: 'stoneBricks',
-};
-/** The kind of every block round the loop. A work not named above takes the first kind that no work has yet; when
- *  all are taken they go round again, never the same as a neighbour. */
-function chosen(blocks) {
-  const own = blocks.map((b) => (b.step < 0 ? 'log' : Object.hasOwn(WORKS, b.id ?? '') ? WORKS[b.id] : null));
-  const names = Object.keys(KINDS).filter((k) => k !== 'log'), spare = names.filter((k) => !own.includes(k)).reverse();
-  let turn = 0;
-  own.forEach((k, i) => {
-    if (k) return;
-    let next = spare.pop();
-    while (!next || next === own[i - 1] || next === own[i + 1]) next = names[turn++ % names.length];
-    own[i] = next;
-  });
-  return own;
-}
+// A side of the loop is built of one kind. A block keeps its own when the works change places, so they mix then.
+const SIDES = ['grass', 'planks', 'stone'];
 
 // The picture: a row a block, and across it the tread with its glyph as it stands on a wide screen, the tread with the
 // glyph a quarter turn on (portrait), the walls, the underside. Alpha is the texel as the orb lights it: how
@@ -199,10 +85,9 @@ function chosen(blocks) {
 const FACES = 4;
 const FINE = 2;               // the glyph's own texels to one of the block's, each way: a stroke needs them to keep its bends
 const W = T * FINE;           // a face in the picture
-const HALO = 3;               // ...and how far round a stroke the block's own specks are smoothed away
 const CUT = -0.1;             // the glyph's units: how far inside a stroke a texel must lie to be of it, so that gaps stay gaps
 function paint(blocks) {
-  const width = FACES * W, height = blocks.length * W, data = new Uint8Array(width * height * 4), kinds = chosen(blocks);
+  const width = FACES * W, height = blocks.length * W, data = new Uint8Array(width * height * 4);
   const luma = (c) => c.reduce((sum, v, i) => sum + [0.2126, 0.7152, 0.0722][i] * (v / 255) ** 2.2, 0);
   const lay = (row, col, colours, marked = null) => {
     const mean = colours.reduce((sum, c) => sum + luma(c), 0) / colours.length;
@@ -213,9 +98,8 @@ function paint(blocks) {
     }
   };
   blocks.forEach((b, row) => {
-    const { top, side, bottom, ink, plate } = KINDS[kinds[row]], seed = [...kinds[row]].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) | 0, 7);
-    const tread = top(dice(seed)), [inked, ground] = [ink, plate].map(rgb), pale = luma(inked) > luma(ground);
-    const lip = blend(ground, pale ? [0, 0, 0] : [255, 255, 255], pale ? 0.45 : 0.4);
+    const { top, side, bottom, cut: deep, lip } = KINDS[SIDES[b.side % 3]], seed = 101 + row * 977;   // no two alike, as the game turns them about
+    const tread = top(dice(seed));
     for (const turned of [0, 1]) {
       if (b.step < 0) { lay(row, turned, tread); continue; }
       const long = 2 * b.half[0], unit = 24 / (W * 14 / T);   // fourteen of the sixteen; and a tread is not quite square
@@ -226,9 +110,8 @@ function paint(blocks) {
       const is = (x, y) => x >= 0 && y >= 0 && x < W && y < W && cut[y * W + x];
       const [hx, hy] = turned ? [1, 0] : [0, -1];   // toward the glyph's head
       lay(row, turned, tread, (x, y, c) => {
-        if (is(x, y)) return [inked, 0.02];
-        if (is(x + hx, y + hy)) return [lip, pale ? 0.2 : 0.5];   // cut, its lower lip catches the day; inlaid, it stands proud and shades it
-        for (let dy = -HALO; dy <= HALO; dy++) for (let dx = -HALO; dx <= HALO; dx++) if (Math.abs(dx) + Math.abs(dy) <= HALO + 1 && is(x + dx, y + dy)) return [blend(c, ground, 0.88), 0.3];
+        if (is(x, y)) return [shade(c, deep), 0.03];
+        if (is(x + hx, y + hy)) return [shade(c, lip), 0.6];   // the cut's lower lip catches the day
         return null;
       });
     }
@@ -240,6 +123,7 @@ function paint(blocks) {
 
 const SURFACE = /* glsl */ `
   uniform sampler2D uPaint;      // the blocks, drawn (paint, above)
+  uniform vec3 uDay;             // what the sky lights them by
   Surface drawn(SurfaceIn s, float tread) {
     const float W = ${W}.0;
     // The point in the block's own axes, 0..1 across it: along its side, down from its tread, and across.
@@ -257,7 +141,7 @@ const SURFACE = /* glsl */ `
     vec4 texel = texture2D(uPaint, (vec2(face, s.block) * W + p) / vec2(textureSize(uPaint, 0)));
     // A face the orb holds (vOwn.x: src/monument.js) is all orb-light: every kind as bright as the next, its texture kept.
     float held = inside ? 1.0 : step(0.5, vOwn.x);
-    return Surface(mix(texel.rgb, vec3(texel.a), held), vec3(0.0), 0.0, 1.0, vec3(0.0));
+    return Surface(mix(texel.rgb * uDay, vec3(texel.a), held), vec3(0.0), 0.0, 1.0, vec3(0.0));
   }
   Surface surfaceAt(SurfaceIn s) { return drawn(s, 0.0); }
 `;
@@ -266,14 +150,80 @@ const GLYPH = /* glsl */ `
   Surface glyphOn(Surface m, SurfaceIn s) { if (uGlyphTurn > 0.5) return drawn(s, 1.0); return m; }
 `;
 
+// The sky: the visitor's own hour, season and weather (head.js), brought up to date every half minute.
+const SKY = { uSkyTop: { value: [0.19, 0.39, 1] }, uSkyLow: { value: [0.4, 0.58, 1] }, uDisc: { value: [0.5, 0, 0, 0.5] }, uStars: { value: 0 },
+  uCloud: { value: [0.45, 0.8, 1] }, uFall: { value: [0, 0] }, uDay: { value: [1, 1, 1] } };
+function look() {
+  const s = globalThis.__sky?.now();
+  if (!s) return;
+  const wet = s.kind === 'rain' || s.kind === 'snow', { linear } = globalThis.__sky;
+  SKY.uSkyTop.value = linear(s.top); SKY.uSkyLow.value = linear(s.low); SKY.uDay.value = linear(s.lit);
+  SKY.uDisc.value = [s.across, s.up ? 0 : 1, wet ? 0 : 1, s.moon];
+  SKY.uStars.value = wet ? 0 : Math.min(1, Math.max(0, (-3 - s.high) / 9));
+  SKY.uCloud.value = [{ clear: 0.36, cloud: 0.56, rain: 0.6, snow: 0.6 }[s.kind], s.dark ? 0.5 : wet ? 0.28 : 0.75, s.dark ? 0.03 : 1];
+  SKY.uFall.value = [s.kind === 'rain' ? 1 : 0, s.kind === 'snow' ? 1 : 0];
+}
+if (globalThis.document) { look(); setInterval(look, 30000); }
+
 const AIR = /* glsl */ `
+  uniform vec3 uSkyTop, uSkyLow;
+  uniform vec4 uDisc;       // how far across, 0 the sun or 1 the moon, whether it shows, the moon's age
+  uniform float uStars;
+  uniform vec3 uCloud;      // how much of the sky, how solid, how bright
+  uniform vec2 uFall;       // rain, snow
   vec3 airAt(AirIn a) {
-    // The game's day: one blue, with its fog's haze blending in toward the horizon (the
-    // monument's foot), and the same haze on below it.
     float vh = a.frag.y / max(a.uv.y, 1.0e-4);                               // the frame's height, device pixels
     float horizon = clamp(a.uv.y + (-0.95 - a.toCentre.y) * a.radius / vh, 0.05, 0.6);   // its uv.y (PLACE.footDepth)
-    float h = smoothstep(horizon, horizon + 0.42, a.uv.y);
-    return mix(${lin('#a9c8ff')}, ${lin('#78a7ff')}, h);
+    vec3 c = mix(uSkyLow, uSkyTop, smoothstep(horizon, horizon + 0.5, a.uv.y));
+    float tx = max(1.0, floor(vh / 260.0 + 0.5));                            // a texel of the sky's own things, device pixels
+    vec2 p = floor(a.frag / tx);
+
+    if (uStars > 0.0) {
+      vec2 cell = floor(p / 11.0), at = floor(vec2(hash12(cell + 3.1), hash12(cell + 71.7)) * 10.0);
+      float on = step(0.62, hash12(cell + 19.3)) * step(max(abs(p.x - cell.x * 11.0 - at.x), abs(p.y - cell.y * 11.0 - at.y)), 0.5);
+      c += on * uStars * (0.12 + 0.6 * hash12(cell + 40.9)) * smoothstep(horizon, horizon + 0.25, a.uv.y);
+    }
+    if (uDisc.z > 0.0) {
+      // Square, as everything is: it rises on the left, stands over the monument at its height, and sets on the right.
+      float turn = 3.14159 * uDisc.x, foot = a.aspect < 1.0 ? 0.36 : horizon;
+      vec2 mid = vec2(0.5 - 0.24 * cos(turn), mix(foot, 0.79, sin(turn))) * vec2(a.aspect, 1.0) * vh;
+      float side = max(2.0, floor(vh * 0.0085));                             // a texel of the disc
+      vec2 q = floor((a.frag - mid) / side) + 0.5;                           // its eight texels each way: -3.5 .. 3.5
+      float far = max(abs(q.x), abs(q.y));
+      if (uDisc.y < 0.5) {
+        c = mix(c, vec3(1.0, 0.86, 0.42), 0.3 * step(far, 7.0) * (1.0 - far / 9.0));
+        if (far < 4.0) c = far < 3.0 ? vec3(1.0, 0.98, 0.82) : vec3(1.0, 0.87, 0.42);
+      } else if (far < 4.0) {
+        float phase = floor(uDisc.w * 8.0 + 0.5), edge = mod(phase, 8.0);    // the game's eight, by the moon's true age
+        float lit = edge < 4.5 ? step(4.0 - 2.0 * edge, q.x) : step(q.x, 12.0 - 2.0 * edge);
+        vec3 grey = vec3(0.62, 0.66, 0.74) * (hash12(floor(q) + 5.0) > 0.8 ? 0.72 : 1.0);
+        c = mix(c, grey, max(lit, 0.05));
+      }
+    }
+    // Clouds: flat, white and square, on a ceiling that runs away to the horizon.
+    float rise = a.uv.y - horizon;
+    if (rise > 0.03) {
+      vec2 lie = vec2((a.uv.x - 0.5) * a.aspect, 1.0) * (1.6 / (rise + 0.12));
+      vec2 cell = floor(lie * 6.5 + vec2(a.time * 0.06, 0.0));
+      float thick = vnoise(cell * 0.31 + 11.0) * 0.8 + hash12(cell) * 0.2;
+      float cover = step(1.0 - uCloud.x, thick) * smoothstep(0.03, 0.3, rise) * uCloud.y;
+      c = mix(c, uCloud.z * mix(vec3(0.45, 0.65, 1.3), vec3(0.92, 0.96, 1.0), uCloud.z), cover);
+    }
+    if (uFall.x > 0.0) {
+      // Rain: every third column or so a run of short pale strokes, each falling at its own pace.
+      float own = hash12(vec2(p.x, 3.0)), dash = 5.0 + floor(own * 6.0);
+      float at = mod(p.y + floor(a.time * (150.0 + 70.0 * own)) + floor(own * 900.0), 46.0 + floor(own * 40.0));
+      c = mix(c, vec3(0.32, 0.45, 0.85), 0.42 * step(0.6, hash12(vec2(p.x, 9.0))) * step(at, dash));
+    }
+    if (uFall.y > 0.0) for (int i = 0; i < 2; i++) {
+      // Snow: a flake to a square of the air, two depths of it, drifting as it comes down.
+      float k = float(i), wide = 15.0 + 8.0 * k;
+      vec2 s = p + vec2(floor(sin(a.time * 0.5 + k * 2.0) * 5.0), floor(a.time * (17.0 + 10.0 * k)));
+      vec2 cell = floor(s / wide), at = floor(vec2(hash12(cell + k * 31.0), hash12(cell + 57.0 + k)) * (wide - 2.0));
+      vec2 off = s - cell * wide - at;
+      c = mix(c, vec3(0.95), 0.85 * step(0.35, hash12(cell + 7.7)) * step(0.0, min(off.x, off.y)) * step(max(off.x, off.y), k + 0.5));
+    }
+    return c;
   }
 `;
 
@@ -370,5 +320,6 @@ export default {
     },
   },
   paint,
+  uniforms: SKY,
   glsl: { surface: SURFACE, glyph: GLYPH, air: AIR, light: LIGHT, mote: MOTE },
 };

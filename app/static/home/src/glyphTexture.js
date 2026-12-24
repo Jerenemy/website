@@ -13,7 +13,7 @@ export function createGlyphs(tribar, works) {
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
   texture.unpackAlignment = 1;
   texture.needsUpdate = true;
-  const uniforms = { uGlyphs: { value: texture }, uGlyphTurn: { value: 0 } };
+  const uniforms = { uGlyphs: { value: texture }, uGlyphTurn: { value: 0 }, ...THEME.uniforms };
   if (THEME.paint) uniforms.uPaint = { value: painted(tribar.blocks, ids, data, width) };
   return { uniforms, dispose: () => { texture.dispose(); uniforms.uPaint?.value.dispose(); } };
 }

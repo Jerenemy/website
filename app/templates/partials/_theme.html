@@ -6,4 +6,7 @@
   <link rel="stylesheet" href="{{ asset_url('site/tokens.css') if asset_url is defined else url_for('static', filename='site/tokens.css') }}">
   {%- if site_theme_css %}
   <link rel="stylesheet" href="{{ site_theme_css }}">
+  {%- if site_theme_head %}
+  <script src="{{ site_theme_head }}"></script>
+  {%- endif %}
   {%- endif %}
