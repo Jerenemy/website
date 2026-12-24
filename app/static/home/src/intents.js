@@ -185,7 +185,8 @@ export function createIntents(parts, frame) {
   const input = {
     any() { wake(); touch(); },
     scrub(delta, max) { if (!busy()) voyage.scrub(delta, max); },
-    settle() { pointer.dragging = false; voyage.settle(); },
+    settle(past) { pointer.dragging = false; voyage.settle(past); },
+    turnAt: (x) => stage.turnAt(x),
     step,
     home() { if (!busy()) go(0); },
     end() { if (!busy()) go(stations - 1); },
@@ -230,6 +231,7 @@ export function createIntents(parts, frame) {
       if (station < 0) dismiss(false);                       // the void dismisses, like Escape
       else if (aside) window.open(works[station].href, '_blank', 'noopener');   // beside, like a modified click on a link
       else if (station !== state.selected) activate(station);
+      else if (type === 'touch' && Math.abs(voyage.position - voyage.stone.value) > 0.25) return;   // the tap that lands while it still turns
       else open();                                           // armed only once the caption is readable
     },
     enter(e) {

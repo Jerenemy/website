@@ -55,6 +55,7 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
   const aside = (e) => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
   const live = () => root.classList.contains('gl');   // with the scene; otherwise every anchor is a plain link
   const tall = () => root.classList.contains('is-tall');
+  const close = () => root.classList.contains('is-close');   // portrait, or a phone on its side: the descriptor always shows
 
   // ---- the markup: adopt it, or build the same ----------------------------------------------
   const el = (tagName, className, text) => {
@@ -110,7 +111,13 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
   capOpen.addEventListener('blur', () => onPeek(false));
   // The caption is a thing, not a hole: its head presents the work it names (like Enter), the
   // descriptor is inert and selectable, and only the void beyond it dismisses.
-  head.addEventListener('click', (e) => { if (live() && !aside(e)) onActivate(current, false); });
+  // Where the descriptor shows at rest it presents too, and what is presented opens at the second tap, as on a step.
+  const present = (e) => {
+    if (!live() || aside(e)) return;
+    if (close() && selected >= 0 && selected === current) onOpen(false); else onActivate(current, false);
+  };
+  head.addEventListener('click', present);
+  capLine.addEventListener('click', (e) => { if (close()) present(e); });
 
   // ---- the rail as one pointer target --------------------------------------------------------
   let centres = null;     // tick centres along the rail's axis; measured when first needed after a layout change
@@ -237,7 +244,15 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
     outLayer.el.classList.remove('is-on');
     if (instant) head.classList.remove('is-still');
     if (work && i !== selected) say(`${i + 1} of ${n}, ${work.title}`);
+    if (work && selected < 0 && close()) retell(work, instant);
     measureLeader();
+  }
+  /** Changes the descriptor in view: it dips while its text changes. */
+  function retell(work, instant = false) {
+    clearTimeout(dipTimer);
+    if (instant || reduced.matches || capLine.textContent === work.line) { writeDetail(work); detail.classList.remove('is-dipped'); return; }
+    detail.classList.add('is-dipped');
+    dipTimer = setTimeout(() => { writeDetail(work); detail.classList.remove('is-dipped'); }, UI.detailDip);
   }
   function writeDetail(work) {
     capKind.textContent = kindLabel(work.kind);
@@ -271,6 +286,8 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
     adopted,
     setLayout(layout) {
       root.classList.toggle('is-tall', layout.portrait);
+      root.classList.toggle('is-low', layout.low);
+      root.classList.toggle('is-close', layout.portrait || layout.low);
       root.classList.toggle('is-snug', layout.portrait && layout.height - layout.restPx.y < stripRoom);
       root.style.setProperty('--rest-x', `${layout.restPx.x}px`);
       root.style.setProperty('--rest-y', `${layout.restPx.y}px`);
@@ -279,12 +296,15 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
       const margin = parseFloat(getComputedStyle(root).getPropertyValue('--margin')) || 40;
       root.style.setProperty('--cap-x', `${Math.round(Math.max(margin, layout.restPx.x - layout.capReach))}px`);
       root.style.setProperty('--rail-right', `${Math.round(Math.max(margin, layout.width - layout.railEdge))}px`);
-      const row = Math.max(UI.rowMin, Math.min(UI.rowMax, Math.floor((layout.height - UI.railReserve) / n)));
+      const row = Math.max(UI.rowMin, Math.min(UI.rowMax, Math.floor((layout.height - (layout.low ? UI.railReserveLow : UI.railReserve)) / n)));
       root.style.setProperty('--row', `${row}px`);
       root.style.setProperty('--hit', `${Math.max(UI.hitRow, row)}px`);   // the anchor: never under the hit row, overlapping if it must
       centres = null;
+      if (close() && selected < 0 && shown >= 0) retell(works[shown], true);
       measureLeader();
     },
+    /** A phone on its side: where the words start, CSS px from the left (the margin, or a notch's inset). */
+    landscapeEdge: () => masthead.getBoundingClientRect().left,
     /**
      * The works have changed places: the one at station i now stands at map[i] (src/intents.js traded, which has
      * put `works` in the new order). The rail's anchors go with their works, in the document too, renumbered;
@@ -340,7 +360,7 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
     },
     /**
      * Portrait: the height the caption and the strip need below the light, in CSS px. At rest the
-     * caption is its head, which stays clear of the strip's numeral zone. While a work is
+     * caption is its head and the descriptor's line, clear of the strip. While a work is
      * presented, on a phone too short to hold the monument, the caption and the strip at once,
      * the strip steps aside (is-snug, styles.css), so the caption, with the tallest descriptor of
      * any work at this width, only has to keep OPEN clear of the links. Measured from the
@@ -351,15 +371,16 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
       const restY = parseFloat(root.style.getPropertyValue('--rest-y')) || 0;
       const drop = caption.getBoundingClientRect().top - restY;
       const keep = [capKind.textContent, capLine.textContent];
-      let tallest = 0;
+      let tallest = 0, line = 0;
       for (const w of works) {
         capKind.textContent = kindLabel(w.kind); capLine.textContent = w.line;
         tallest = Math.max(tallest, detail.offsetTop + capOpen.offsetTop + capOpen.offsetHeight);   // layout, not transforms
+        line = Math.max(line, detail.offsetTop + capLine.offsetTop + capLine.offsetHeight);
       }
       [capKind.textContent, capLine.textContent] = keep;
       let strip = height;
       for (const a of anchors) strip = Math.min(strip, a.getBoundingClientRect().top);
-      const resting = drop + head.offsetHeight + UI.stripGap + (height - strip);
+      const resting = drop + line + UI.stripGap + (height - strip);
       const presented = drop + tallest + UI.stripGap;
       stripRoom = Math.ceil(presented + (height - strip));   // presented with the strip kept
       return Math.ceil(Math.max(resting, presented + (height - links.getBoundingClientRect().top)));
@@ -384,12 +405,7 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
       if (work) {
         anchors[i].dataset.selected = '1';
         anchors[i].setAttribute('aria-describedby', 'cap-hint');
-        clearTimeout(dipTimer);
-        if (was >= 0 && !reduced.matches) {
-          // The presentation moved with the light: the descriptor dips while its text changes.
-          detail.classList.add('is-dipped');
-          dipTimer = setTimeout(() => { writeDetail(work); detail.classList.remove('is-dipped'); }, UI.detailDip);
-        } else writeDetail(work);
+        retell(work, was < 0 && !close());   // hidden until now: written at once
         prefetch(work.href);
         say(`${work.title} selected. ${kindLabel(work.kind)}: ${work.line}. Press Enter to open.`);
         if (moveFocus) capOpen.focus({ preventScroll: true });

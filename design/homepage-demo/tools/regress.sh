@@ -9,7 +9,7 @@
 # per-frame cost from window.__demo.bench); n = 3, 4, 10, 24 boot clean; reduced motion
 # renders on demand; ?nogl=1 leaves the DOM index; input spam ends in a finite idle state;
 # a lost WebGL context is recovered; the roll's launch and timings; the wheel classifier
-# (notches, a stream, a fling); one station per swipe; sweep-then-click aim; the caption never
+# (notches, a stream, a fling); one station per swipe (a finger that stays down turns the loop further); sweep-then-click aim; the caption never
 # blank under a held key; the arrival inert and ready at ignite; the door; exits and homes; the
 # rail (numerals, a drag scrubs, 24 px hit rows with the nearest tick winning at n=40, the
 # portrait strip at n=24); semantics (Tab order, normal-case names, the two-step announced);
@@ -144,7 +144,7 @@ ONDOCK='{"eval":"[window.__demo.state().tilt, window.__demo.state().light.px, (r
 run tilt --query skipIntro=1 --steps "[$READY,$PARK,{\"wait\":1200},$TILTMAX,{\"glide\":[[60,860],[1324,860]],\"ms\":4000},{\"wait\":300},{\"eval\":\"window.__mx\"},{\"move\":[60,860]},{\"wait\":1200},$TILTMAX,{\"glide\":[[60,860],[1324,860]],\"ms\":2500},{\"wait\":300},{\"eval\":\"window.__mx\"},{\"glide\":[[1324,860],[60,860]],\"ms\":600},{\"wait\":60},$ONDOCK,{\"wait\":1500},{\"eval\":\"window.__demo.state().tilt\"}]"
 if clean && js 'v[0] >= 0.02 && v[1] >= 0.03 && v[2][0] >= 0.06 && Math.abs(v[2][1][0] - v[2][2][0]) < 1 && Math.abs(v[2][1][1] - v[2][2][1]) < 1 && v[3] === 0' "[$(evalN 2),$(evalN 4),$(evalN 5),$(evalN 6)]"; then pass "tilt: sweeps at ~320 and ~500 px/s open $(evalN 2 | cut -c1-5) and $(evalN 4 | cut -c1-5) rad, the light on the dock at $(evalN 5 | sed 's/\[\([0-9.]*\).*/\1/' | cut -c1-5) rad, shut again exactly"; else fail "tilt: $(evalN 2) $(evalN 4) $(evalN 5) $(evalN 6)"; fi
 
-# Touch: one swipe is one station, however long; with a work presented the presentation moves with it.
+# Touch: one swipe is one station, however long (a drag held past MOTION.swipeFor goes on); with a work presented the presentation moves with it.
 run swipe --mobile --w 390 --h 844 --query skipIntro=1 --steps "[$READY,{\"wait\":400},{\"swipe\":[[195,450],[195,100]],\"ms\":150},$IDLE,$STATE,{\"eval\":\"window.__demo.goTo('sonar')\"},{\"waitFor\":\"window.__demo.state().phase === 'idle' && window.__demo.state().settled\"},{\"swipe\":[[195,420],[195,160]],\"ms\":300},$IDLE,$STATE]"
 if clean && js 'v[0].position === 1 && v[1].current === "ear" && v[1].selected === "ear" && Number.isInteger(v[1].position)' "[$(evalN 1),$(evalN 3)]"; then pass 'swipe: one station per swipe, presentation follows'; else fail "swipe: $(evalN 1 | cut -c1-120) $(evalN 3 | cut -c1-120)"; fi
 

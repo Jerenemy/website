@@ -86,7 +86,7 @@ function abandonScene() {
   const gone = app;
   app = null;
   gone?.dispose();
-  root.classList.remove('two-views', 'gl', 'is-live', 'is-tall', 'is-snug', 'is-drawn', 'is-leaving');
+  root.classList.remove('two-views', 'gl', 'is-live', 'is-tall', 'is-low', 'is-close', 'is-snug', 'is-drawn', 'is-leaving');
   ui.reveal();
   resolveReady(true);
 }
@@ -132,9 +132,9 @@ function createApp(canvas, context) {
   return {
     intents, frame,
     warm: () => stage.warm(RECOVERY.warmLimit),
-    start() { unbind = bindInput(canvas, intents.input); frame.start(); },
+    start() { unbind = bindInput(canvas, intents.input, document.getElementById('caption')); frame.start(); },
     putAway() { unbind(); unbind = () => {}; intents.setFocus(-1, ''); frame.putAway(true); },
-    bringBack(i) { unbind = bindInput(canvas, intents.input); frame.putAway(false); intents.travel(i); },
+    bringBack(i) { unbind = bindInput(canvas, intents.input, document.getElementById('caption')); frame.putAway(false); intents.travel(i); },
     dispose() { unbind(); window.removeEventListener('pageshow', onPageShow); frame.dispose(); sound.dispose(); },
   };
 }
