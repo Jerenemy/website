@@ -44,6 +44,12 @@
   --accent: #80ff20;
 
   /* The homepage's interface over the day sky: the game's dark slate text. */
+  /* /me's hall: this world's air, top and foot, and what its titles are made of (tokens.css). */
+  --hall-top: var(--world-bg);
+  --hall-foot: color-mix(in srgb, var(--world-bg) 86%, var(--world-ink));
+  --stone-kind: 3;
+  --stones: #6f9f43 #866043 #a08250 #7f7f7f;
+
   --world-bg: #8ab2ff;
   --world-ink: #1a2234;
   --world-ink-2: #2a3650;

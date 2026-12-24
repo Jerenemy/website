@@ -140,27 +140,26 @@ function each: board, sonar, asteroids, qr), `field.js` moves the points between
 library), and `figure.js` puts one beside a page's title: `ui.head("Title", form="board")`. To draw a new
 work, add a function to `FORMS`, and its `REACH` if it is wider than it is tall.
 
-## /me: titles that are windows
+## /me: words that close from one angle
 
-/me (`exhibit.css`, `exhibit.js`) is dark `.room`s with one work in each, and pale `.wall`s that slide over
-them. Each room's title is cut out of the dark with real pictures of that work behind it. `field/titles.js`
-draws it (WebGL 2, no library): the camera draws back from inside the letters as the room comes in, the
-pictures run past like film and stop, and a light goes across and leaves them in colour.
+/me (`exhibit.css`, `exhibit.js`) is one hall, the homepage's air in every theme, and the scroll turns the visitor
+through it. Each `.room` pins its words while its title stands; a `.wall` is a few words or a list between rooms.
+A title is blocks of the theme's stone, hung near and far along the line of sight, so that they are the word from one
+angle and loose stones from any other: the homepage's impossible triangle, in letters. `field/stones.js` draws them
+(WebGL 2, no library, no mesh: each letter is a distance field and each block a slab the fragment walks through).
 
-* All of its words are in `templates/me.html`, and the page is whole without WebGL, scripts or motion: the
-  titles then show their first three pictures, still (`--still`).
-* The stylesheet sets the lettering and `exhibit.js` reads it from the page, so the drawn word lies exactly on
-  the real one. The type is Archivo (SIL Open Font License, `fonts/`). `--e` is a word's width in ems, which is
-  how it fills the line, `--st` its width of letter and `--pull` how much taller it is drawn; `--e2`, `--st2`
-  and `--pull2` are the same for each row on an upright phone.
+* All of its words are in `templates/me.html`, and the page is whole without WebGL, scripts or motion: the titles are
+  then plain letters filled with their first three pictures (`--still`), and under reduced motion the stones stand closed.
+* The stones fill the title's own box (`.room__title`), whatever its shape: `lay` picks the width of letter that fits. The
+  type is Archivo (SIL Open Font License, `fonts/`). `--e`, `--st` and `--pull` set only the plain letters.
 * A title's pictures are its `data-film`, by name, from `static/img/me/`: `x.webp` (960 x 640) and `x-s.webp`
-  (600 x 400, for phones). The first ones are what it comes to rest on. Up to 12 a title. Use only real
-  pictures of the work that are already public.
-* Two canvases take turns, one for the odd rooms and one for the even, and each moves only while it is off
-  screen (`look` in `exhibit.js`).
-* The film must never flash more than three times a second (WCAG 2.3.1). `RATE` and `haste` in `exhibit.js`
-  keep it under that; measure again if you change them, the zoom or the pictures.
-* The opening plays once a visit and stops at any key, click or scroll.
+  (600 x 400, for phones). The first ones are on the faces as the word closes; the rest are on the backs, and the blocks
+  turn over as the visitor scrolls on. Use only real pictures of the work that are already public, and prefer ones with
+  colour to the edge: a white one is lost on pale stone.
+* A theme sets the hall (`--hall-top`, `--hall-foot`) and the stones (`--stone-kind`, `--stones`): see `tokens.css`.
+* The light (`.light`) is the page's one point of colour. It sits in a room's ring when its word stands closed.
+* Everything is drawn on one canvas fixed behind the page, and only while something moves. Where a card cannot keep
+  up, it is drawn less sharp (`sharp` in `exhibit.js`).
 
 ## Motion
 

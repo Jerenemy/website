@@ -25,9 +25,8 @@ CONTACT_STATUS = {
 }
 
 
-# What runs through the name as /me opens: a picture or two from each of the things below it.
-ME_OPENING = ("mol-docked", "chess-play", "sonar-icon", "cur-interns", "kar-logo", "also-jelly",
-              "else-drawing", "mol-poster", "also-thaw", "cur-painting")
+# What the stones of the name carry as /me opens: a picture from each of the things below it.
+ME_OPENING = ("cur-interns", "chess-play", "mol-docked", "sonar-covers", "cur-painting", "else-little")
 
 
 # The homepage's two views of the same works: the scene and the list (static/home/src/view.js).
@@ -126,7 +125,7 @@ def contact():
 @bp.get("/me")
 def me():
     """The page about the person, the homepage's first block: what he builds, for whoever is hiring.
-    The words are written in its template; the pictures inside its titles are static/img/me/, each
+    The words are written in its template; the pictures on its titles are static/img/me/, each
     in two sizes (x.webp and x-s.webp)."""
     folder = Path(current_app.static_folder) / "img" / "me"
     film = {p.stem: [asset_url(f"img/me/{p.name}"), asset_url(f"img/me/{p.stem}-s.webp")]

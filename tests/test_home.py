@@ -216,11 +216,11 @@ class HomeTests(unittest.TestCase):
         html = self.client.get("/me").text
         self.assertIn("<title>Jeremy Zay · Software engineer and machine learning researcher</title>", html)
         self.assertIn(f"01 / {len(self.published()):02d}", html)
-        self.assertIn("<span>About</span>", html)
+        self.assertIn('<span class="rail__name">About</span>', html)
         self.assertIn('href="/me/story"', html)
 
     def test_me_titles_are_text_and_have_their_pictures(self):
-        """Every title on /me is real text and a window onto pictures that exist in both sizes."""
+        """Every title on /me is real text, and the pictures on its stones exist in both sizes."""
         html = self.client.get("/me").text
         film = json.loads(re.search(r'<script type="application/json" id="film">(.*?)</script>', html, re.S)[1])
         folder = ROOT / "app" / "static" / "img" / "me"
@@ -305,7 +305,7 @@ class HomeTests(unittest.TestCase):
             self.assertEqual(href, versioned(plain(href)))
             self.assertEqual(self.client.get(href).status_code, 200)
         me = parse(self.client.get("/me").text)
-        url = "/static/site/field/titles.js"
+        url = "/static/site/field/stones.js"
         self.assertEqual(me.importmap["imports"][url], versioned(url))
         self.assertIn(versioned(url), me.preloads)
 

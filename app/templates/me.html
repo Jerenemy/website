@@ -1,14 +1,15 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {#- The page about the person: the homepage's first block (the portfolio item "me", kind "about").
-    An exhibit: dark rooms with one thing he made in each, its name as large as the window and cut out like
-    one, with real pictures of the work behind it, and quiet walls between the rooms (static/site/exhibit.css,
-    exhibit.js, field/titles.js; the pictures: static/img/me/). Every word is real text in this file, so the page
+    One hall, the homepage's, with one thing he made after another in it: its name in blocks of the theme's
+    stone that hang apart and close into the word from one angle, real pictures of the work on their faces
+    (static/site/exhibit.css, exhibit.js, field/stones.js; the pictures: static/img/me/). Every word is real text in this file, so the page
     reads the same to a search engine, a screen reader and a browser without WebGL. The facts are
     the résumé's (static/files/resume.pdf): change them there and here together. The personal story is
     its own page (me_story.html), reached only from the last room. #}
-{#- A word that is a window. `rows`: how it breaks on an upright phone, each row with its width in ems, Archivo's
-    width (per cent) and how much taller it is pulled; `set`: the same three for the whole word in one line. #}
+{#- A title as plain letters: what is read aloud, and what is seen without WebGL. `rows`: how it breaks on an
+    upright phone (the stones break there too), each row with its width in ems, Archivo's width (per cent) and how
+    much taller it is pulled; `set`: the same three for the whole word in one line. #}
 {% macro word(rows, set) -%}
 <span class="huge" style="--e:{{ set[0] }};--st:{{ set[1] }}%;--pull:{{ set[2] }}">{% for text, e, st, pull in rows %}<span class="row" style="--e2:{{ e }};--st2:{{ st }}%;--pull2:{{ pull }}">{{ text }}</span>{% endfor %}</span>
 {%- endmacro %}
@@ -16,12 +17,17 @@
 {% macro still(names) -%}
 --still:{% for name in names.split()[:3] if name in film %}url('{{ film[name][1] }}') {{ loop.index0 * 50 }}% 50% / 35% auto no-repeat{{ "," if not loop.last }}{% endfor %}
 {%- endmacro %}
-{% macro room(id, pictures, rows, set, label, big, unit) -%}
+{#- What a room is, on a line that ends in the ring the light comes to (exhibit.js). #}
+{% macro rail(no, label, when="") -%}
+<p class="rail label">{% if no %}<span class="rail__no">{{ no }}</span>{% endif %}<span class="rail__name">{{ label }}{% if when %} <span class="rail__when">{{ when }}</span>{% endif %}</span><span class="rail__line" aria-hidden="true"></span><span class="ring" aria-hidden="true"></span></p>
+{%- endmacro %}
+{% macro room(no, id, pictures, rows, set, label, big, unit) -%}
 <section class="room room--work" id="{{ id }}" data-film="{{ pictures }}" style="{{ still(pictures) }}" aria-labelledby="{{ id }}-t">
   <div class="room__in">
     <h2 class="room__title" id="{{ id }}-t">{{ word(rows, set) }}</h2>
+    {{ rail("%02d / 05" % no, *label.split(" · ")) }}
     <div class="room__copy">
-      <div class="room__fact"><p class="label">{{ label }}</p><p class="room__big">{{ big }}</p><p class="room__unit">{{ unit }}</p></div>
+      <div class="room__fact"><p class="room__big">{{ big }}</p><p class="room__unit">{{ unit }}</p></div>
       {{ caller() }}
     </div>
   </div>
@@ -33,55 +39,51 @@
 {% block head %}
   <link rel="preload" href="{{ url_for('static', filename='site/fonts/archivo.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ asset_url('site/exhibit.css') }}">
-  <link rel="modulepreload" href="{{ asset_url('site/field/titles.js') }}">
+  <link rel="modulepreload" href="{{ asset_url('site/field/stones.js') }}">
   <script>
-    // Before first paint: can the titles be windows here, and is the opening about to play? It plays once a visit,
-    // from the top, never over a Back, and not when the page has already kept its visitor waiting.
+    // Before first paint: the titles are stones here if the script comes; the first pictures are on their way before it.
     (function () {
-      var root = document.documentElement, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (window.WebGL2RenderingContext) root.classList.add('is-film');
-      var seen, nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-      try { seen = sessionStorage.getItem('me:intro'); } catch (e) { seen = '1'; }
-      if (seen || still || performance.now() > 2500 || location.hash || (nav && nav.type === 'back_forward') || !window.WebGL2RenderingContext) return;
-      root.classList.add('is-reel');
-      var reel = {{ opening.values() | list | tojson }}, i = Math.min(screen.width, screen.height) < 600 ? 1 : 0;
-      window.__film = {}; reel.forEach(function (p) { (window.__film[p[i]] = fetch(p[i])).catch(function () {}); });   // on their way before the script is
-      window.__reelGuard = setTimeout(function () { root.classList.remove('is-reel'); }, 2500);   // the script is late: the name, now
+      var root = document.documentElement; if (!window.WebGL2RenderingContext) return;
+      root.classList.add('is-film');
+      var first = {{ opening.values() | list | tojson }}, i = Math.min(screen.width, screen.height) < 600 ? 1 : 0;
+      window.__film = {}; first.forEach(function (p) { (window.__film[p[i]] = fetch(p[i])).catch(function () {}); });
+      window.__late = setTimeout(function () { root.classList.remove('is-film'); }, 3000);   // the script is late: plain letters, now
     })();
   </script>
   <script type="module" src="{{ asset_url('site/exhibit.js') }}"></script>
 {% endblock %}
 {% block content %}
-  <div class="hall" aria-hidden="true"></div>
-  <p class="skip label" aria-hidden="true"><span class="by-mouse">Click</span><span class="by-touch">Tap</span> to skip</p>
+  <div class="hall" aria-hidden="true"><canvas class="stones"></canvas></div>
+  <span class="light" aria-hidden="true"></span>
 
-  <section class="room lobby" data-film="{{ opening | join(' ') }}" aria-label="Jeremy Zay">
-    <p class="lobby__where label"><span class="here is-in" aria-hidden="true"></span>
-      {%- if work_nav %}<span><span class="sr">Work </span>{{ '%02d' % work_nav.no }} / {{ '%02d' % work_nav.total }}</span>{% endif %}<span>About</span></p>
-    <h1 aria-label="Jeremy Zay">{{ word([("Jeremy ", 3.023, 62.5, 1.2), ("Zay", 2.154, 100, 0.86)], (4.535, 62.5, 1.28)) }}</h1>
-    <div class="lobby__foot">
-      <p class="lobby__line">Software engineer and machine learning researcher. I build whole products, from the model to the interface.</p>
-      <div class="lobby__acts">
-        {{ ui.open(url_for('public.resume'), "Résumé", external=True) }}
-        {{ ui.open(url_for('public.contact'), "Contact") }}
-        <button type="button" class="open open--quiet" data-replay>Replay</button>
+  <section class="room room--work lobby" data-film="{{ opening | join(' ') }}" style="{{ still(opening | join(' ')) }}" aria-label="Jeremy Zay">
+    <div class="room__in">
+      <h1 class="room__title" aria-label="Jeremy Zay">{{ word([("Jeremy ", 3.023, 62.5, 1.2), ("Zay", 2.154, 100, 0.86)], (4.535, 62.5, 1.28)) }}</h1>
+      {{ rail(("%02d / %02d" % (work_nav.no, work_nav.total)) if work_nav else "", "About") }}
+      <div class="lobby__foot">
+        <p class="lobby__line">Software engineer and machine learning researcher. I build whole products, from the model to the interface.</p>
+        <div class="lobby__acts">
+          {{ ui.open(url_for('public.resume'), "Résumé", external=True) }}
+          {{ ui.open(url_for('public.contact'), "Contact") }}
+          <button type="button" class="open open--quiet" data-replay>Replay</button>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="wall wall--word" aria-label="Summary"><div class="in">
     <p data-reveal>I'm finishing a master's in computer science at Wesleyan. These are five things I've built.</p>
-    <p data-reveal>The pictures inside the letters come from the projects themselves: screenshots, posters, figures and photos.</p>
+    <p data-reveal>Each title only lines up from one angle, like the triangle on the homepage. The pictures on it come from the project itself.</p>
   </div></section>
 
-  {% call room("molecules", "mol-docked mol-protein mol-2024 mol-steps mol-poster mol-rewards mol-dna mol-drawn mol-guided",
+  {% call room(1, "molecules", "mol-docked mol-protein mol-2024 mol-dna mol-rewards mol-drawn mol-poster mol-steps mol-guided",
       [("Mole", 2.122, 62.5, 0.97), ("cules", 2.33, 62.5, 1.06)], (4.452, 62.5, 1.34),
       "Research · 2024 to now", "−8.94", "kcal/mol, the best docking score so far") %}
       <p class="text">In the Thayer Lab I use diffusion models and reinforcement learning to design drug candidates for p53, a protein that suppresses tumors until it mutates. I've evaluated more than 10,000 molecules, and 97% come out chemically valid.</p>
       <div class="actions">{{ ui.open(url_for('public.research'), "The research") }}</div>
   {% endcall %}
 
-  {% call room("chess", "chess-play chess-mate chess-home chess-close chess-temper chess-level chess-rivals",
+  {% call room(2, "chess", "chess-mate chess-close chess-play chess-temper",
       [("Chess", 2.375, 62.5, 1.22)], (3.275, 87.5, 1),
       "Zaychess and ZayBot · 2025 to 2026", "500,000", "games my engine played against itself") %}
       <p class="text">Zaychess is a chess app on the Mac App Store, with a matchmaking server I wrote for playing other people. ZayBot is the engine I trained by self-play. Its network ended 600 Elo above where it started.</p>
@@ -93,25 +95,25 @@
     <p data-reveal>That's at Wesleyan's Scientific Computing and Informatics Center. I've also been a teaching assistant in six computer science courses, where I taught AI to more than 200 students.</p>
   </div></section>
 
-  {% call room("sonar", "sonar-recap sonar-icon sonar-friends sonar-player sonar-covers sonar-moment sonar-review sonar-rating sonar-profile",
+  {% call room(3, "sonar", "sonar-recap sonar-icon sonar-friends sonar-player sonar-covers sonar-moment sonar-review sonar-rating sonar-profile",
       [("Sonar", 2.54, 62.5, 1.3)], (3.435, 87.5, 1.04),
       "Founder · 2026 to now", "55,000", "lines of code, roughly, and over 550 unit tests") %}
       <p class="text">Sonar is an iPhone app for rating and reviewing podcasts, and seeing what your friends listen to. I designed it and wrote all of the code, in Swift with a Postgres backend. More than 40 people joined in its first six months.</p>
       <div class="actions">{{ ui.open("https://sonar.show", "Sonar", external=True) }}</div>
   {% endcall %}
 
-  {% call room("karchive", "kar-logo kar-hits kar-banner kar-ask kar-years kar-answer",
+  {% call room(4, "karchive", "kar-logo kar-banner kar-hits kar-answer kar-ask kar-years",
       [("Kar", 2.309, 100, 1.04), ("chive", 2.195, 62.5, 1)], (3.694, 62.5, 1.12),
       "Search · 2026 to now", "4,000,000", "tokens of transcript, searched for each question") %}
       <p class="text">Ask karchive a question and it answers from more than 1,000 video transcripts, with links to the moments it's quoting.</p>
       <div class="actions">{{ ui.open("https://karchive.dad", "Karchive", external=True) }}</div>
   {% endcall %}
 
-  {% call room("curves", "cur-interns cur-curve cur-desk cur-painting cur-elevator cur-card cur-minion cur-tictacs cur-coffee cur-blazer",
+  {% call room(5, "curves", "cur-interns cur-curve cur-desk cur-painting cur-elevator cur-card cur-minion cur-tictacs cur-coffee cur-blazer",
       [("Cur", 2.359, 100, 1.06), ("ves", 2.184, 100, 0.98)], (3.443, 75, 1.05),
       "Chatham Financial · Summer 2026", "10+", "manual steps gone from one workflow") %}
       <p class="text">As an intern in Denver I owned Curve Explorer, which puts viewing, comparing and rebuilding a curve on one screen. I built it in React and TypeScript over C#/.NET APIs.</p>
-      <p class="note">The curve in these letters uses invented numbers.</p>
+      <p class="note">The curve on these letters uses invented numbers.</p>
       <div class="actions">{{ ui.open(url_for('public.chatham'), "The internship") }}</div>
   {% endcall %}
 
@@ -138,7 +140,7 @@
           {%- endfor %}
         </ol>
       </div>
-      <div class="also__see" aria-hidden="true"><span class="huge"><span class="row">01</span></span></div>
+      <div class="also__see" aria-hidden="true"></div>
     </section>
   </div>
 
@@ -169,6 +171,7 @@
   <section class="room room--work" id="elsewhere" data-film="else-drawing else-little else-me" style="{{ still('else-drawing else-little else-me') }}" aria-labelledby="elsewhere-t">
     <div class="room__in">
       <h2 class="room__title" id="elsewhere-t">{{ word([("Else", 2.777, 100, 1.2), ("where", 2.635, 62.5, 1.16)], (4.422, 62.5, 1.32)) }}</h2>
+      {{ rail("", "Where I come from") }}
       <div class="room__copy">
         <p class="text">There is a longer story about where I come from, for anyone curious.</p>
         <div class="actions">{{ ui.open(url_for('public.me_story'), "Background") }}</div>
