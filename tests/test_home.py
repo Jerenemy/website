@@ -176,7 +176,7 @@ class HomeTests(unittest.TestCase):
         self.assertIn(f'<span class="no">01 / {len(self.published()):02d}</span><span class="title">Me</span>', html)
         self.assertIn('aria-label="Jeremy Zay, home"', html)
         for element_id in ("stage", "masthead", "rail", "caption", "head", "cap-a", "cap-b", "detail", "cap-kind",
-                           "cap-line", "cap-open", "announce", "cap-hint", "links", "leader", "dock", "tag", "tag-no", "tag-title"):
+                           "cap-line", "cap-open", "announce", "cap-hint", "links", "leader", "dock", "tag", "tag-title"):
             self.assertIn(f'id="{element_id}"', html, element_id)
         self.assertEqual(page.importmap["imports"]["three"], "/static/home/vendor/three-r186/three.module.min.js")
         self.assertIn({"type": "module", "id": "scene", "src": versioned("/static/home/src/main.js")}, page.scripts)
@@ -389,6 +389,22 @@ class HomeTests(unittest.TestCase):
             self.assertEqual(response.headers["Location"], "/contact?status=failed")
             self.assertIn("Failed to send message", self.client.get(response.headers["Location"]).text)
         self.assertEqual(self.client.get("/contact?status=<b>").text.count("<b>"), 0)
+
+
+class GlyphTests(unittest.TestCase):
+    """Each work's mark (static/home/src/glyphs.js) hangs on its id, never on its place."""
+
+    def test_every_shipped_work_has_a_drawn_glyph(self):
+        source = (HOME_STATIC / "src" / "glyphs.js").read_text()
+        table = source[source.index("export const GLYPHS = {"):source.index("\n};")]
+        drawn = set(re.findall(r"^  '?([\w-]+)'?: \{ strokes:", table, re.M))
+        ids = {item["id"] for item in json.loads(SHIPPED_PORTFOLIO.read_text())["items"]}
+        self.assertEqual(ids - drawn, set())
+
+    @unittest.skipUnless(shutil.which("node"), "node checks the drawings")
+    def test_the_glyphs_keep_their_rules(self):
+        run = subprocess.run(["node", str(ROOT / "design/homepage-demo/tools/check-glyphs.mjs")], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
 
 
 class StoreTests(unittest.TestCase):

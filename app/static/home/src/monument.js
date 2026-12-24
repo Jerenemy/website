@@ -29,7 +29,8 @@ import * as THREE from 'three';
 import { PALETTE, SHADING, MOTION } from './config.js';
 import { GRADE } from './glsl.js';
 import { DOOR_GLSL, LIGHT_RADIUS } from './door.js';
-import { hook, VOID_SURFACE } from './theme.js';
+import { THEME, hook, VOID_SURFACE, VOID_GLYPH } from './theme.js';
+import { glyphGLSL } from './glyphTexture.js';
 import { matrixOf } from './splay.js';
 
 // The slab test divides by each component of the view; one exactly zero (never near, in
@@ -194,6 +195,8 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
 
   ${GRADE}
   ${hook('surface', VOID_SURFACE)}
+  ${glyphGLSL(count)}
+  ${THEME.glsl.glyph || VOID_GLYPH()}
   ${DOOR_GLSL}
 
   vec3 axisVec(float i) { return vec3(1.0) - min(abs(vec3(i) - vec3(0.0, 1.0, 2.0)), 1.0); }
@@ -265,6 +268,7 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
     // --- the material (src/theme.js) ---------------------------------------------------------
     SurfaceIn sIn = SurfaceIn(vRest, vBox, vHalf, nS, toEdge, travel, tread, step(0.5, dot(nS, tread)), dot(vHalf - vBox, tread), vOwn.z, isStep ? 1.0 : 0.0, uTime, vToEye);
     Surface sf = surfaceAt(sIn);
+    if (isStep && sIn.onTop > 0.5) sf = glyphOn(sf, sIn);   // the work's own mark (src/glyphs.js)
     // A theme whose blocks are not boxes carves their outline: the fragment's coverage (src/theme.js
     // surfaceCover), written as alpha and turned into sample coverage (alphaToCoverage), so the carved
     // edge is antialiased by the same multisampling as every arris.
@@ -462,7 +466,8 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
   }
 `;
 
-export function createMonument(tribar) {
+/** @param glyphs the works' marks, by block (src/glyphTexture.js createGlyphs) */
+export function createMonument(tribar, glyphs) {
   const { blocks, gap, phantomSources, seamBlocks, sideCentre } = tribar;
   const count = blocks.length;
   const phantoms = phantomSources.length;
@@ -511,6 +516,7 @@ export function createMonument(tribar) {
   const uploaded = { lifts: false, splayed: false, lift: new Float32Array(blocks.length), emphasis: new Float32Array(blocks.length), seam: -1, light: new Float32Array(blocks.length * 3), own: new Float32Array(blocks.length * 3) };
 
   const uniforms = {
+    ...glyphs.uniforms,
     uStageRot: { value: new THREE.Matrix3() },
     uPivot: { value: new THREE.Vector3(...tribar.pivot) },
     uSideRot: { value: [new THREE.Matrix3(), new THREE.Matrix3(), new THREE.Matrix3()] },
@@ -647,6 +653,6 @@ export function createMonument(tribar) {
         aLight.needsUpdate = true; aOwn.needsUpdate = true;
       }
     },
-    dispose() { sets.forEach((set) => set.geometry.dispose()); materials.forEach((m) => m.dispose()); cube.dispose(); },
+    dispose() { sets.forEach((set) => set.geometry.dispose()); materials.forEach((m) => m.dispose()); cube.dispose(); glyphs.dispose(); },
   };
 }

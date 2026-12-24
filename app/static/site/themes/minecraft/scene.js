@@ -60,6 +60,25 @@ const SURFACE = /* glsl */ `
   }
 `;
 
+// The glyph, texel by texel on the tile's own grid, as the game chisels stone: dark where it is cut, and a
+// row of light on the lower lip of every cut.
+const GLYPH = /* glsl */ `
+  float chiselled(SurfaceIn s, vec3 texel) {
+    const float T = 16.0;
+    vec3 middle = floor((s.rest - s.box) * T + 0.5);
+    vec2 at = glyphPlace((texel + 0.5 - middle) / T, s.travel, s.up);
+    // Fourteen texels of the sixteen, and only what is well inside a stroke: one texel wide, so gaps stay gaps.
+    return step(glyphAt(s.block, at, 1.2153 * glyphFit(s.ext, s.travel)), -0.011);
+  }
+  Surface glyphOn(Surface m, SurfaceIn s) {
+    vec3 t = floor((s.rest - s.n * (0.5 / 16.0)) * 16.0);
+    vec3 above = mix(1.0 - s.travel - s.up, s.travel, uGlyphTurn);     // one texel toward the glyph's head
+    float cut = chiselled(s, t), lip = chiselled(s, t + above) * (1.0 - cut);
+    m.albedo *= mix(1.0, 0.2, cut) * (1.0 + 0.5 * lip);
+    return m;
+  }
+`;
+
 const AIR = /* glsl */ `
   vec3 airAt(AirIn a) {
     // The game's day: one blue, with its fog's haze blending in toward the horizon (the
@@ -163,5 +182,5 @@ export default {
       depth: 12,
     },
   },
-  glsl: { surface: SURFACE, air: AIR, light: LIGHT, mote: MOTE },
+  glsl: { surface: SURFACE, glyph: GLYPH, air: AIR, light: LIGHT, mote: MOTE },
 };

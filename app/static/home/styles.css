@@ -208,7 +208,6 @@ html.gl .tag {
   color: var(--stone); opacity: 0; transition: opacity 0.2s linear; will-change: transform;
   text-shadow: 0 0 12px var(--void);
 }
-.tag .no { color: var(--stone-mid); margin-right: 12px; }
 html.gl .tag.is-on { opacity: 1; }
 
 /* Arrival: the interface is withheld until the monument has locked. */

@@ -34,6 +34,11 @@ function bricks(kit, block) {
   course(top, up, studs > 2 ? [cut] : [], [main, main]);
   course(top - 0.2, top, [studs - cut], [other, main]);
   course(-up, top - 0.2, studs > 2 ? [cut] : [], block.step < 0 ? [WHITE] : [main, pick(i, 3, 3) === 0 ? WHITE : other]);
+  if (block.step >= 0) {
+    // A work's block ends in a flat tile with its glyph printed on it; the corners keep their studs.
+    kit.box({ at: [0, up + 0.034, 0], half: [h - 0.022, 0.038, across - 0.022], r: 0.018, seg: 3, part: [...main, 3] });
+    return;
+  }
   for (let s = 0; s < studs; s++) for (const z of [-0.25, 0.25]) kit.stud({ at: [-h + (s + 0.5) * pitch, up - GAP, z], ...STUD, radius: Math.min(STUD.radius, 0.45 * pitch), part: [...main, 1] });
 }
 
@@ -70,6 +75,12 @@ const LOOK = /* glsl */ `
   }
   Lit lookAt(BodyIn b) {
     vec3 albedo = b.part.rgb;
+    if (b.part.w > 2.5) {
+      // Printed: cream on the reds and blues, near black on the yellows.
+      float px = 0.7 * length(fwidth(b.box));
+      float ink = smoothstep(px, -px, glyphAt(b.block, glyphPlace(b.box, b.travel, b.up), glyphFit(b.ext, b.travel))) * step(0.7, dot(b.nBox, b.up));
+      albedo = mix(albedo, dot(albedo, vec3(0.2126, 0.7152, 0.0722)) > 0.3 ? vec3(0.022, 0.018, 0.016) : vec3(0.87, 0.83, 0.74), ink);
+    }
     vec3 across = 1.0 - b.travel - b.up;
     float len = 2.0 * dot(b.ext, b.travel);
     vec3 bn = b.nBox, n = b.n;
@@ -82,7 +93,7 @@ const LOOK = /* glsl */ `
 
     float key = keyTone(n), ao = 1.0 - neighbourShade(b.box, bn);
     float topward = dot(bn, b.up), y = dot(b.box, b.up);
-    if (b.part.w < 0.5 && topward > 0.6) {
+    if (b.part.w < 0.5 && b.isStep < 0.5 && topward > 0.6) {
       vec3 k = uKeyDir;
       vec2 thrown = -vec2(dot(k, b.travel), dot(k, across)) / max(dot(k, b.up), 0.25) * 0.11;
       ao *= studShade(vec2(dot(b.box, b.travel), dot(b.box, across)), len, 2.0 * b.made, thrown + 1.0e-4);

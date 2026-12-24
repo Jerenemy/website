@@ -178,6 +178,7 @@ export function createFrame(parts, hooks) {
     backdrop.place(layout, cx, cy, tribar.radius * layout.ppu);
     monument.uniforms.uFocus.value.set(layout.rest.x - reach * SHADING.mistFocus * layout.dir.x, layout.rest.y - reach * SHADING.mistFocus * layout.dir.y);
     stage.mistRadii(monument.uniforms.uMist.value);
+    monument.uniforms.uGlyphTurn.value = layout.portrait ? 1 : 0;   // upright on the block at the light (src/glyphTexture.js)
     picked.still = false;     // the same pointer is over a different picture
     mark();
   }
@@ -754,7 +755,7 @@ export function createFrame(parts, hooks) {
       for (let k = 0; k < 3; k++) point3[k] += trade.offset[at + k];   // where it is drawn, in its slot or out of it
       return stage.project(point3, out);
     },
-    /** Screen centre of every face the true view can see, by block and axis (tests). */
+    /** A point on every face the true view can see, by block and axis (tests): its centre, but beside a tread's glyph. */
     facePoints() {
       const out = [];
       tribar.blocks.forEach((b, i) => {
@@ -762,6 +763,7 @@ export function createFrame(parts, hooks) {
           const c = b.center.slice();
           c[b.tread] += lifts.now[i];
           c[axis] += b.half[axis];
+          if (axis === b.tread && b.step >= 0) c[3 - b.travel - b.tread] += 0.42;   // bare material: a glyph is cut in the middle
           out.push({ block: i, side: b.side, step: b.step, axis, ...stage.project(c, { x: 0, y: 0 }) });
         }
       });
