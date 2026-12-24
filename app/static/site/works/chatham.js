@@ -69,15 +69,19 @@ function mark(x, y, h) {
 
 // ---- the papers, printed on one sheet ---------------------------------------------------------------
 const PAD = 12, SHEET = [2048, 3840];
-async function press() {
+function press() {
   const sheet = document.createElement('canvas'); sheet.width = SHEET[0]; sheet.height = SHEET[1]; const g = sheet.getContext('2d'), css = getComputedStyle(root), papers = [];
   let x = 0, y = 0, row = 0; const room = (w, h) => { if (x + w > sheet.width) { x = 0; y += row; row = 0; } const at = [x, y]; x += w; row = Math.max(row, h); return at; };
-  const imgs = [...document.querySelectorAll('.photos img')]; await Promise.all(imgs.map((img) => img.decode()));
-  for (const img of [...imgs].sort((a, b) => b.naturalHeight / b.naturalWidth - a.naturalHeight / a.naturalWidth)) {      // the upright ones first: they pack better
-    const W = img.naturalWidth, H = img.naturalHeight, k = 800 / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k), e = 19, [px, py] = room(w + 2 * (e + PAD), h + 2 * (e + PAD));
-    g.fillStyle = '#fdfcf9'; g.fillRect(px, py, w + 2 * (e + PAD), h + 2 * (e + PAD)); g.imageSmoothingQuality = 'high'; g.drawImage(img, px + PAD + e, py + PAD + e, w, h);
+  const imgs = [...document.querySelectorAll('.photos img')], size = (img) => [Number(img.getAttribute('width')), Number(img.getAttribute('height'))];
+  for (const img of [...imgs].sort((a, b) => size(b)[1] / size(b)[0] - size(a)[1] / size(a)[0])) {      // the upright ones first: they pack better
+    const [W, H] = size(img), k = 800 / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k), e = 19, all = [w + 2 * (e + PAD), h + 2 * (e + PAD)], [px, py] = room(...all);
     const long = Math.max(w, h) + 2 * e, short = Math.min(w, h) + 2 * e;
-    papers[imgs.indexOf(img)] = { photo: true, tall: h > w, thin: short / long, uv: [px + PAD, py + PAD, w + 2 * e, h + 2 * e] };
+    /** The photograph on its white card, once it is here, and where on the sheet it goes. */
+    const print = async () => {
+      await img.decode(); const card = document.createElement('canvas'); [card.width, card.height] = all; const c = card.getContext('2d');
+      c.fillStyle = '#fdfcf9'; c.fillRect(0, 0, ...all); c.imageSmoothingQuality = 'high'; c.drawImage(img, PAD + e, PAD + e, w, h); return [card, px, py];
+    };
+    papers[imgs.indexOf(img)] = { photo: true, print, tall: h > w, thin: short / long, uv: [px + PAD, py + PAD, w + 2 * e, h + 2 * e] };
   }
   g.fillStyle = css.getPropertyValue('--ink').trim(); g.fillRect(SHEET[0] - 8, SHEET[1] - 8, 8, 8); const tint = g.getImageData(SHEET[0] - 4, SHEET[1] - 4, 1, 1).data;
   // A scrap is cut to the shape of its own stroke in the name, the longest words for the longest strokes.
@@ -153,12 +157,13 @@ function painter(sheet, papers, edge) {
   }
   return {
     size(w, h) { W = w; H = h; const k = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); canvas.style.width = `${w}px`; canvas.style.height = `${h}px`; gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform2f(U.uTable, w, h); },
+    add([card, x, y]) { gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, card); gl.generateMipmap(gl.TEXTURE_2D); card.width = card.height = 0; },
     draw(lens) {
-      for (const [k, p] of papers.entries()) shape(p, k, lens);
+      for (const [k, p] of papers.entries()) if (p.here) shape(p, k, lens);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); gl.depthRange(0, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       // From the lowest up, each with its shadow on what is under it, and each in its own slice of the depth.
-      const order = papers.map((p, k) => [(p === looking ? 1e4 : 0) + p.z + p.seed + p.loose * (p.look.photo ? 6 : 0) + (1 - p.loose) * (p.look.photo ? 0 : 4) - (1 - p.loose) * Math.hypot(p.x - W / 2, p.y - H / 2) / 60, k]).sort((a, b) => a[0] - b[0]), n = order.length, start = (k) => k * (nBody + nShade) * 2;
-      order.forEach(([, k], i) => {
+      const order = pile.filter((p) => p.here).map((p) => papers.indexOf(p)), n = order.length, start = (k) => k * (nBody + nShade) * 2;
+      order.forEach((k, i) => {
         gl.disable(gl.DEPTH_TEST); gl.uniform1f(U.uShadow, 0.3 - 0.14 * clamp(papers[k].z / 160)); gl.drawElements(gl.TRIANGLES, nShade, gl.UNSIGNED_SHORT, start(k) + nBody * 2);
         gl.enable(gl.DEPTH_TEST); gl.depthRange((n - 1 - i) / n, (n - i) / n); gl.uniform1f(U.uShadow, 0); gl.drawElements(gl.TRIANGLES, nBody, gl.UNSIGNED_SHORT, start(k));
       });
@@ -167,7 +172,7 @@ function painter(sheet, papers, edge) {
 }
 
 // ---- the table ------------------------------------------------------------------------------------
-let paint = null, papers = [], W = 0, H = 0, wide = true, shows = [], on = 0, hold = 0, halted = false, live = false, seen = false, raf = 0, last = 0, clock = 0, looking = null;
+let paint = null, papers = [], W = 0, H = 0, wide = true, shows = [], on = 0, hold = 0, halted = false, live = false, seen = false, raf = 0, last = 0, clock = 0, looking = null, rising = false, opening = false, opened = 0, pile = [];
 // On a screen taller than it is wide the papers keep to the room below the words, `box`, and whole.
 let tall = false, box = { top: 0, low: 0 };
 const mouse = { x: -999, y: -999, vx: 0, vy: 0, when: 0 };
@@ -187,34 +192,73 @@ function call(i, wait) {
   on = i % shows.length; const { prints, strips } = shows[on];
   const give = (p, s) => { p.slot = s; p.side = Math.sin(s.turn) * (W / 2 - s.x) - Math.cos(s.turn) * (H / 2 - s.y) < 0 ? -1 : 1; p.pull = 0; p.free = wait(p); };
   papers.filter((p) => p.look.photo).forEach((p, k) => give(p, prints[k])); papers.filter((p) => !p.look.photo).forEach((p, k) => give(p, strips[k]));
-  hold = on ? 9 : 12;
+  hold = on ? 9 : 16;      // the name is what to remember, so it stays the longest
 }
 function strew() {
   const laid = [];
   for (const p of papers) {
     let best = -1; for (let k = 0; k < 30; k++) { const x = tall ? rand(0.2, 0.8) * W : rand(60, W - 60), y = tall ? rand(box.top + 60, box.low - 50) : rand(90, H - 70), d = Math.min(p.look.photo ? 1e9 : 1e4, ...laid.filter((q) => q.look.photo === p.look.photo).map((q) => Math.hypot(q.x - x, q.y - y))) * (!tall && x < Math.min(W, 560) && y < 210 ? 0.1 : 1); if (d > best) { best = d; p.x = x; p.y = y; } }
-    laid.push(p); Object.assign(p, { z: p.look.photo ? rand(0, 20) : rand(20, 45), turn: (p.look.tall ? Math.PI / 2 : 0) + rand(-0.45, 0.45), long: p.own, vx: 0, vy: 0, vz: 0, spin: 0, tx: 0, ty: 0, loose: 1, stand: 0, curl: 0, lean: 0, bow: 0.15, view: 0 }); if (tall) keep(p);
+    laid.push(p); Object.assign(p, { z: p.look.photo ? rand(0, 20) : rand(20, 45), turn: (p.look.tall ? Math.PI / 2 : 0) + rand(-0.45, 0.45), long: p.own, vx: 0, vy: 0, vz: 0, spin: 0, tx: 0, ty: 0, loose: 1, stand: 0, curl: 0, lean: 0, bow: 0.15, view: 0, goal: null }); if (tall) keep(p, 1);
+    p.spot = { x: p.x, y: p.y }; p.here = !p.look.photo;
+  }
+  papers.filter((p) => p.look.photo && p.due < 1e9).forEach((p, i) => { p.due = clock + i * 0.07; });
+  pile = [...papers].sort((a, b) => height(a) - height(b)); opening = true; opened = clock;
+}
+/** A photograph has arrived: it is thrown in from the nearest side, over what lies there. */
+function toss(p) {
+  const left = p.spot.x < W / 2, off = p.own * 0.75; p.here = true; p.goal = p.spot;
+  Object.assign(p, { x: left ? -off : W + off, y: p.spot.y + rand(-90, 90), z: rand(190, 260), vx: 0, vy: 0, vz: 0, spin: rand(-3, 3), long: p.own, loose: 1, free: opening ? 1e9 : 0.8, pull: 0 });
+  pile.splice(pile.indexOf(p), 1); pile.push(p);
+}
+/** How high in the pile a paper would like to be. */
+const height = (p) => (p === looking ? 1e4 : 0) + p.z + p.seed + p.loose * (p.look.photo ? 6 : 0) + (1 - p.loose) * (p.look.photo ? 0 : 4) - (1 - p.loose) * Math.hypot(p.x - W / 2, p.y - H / 2) / 60;
+/** The room a paper takes, seen from above, a little generously: its middle, its direction and its half sizes. */
+function room(p) {
+  const c = Math.cos(p.turn), s = Math.sin(p.turn), k = 1 + (p.z + p.long * p.look.thin * 0.5 * (1 - p.stand)) * (shows[on].lens * p.stand + (1 - p.stand) / 1500); let a = 0, b = 0;
+  for (const [x, y] of p.spine) { a = Math.max(a, Math.abs(x * c + y * s)); b = Math.max(b, Math.abs(y * c - x * s)); }
+  return { x: W / 2 + (p.x - W / 2) * k, y: H / 2 + (p.y - H / 2) * k, c, s, a: a * k + 4, b: (b + p.long * p.look.thin * (p.stand > 0.98 ? 0.06 : 0.5 + 0.5 * step(0, 0.3, p.stand))) * k + 4 };
+}
+function touching(p, q) {
+  const dx = q.x - p.x, dy = q.y - p.y, c = Math.abs(p.c * q.c + p.s * q.s), s = Math.abs(p.c * q.s - p.s * q.c);
+  return Math.abs(dx * p.c + dy * p.s) < p.a + q.a * c + q.b * s && Math.abs(dy * p.c - dx * p.s) < p.b + q.a * s + q.b * c
+    && Math.abs(dx * q.c + dy * q.s) < q.a + p.a * c + p.b * s && Math.abs(dy * q.c - dx * q.s) < q.b + p.a * s + p.b * c;
+}
+/** Papers are not ghosts: one gets above another only while the two are clear of each other. Neighbours in the pile
+    change places one pair at a time, so no two that touch ever do. */
+function restack() {
+  for (const p of pile) p.room = room(p);
+  for (let again = 4, moved = true; again && moved; again--) {
+    moved = false;
+    for (let i = 1; i < pile.length; i++) { const p = pile[i - 1], q = pile[i]; if (height(p) > height(q) + 1 && !(p.here && q.here && touching(p.room, q.room))) { pile[i - 1] = q; pile[i] = p; moved = true; } }
+  }
+  // What lies over a photograph that is asked for is swept off to the side, and only then does it come up.
+  if (rising) {
+    const over = pile.slice(pile.indexOf(looking) + 1).filter((q) => q.here && touching(looking.room, q.room)); rising = over.length > 0;
+    for (const q of over) if (!q.aside) { q.aside = true; q.goal = { x: q.x < looking.x ? -q.long * 0.8 : W + q.long * 0.8, y: q.y }; q.free = 1e9; }
+    if (!rising) for (const q of papers) if (q.aside) { q.aside = false; q.goal = null; q.pull = 0; q.free = 0; }
   }
 }
 /** How much larger a loose paper is drawn for lying this high. */
 const near = (p, z) => 1 + (z + p.long * p.look.thin * 0.49) / 1500, UP = 180;
 /** Not over the edge: a loose paper is turned back at the side of the room, all of it still in sight. */
-function keep(p) {
+function keep(p, all = 0) {
   const c = Math.abs(Math.cos(p.turn)), s = Math.abs(Math.sin(p.turn)), half = p.long * 0.53 * near(p, p.z), off = W / 2 * (1 - 1 / near(p, p.z)), ex = Math.min(W / 2, off + half * (c + p.look.thin * s) + 5), ey = half * (s + p.look.thin * c) + 5;
-  const x = clamp(p.x, ex, W - ex), y = clamp(p.y, box.top + ey, box.low - ey); if (x !== p.x) { p.x = x; p.vx *= -0.35; } if (y !== p.y) { p.y = y; p.vy *= -0.35; }
+  const x = clamp(p.x, ex, W - ex), y = clamp(p.y, box.top + ey, box.low - ey); const back = (to, at) => (all || Math.abs(to - at) < 24 ? to : at + (to - at) * 0.16);
+  if (x !== p.x) { p.x = back(x, p.x); p.vx *= -0.35; } if (y !== p.y) { p.y = back(y, p.y); p.vy *= -0.35; }
 }
 /** Bring a photograph up close, as large as the room, or with nothing put back the one that is. */
 function look(p) {
-  if (looking) { looking.pull = 0; looking.free = 0; } looking = p || null; hold = Math.max(hold, 6);
+  if (looking) { looking.pull = 0; looking.free = 0; } looking = p || null; rising = !!looking; if (looking) looking.goal = null; hold = Math.max(hold, 6);
+  for (const q of papers) if (q.aside) { q.aside = false; q.goal = null; q.pull = 0; q.free = 0; }
   next.textContent = looking ? 'Next photo' : 'Photos';
 }
-function another(by) { const prints = papers.filter((p) => p.look.photo), i = prints.indexOf(looking); look(prints[(i < 0 && by < 0 ? prints.length - 1 : i + by + prints.length) % prints.length]); }
+function another(by) { const prints = papers.filter((p) => p.look.photo && p.here), i = prints.indexOf(looking); if (prints.length) look(prints[(i < 0 && by < 0 ? prints.length - 1 : i + by + prints.length) % prints.length]); }
 /** The photograph lying at a point, the topmost if there are several. */
 function under(x, y) {
-  let best = null; for (const p of papers) { if (!p.look.photo || p.loose < 0.6) continue; const dx = x - p.x, dy = y - p.y, c = Math.cos(p.turn), s = Math.sin(p.turn); if (Math.abs(dx * c + dy * s) < p.long / 2 && Math.abs(dy * c - dx * s) < p.long * p.look.thin / 2 && (!best || p.z + p.seed > best.z + best.seed)) best = p; } return best;
+  let best = null; for (const p of pile) { if (!p.look.photo || !p.here || p.loose < 0.6) continue; const dx = x - p.x, dy = y - p.y, c = Math.cos(p.turn), s = Math.sin(p.turn); if (Math.abs(dx * c + dy * s) < p.long / 2 && Math.abs(dy * c - dx * s) < p.long * p.look.thin / 2) best = p; } return best;
 }
 function hit(p, vx, vy, force) {
-  if (p === looking) return;
+  if (p === looking || p.aside || !p.here || (p.goal && (p.x < 0 || p.x > W))) return; p.goal = null;
   p.vx += (vx - p.vx) * force; p.vy += (vy - p.vy) * force; p.vz += (rand(200, 520) - p.vz) * force; p.spin += rand(-7, 7) * force; p.pull = 0; p.free = Math.max(p.free, (p.look.photo ? rand(2, 3.6) : rand(1.4, 3)) * (touch.matches ? 1.7 : 1));
 }
 /** The part of a paper nearest to a point. */
@@ -226,24 +270,27 @@ function burst(x, y, reach, speed) {
 function move(dt) {
   const quick = Math.hypot(mouse.vx, mouse.vy), reach = (wide ? 62 : 52) + Math.min(70, quick * 0.04), breeze = halted ? -999 : ((clock * 0.12) % 1.5 - 0.25) * W;
   for (const p of papers) {
+    if (!p.here) { if (clock < p.due) continue; toss(p); }
     if (quick > 60) { const [d, dx, dy] = nearest(p, mouse.x, mouse.y); if (d < reach) { const f = 1 - d / reach, v = Math.min(1300, quick); hit(p, (mouse.vx / quick * 0.6 + dx * 0.7) * v, (mouse.vy / quick * 0.6 + dy * 0.7) * v, clamp(f * 1.6) * (1 - Math.exp(-dt * 20))); hold = Math.max(hold, 5); } }
     const s = p.slot; let far = 1;
-    if (p === looking) {
+    if (p === looking && rising) { const c = Math.exp(-dt * 9); p.vx *= c; p.vy *= c; p.vz *= c; p.spin *= c; }
+    else if (p === looking) {
       const k = 30, c = 10.5, right = p.look.tall ? Math.PI / 2 : 0, off = right - p.turn, y = H / 2 + ((box.top + box.low) / 2 - H / 2) / near(p, UP);
       p.vx += ((W / 2 - p.x) * k - p.vx * c) * dt; p.vy += ((y - p.y) * k - p.vy * c) * dt; p.vz += ((UP - p.z) * k - p.vz * c) * dt; p.spin += ((off - TAU * Math.round(off / TAU)) * k - p.spin * c) * dt;
     } else if (p.free > 0) {
       p.free -= dt; const drag = Math.exp(-dt * 1.7); p.vx *= drag; p.vy *= drag; p.vz = p.vz * Math.exp(-dt * 2.4) + ((50 + 50 * p.seed - p.z) * 2.6) * dt;
       const right = p.look.tall ? Math.PI / 2 : 0, off = right + (p.seed - 0.5) * 0.5 - p.turn; p.spin = p.spin * Math.exp(-dt * 1.6) + (off - TAU * Math.round(off / TAU)) * 5 * dt;
       p.vx += Math.sin(clock * 1.3 + p.seed * 9) * 24 * dt; p.vy += Math.cos(clock * 1.1 + p.seed * 7) * 24 * dt;
-      const e = p.look.photo ? 90 : 40; if (tall) keep(p); else { if (p.x < e) p.vx += (e - p.x) * 14 * dt; if (p.x > W - e) p.vx -= (p.x - W + e) * 14 * dt; if (p.y < e) p.vy += (e - p.y) * 14 * dt; if (p.y > H - e) p.vy -= (p.y - H + e) * 14 * dt; }
+      if (p.goal) { p.vx += ((p.goal.x - p.x) * 60 - p.vx * 13) * dt; p.vy += ((p.goal.y - p.y) * 60 - p.vy * 13) * dt; }
+      const e = p.look.photo ? 90 : 40; if (p.goal) { /* on its way */ } else if (tall) keep(p); else { if (p.x < e) p.vx += (e - p.x) * 14 * dt; if (p.x > W - e) p.vx -= (p.x - W + e) * 14 * dt; if (p.y < e) p.vy += (e - p.y) * 14 * dt; if (p.y > H - e) p.vy -= (p.y - H + e) * 14 * dt; }
     } else {
-      p.pull = Math.min(1, p.pull + dt * 0.7); const k = 32 * p.pull * p.pull, c = 2 * Math.sqrt(k) * 0.94 + 0.5, dx = s.x - p.x, dy = s.y - p.y, d = Math.hypot(dx, dy), curl = p.way * 8 * p.pull * (1 - p.pull);
+      p.goal = null; p.pull = Math.min(1, p.pull + dt * 0.7); const k = 32 * p.pull * p.pull, c = 2 * Math.sqrt(k) * 0.94 + 0.5, dx = s.x - p.x, dy = s.y - p.y, d = Math.hypot(dx, dy), curl = p.way * 8 * p.pull * (1 - p.pull);
       p.vx += (dx * k - dy * curl - p.vx * c) * dt; p.vy += (dy * k + dx * curl - p.vy * c) * dt; p.vz += (-p.z * (5 + 24 * p.pull) - p.vz * (5 + 5 * p.pull)) * dt;
       const turn = s.turn - p.turn - TAU * Math.round((s.turn - p.turn) / TAU); p.spin += (turn * k - p.spin * c) * dt; far = step(6, 230, d);
     }
     p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + p.vz * dt); p.turn += p.spin * dt;
     p.loose += (far - p.loose) * (1 - Math.exp(-dt * (far > p.loose ? 6 : 4.5))); if (p.loose < 0.0005) p.loose = 0; p.long = s.long + (p.own - s.long) * p.loose;
-    p.view += ((p === looking ? 1 : 0) - p.view) * (1 - Math.exp(-dt * 5)); if (p.view > 0.001) p.long += (Math.min(p.look.tall ? (W - 32) / p.look.thin : W - 32, (box.low - box.top - 24) / (p.look.tall ? 1 : p.look.thin)) / near(p, UP) - p.long) * p.view; else p.view = 0;
+    p.view += ((p === looking && !rising ? 1 : 0) - p.view) * (1 - Math.exp(-dt * 5)); if (p.view > 0.001) p.long += (Math.min(p.look.tall ? (W - 32) / p.look.thin : W - 32, (box.low - box.top - 24) / (p.look.tall ? 1 : p.look.thin)) / near(p, UP) - p.long) * p.view; else p.view = 0;
     const g = Math.exp(-(((p.x + p.y * 0.35 - breeze) / 90) ** 2)) * (1 - p.loose), e = 1 - Math.exp(-dt * 9), sway = p.loose * (1 - p.view) * 0.2 * clamp(p.z / 40);
     p.tx += (clamp(p.vy * 0.0013, -0.9, 0.9) + sway * Math.sin(clock * 1.7 + p.seed * 20) - p.tx) * e; p.ty += (clamp(-p.vx * 0.0013, -0.9, 0.9) + sway * Math.cos(clock * 1.4 + p.seed * 30) - p.ty) * e;
     p.bow += (0.15 + clamp(Math.hypot(p.vx, p.vy) / 1100) * 0.9 + 0.12 * Math.sin(clock * 2 + p.seed * 40)) * (1 - p.view) * e - p.bow * e;
@@ -260,25 +307,28 @@ function follow(p) {
 function frame(now) {
   raf = requestAnimationFrame(frame);
   const dt = Math.min(0.033, last ? (now - last) / 1000 : 0); last = now; if (!dt) return; clock += dt;
-  if (!halted && !looking && (hold -= dt) < 0) { call(on + 1, (p) => 0.4 + 0.9 * p.x / W + rand(0, 0.4)); for (const p of papers) { p.vz = rand(160, 380); p.vx += rand(-180, 180); p.vy += rand(-200, 80); } }
-  move(dt); paint.draw(shows[on].lens);
+  if (!halted && !looking && !opening && (hold -= dt) < 0) { call(on + 1, (p) => 0.4 + 0.9 * p.x / W + rand(0, 0.4)); for (const p of papers) { p.vz = rand(160, 380); p.vx += rand(-180, 180); p.vy += rand(-200, 80); } }
+  // It opens as a pile, and becomes the name as soon as most of the photographs are in it, or soon after.
+  if (opening && clock - opened > 1.2 && (papers.filter((p) => p.look.photo && p.here && clock - p.due > 0.5).length > 5 || clock - opened > 4)) { opening = false; call(0, (p) => (p.here ? 0.3 * clamp(p.x / W) + rand(0, 0.12) : 0)); for (const p of papers) p.pull = 0.4; }
+  move(dt); restack(); paint.draw(shows[on].lens);
   if (now - mouse.when > 60) mouse.vx = mouse.vy = 0;
 }
 function settle() {
   const want = !still.matches && !!paint, run = want && seen && !document.hidden;
   if (want !== live) {
     live = want; root.classList.toggle('is-live', live); blow.hidden = !live;
-    root.classList.toggle('is-laid', !live); if (live) { measure(); strew(); call(0, (p) => 2.4 + 1.1 * p.x / W + rand(0, 0.5)); hold += 4; } else root.style.minHeight = '';
+    root.classList.toggle('is-laid', !live); if (live) { measure(); strew(); call(0, () => 1e9); } else root.style.minHeight = '';
   }
   if (run && !raf) { last = 0; raf = requestAnimationFrame(frame); } else if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
 }
 async function start() {
-  const { sheet, papers: looks, edge } = await press();
-  papers = looks.map((look) => ({ look, vary: rand(0.92, 1.08), seed: Math.random(), way: Math.random() < 0.5 ? -1 : 1, slot: null, view: 0, pull: 0, free: 0, spine: Array.from({ length: PARTS + 1 }, () => [0, 0]) }));
+  const { sheet, papers: looks, edge } = press();
+  papers = looks.map((look) => ({ look, vary: rand(0.92, 1.08), seed: Math.random(), way: Math.random() < 0.5 ? -1 : 1, slot: null, view: 0, stand: 0, here: !look.photo, due: look.photo ? Infinity : 0, goal: null, aside: false, pull: 0, free: 0, spine: Array.from({ length: PARTS + 1 }, () => [0, 0]) }));
   paint = painter(sheet, papers, edge); if (!paint) { root.classList.add('is-laid'); return; }
+  for (const p of papers) if (p.look.photo) p.look.print().then((card) => { if (paint) { paint.add(card); p.due = clock; } }).catch(() => {});      // one that can't be had is left out
   canvas.addEventListener('webglcontextlost', () => { paint = null; settle(); });
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observe(root);
-  blow.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if ('look' in b.dataset) another(1); else if ('scatter' in b.dataset) { look(); burst(W / 2, H / 2, Math.hypot(W, H) * 0.7, 1200); } else { halted = !halted; b.textContent = halted ? 'Go on' : 'Stop'; } });
+  blow.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if ('look' in b.dataset) another(1); else if ('scatter' in b.dataset) { look(); burst(W / 2, H / 2, Math.hypot(W, H) * 0.7, 1200); } else { halted = !halted; b.textContent = halted ? 'Resume' : 'Pause'; } });
   // A finger: sideways it ploughs through them, up and down it only scrolls the page. A tap is one that stayed where it
   // was, on a page that was still, so neither a scroll nor the touch that stops one does anything here.
   let finger = null, rolled = -1e9; addEventListener('scroll', () => { rolled = performance.now(); if (finger && !finger.drags) finger = null; }, { passive: true });
@@ -302,7 +352,7 @@ async function start() {
   }, { passive: true });
   root.addEventListener('pointerdown', (e) => { if (live && e.pointerType === 'mouse' && !e.button && !e.target.closest('a, button')) burst(e.pageX, e.pageY, wide ? 360 : 230, 1000); });
   let was = innerWidth;
-  addEventListener('resize', () => { if (!live || (innerWidth === was && was <= 760)) return; was = innerWidth; measure(); call(on, () => 0); });
+  addEventListener('resize', () => { if (!live || (innerWidth === was && was <= 760)) return; was = innerWidth; measure(); if (!opening) call(on, () => 0); });
   still.addEventListener('change', settle); document.addEventListener('visibilitychange', settle);
 }
 if (root) { if (still.matches) still.addEventListener('change', () => { if (!paint) start(); }, { once: true }); else start().catch(() => root.classList.add('is-laid')); }
