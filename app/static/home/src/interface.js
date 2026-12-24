@@ -209,7 +209,7 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
   let furniture = null;
   const PAD = 6;   // px of air kept round the furniture
   function measureFurniture() {
-    furniture = [dock, leader, layers[front].el, ...document.querySelectorAll('.masthead, .links, .themes, .sound')].map((node) => {
+    furniture = [dock, leader, layers[front].el, ...document.querySelectorAll('.masthead, .links, .themes, .sound, .view')].map((node) => {
       const r = node.getBoundingClientRect();
       return [r.left - PAD, r.top - PAD, r.right + PAD, r.bottom + PAD];
     });
