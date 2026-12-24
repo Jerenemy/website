@@ -14,7 +14,7 @@ export function createThemeMenu(nav, button) {
   const left = (e) => { if (e.relatedTarget && !nav.contains(e.relatedTarget)) set(false); };
   function key(e) {
     if (!isOpen()) return;
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
     if (e.key === 'Escape') { set(false); button.focus(); }
     else if (step && nav.contains(e.target)) {
       const all = [...nav.querySelectorAll('a')], at = all.indexOf(document.activeElement);

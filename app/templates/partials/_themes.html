@@ -1,8 +1,9 @@
-{#- The theme switcher, for any page's frame: one row per theme on disk (app/design.py
-    theme_choices), the current one marked. A plain link: ?theme=<name> on the page itself, which
+{#- The theme switcher, for any page's frame: one block per theme on disk (app/design.py
+    theme_choices; the blocks are _theme_icon.html's), the current one marked and each named when pointed at. A plain link: ?theme=<name> on the page itself, which
     the server answers with that look and a cookie that keeps it for the visit. #}
+{%- from "partials/_theme_icon.html" import theme_icon %}
   <nav class="themes" id="themes" aria-label="Theme">{% if theme_button %}<button class="themes__button" id="themes-button" type="button" aria-expanded="false" aria-controls="themes-list" aria-label="Themes"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8a6.2 6.2 0 1 0 0 12.4c1.1 0 1.5-.8 1.2-1.6-.4-1.1.3-2 1.4-2h1.5a2.1 2.1 0 0 0 2.1-2.3C13.9 4.6 11.3 1.8 8 1.8z"/><path class="dots" d="M4.6 8.4v.01M5.9 5.3v.01M9.2 4.6v.01M11.6 7v.01"/></svg><span class="tip" aria-hidden="true">Themes</span></button>{% endif %}<ul id="themes-list">
     {%- for t in site_themes %}
-    <li><a href="?theme={{ t.name }}"{% if t.current %} aria-current="true"{% endif %}>{{ t.name }}</a></li>
+    <li><a href="?theme={{ t.name }}"{% if t.current %} aria-current="true"{% endif %} aria-label="{{ t.name }}">{{ theme_icon(t.name) }}<span class="tip" aria-hidden="true">{{ t.name }}</span></a></li>
     {%- endfor %}
   </ul></nav>
