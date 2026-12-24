@@ -1,213 +1,199 @@
-// THE EXHIBIT's motion (/me). One field of points (field/field.js) fills the dark hall; each room says what
-// it should be. On the way in: the light from the homepage's door, a timelapse of everything Jeremy has
-// made, then his name. After that nothing moves on its own: the visitor walks. Without WebGL 2, or with
-// reduced motion, the page is the same page, still (the forms stand; the timelapse is not played).
-import { createField, pointsOf } from './field/field.js';
-import { REACH, STANDS } from './field/forms.js';
+// THE EXHIBIT's motion (/me). Each room's title is a window (field/titles.js): the camera draws back from
+// inside its letters as the room comes in, film of the work runs behind them and comes to rest, and a light
+// goes across and leaves it in colour. The scroll holds the camera, so it is never waited for. On the way in
+// the same is done, once a visit, with the name. Without WebGL 2 the titles are filled with still pictures by
+// the stylesheet; with reduced motion they are drawn once, standing.
+import { createTitles, clamp, smooth, fetchPicture, FACES } from './field/titles.js';
 
 const root = document.documentElement, $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const narrow = matchMedia('(max-width: 900px)'), upright = matchMedia('(max-width: 900px) and (orientation: portrait)');
-const token = (name, el = document.body) => getComputedStyle(el).getPropertyValue(name).trim();
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const endReel = () => { root.classList.remove('is-reel'); };
+const token = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
+const FILM = JSON.parse($('#film').textContent), small = Math.min(screen.width, screen.height) < 600 || !!navigator.connection?.saveData;
+const urls = (el) => (el.dataset.film || '').split(' ').filter((n) => FILM[n]).map((n) => FILM[n][small ? 1 : 0]);
+const hall = $('.hall'), rooms = $$('.room'), now = () => performance.now() / 1000, still = calm;
+let wake = null;
+const endReel = () => root.classList.remove('is-reel');
 clearTimeout(window.__reelGuard);
 
-// A drawing belongs to its room: its canvas is in there with the words, so
-// the browser scrolls them as one thing and nothing has to be carried from room to room. Two canvases do
-// for all of them, the odd rooms' and the even rooms', for no more than two rooms are ever on screen; each
-// moves on only while it is out of sight, and its next drawing is waiting before the room comes in.
-const hall = $('.hall'), rooms = $$('.room'), hostOf = (el) => el.closest('.room__in, .lobby');
-const view = () => hall.clientHeight;   // the window at its shortest: a phone's address bar does not change it
-function hand(host) {
-  const canvas = Object.assign(document.createElement('canvas'), { className: 'field' });
-  canvas.setAttribute('aria-hidden', 'true'); host.prepend(canvas);
-  const field = createField(canvas, { calm, ink: token('--hall-ink'), accent: token('--accent'), behind: token('--hall-bg'), fade: true, unit: () => Math.min(hall.clientWidth, view()) / 2, sharpest: (w, h) => Math.max(1, Math.min(2, Math.sqrt(6e6 / (w * h)))) });
-  if (!field) { canvas.remove(); return null; }
-  return { canvas, field, room: null, on: false };
+/** The title as the page has set it: each line's text, box and letter, from the title's own left and top. */
+function set(title) {
+  const lines = upright.matches && title.closest('.room') ? $$('.row', title) : [title], b = lines.map((l) => l.getBoundingClientRect()), left = Math.min(...b.map((r) => r.left)), top = b[0].top, q = (v) => Math.round(v * 4) / 4;
+  return { left, top, rows: lines.map((l, i) => { const s = getComputedStyle(l); return { text: l.textContent.trim().toUpperCase(), size: q(parseFloat(s.fontSize)), stretch: s.fontStretch, x: q(b[i].left - left), y: q(b[i].top - top), w: q(b[i].width), high: q(b[i].height) }; }) };
 }
-const first = hand(hostOf($('.lobby h1')));
-if (!first) { endReel(); rooms.forEach((r) => r.classList.add('is-on')); } else {
-  const field = first.field;   // the lobby's, and the timelapse's
-  root.classList.add('is-live');
-  const hands = [first, null], other = () => (hands[1] ||= hand(hostOf($('.room__form', rooms[1]))));
-  const h1 = $('.lobby h1'), photo = $('.room__photo'), seen = new Set();
-  let reeling = false;
+const out = (t) => 1 - (1 - clamp(t)) ** 2.3;
+/** Film is seen a picture at a time: each stands a moment and is whipped away. */
+const flick = (v) => { const i = Math.floor(v); return i + smooth(0.45, 1, v - i); };
+/** How far strip i still has to run, `t` seconds after it was let go: one way or the other, slower and slower, on to
+ *  a picture. It begins at four pictures a second, held near one light while it hurries (`haste`): under three flashes (WCAG 2.3.1). */
+const RATE = 4, run = (i, t, far = 4) => { const n = far + (i % 2); return (i % 2 ? -1 : 1) * (n - flick(n * out((t * RATE) / (n * 2.3)))); };
+/** Stairs: `n` quick steps in 0..1, with a rest between them. */
+const stairs = (v, n) => { if (!n) return 0; const x = clamp(v) * n, i = Math.floor(x); return Math.min(n, i + smooth(0.3, 0.9, x - i)); };
 
-  /** Where an element is in its room, in the field's units: its middle. */
-  const place = (el) => () => { const r = el.getBoundingClientRect(), b = hostOf(el).getBoundingClientRect(), u = field.unit; return { x: (r.left + r.width / 2 - b.left - b.width / 2) / u, y: (b.top + b.height / 2 - r.top - r.height / 2) / u }; };
-  /** Points taken from something on the page stand on it: at the size it has now, whatever it was when they were taken. */
-  const over = (el, o) => { const was = el.getBoundingClientRect().width / field.unit, at = place(el); return { points: pointsOf(el, field, o), flat: true, at: () => ({ ...at(), scale: el.getBoundingClientRect().width / field.unit / was }) }; };
+function hand(host) {
+  const canvas = Object.assign(document.createElement('canvas'), { className: 'film' }); canvas.setAttribute('aria-hidden', 'true'); host.prepend(canvas);
+  const film = createTitles(canvas, { ink: token('--hall-ink'), light: token('--accent'), small, sharpest: (w, h) => Math.max(1, Math.min(2, Math.sqrt((small ? 2.2e6 : 5e6) / (w * h)))) });
+  if (!film) { canvas.remove(); return null; }
+  film.lost = (yes) => { live(!yes); if (yes) endReel(); else wake?.(); };
+  return { canvas, film, room: null, on: false, was: [] };
+}
+const first = hand($('.lobby'));
+/** Whether the letters are windows onto the film, or onto pictures that stand still (exhibit.css). */
+const live = (yes) => { root.classList.toggle('is-film', yes); root.classList.toggle('is-live', yes); };
+live(!!first);
+if (!first) endReel(); else {
+  const hands = [first, null], other = () => (hands[1] ||= hand($('.room__in', rooms[1]))), hosts = rooms.map((r) => $('.room__in', r) || r);
+  const state = new Map(rooms.map((r) => [r, { born: 0, lit: 0, q: null, hold: 0, set: null }])), light = { x: 0, y: 0, on: 0, to: 0 };
+  let reel = null, raf = 0, last = 0;
 
-  // ---- what each room shows
-  let name = null, taken = '';
-  /** The name. It is on the page from the first paint, so it is never taken away to be brought back: its letters turn to points where they stand. */
-  function drawName(o) {
-    // Without motion there is nothing to turn: the letters stay as they are.
-    if (calm) { field.alpha(0); return; }
-    const wide = `${h1.offsetWidth} ${h1.offsetHeight} ${field.unit}`;
-    if (wide !== taken) { taken = wide; name = { ...over(h1), grain: 1.5 }; }
-    if (o) field.to('name', { ...name, ...o }); else field.stand('name', name);
-    root.classList.add('is-drawn');
+  // ---- one room's frame
+  const START = small ? 4.5 : 5.5;
+  /** Where the visitor is in a room: q, 0 as it comes into the window and 1 once the title stands; hold, the rest of it. */
+  function walked(room) {
+    const r = room.getBoundingClientRect(), vh = hall.clientHeight, end = 0.06 * Math.max(0, r.height - vh);
+    return { q: clamp((vh - r.top) / (vh + end)), hold: clamp((-r.top - end) / Math.max(1, r.height - vh - end)), top: r.top };
   }
-  /** The drawing a room has at this scroll: one with two turns to the second half-way through. */
-  function formOf(room) {
-    if (room.dataset.name !== undefined) return 'name';
-    if (room.matches('[data-photo]')) return 'photo';
-    const forms = room.dataset.forms.split(' '), r = room.getBoundingClientRect(), p = -r.top / Math.max(1, r.height - innerHeight);
-    return forms[Math.min(forms.length - 1, Math.max(0, Math.floor(p * forms.length)))];
+  /** Draws a hand's room as it is now. True while there is more to come. */
+  function shoot(h, t, dt) {
+    const room = h.room, s = state.get(room), host = hosts[rooms.indexOf(room)], title = $('.huge', room), lobby = room === rooms[0];
+    const b = host.getBoundingClientRect(); s.set ||= { ...set(title), hl: b.left, ht: b.top };
+    const pics = urls(room), cutOut = h.film.lay(s.set.rows, pics.length), film = h.film.film(pics), steps = pics.length > cutOut.strips.length ? 2 : 0, n = cutOut.strips.length, x = s.set.left - s.set.hl, y = s.set.top - s.set.ht;
+    const shot = { x, y, run: [], speed: [], colour: 1, sweep: 3, zoom: 1, push: 1.04 };
+    let more = h.film.waiting(film);
+    if (lobby) more = opening(shot, s, t, cutOut, b) || more;
+    else if (!still) {
+      const to = walked(room), ease = 1 - Math.exp(-dt / 0.085);
+      if (s.q === null) { s.q = to.q; s.hold = to.hold; } else { s.q += (to.q - s.q) * ease; s.hold += (to.hold - s.hold) * ease; }
+      if (Math.abs(to.q - s.q) + Math.abs(to.hold - s.hold) > 0.0006) more = true;
+      s.born ||= t; const age = t - s.born, near = 1 - smooth(0.12, 1, s.q), e = near ** 1.15;
+      shot.zoom = Math.exp(Math.log(START) * e); aim(shot, room, cutOut, b, e);
+      for (let i = 0; i < n; i++) shot.run[i] = run(i, age) + (i % 2 ? -1 : 1) * near * 0.5 + stairs(s.hold * 1.12 - 0.05 - i * 0.03, steps) * (i % 2 ? -1 : 1);
+      if (age < 3.6) more = true;
+      if (!s.lit && near < 0.16 && age > 1.3) s.lit = t;
+      const l = s.lit ? t - s.lit : 0; shot.colour = 0; shot.haste = 1 - smooth(1.2, 2.2, age); shot.sweep = s.lit ? -0.22 + l / 1.5 * 1.3 : -1; if (l > 1.6) { shot.colour = 1; shot.sweep = 3; } else if (s.lit) more = true;
+      shot.push = 1.16 - 0.12 * smooth(0, 1, s.q) + 0.1 * s.hold; if (to.top > 0) shot.veil = -to.top > 0 ? 0 : (b.top > 0 ? 0 : -1e5);
+      host.style.setProperty('--in', smooth(0.72, 0.9, s.q).toFixed(3));
+      shot.eye = [b.width / 2 + (light.x - b.width / 2) * light.on * 0.6, y + cutOut.high / 2 + (light.y - b.top - y - cutOut.high / 2) * light.on * 0.6];
+    } else shot.eye = [b.width / 2, y + cutOut.high / 2];
+    for (let i = 0; i < n; i++) { shot.run[i] ??= 0; const v = h.was[i] === undefined ? 0 : (shot.run[i] - h.was[i]) / Math.max(dt, 1 / 120); shot.speed[i] = clamp(v, -14, 14); h.was[i] = shot.run[i]; }
+    if (Math.abs(light.to - light.on) > 0.004) more = true;
+    if (!lobby || reel || light.on > 0.01) { h.film.draw(cutOut, film, shot); h.clean = false; } else if (!h.clean) { h.film.clear(); h.clean = true; }
+    if (lobby) root.classList.toggle('is-lit', !h.clean && !reel);
+    return more;
   }
-  /** Puts a hand in a room, its drawing half out of the noise, or whole if it has been seen. */
-  function enter(h, room) {
-    h.room = room; h.key = formOf(room); hostOf($('.room__form, h1', room)).prepend(h.canvas);
-    h.field.alpha(1); h.canvas.classList.remove('is-spent'); h.field.word(wordOf(room)); size(h);
-    if (h.key === 'name') return drawName();
-    const whole = seen.has(room), start = { t: whole ? 1 : 0.4, wait: true };
-    if (h.key !== 'photo') return h.field.stand(h.key, drawing(room, h.key), start);
-    if (whole) return void h.canvas.classList.add('is-spent');
-    const put = () => { if (h.room === room && photo.naturalWidth) { h.field.stand('photo', { ...over(photo, { darkGround: true }), span: 1.6 }, start); look(); } };
-    if (photo.complete) put(); else { h.field.stand('noise', {}, start); photo.addEventListener('load', put, { once: true }); }
-  }
-  const ends = document.createRange();
-  /** A drawing stands round its room's word: as large as its place allows, the word at the height in it that STANDS gives. */
-  const round = (word, el, key) => () => {
-    const w = word.getBoundingClientRect(), r = el.getBoundingClientRect(), b = hostOf(el).getBoundingClientRect(), u = field.unit, low = STANDS[key] ?? 0.6, foot = w.top + w.height / 2;
-    const scale = Math.min(r.width / 2 / (REACH[key] || 1), (foot - r.top) / (1 + low));
-    // It does not stand off past the end of a short word.
-    ends.selectNodeContents(word); const x = Math.min(r.left + r.width / 2, ends.getBoundingClientRect().right + scale * 0.55);
-    return { x: (x - b.left - b.width / 2) / u, y: (b.top + b.height / 2 - foot + low * scale) / u, scale: scale / u };
-  };
-  /** The canvas at its size now. Where the words are under the drawing, not beside it, its points stop short of them. */
-  function size(h) {
-    const c = $('.room__copy', h.room), b = h.canvas.getBoundingClientRect(), under = c && upright.matches && wordOf(h.room);
-    h.field.floor(under ? b.bottom - c.getBoundingClientRect().top : 0); h.field.resize();
-  }
-  const wordOf = (room) => (room.dataset.forms ? $('.room__title .huge', room) : null);
-  const drawing = (room, key) => ({ at: round(wordOf(room), $('.room__form', room), key), span: 1.5 });
-  function look() {
-    if (reeling) return;
-    const h = innerHeight, off = (b) => Math.max(b.top - h, -b.bottom, 0), at = rooms.map((r) => r.getBoundingClientRect());
-    rooms.forEach((r, i) => { if (off(at[i]) === 0) r.classList.add('is-on'); });
-    [0, 1].forEach((side) => {
-      // The nearest room of this side; within half a window it is made ready.
-      let i = side; for (let k = side; k < rooms.length; k += 2) if (off(at[k]) < off(at[i])) i = k;
-      const d = off(at[i]), room = rooms[i], it = d < h / 2 ? (side ? other() : first) : hands[side];
-      if (!it) return;
-      if (d < h / 2 && it.room !== room) enter(it, room);
-      const on = d === 0 && it.room === room && !document.hidden && !it.canvas.matches('.is-spent');
-      if (on !== it.on) { it.on = on; if (on) it.field.start(); else it.field.stop(); }
-      if (!on) return;
-      const key = formOf(room);
-      if (key !== it.key) { it.key = key; it.field.to(key, { ...drawing(room, key), span: 1.1 }); }
-      // It gathers as its place comes into the window.
-      if (!seen.has(room) && key !== 'name' && (key !== 'photo' || photo.naturalWidth) && $('.room__form', room).getBoundingClientRect().top < h * 0.85) {
-        seen.add(room); it.field.go();
-        if (key === 'photo') setTimeout(() => { photo.classList.add('is-shown'); setTimeout(() => it.room === room && it.canvas.classList.add('is-spent'), 1400); }, calm ? 0 : 1000);
-      }
-      // Drawn again a frame later: WebKit shows a canvas that is not being animated one drawing late.
-      if (calm) { it.field.draw(); requestAnimationFrame(it.field.draw); }
-    });
+  /** The camera is on one letter to begin with, in the middle of the window, and ends on the word where it lies. */
+  function aim(shot, room, cutOut, b, e) {
+    const [fx, fy] = (room.dataset.eye || '0.5 0.5').split(' ').map(Number), px = shot.x + fx * cutOut.w, py = shot.y + fy * cutOut.high, k = e ** 0.8;
+    shot.focus = [fx, fy]; shot.at = [px + (b.width / 2 - px) * k, py + (b.height / 2 - py) * k];
   }
 
-  // ---- the timelapse
-  const reel = $('.reel'), word = $('.reel__word'), year = $('.reel__year');
-  const REEL = JSON.parse(reel.dataset.reel);   // [form, word, its width in ems, year]
-  async function timelapse() {
-    reeling = true; let over = false; first.room = rooms[0]; first.key = 'name';
-    root.classList.add('is-reel'); root.classList.remove('is-drawn'); word.textContent = ''; year.textContent = '';
-    // A finger ends it by lifting or by scrolling, never by touching down: the page under it would take the tap.
-    const ends = ['wheel', 'scroll', 'touchmove', 'pointerup', 'keydown'], stop = () => { over = true; }, at = (k) => () => { const u = field.unit, w = word.getBoundingClientRect(), low = STANDS[k] ?? 0.6, top = innerHeight * 0.1, foot = w.top + w.height / 2, scale = Math.min((innerWidth * 0.46) / (REACH[k] || 1), (foot - top) / (1 + low)); return { x: 0, y: (view() / 2 - foot + low * scale) / u, scale: scale / u }; };
-    ends.forEach((e) => addEventListener(e, stop, { passive: true }));
-    const beat = async (ms) => { for (const t0 = performance.now(); !over && performance.now() - t0 < ms;) await wait(30); };
-    // The light: a point, coming nearer.
-    const t0 = performance.now(), near = () => { const t = Math.min(1, (performance.now() - t0) / 800); return { x: 0, y: 0, scale: 0.02 + 0.13 * t * t * t }; };
-    field.stand('light', { at: near, noise: 0 });
-    first.on = true; field.start();
-    // Forms are made while the light is on its way, one a frame, so none is made mid-beat.
-    for (const [k] of REEL) { field.prepare(k); await wait(0); }
-    await beat(700 - (performance.now() - t0));
-    for (let i = 0; i < REEL.length && !over; i++) {
-      const [k, text, em, y] = REEL[i];
-      // It gathers pace, and never changes more than two and a half times a second (WCAG 2.3.1 allows three).
-      const ms = Math.max(430, 680 - i * 45);
-      field.to(k, { at: at(k), span: (ms / 1000) * 0.62, noise: 0.42 });
-      await beat(ms * 0.2); if (over) break;
-      word.style.setProperty('--em', em); word.textContent = text; field.word(word); if (y) year.textContent = y.trim();
-      await beat(ms * 0.8);
+  // ---- the opening, and the name after it
+  const OPEN = 3.5;
+  function opening(shot, s, t, cutOut, b) {
+    const n = cutOut.strips.length; shot.eye = [b.width / 2, shot.y + cutOut.high / 2];
+    if (!reel) {
+      shot.solid = 1; shot.lamp = [light.x, light.y - b.top, light.on]; for (let i = 0; i < n; i++) shot.run[i] = reelEnd(i);
+      return false;
     }
-    ends.forEach((e) => removeEventListener(e, stop));
-    word.textContent = ''; year.textContent = ''; field.word(null);
-    try { sessionStorage.setItem('me:intro', '1'); } catch { /* storage may be off */ }
-    reeling = false;
-    drawName({ span: over ? 0.8 : 1.5, noise: 0.75 });
-    setTimeout(endReel, over ? 400 : 700);
-    look(); ahead();
+    const age = t - reel.born, e = 1 - smooth(0, 1, clamp(age / 2.7)) ** 0.9;
+    shot.zoom = Math.exp(Math.log(START * 1.7) * e); aim(shot, rooms[0], cutOut, b, e); shot.push = 1.2 - 0.14 * clamp(age / OPEN);
+    for (let i = 0; i < n; i++) shot.run[i] = reelEnd(i) + run(i, age - 0.05 * i, 5);
+    shot.colour = smooth(0, 1.1, age); shot.haste = 0.85 * (1 - smooth(1.5, 2.6, age)); const l = age - 2.35; shot.sweep = l > 0 ? -0.22 + l / 1.15 * 1.3 : -1; shot.solid = l > 0 ? 1 : 0;
+    if (age > OPEN + 0.1) finish();
+    return true;
   }
+  const reelEnd = (i) => i % 2;
+  function finish() {
+    if (!reel) return; ['wheel', 'scroll', 'touchmove', 'pointerup', 'keydown'].forEach((e) => removeEventListener(e, finish)); reel = null; endReel(); first.film.clear(); first.clean = true;
+    try { sessionStorage.setItem('me:intro', '1'); } catch { /* storage may be off */ }
+    wake(); ahead();
+  }
+  async function play() {
+    root.classList.add('is-reel'); const film = first.film.film(urls(rooms[0])), t0 = now(); first.room = rooms[0]; first.film.resize();
+    first.film.lay(set($('.huge', rooms[0])).rows, urls(rooms[0]).length);
+    // It begins with half of its pictures here, or not at all.
+    while (film.waiting.length + film.slot.filter((v) => v >= 0).length < 5) { if (now() - t0 > 1.6) { endReel(); look(); ahead(); return; } await new Promise((r) => setTimeout(r, 40)); }
+    reel = { born: now() + 0.05 };
+    // A finger ends it by lifting or by scrolling, never by touching down: the page under it would take the tap.
+    ['wheel', 'scroll', 'touchmove', 'pointerup', 'keydown'].forEach((e) => addEventListener(e, finish, { passive: true, once: true }));
+    wake();
+  }
+
+  // ---- which rooms are on
+  // Two canvases take turns, the odd rooms' and the even rooms', for no more than two rooms are ever on screen;
+  // each moves on only while it is out of sight, and its next film is loaded before the room comes in.
+  function look() {
+    const vh = innerHeight, off = (r) => { const b = r.getBoundingClientRect(); return Math.max(b.top - vh, -b.bottom, 0); }, far = rooms.map(off);
+    let any = false; if (went) rooms.forEach((r, i) => { if (far[i] < 2.5 * vh) load(r); });
+    [0, 1].forEach((side) => {
+      let i = side; for (let k = side; k < rooms.length; k += 2) if (far[k] < far[i]) i = k;
+      const it = far[i] < vh ? (side ? other() : first) : hands[side]; if (!it) return;
+      if (far[i] < vh && it.room !== rooms[i] && !reel) { it.room = rooms[i]; it.was = []; it.clean = false; hosts[i].prepend(it.canvas); it.film.resize(); it.film.film(urls(rooms[i])); }
+      it.on = far[i] === 0 && it.room === rooms[i] && !document.hidden; any ||= it.on;
+    });
+    return any;
+  }
+  /** A room's pictures are asked for when it is two windows away, once the opening is over. */
+  const asked = new Set(); let went = false;
+  function load(room) { if (asked.has(room)) return; asked.add(room); urls(room).forEach((u) => fetchPicture(u).catch(() => {})); }
+  function frame(ms) {
+    raf = 0; const t = ms / 1000, dt = Math.min(0.05, last ? t - last : 1 / 60); last = t; let more = false;
+    look(); light.on += (light.to - light.on) * (1 - Math.exp(-dt / 0.18));
+    for (const h of hands) if (h?.on) more = shoot(h, t, dt) || more;
+    if (more && !document.hidden) raf = requestAnimationFrame(frame); else last = 0;
+  }
+  wake = () => { raf ||= requestAnimationFrame(frame); };
 
   // ---- the hand
-  const live = () => hands.filter((h) => h?.on), point = (e) => live().forEach((h) => h.field.pointer(e.clientX, e.clientY)), hold = (on) => hands.forEach((h) => h?.field.hold(on && h.on));
-  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') point(e); }, { passive: true });
-  // A finger on a drawing is a scroll until it has slid sideways, or rested there without the page moving.
-  const SLIP = 10;
-  let held = 0, grip = null, scrolled = -1e9;
-  addEventListener('scroll', () => { scrolled = performance.now(); if (grip) letGo(); }, { passive: true });
-  function letGo() { clearTimeout(held); grip = null; hold(false); }
-  $$('.room__form').forEach((el) => el.addEventListener('pointerdown', (e) => {
-    clearTimeout(held);
-    if (e.pointerType !== 'touch') { hold(true); return; }
-    if (!e.isPrimary || performance.now() - scrolled < 150) return;   // this touch stops a glide
-    grip = { id: e.pointerId, x: e.clientX, y: e.clientY, slid: false };
-    held = setTimeout(() => hold(true), 350);
-  }));
-  addEventListener('pointermove', (e) => {
-    if (!grip || e.pointerId !== grip.id) return;
-    const x = Math.abs(e.clientX - grip.x), y = Math.abs(e.clientY - grip.y);
-    if (!grip.slid && Math.hypot(x, y) > SLIP) { clearTimeout(held); if (x > y) grip.slid = true; }
-    if (grip.slid) point(e);
-  }, { passive: true });
-  ['pointerup', 'pointercancel', 'blur'].forEach((e) => addEventListener(e, letGo));
+  let dim = 0;
+  function shine(e) { if (still) return; light.x = e.clientX; light.y = e.clientY; light.to = 1; clearTimeout(dim); if (e.pointerType === 'touch') dim = setTimeout(() => { light.to = 0; wake(); }, 700); wake(); }
+  addEventListener('pointermove', shine, { passive: true }); root.addEventListener('pointerleave', () => { light.to = 0; wake(); });
 
-  // ---- the smaller works: a second, lighter field that shows the row in hand
-  const see = $('.also__see canvas'), rows = $$('.also [data-form]');
+  // ---- the smaller works: the number of the row in hand, and its pictures in it
+  const see = $('.also__see'), rows = $$('.also [data-film]');
   new IntersectionObserver(([e], io) => {
-    if (!e.isIntersecting) return;
-    io.disconnect();
-    const f = createField(see, { count: 22000, calm, ink: token('--ink'), accent: token('--accent') });
-    if (!f) return;
-    const at = () => ({ x: 0, y: 0, scale: 0.86 }), pick = (row) => { if (f.key !== row.dataset.form) f.to(row.dataset.form, { at, span: 0.8 }); };
+    if (!e.isIntersecting) return; io.disconnect();
+    const c = Object.assign(document.createElement('canvas'), { className: 'film' }); see.append(c);
+    const film = createTitles(c, { ink: token('--ink'), light: token('--accent'), small, sharpest: () => 2 }); if (!film) return;
+    const title = $('.huge', see), text = $('.row', see); let at = null, born = 0, tick = 0, was = [], prev = 0, inView = false;
+    function show(ms) {
+      tick = 0; const t = ms / 1000, dt = Math.min(0.05, prev ? t - prev : 1 / 60), list = urls(at), pics = film.film(list.length ? list : urls(rows[0])), s = set(title), b = see.getBoundingClientRect(), cutOut = film.lay(s.rows), age = still ? 9 : t - born;
+      const run1 = cutOut.strips.map((_, i) => run(i, age, 2)), speed = run1.map((v, i) => clamp((v - (was[i] ?? v)) / Math.max(dt, 1 / 120), -14, 14)); was = run1; prev = t;
+      film.draw(cutOut, pics, { x: s.left - b.left, y: s.top - b.top, run: run1, speed, colour: smooth(0.1, 0.9, age), sweep: -0.2 + age * 1.1, solid: list.length ? 0 : 1, push: 1.14 - 0.1 * smooth(0, 2.4, age), eye: [b.width / 2, b.height / 2] });
+      if (inView && (age < 2.6 || film.waiting(pics))) go(); else prev = 0;
+    }
+    const go = () => { tick ||= requestAnimationFrame(show); };
+    film.wake = go;
+    function pick(row) { if (at === row) return; at = row; text.textContent = String(rows.indexOf(row) + 1).padStart(2, '0'); born = now(); was = []; go(); }
     pick(rows[0]);
     rows.forEach((row) => { row.addEventListener('focusin', () => pick(row)); row.addEventListener('pointerenter', (ev) => { if (ev.pointerType !== 'touch') pick(row); }); });
-    // On a narrow screen the list is a rail to swipe: the work at its left edge is the one drawn.
+    // On a narrow screen the list is a rail to swipe: the work at its left edge is the one shown.
     const rail = rows[0].closest('ol'); let due = 0;
     rail.addEventListener('scroll', () => { due ||= requestAnimationFrame(() => { due = 0; const left = rail.getBoundingClientRect().left, d = rows.map((el) => Math.abs(el.getBoundingClientRect().left - left)); pick(rows[d.indexOf(Math.min(...d))]); }); }, { passive: true });
     // On a wide one without a hover, the row nearest the middle of the window is the one in hand.
     let owed = 0;
     if (matchMedia('(hover: none)').matches) addEventListener('scroll', () => { if (narrow.matches) return; owed ||= requestAnimationFrame(() => { owed = 0; const d = rows.map((el) => Math.abs(el.getBoundingClientRect().top - innerHeight * 0.62)); pick(rows[d.indexOf(Math.min(...d))]); }); }, { passive: true });
-    see.addEventListener('pointermove', (ev) => f.pointer(ev.clientX, ev.clientY));
-    new IntersectionObserver(([v]) => (v.isIntersecting ? f.start() : f.stop())).observe(see);
-    addEventListener('resize', f.resize);
+    new IntersectionObserver(([v]) => { inView = v.isIntersecting; if (inView) { born = Math.max(born, now() - 0.2); go(); } }).observe(see);
+    new ResizeObserver(() => { film.resize(); go(); }).observe(see);
   }, { rootMargin: '30% 0px' }).observe($('.also'));
 
   // ---- the walk
-  let asked = 0;
-  addEventListener('scroll', () => { asked ||= requestAnimationFrame(() => { asked = 0; look(); }); }, { passive: true });
-  // A new size: every drawing stands where its place is now, in the same frame. A name or a photograph is
-  // drawn out with what it covers, and its points are taken again once the size has settled.
-  let settled = 0;
-  new ResizeObserver(() => hands.forEach((h) => h?.room && size(h))).observe(hall);
-  addEventListener('resize', () => { clearTimeout(settled); settled = setTimeout(() => { if (first.key === 'name' && !reeling && !field.busy) drawName(); }, 200); look(); });
-  document.addEventListener('visibilitychange', () => { if (reeling) { if (document.hidden) field.stop(); else field.start(); } else look(); });
-  $('[data-replay]')?.addEventListener('click', () => { if (!reeling) { scrollTo({ top: 0 }); timelapse(); } });
+  addEventListener('scroll', () => { if (look()) wake(); }, { passive: true });
+  function resized() { for (const s of state.values()) s.set = null; hands.forEach((h) => { if (h?.room) { h.film.resize(); h.clean = false; } }); wake(); }
+  new ResizeObserver(resized).observe(hall); addEventListener('resize', resized);
+  document.addEventListener('visibilitychange', () => { last = 0; wake(); });
+  hands.forEach((h) => { if (h) h.film.wake = wake; });
+  $('[data-replay]')?.addEventListener('click', () => { if (!reel) { scrollTo({ top: 0, behavior: 'instant' }); play(); } });
 
-  // Every room's drawing is made ahead, one at a time between frames, so none is made mid-scroll.
+  // The words are cut ahead, one at a time between frames.
   function ahead() {
-    const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 120));
-    const jobs = [other, ...rooms.flatMap((r, i) => (r.dataset.forms?.split(' ') || []).map((k) => () => (i % 2 ? other() : first)?.field.prepare(k)))];
-    (function next() { const job = jobs.shift(); if (job) idle(() => { job(); next(); }); })();
+    if (went) return; went = true; look(); const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1200 }) : setTimeout(f, 100));
+    const jobs = [() => { const h = other(); if (h) h.film.wake = wake; }, ...rooms.slice(1).map((r, i) => () => (i % 2 ? first : other())?.film.lay(set($('.huge', r)).rows, urls(r).length))];
+    (function next() { const job = jobs.shift(); if (job) idle(async () => { await job(); next(); }); })();
   }
 
-  // The letters must be themselves before the points take their shape.
-  const font = document.fonts ? Promise.race([document.fonts.load('800 100px "Archivo"', 'JEREMY ZAY'), wait(1500)]) : Promise.resolve();
-  if (root.classList.contains('is-reel') && performance.now() < 3500 && !calm && scrollY < innerHeight / 2) font.then(timelapse);
-  else { endReel(); font.then(() => { look(); ahead(); }); }
+  const font = document.fonts ? Promise.race([Promise.all(FACES.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
+  if (root.classList.contains('is-reel') && performance.now() < 3500 && !calm && scrollY < innerHeight / 2) font.then(play);
+  else { endReel(); font.then(() => { look(); wake(); ahead(); }); }
 }
+

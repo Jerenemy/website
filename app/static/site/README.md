@@ -135,20 +135,31 @@ Mark anything that should rise into place with `data-reveal` (the macros already
 ## Things drawn in points
 
 `field/` draws anything as a cloud of points that condenses out of noise. `forms.js` holds the shapes (a
-function each: molecule, board, tree, sonar, ...), `field.js` moves the points between them (WebGL 2, no
-library), and `figure.js` puts one beside a page's title: `ui.head("Title", form="tree")`. To draw a new
+function each: board, sonar, asteroids, qr), `field.js` moves the points between them (WebGL 2, no
+library), and `figure.js` puts one beside a page's title: `ui.head("Title", form="board")`. To draw a new
 work, add a function to `FORMS`, and its `REACH` if it is wider than it is tall.
 
-/me is built from the same field (`exhibit.css`, `exhibit.js`): dark `.room`s with one work in each, and
-pale `.wall`s that slide over them. Its words are all in `templates/me.html`, so it reads whole without
-WebGL, scripts or motion. Each drawing belongs to its room: the canvas lies in the room with the words, so the
-browser scrolls them as one thing. Two canvases take turns, one for the odd rooms and one for the even, and
-each moves only while it is off screen (`enter` in `exhibit.js`). Don't carry a drawing from room to room, move a
-canvas in sight, or blank one on a resize: the room stands empty meanwhile. A drawing goes round its
-room's big word, half behind the letters and half across them (`word()` in `field.js`); `STANDS` in
-`forms.js` says how far down the form the word stands. The timelapse on the way in plays once a visit and stops at any key, click or scroll; it must never
-change picture more than three times a second. The big lettering is Archivo (SIL Open
-Font License, `fonts/`); `--em` on each word is its width in ems, which is how it fills the line.
+## /me: titles that are windows
+
+/me (`exhibit.css`, `exhibit.js`) is dark `.room`s with one work in each, and pale `.wall`s that slide over
+them. Each room's title is cut out of the dark with real pictures of that work behind it. `field/titles.js`
+draws it (WebGL 2, no library): the camera draws back from inside the letters as the room comes in, the
+pictures run past like film and stop, and a light goes across and leaves them in colour.
+
+* All of its words are in `templates/me.html`, and the page is whole without WebGL, scripts or motion: the
+  titles then show their first three pictures, still (`--still`).
+* The stylesheet sets the lettering and `exhibit.js` reads it from the page, so the drawn word lies exactly on
+  the real one. The type is Archivo (SIL Open Font License, `fonts/`). `--e` is a word's width in ems, which is
+  how it fills the line, `--st` its width of letter and `--pull` how much taller it is drawn; `--e2`, `--st2`
+  and `--pull2` are the same for each row on an upright phone.
+* A title's pictures are its `data-film`, by name, from `static/img/me/`: `x.webp` (960 x 640) and `x-s.webp`
+  (600 x 400, for phones). The first ones are what it comes to rest on. Up to 12 a title. Use only real
+  pictures of the work that are already public.
+* Two canvases take turns, one for the odd rooms and one for the even, and each moves only while it is off
+  screen (`look` in `exhibit.js`).
+* The film must never flash more than three times a second (WCAG 2.3.1). `RATE` and `haste` in `exhibit.js`
+  keep it under that; measure again if you change them, the zoom or the pictures.
+* The opening plays once a visit and stops at any key, click or scroll.
 
 ## Motion
 

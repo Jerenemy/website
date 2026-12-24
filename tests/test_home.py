@@ -219,6 +219,22 @@ class HomeTests(unittest.TestCase):
         self.assertIn("<span>About</span>", html)
         self.assertIn('href="/me/story"', html)
 
+    def test_me_titles_are_text_and_have_their_pictures(self):
+        """Every title on /me is real text and a window onto pictures that exist in both sizes."""
+        html = self.client.get("/me").text
+        film = json.loads(re.search(r'<script type="application/json" id="film">(.*?)</script>', html, re.S)[1])
+        folder = ROOT / "app" / "static" / "img" / "me"
+        self.assertEqual(set(film), {p.stem for p in folder.glob("*.webp") if not p.stem.endswith("-s")})
+        named = [n for names in re.findall(r'data-film="([^"]*)"', html) for n in names.split()]
+        self.assertEqual(sorted(set(named) - set(film)), [])
+        self.assertEqual(sorted(set(film) - set(named)), [])   # nothing is kept that no title shows
+        for sizes in film.values():
+            self.assertEqual(len(sizes), 2)
+            for url in sizes:
+                self.assertEqual(self.client.get(url).status_code, 200, url)
+        titles = [re.sub(r"<[^>]+>", "", t) for t in re.findall(r'<h2 class="room__title"[^>]*>(.*?)</h2>', html, re.S)]
+        self.assertEqual(titles, ["Molecules", "Chess", "Sonar", "Karchive", "Curves", "Elsewhere"])
+
     def test_me_story_shows_its_photos(self):
         html = self.client.get("/me/story").text
         self.assertIn("<title>Background · Jeremy Zay</title>", html)
@@ -289,10 +305,9 @@ class HomeTests(unittest.TestCase):
             self.assertEqual(href, versioned(plain(href)))
             self.assertEqual(self.client.get(href).status_code, 200)
         me = parse(self.client.get("/me").text)
-        for name in ("field.js", "forms.js"):
-            url = f"/static/site/field/{name}"
-            self.assertEqual(me.importmap["imports"][url], versioned(url))
-            self.assertIn(versioned(url), me.preloads)
+        url = "/static/site/field/titles.js"
+        self.assertEqual(me.importmap["imports"][url], versioned(url))
+        self.assertIn(versioned(url), me.preloads)
 
     def test_asset_version_follows_the_content(self):
         with tempfile.TemporaryDirectory() as folder, self.app.test_request_context():

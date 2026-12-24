@@ -137,6 +137,9 @@
 !app/static/img/projects/*
 !app/static/img/brand/*
 !app/static/img/blink/*
+# the pictures inside /me's titles, each in two sizes
+!app/static/img/me/
+!app/static/img/me/*.webp
 # the SCIC page's pictures (what each is and who made it: app/blueprints/scic/pictures.py)
 !app/static/img/scic/
 !app/static/img/scic/*
