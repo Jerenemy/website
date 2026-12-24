@@ -20,9 +20,7 @@ LINKS = {
     'Denise Francisco': 'https://www.linkedin.com/in/denise-francisco-35851158/',
     'Jack Lashner': 'https://www.linkedin.com/in/jack-lashner-a8643b71/ https://github.com/jlashner',
     'Kira FitzGerald': 'https://github.com/KiraFitz',
-    'Miriam Lester': 'https://www.linkedin.com/in/miriam-lester-a25465a6/',
     'Tiffany Coons': 'https://www.linkedin.com/in/tiffanycoons/',
-    'Timothy Kim': 'https://www.linkedin.com/in/timothy-taeho-kim/',
     'Danny Weiss': 'https://www.linkedin.com/in/danny-weiss-96b820b4/ https://dkweiss.net/',
     'Jack Gorman': 'https://www.linkedin.com/in/jack-gorman-81a122114/',
     'George Poulos': 'https://www.linkedin.com/in/poulosgeorge/',
@@ -46,7 +44,6 @@ LINKS = {
     'Aleks Jacewicz': 'https://www.linkedin.com/in/aleksandra-jacewicz/',
     'Ambrose Vannier': 'https://assessment.wescreates.wesleyan.edu/lab/team/ambrose-v/',
     'Chi Phan': 'https://www.linkedin.com/in/chiphann/',
-    'Tara Pandey': 'https://www.linkedin.com/in/tara-pandey/',
     'Jeremy Zay': 'https://www.linkedin.com/in/jeremy-zay/ https://jeremyzay.com',
     'Winston Massey': 'https://www.linkedin.com/in/winston-massey-b3b180322/',
     # faculty and staff

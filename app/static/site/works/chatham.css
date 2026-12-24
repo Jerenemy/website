@@ -1,0 +1,52 @@
+/* The summer at Chatham (templates/works/chatham.html): photographs and scraps of paper that gather into the
+   company's name (site/works/chatham.js). The page stays the site's own. */
+.summer { position: relative; isolation: isolate; }
+.scraps, .photos { margin: 0; padding: 0; list-style: none; }
+.paper { display: none; }
+
+.ridge { display: block; width: 100%; height: auto; margin-top: var(--s6); fill: var(--ink); transform: scaleX(-1); }
+@keyframes ridge { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+/* A scrap is nearly the colour of what it lies on. */
+.scrap span { display: block; padding: 5px 11px 6px; background: color-mix(in srgb, var(--bg) 93%, var(--ink)); color: color-mix(in srgb, var(--ink) 62%, var(--bg)); font-size: 14px; line-height: 20px; white-space: nowrap; }
+.scrap--0 span { clip-path: polygon(0 7%, 38% 0, 100% 4%, 98% 93%, 55% 100%, 2% 95%); }
+.scrap--1 span { padding: 4px 9px; border-radius: 2px; font-family: var(--font-mono); font-size: 12px; box-shadow: inset 0 0 0 1px var(--rule), inset 0 -2px 0 var(--rule); }
+.scrap--2 span { font-family: Georgia, "Times New Roman", serif; font-size: 17px; clip-path: polygon(2% 0, 97% 6%, 100% 88%, 70% 96%, 31% 92%, 0 100%); }
+.scrap--3 span { font-weight: 600; clip-path: polygon(0 0, 100% 9%, 97% 100%, 4% 90%); }
+.scrap--4 span { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 16px; clip-path: polygon(3% 8%, 60% 0, 100% 5%, 98% 60%, 100% 96%, 40% 100%, 0 92%); }
+
+/* Lying on the page: without the script, or with reduced motion. */
+.summer:not(.is-live) .scraps { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s6); }
+.summer:not(.is-live) .photos { columns: 3 230px; column-gap: var(--s2); margin-top: var(--s6); }
+.summer:not(.is-live) .photos li { break-inside: avoid; padding-bottom: var(--s2); }
+.photos img { display: block; width: 100%; height: auto; }
+
+/* The table: the whole first screen, from the top of the page. */
+.is-live .table { margin: 0; position: absolute; z-index: -1; overflow: hidden; left: calc(-1 * var(--margin)); top: var(--up, 0px); width: var(--table-w, 100vw); bottom: 0; pointer-events: none; }
+.is-live .paper { display: block; position: absolute; left: 0; top: 0; }
+.is-live .ridge { position: absolute; left: 0; bottom: 60px; margin: 0; animation: ridge 2.6s 1s cubic-bezier(0.5, 0, 0.1, 1) both; }
+.is-live .scraps, .is-live .photos, .is-live .head__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the papers say it */
+.is-live .head { margin-top: var(--s6); }
+.is-live .head__line { max-width: none; margin-top: var(--s1, 8px); }
+
+.blow { position: absolute; left: 0; bottom: 0; display: flex; gap: var(--s4); }
+.blow[hidden] { display: none; }
+.blow button { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; transition: color var(--t-mid) var(--ease); }
+.blow button:hover, .blow button:focus-visible { color: var(--ink); }
+
+/* ---- Curve Explorer: a small curve to pull about */
+.curves svg { width: 100%; touch-action: pan-y; overflow: visible; }
+.curves .grid { stroke: var(--rule); } .curves text { fill: var(--ink-3); font-size: 12px; }
+.curves .was { fill: none; stroke: var(--ink-3); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.curves .now { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }
+.curves .between { fill: var(--ink); opacity: 0.09; }
+.curves .knot { cursor: ns-resize; touch-action: none; outline: none; }
+.curves .knot .hit { fill: transparent; } .curves .knot .dot { fill: var(--bg); stroke: var(--ink); stroke-width: 2; transition: r var(--t-fast); }
+.curves .knot:hover .dot, .curves .knot:focus-visible .dot, .curves .knot.is-held .dot { fill: var(--ink); r: 9px; }
+.curves .knot text { fill: var(--ink); text-anchor: middle; opacity: 0; } .curves .knot:hover text, .curves .knot:focus-visible text, .curves .knot.is-held text { opacity: 1; }
+.curves figcaption { margin-top: var(--s2); color: var(--ink-3); font-size: var(--small-size); line-height: var(--small-lead); }
+
+@media (max-width: 760px) {
+  .is-live .ridge { width: 175%; left: -8%; }
+  .curves text { font-size: 18px; }
+}

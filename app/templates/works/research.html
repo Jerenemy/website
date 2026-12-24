@@ -1,0 +1,135 @@
+{% extends "layout.html" %}
+{% import "partials/_ui.html" as ui with context %}
+{% import "works/research/_drawings.html" as drawn %}
+{#- All the research on one page: the p53 work and its posters, Polydiff, EAR. Its own look is clay: the
+    protein, the crumbs and the tiles are one material, and green is always a molecule (static/site/research.css).
+    The things to play with start from drawings that are already here, so the page is whole without scripts:
+    research/pocket.js turns the protein, table.js lets the papers be moved, polydiff.js runs the model.
+    The docked molecules are pictures from the 2025 poster. The posters' titles and words are their portfolio
+    items (/admin/portfolio); their pictures are research/poster-<id>.webp. #}
+{% macro asset(name) %}{{ asset_url('site/research/' ~ name) }}{% endmacro %}
+{% block title %}Research · {{ frame.name }}{% endblock %}
+{% block description %}Jeremy Zay's research: diffusion models that design molecules for mutant p53, a small one that draws polygons, and search between sounds and images.{% endblock %}
+{% block body_class %}research{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ asset_url('site/research.css') }}">
+{% endblock %}
+{% block scripts %}
+  <script type="module" src="{{ asset('pocket.js') }}"></script>
+  <script type="module" src="{{ asset('table.js') }}"></script>
+  <script type="module" src="{{ asset('polydiff.js') }}"></script>
+{% endblock %}
+{% block content %}
+  <div class="pocket" id="p53" data-pocket="{{ asset('pocket.bin') }}">
+    <div class="pocket__head">
+      {{ ui.head("Research", line="Most of it comes down to one problem: designing a molecule that fits a hole in a broken protein.", where="Research") }}
+    </div>
+    <div class="pocket__stage" hidden data-reveal>
+      <label><span class="sr">Turn the protein, in degrees</span><input type="range" min="-74" max="74" value="0"></label>
+      <p class="note">Drag to turn it</p>
+    </div>
+    <ol class="pocket__states" data-reveal>
+      {%- for state, name, alt, text in [
+        ("healthy", "Healthy", "A clay-coloured model of the p53 protein. A red patch marks where tyrosine 220 meets the surface.",
+         "This is p53, a protein that suppresses tumors. The red showing through is a tyrosine, number 220 in its chain."),
+        ("mutant", "Mutated", "The same protein without the tyrosine. Where the red patch was there is now a hollow.",
+         "In the Y220C mutation a smaller amino acid takes the tyrosine's place. That opens a hole, and p53 stops doing its job."),
+        ("molecule", "Filled", "The same protein with a small green molecule sitting in the hollow.",
+         "The green molecule is PhiKan083, which other researchers found. Since May 2024 I've worked in Wesleyan's Thayer Lab on models that design new ones."),
+      ] %}
+      <li data-state="{{ state }}">
+        <img src="{{ asset('pocket-' ~ state ~ '.webp') }}" alt="{{ alt }}" width="640" height="640" decoding="async">
+        <h2 class="state">{{ name }}</h2>
+        <p>{{ text }}</p>
+      </li>
+      {%- endfor %}
+    </ol>
+    <p class="pocket__source note">Surfaces computed from two crystal structures in the Protein Data Bank, 1UOL and 2VUK. Both carry four other mutations that keep the protein stable.</p>
+  </div>
+
+  <section class="tries" aria-labelledby="tries-t">
+    <div class="tries__crumbs" data-reveal>
+      <svg viewBox="-8 -8 1016 1016" role="img" aria-label="Ten thousand small dots, 33 of them larger and green.">{{ drawn.crumbs() }}</svg>
+    </div>
+    <div class="tries__words" data-reveal>
+      <h2 id="tries-t">Ten thousand tries</h2>
+      <p>For my 2025 poster, a diffusion model made 10,000 molecules for this pocket. Docking software then estimated how tightly each one would hold on.</p>
+      <p>Every crumb is one of those molecules. The 33 in green scored −8 kcal/mol or better, where lower means tighter. The best got −8.9. The strongest noncovalent one in BindingDB, designed by chemists, gets −9.6.</p>
+      <p class="note">The scores are predictions from software, with no lab measurements behind them. Which crumbs are green is arbitrary.</p>
+    </div>
+  </section>
+
+  <section class="desk" id="posters" aria-labelledby="posters-t">
+    <div class="desk__words" data-reveal>
+      <h2 id="posters-t">Loose on the table</h2>
+      <p>Four of the molecules the model made, sitting in the pocket, and the two posters. Each score is in kcal/mol. <span class="desk__live-only">Pick anything up and move it.</span></p>
+    </div>
+    <div class="desk__top">
+      {%- for n, score, alt, w, h in [
+        (1, "−8.8", "The surface of p53 in white, red and blue, with a green generated molecule sitting in the pocket.", 1400, 1055),
+        (2, "−8.9", "A second generated molecule in the pocket, inside a grey shell that shows the space it fills.", 700, 496),
+        (3, "−8.5", "A third generated molecule in the pocket.", 695, 546),
+        (4, "−8.4", "A fourth generated molecule in the pocket, with a green chlorine at one end.", 700, 551),
+      ] %}
+      <figure class="sheet sheet--print sheet--{{ n }}">
+        <img src="{{ asset('docked-' ~ n ~ '.webp') }}" alt="{{ alt }}" width="{{ w }}" height="{{ h }}" loading="lazy" decoding="async" draggable="false">
+        <figcaption>{{ score }}<span class="sr"> kcal/mol</span></figcaption>
+      </figure>
+      {%- endfor %}
+      {%- for p in posters %}
+      <div class="sheet sheet--{{ loop.index + 4 }}" id="{{ p.id }}">
+        <a href="{{ p.pdf }}" target="_blank" rel="noopener" data-no-transition aria-label="{{ p.title }} poster, {{ p.year }} (PDF, opens in a new tab)">
+          <img src="{{ asset('poster-' ~ p.id ~ '.webp') }}" alt="" width="1800" height="1543" loading="lazy" decoding="async">
+        </a>
+      </div>
+      {%- endfor %}
+    </div>
+    {%- for p in posters %}
+    <div class="desk__about" data-reveal>
+      <h3>{{ p.year }}</h3>
+      {%- if p.short_desc %}<p>{{ p.short_desc | striptags }}</p>{% endif %}
+      {{ ui.open(p.pdf, "Open the PDF", external=True) }}
+    </div>
+    {%- endfor %}
+  </section>
+
+  <section class="tile" id="polydiff" data-model="{{ asset('polydiff.bin') }}" aria-labelledby="polydiff-t">
+    <div class="tile__play" data-reveal>
+      <svg class="tile__film" viewBox="0 0 480 84" role="img" aria-label="Six moments of one run: a tangle of six points that slowly opens into a hexagon.">{{ drawn.film() }}</svg>
+      <div class="tile__live" hidden>
+        <div class="tile__board"><svg viewBox="-100 -100 200 200" aria-hidden="true"></svg></div>
+        <label><span>Noise</span><input type="range" min="0" max="50" value="50" aria-label="How far the model has got"><span>Hexagon</span></label>
+        <div class="tile__acts"><button type="button" class="open" data-again><span>New noise</span></button><output class="note"></output></div>
+      </div>
+    </div>
+    <div class="tile__words" data-reveal>
+      <h2 id="polydiff-t">The same thing with six points</h2>
+      <p>A molecule is hard to judge by eye, so I built Polydiff, a diffusion model that only draws hexagons. It starts with six random points and moves them 50 times.</p>
+      <p class="tile__live-only">This is the trained model, running in your browser. Drag any of the six starting points and see what it makes of the change.</p>
+      <div class="actions">{{ ui.open("https://github.com/Jerenemy/polydiff", "Code", external=True) }}</div>
+    </div>
+    <div class="tile__trays">
+      <figure data-reveal>
+        <svg viewBox="0 0 300 200" role="img" aria-label="Twenty-four hexagons, the first rows badly lopsided and the last nearly regular.">{{ drawn.learned() }}</svg>
+        <figcaption><b>0.79</b> What it learned from</figcaption>
+      </figure>
+      <figure data-reveal>
+        <svg viewBox="0 0 300 200" role="img" aria-label="Twenty-four hexagons, all of them close to regular.">{{ drawn.made() }}</svg>
+        <figcaption><b>0.93</b> What it makes</figcaption>
+      </figure>
+      <div class="tile__words" data-reveal>
+        <h3>Too messy, then too neat</h3>
+        <p>I score each shape from 0 to 1 for how regular it is. The hexagons it studied average 0.79. My first model's were ragged, at 0.47. This later one overshoots to 0.93: it learned what a hexagon is and lost most of the variety.</p>
+        <p class="note">Averages are over 10,000 shapes each, or 64 for the first model. Both trays run from the least regular to the most.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="heard" id="ear" aria-labelledby="ear-t" data-reveal>
+    <h2 id="ear-t">Finding a picture by its sound</h2>
+    <div>
+      <p>EAR places sounds and images in one shared space, so either can find the other. Give it a photo or a recording and it returns the closest matches in its collection.</p>
+      {{ ui.open("/ear/", "Try EAR") }}
+    </div>
+  </section>
+{% endblock %}

@@ -362,7 +362,7 @@ the player's browser, so this stops casual cheating and not a determined cheater
 - The preview button validates required fields before showing a live card preview.
 - Delete actions require confirmation.
 - Each item includes:
-  - `title` (at most 24 characters: one line on a phone), `kind` (research, engineering, product or play), `line` (one short plain-text sentence) and `href` (a site path like `/blog/zaybot` or an `https://` URL): what the homepage shows; all required
+  - `title` (at most 24 characters: one line on a phone), `kind` (research, engineering, product or play), `line` (one short plain-text sentence) and `href` (a site path like `/blog/polydiff` or an `https://` URL): what the homepage shows; all required
   - `sort_order` (its place on the homepage loop), `is_published`
   - `short_desc` (card text), `long_desc` (lightbox text), `image_full`, `image_thumb` (paths relative to `/static`), `image_alt`: optional, kept for the record (no page shows them now); alt text is required only with an image
 - New items get a readable id from the title (it appears in the homepage URL, e.g. `/#curve-explorer`).

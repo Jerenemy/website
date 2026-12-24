@@ -1,5 +1,6 @@
-// The trade: works change places. Every so often two blocks (or three, or two pairs) lift out of the
-// loop, sail round one another and lock into each other's place; and a block can be taken in the
+// The trade: works change places. Rarely, and then all at once: from the light on round, every block
+// lifts out of the loop, they cross in the air, and drop into new places one after another, faster
+// and faster, until the last one hangs over the last gap and falls. And a block can be taken in the
 // hand, carried and thrown, and what it runs into comes loose with it. The loop itself never
 // changes: a place (a station) is a fixed slot, and a trade is a permutation of who stands where.
 //
@@ -32,6 +33,7 @@ import { clamp, smoothstep } from './spring.js';
 
 const HOME = 0, RISE = 1, CRUISE = 2, DROP = 3, SETTLE = 4, HELD = 5, LOOSE = 6;
 const CLEAR = 0.97;       // how aloft every member must be before a trade is committed
+const LAYERS = 24;        // more than can be up at once: no two flights share a depth
 const COOL = 0.004;       // heat below this is none
 
 // ---- small vector and quaternion arithmetic (x, y, z, w; all in place) ------------------------------
@@ -99,6 +101,7 @@ export function createTrade(tribar, splay, random = Math.random) {
     /** Anything off its bearing at all, splayed or away. */
     active: false,
     /** A body is out of its slot. */ airborne: false,
+    /** The whole loop is trading, and its last block is not home yet. */ great: false,
     /** What happened since heard() was last called: slots taken off from, landed in ({ station, force }), struck by a thrown block, and the orders committed. */
     left: [], landed: [], struck: [], commits: [],
     /** The waves of light the landings send round the loop: [where (loop units), how far, how strong]. */
@@ -134,14 +137,14 @@ export function createTrade(tribar, splay, random = Math.random) {
   // ---- the strokes -------------------------------------------------------------------------
   function leave(b) {
     if (b.mode === HOME) { b.P = seat(b.slot); b.V = [0, 0, 0]; b.G = bearing(b.slot); b.len = lengthOf(b.slot); b.depth = 0; b.size = 1; b.aloft = 0; }
-    b.layer = TRADE.depth + (layers++ % 7) * TRADE.layer;
+    b.layer = TRADE.depth + (layers++ % LAYERS) * TRADE.layer;
   }
   function rise(b, to, delay) {
     leave(b);
-    b.mode = RISE; b.t = 0; b.delay = delay; b.to = to; b.origin = b.slot; b.progress = 0; b.started = false;
+    b.mode = RISE; b.t = 0; b.due = 0; b.delay = delay; b.to = to; b.origin = b.slot; b.progress = 0; b.started = false;
   }
   /** On to over `b.to`, from wherever it is and however fast. @param s the frame's picture axes */
-  function cruise(b, s, { span, turns = 1, swing = 1 }) {
+  function cruise(b, s, { span, turns = 1, swing = 1, due = 0 }) {
     b.mode = CRUISE; b.t = 0;
     const end = seat(b.to), from = b.P.slice(), way = [end[0] - from[0], end[1] - from[1], end[2] - from[2]];
     // The way as seen: along the picture, and square to it.
@@ -151,7 +154,7 @@ export function createTrade(tribar, splay, random = Math.random) {
     const side = [0, 1, 2].map((k) => (-u[1] * s.right[k] + u[0] * s.up[k]) * bulge);
     // It rolls over its way, like a thing with weight, unless it is already spinning its own way.
     if (Math.abs(b.rate) < 0.5) { b.spin = unit([0, 1, 2].map((k) => -u[1] * s.right[k] + u[0] * s.up[k] + s.view[k] * 0.35)); b.rate = 0; }
-    b.span = span + TRADE.cruisePerBeam * far;
+    b.span = due ? Math.max(TRADE.cruise, due - b.group.t) : span + TRADE.cruisePerBeam * far;   // one of the whole loop's is told when to be there
     const whole = b.rate ? Math.round((b.rate * b.span * 0.5) / (2 * Math.PI)) : turns;
     b.from = { P: from, V: b.V.slice(), G: b.G.slice(), len: b.len, depth: b.depth, side, turn: whole * 2 * Math.PI, rate: b.rate, sign: signOf(b.G, bearing(b.to)), progress: b.progress };
   }
@@ -172,14 +175,27 @@ export function createTrade(tribar, splay, random = Math.random) {
     order.forEach((b, i) => { b.to = slots[(i + 1) % slots.length]; b.origin = b.slot; b.progress = 0; });
     return order;
   }
-  const idle = (b) => b.mode === HOME && !b.group;
+  const idle = (b) => b.mode === HOME && !b.group, isUp = (b) => b.mode !== HOME && b.mode !== SETTLE;
   function some(list, k) { const pool = list.slice(), out = []; while (out.length < k && pool.length) out.push(pool.splice(Math.floor(random() * pool.length), 1)[0]); return out; }
 
-  /** A trade of the loop's own accord among bodies that may move. @returns whether there was one to make */
-  function begin(free, size) {
+  /** The whole loop trades: everyone up, in order from the light; everyone home, in order, the last one alone. */
+  function great(free, from) {
     if (free.length < 2) return false;
-    const dice = random();
-    const k = size || (dice < TRADE.threes && free.length >= 3 ? 3 : dice < TRADE.threes + TRADE.pairs && free.length >= 4 ? 4 : 2);
+    const g = { members: [], done: false, t: 0, great: true }, round = (s) => (((s - from) % count) + count) % count;
+    groups.push(g);
+    const ups = free.slice().sort((a, b) => round(a.slot) - round(b.slot)), m = ups.length;
+    ring(ups);
+    ups.forEach((b, i) => { join(g, b); rise(b, b.to, i * TRADE.ripple); });
+    // All of them are clear of the loop before the first is home, so the order changes hands with everyone in the air.
+    const first = (m - 1) * TRADE.ripple + TRADE.rise + TRADE.aloft;
+    const downs = ups.slice().sort((a, b) => round(a.to) - round(b.to));
+    downs.forEach((b, i) => { b.due = first + TRADE.locks * (m > 1 ? i / (m - 1) : 0) ** TRADE.hurry + (i === m - 1 ? TRADE.last : 0); });
+    g.last = downs[m - 1];
+    return true;
+  }
+  /** A few of the loop trade (QA). @returns whether there was a trade to make */
+  function begin(free, k) {
+    if (free.length < k) return false;
     let picked = some(free, k), name = picked.map((b) => b.id).sort().join();
     if (name === lastPair) { picked = some(free, k); name = picked.map((b) => b.id).sort().join(); }
     lastPair = name;
@@ -218,7 +234,7 @@ export function createTrade(tribar, splay, random = Math.random) {
         b.P = b.base.slice(); b.P[b.line] += h;
         b.V = [0, 0, 0]; b.V[b.line] = dt > 0 ? (b.P[b.line] - was) / dt : 0;
         b.aloft = smoothstep(0.03, 0.95, h);
-        if (f >= 1) { b.V[b.line] = (TRADE.height * TRADE.gather) / TRADE.rise; b.aloft = 1; cruise(b, s, { span: TRADE.cruise }); }
+        if (f >= 1) { b.V[b.line] = (TRADE.height * TRADE.gather) / TRADE.rise; b.aloft = 1; cruise(b, s, { span: TRADE.cruise, due: b.due }); }
       }
     } else if (b.mode === CRUISE) {
       b.t += dt;
@@ -242,7 +258,7 @@ export function createTrade(tribar, splay, random = Math.random) {
       b.aloft = smoothstep(0.03, 0.95, h);
       if (f >= 1) {
         b.mode = SETTLE; b.t = 0; b.aloft = 0;
-        trade.landed.push({ station: b.to, force: 1 });
+        trade.landed.push({ station: b.to, slam: !!b.group?.great && b.group.last === b });
         const wave = trade.waves.reduce((a, w) => (w[2] < a[2] ? w : a));
         wave[0] = places[b.to] + 0.5; wave[1] = 0; wave[2] = 1;
       }
@@ -316,7 +332,7 @@ export function createTrade(tribar, splay, random = Math.random) {
     /**
      * @param s { calm, lifts (per block), view, right, up: the picture's axes in structure space, hand: where the
      *            pointer is (a structure point) while a block is held, free: the loop may trade of its own accord,
-     *            spare(station): one that must be left alone, fence(P, V): keeps a thrown block on the screen, pace }
+     *            at: the station the light is at, spare(station): one that must be left alone, fence(P, V): keeps a thrown block on the screen, pace }
      */
     step(dt, s) {
       lifts = s.lifts;
@@ -325,7 +341,7 @@ export function createTrade(tribar, splay, random = Math.random) {
       clock += s.free ? dt : 0;
       if (s.free && clock >= due && !held && !groups.length) {
         clock = 0; due = TRADE.every[0] + (TRADE.every[1] - TRADE.every[0]) * random();
-        begin(bodies.filter((b) => idle(b) && !s.spare(b.slot)));
+        great(bodies.filter((b) => idle(b) && !s.spare(b.slot)), s.at ?? 0);
       }
       for (const b of bodies) advance(b, dt, s);
       for (const g of groups) {
@@ -350,6 +366,7 @@ export function createTrade(tribar, splay, random = Math.random) {
       }
       groups = groups.filter((g) => !g.done || g.members.some((b) => b.group === g && b.mode !== HOME));
       for (const w of trade.waves) if (w[2] > 0) { w[1] += dt * TRADE.waveSpeed; w[2] *= Math.exp(-dt * TRADE.waveFade); if (w[2] < 0.01 || w[1] > n) w[2] = 0; }
+      trade.great = groups.some((g) => g.great && isUp(g.last));
       trade.offer = held ? offerOf(held, s) : -1;
       layOut();
       return trade;
@@ -405,12 +422,12 @@ export function createTrade(tribar, splay, random = Math.random) {
       cruise(b, s, { span: TRADE.returns, turns: 0, swing: 0 });
       return 'home';
     },
-    /** Trade now (QA, and the loop's own hand). @param size how many blocks, or none for the dice */
-    now(s, size) { return begin(bodies.filter((b) => idle(b) && !s.spare(b.slot)), size); },
+    /** Trade now (QA). @param size how many blocks, or none for the whole loop */
+    now(s, size) { const free = bodies.filter((b) => idle(b) && !s.spare(b.slot)); return size ? begin(free, size) : great(free, s.at ?? 0); },
     /** Everything into its slot at once (reduced motion). */
     settle() {
       for (const g of groups) if (!g.done && !g.loose) commit(g);
-      groups = []; held = null; trade.offer = -1;
+      groups = []; held = null; trade.offer = -1; trade.great = false;
       for (const b of bodies) { b.mode = HOME; b.group = null; b.heat = b.aloft = b.depth = 0; b.size = 1; b.to = b.slot; b.progress = 0; }
       for (const w of trade.waves) w[2] = 0;
     },
@@ -435,7 +452,7 @@ export function createTrade(tribar, splay, random = Math.random) {
       return best;
     },
     /** Every body as it is (the afterimages and the proof read these). */
-    bodies, seat, bearing, blockOf: (station) => places[station], isAway: (b) => b.mode !== HOME && b.mode !== SETTLE,
+    bodies, seat, bearing, blockOf: (station) => places[station], isAway: isUp,
   });
   function offerOf(b, s) {
     let best = -1, near = TRADE.offerWithin;

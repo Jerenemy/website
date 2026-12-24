@@ -1,0 +1,304 @@
+// The summer at Chatham (templates/works/chatham.html): the papers, and the curve.
+//
+// Nine photographs and twenty-eight scraps with words on them, each there once, tend to spell the company's name.
+// They do it as paper can: a sheet lying flat tips up about its long side until it stands on its edge, and from above
+// it is only a line. Standing, it can bend, and is a curve. The mouse knocks them down, and they lie flat and come
+// near to be looked at before they go back.
+
+const root = document.getElementById('summer'), table = document.getElementById('table'), canvas = document.getElementById('paper'), blow = document.getElementById('blow');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), rand = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2, step = (a, b, v) => { const u = clamp((v - a) / (b - a)); return u * u * (3 - 2 * u); };
+
+// ---- the letters ----------------------------------------------------------------------------------
+// Each is drawn one high, y down: its width, its thick strokes and its thin ones, every stroke a path for one paper.
+const arc = (cx, cy, rx, ry, from, to, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = (from + (to - from) * i / n) * Math.PI / 180; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+const LETTERS = {
+  C: [0.8, [arc(0.46, 0.5, 0.46, 0.5, -42, -318)], []],
+  H: [0.7, [[[0, 0], [0, 1]], [[0.7, 0], [0.7, 1]]], [[[0, 0.49], [0.7, 0.49]]]],
+  A: [0.86, [[[0.43, 0], [0.86, 1]]], [[[0, 1], [0.43, 0]], [[0.14, 0.67], [0.72, 0.67]]]],
+  T: [0.76, [[[0.38, 0], [0.38, 1]]], [[[0, 0], [0.76, 0]]]],
+  M: [0.94, [[[0.88, 0], [0.94, 1]]], [[[0, 1], [0.06, 0]], [[0.06, 0], [0.47, 0.94]], [[0.47, 0.94], [0.88, 0]]]],
+  F: [0.5, [], [[[0, 1], [0, 0], [0.5, 0]], [[0, 0.48], [0.42, 0.48]]]],
+  I: [0, [], [[[0, 1], [0, 0]]]], N: [0.7, [], [[[0, 1], [0, 0]], [[0, 0], [0.7, 1]], [[0.7, 1], [0.7, 0]]]],
+  a: [0.8, [], [[[0, 1], [0.4, 0]], [[0.4, 0], [0.8, 1]], [[0.13, 0.67], [0.67, 0.67]]]],
+  c: [0.78, [], [arc(0.46, 0.5, 0.46, 0.5, -45, -315)]], L: [0.48, [], [[[0, 0], [0, 1], [0.48, 1]]]],
+};
+const PARTS = 32;       // how many pieces a paper's length bends in
+/** A place for one paper: its middle, which way it runs, how each part of it turns from that, and how thick its edge is. */
+function place(path, x, y, h, wide) {
+  const pts = path.map(([a, b]) => [x + a * h, y + b * h]), at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const long = at.at(-1), on = (s) => { let i = 1; while (at[i] < s && i < pts.length - 1) i++; const u = (s - at[i - 1]) / (at[i] - at[i - 1]); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * u, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * u]; };
+  const even = Array.from({ length: PARTS + 1 }, (_, i) => on(long * i / PARTS)), bend = []; let mx = 0, my = 0, turn = 0;
+  for (let i = 0; i < PARTS; i++) { let a = Math.atan2(even[i + 1][1] - even[i][1], even[i + 1][0] - even[i][0]); if (i) a += TAU * Math.round((bend[i - 1] - a) / TAU); bend.push(a); turn += a / PARTS; }
+  for (const [a, b] of even) { mx += a / (PARTS + 1); my += b / (PARTS + 1); }
+  return { x: mx, y: my, turn, bend: bend.map((a) => a - turn), long, wide: Math.max(1.6, wide), bent: path.length > 2 };
+}
+function spell(word, x, y, h, gap, thin) {
+  const prints = [], strips = [];
+  for (const [i, ch] of [...word].entries()) {
+    const [w, thick, fine] = LETTERS[ch];
+    for (const path of thick) prints.push(place(path, x, y, h, h * 0.042)); for (const path of fine) strips.push(place(path, x, y, h, h * thin));
+    x += h * (w + after(word, i, gap));
+  }
+  return { prints, strips };
+}
+/** The room after a letter: less where an A leans away from its neighbour. */
+const after = (word, i, gap) => gap - ({ AT: 0.2, HA: 0.06, AM: 0.06 }[word[i] + word[i + 1]] || 0);
+const width = (word, gap) => [...word].reduce((s, c, i) => s + LETTERS[c][0] + after(word, i, gap), -gap);
+/** The whole name, in the room there is: its nine thick strokes, C first, and its twenty-eight thin ones. */
+function name(x, y, h) {
+  const a = spell('CHATHAM', x, y, h, 0.26, 0.032), k = 0.36, w = width('CHATHAM', 0.26), b = spell('FINaNcIaL', x + h * (w - k * width('FINaNcIaL', 0.72)) / 2, y + h * 1.36, h * k, 0.72, 0.062);
+  return { prints: a.prints, strips: [...a.strips, ...b.strips], lens: 1 / 3600 };
+}
+/** CF, as large as it can be: every paper a line of it, six photographs and twelve scraps round the C, the rest in the F. */
+function mark(x, y, h) {
+  const prints = [], strips = [], ring = (r, n, to, wide) => { for (let i = 0; i < n; i++) { const from = -44 - 272 * i / n; to.push(place(arc(0.5, 0.5, r, r, from - 1.2, from - 272 / n + 1.2), x, y, h, h * wide)); } };
+  for (const r of [0.5, 0.41, 0.32]) ring(r, 2, prints, 0.013); for (const r of [0.455, 0.365]) ring(r, 6, strips, 0.007);
+  x += h * 1.02; for (const v of [0, 0.09, 0.18]) prints.push(place([[v, 0], [v, 1]], x, y, h, h * 0.013));
+  for (const [top, long] of [[0, 0.44], [0.41, 0.34]]) for (let r = 0; r < 4; r++) { const v = top + 0.005 + r * 0.057, u = 0.225 + long * (r % 2 ? 0.42 : 0.58); strips.push(place([[0.215, v], [u, v]], x, y, h, h * 0.009), place([[u + 0.012, v], [0.215 + long, v]], x, y, h, h * 0.009)); }
+  return { prints, strips, lens: 1 / 9000 };
+}
+
+// ---- the papers, printed on one sheet ---------------------------------------------------------------
+const PAD = 12;
+async function press() {
+  const sheet = document.createElement('canvas'); sheet.width = 2048; sheet.height = 3072; const g = sheet.getContext('2d'), css = getComputedStyle(root), papers = [];
+  let x = 0, y = 0, row = 0; const room = (w, h) => { if (x + w > sheet.width) { x = 0; y += row; row = 0; } const at = [x, y]; x += w; row = Math.max(row, h); return at; };
+  for (const img of document.querySelectorAll('.photos img')) {
+    await img.decode(); const W = img.naturalWidth, H = img.naturalHeight, k = 620 / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k), e = 15, [px, py] = room(w + 2 * (e + PAD), h + 2 * (e + PAD));
+    g.fillStyle = '#fdfcf9'; g.fillRect(px, py, w + 2 * (e + PAD), h + 2 * (e + PAD)); g.imageSmoothingQuality = 'high'; g.drawImage(img, px + PAD + e, py + PAD + e, w, h);
+    const long = Math.max(w, h) + 2 * e, short = Math.min(w, h) + 2 * e;
+    papers.push({ photo: true, tall: h > w, thin: short / long, uv: [px + PAD, py + PAD, w + 2 * e, h + 2 * e] });
+  }
+  g.fillStyle = css.getPropertyValue('--ink').trim(); g.fillRect(2040, 3064, 8, 8); const tint = g.getImageData(2044, 3068, 1, 1).data;
+  // A scrap is cut to the shape of its own stroke in the name, the longest words for the longest strokes.
+  const FONTS = ['500 1px ' + css.fontFamily, '500 1px ui-monospace, Menlo, Consolas, monospace', '400 1px Georgia, "Times New Roman", serif', '700 1px ' + css.fontFamily, 'italic 400 1px Georgia, "Times New Roman", serif'];
+  const strokes = name(0, 0, 100).strips.map((s, i) => ({ i, need: s.long / (i < 10 ? 12 : 5.8) })).sort((a, b) => b.need - a.need);
+  const words = [...document.querySelectorAll('.scrap')].map((li, i) => { const text = li.textContent.trim(), font = FONTS[i % 5].replace('1px', '46px'); g.font = font; return { text, font, w: g.measureText(text).width }; }).sort((a, b) => b.w - a.w);
+  x = 0; y += row; row = 0; g.textBaseline = 'middle'; const cut = [];
+  for (const [k, word] of words.entries()) {
+    const s = strokes[k % strokes.length], h = 74, w = Math.round(h * s.need), [px, py] = room(w + 2 * PAD, h + 2 * PAD), space = clamp((w - 92 - word.w) / Math.max(1, word.text.length - 1), 0, 26), fit = Math.min(1, (w - 46) / word.w);
+    g.fillStyle = css.getPropertyValue('--ink').trim(); g.fillRect(px, py, w + 2 * PAD, h + 2 * PAD);
+    g.save(); g.translate(px + PAD + w / 2, py + PAD + h / 2 + 2); g.scale(fit, fit); g.font = word.font; g.fillStyle = css.getPropertyValue('--bg').trim(); let at = -(word.w + space * (word.text.length - 1)) / 2;
+    for (const ch of word.text) { g.fillText(ch, at, 0); at += g.measureText(ch).width + space; } g.restore();
+    cut[s.i] = { photo: false, tall: false, thin: h / w, uv: [px + PAD, py + PAD, w, h] };
+  }
+  return { sheet, papers: [...papers, ...cut], edge: [...tint] };
+}
+
+// ---- drawing them ----------------------------------------------------------------------------------
+const ACROSS = 14, COLS = ACROSS + 2, BODY = (PARTS + 1) * (COLS + 1), SHADE = (PARTS + 1) * 3, FLOATS = 8;
+const VERTEX = `#version 300 es
+in vec3 aAt; in vec2 aUv; in vec3 aN; uniform vec2 uTable; out vec2 vUv; out vec3 vN; out vec2 vXy;
+void main() { vUv = aUv; vN = aN; vXy = aAt.xy; gl_Position = vec4(aAt.xy / uTable * vec2(2.0, -2.0) + vec2(-1.0, 1.0), clamp(-aAt.z / 1200.0, -1.0, 1.0), 1.0); }`;
+const FRAGMENT = `#version 300 es
+precision highp float; in vec2 vUv; in vec3 vN; in vec2 vXy; uniform sampler2D uSheet; uniform float uShadow; uniform vec3 uEdge; out vec4 ink;
+void main() {
+  if (uShadow > 0.0) { vec2 e = smoothstep(0.0, 1.0, vUv); ink = vec4(0.0, 0.0, 0.0, e.x * e.y * uShadow); return; }
+  if (dot(vN, vN) < 0.01) { ink = vec4(uEdge, 1.0); return; }                 // the edge of the paper
+  vec3 n = normalize(vN), c = texture(uSheet, vUv, -0.5).rgb; if (n.z < 0.0) { n = -n; c = vec3(0.93, 0.92, 0.89); }
+  float lit = dot(n, normalize(vec3(-0.42, -0.45, 0.8))), light = 0.5 + 0.5 * clamp(lit / 0.8, 0.0, 1.12);
+  float gloss = pow(max(0.0, dot(n, normalize(vec3(-0.24, -0.26, 0.94)))), 70.0) * 0.10 * step(n.z, 0.995);
+  ink = vec4(c * light + gloss, 1.0);
+}`;
+function painter(sheet, papers, edge) {
+  const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true }); if (!gl) return null;
+  const program = gl.createProgram();
+  for (const [type, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); gl.attachShader(program, s); }
+  gl.linkProgram(program); if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  gl.useProgram(program); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
+  const U = Object.fromEntries(['uTable', 'uShadow', 'uEdge'].map((n) => [n, gl.getUniformLocation(program, n)])), each = BODY + SHADE, data = new Float32Array(papers.length * each * FLOATS), index = [];
+  const weave = (from, cols) => { for (let i = 0; i < PARTS; i++) for (let j = 0; j < cols; j++) { const a = from + i * (cols + 1) + j, b = a + cols + 1; index.push(a, b, a + 1, a + 1, b, b + 1); } };
+  for (let k = 0; k < papers.length; k++) { weave(k * each, COLS); weave(k * each + BODY, 2); }
+  const nBody = PARTS * COLS * 6, nShade = PARTS * 2 * 6;
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(index), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+  for (const [n, size, at] of [['aAt', 3, 0], ['aUv', 2, 3], ['aN', 3, 5]]) { const l = gl.getAttribLocation(program, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, FLOATS * 4, at * 4); }
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const fine = gl.getExtension('EXT_texture_filter_anisotropic'); if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  gl.uniform3f(U.uEdge, edge[0] / 255, edge[1] / 255, edge[2] / 255); let W = 1, H = 1;
+  /** One paper: its length runs along its spine, and it stands up about its upper edge, which is the line it draws. */
+  function shape(p, k, lens) {
+    let o = k * each * FLOATS; const [u0, v0, uw, vh] = p.look.uv, paper = p.long * p.look.thin, cx = Math.cos(p.tx), sx = Math.sin(p.tx), cy = Math.cos(p.ty), sy = Math.sin(p.ty), base = o + BODY * FLOATS;
+    const rise = p.stand * (Math.PI / 2 - p.lean), up = Math.sin(rise), out = Math.cos(rise), tall = paper * up, way = p.side, eye = lens * p.stand + (1 - p.stand) / 1500, wide = 1.2 + (p.slot.wide - 1.2) * p.stand;
+    const lift = Math.min(60, p.z * 0.3), blur = 4 + p.z * 0.09 + p.loose * 5, roll = 0.02 + p.loose * ((p.look.photo ? 0.16 : 0.1) + p.bow), r = paper / 2 / roll, cast = Math.min(16, tall * 0.13);
+    for (let i = 0; i <= PARTS; i++) {
+      const [px, py] = p.spine[i], a = p.turn + p.curl * (p.slot.bend[Math.min(i, PARTS - 1)] + p.slot.bend[Math.max(0, i - 1)]) / 2, ca = Math.cos(a), sa = Math.sin(a), along = i / PARTS;
+      const curl = p.loose * p.bow * 0.5 * p.long * (along - 0.5) ** 2; let bx = 0, by = 0, X = 0, Y = 0, Z = 0;
+      const Nx = sa * way * up, Ny = -ca * way * up, Nz = out;                 // which way its face looks
+      for (let j = 0; j <= COLS; j++) {
+        const t = way * (Math.min(j, ACROSS) / ACROSS * 2 - 1), f = t * roll, q = Math.sin(f) * r, puff = (Math.cos(f) - 1) * r + roll * r * 0.98 * (1 - p.stand) + curl, reach = (q - p.stand * way * paper / 2) * out;
+        let x = px - sa * reach + Nx * puff, y = py + ca * reach + Ny * puff, z = q * way * up + tall / 2 + Nz * puff, nx = Nx * Math.cos(f) - sa * out * Math.sin(f), ny = Ny * Math.cos(f) + ca * out * Math.sin(f), nz = Nz * Math.cos(f) + way * up * Math.sin(f), v = y * cx - z * sx, w = y * sx + z * cx; y = v; z = w; v = ny * cx - nz * sx; w = ny * sx + nz * cx; ny = v; nz = w;
+        v = x * cy + z * sy; w = -x * sy + z * cy; x = v; z = w; v = nx * cy + nz * sy; w = -nx * sy + nz * cy; nx = v; nz = w;
+        // Seen from above the middle of the table, so what stands off to the side shows a sliver of its face.
+        const high = 1 + (p.z + z - tall) * eye; X = W / 2 + (p.x + x - W / 2) * high; Y = H / 2 + (p.y + y - H / 2) * high; Z = p.z + z; if (!j) { bx = X; by = Y; }
+        if (j >= ACROSS) { const e = (j === ACROSS ? 0 : j === ACROSS + 1 ? -0.5 : 0.5) * wide * up; X -= sa * e; Y += ca * e; if (j > ACROSS) { nx = ny = nz = 0; Z += 1; } }
+        data[o] = X; data[o + 1] = Y; data[o + 2] = Z;
+        data[o + 3] = (p.look.tall ? u0 + uw * (0.5 - t / 2) : u0 + uw * along) / sheet.width; data[o + 4] = (p.look.tall ? v0 + vh * along : v0 + vh * (0.5 + t / 2)) / sheet.height; data[o + 5] = nx; data[o + 6] = ny; data[o + 7] = nz; o += FLOATS;
+      }
+      // Its shadow falls from its foot to where the light throws its upper edge, away to the lower right.
+      const end = i === 0 ? -blur : i === PARTS ? blur : 0, sx1 = X + 1.5 + lift * 0.7 + cast, sy1 = Y + 3 + lift * 1.3 + cast * 1.1, mx = (bx + 1.5 + lift * 0.7 + sx1) / 2 + ca * end, my = (by + 3 + lift * 1.3 + sy1) / 2 + sa * end;
+      let hx = sx1 - mx + ca * end, hy = sy1 - my + sa * end; const half = Math.hypot(hx, hy) || 1; hx *= 1 + blur / half; hy *= 1 + blur / half; let q = base + i * 3 * FLOATS;
+      for (let j = -1; j <= 1; j++) { data[q] = mx + hx * j; data[q + 1] = my + hy * j; data[q + 2] = 0; data[q + 3] = j ? 0 : (half + blur) / (2 * blur); data[q + 4] = (Math.min(along, 1 - along) * p.long + (end ? 0 : blur)) / (2 * blur); q += FLOATS; }
+    }
+  }
+  return {
+    size(w, h) { W = w; H = h; const k = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); canvas.style.width = `${w}px`; canvas.style.height = `${h}px`; gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform2f(U.uTable, w, h); },
+    draw(lens) {
+      for (const [k, p] of papers.entries()) shape(p, k, lens);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, data); gl.depthRange(0, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      // From the lowest up, each with its shadow on what is under it, and each in its own slice of the depth.
+      const order = papers.map((p, k) => [p.z + p.seed + p.loose * (p.look.photo ? 6 : 0) + (1 - p.loose) * (p.look.photo ? 0 : 4) - (1 - p.loose) * Math.hypot(p.x - W / 2, p.y - H / 2) / 60, k]).sort((a, b) => a[0] - b[0]), n = order.length, start = (k) => k * (nBody + nShade) * 2;
+      order.forEach(([, k], i) => {
+        gl.disable(gl.DEPTH_TEST); gl.uniform1f(U.uShadow, 0.3 - 0.14 * clamp(papers[k].z / 160)); gl.drawElements(gl.TRIANGLES, nShade, gl.UNSIGNED_SHORT, start(k) + nBody * 2);
+        gl.enable(gl.DEPTH_TEST); gl.depthRange((n - 1 - i) / n, (n - i) / n); gl.uniform1f(U.uShadow, 0); gl.drawElements(gl.TRIANGLES, nBody, gl.UNSIGNED_SHORT, start(k));
+      });
+    },
+  };
+}
+
+// ---- the table ------------------------------------------------------------------------------------
+let paint = null, papers = [], W = 0, H = 0, wide = true, shows = [], on = 0, hold = 0, halted = false, live = false, seen = false, raf = 0, last = 0, clock = 0;
+const mouse = { x: -999, y: -999, vx: 0, vy: 0, when: 0 };
+
+function measure() {
+  const up = root.getBoundingClientRect().top + scrollY, tall = Math.max(620, innerHeight); wide = innerWidth > 760; W = document.documentElement.clientWidth;
+  root.style.minHeight = `${tall - up}px`; table.style.setProperty('--up', `${-up}px`); table.style.setProperty('--table-w', `${W}px`); H = tall; paint.size(W, H);
+  const head = root.querySelector('.head__line').getBoundingClientRect().bottom + scrollY, ridge = (wide ? 1 : 1.75) * W * 300 / 1600;
+  const big = () => { const top = head + (wide ? 26 : 34), low = H - (wide ? 90 : 60 + ridge * 0.7), w = 1.02 + 0.655, h = Math.min(low - top, W * (wide ? 0.6 : 0.86) / w); return mark((W - h * w) / 2, top + (low - top - h) / 2, h); };
+  const whole = () => { const w = width('CHATHAM', 0.26), h = Math.min((W - (wide ? 130 : 44)) / w, 250), all = h * 1.72; return name((W - h * w) / 2, Math.max(head + 30, Math.min(H - 60 - ridge * 0.93 - all, H * (wide ? 0.4 : 0.47) - all * 0.4)), h); };
+  shows = [whole(), big()];
+  for (const p of papers) p.own = p.look.photo ? (wide ? clamp(W * 0.19, 200, 330) : 158) * p.vary : (wide ? 27 : 19) / p.look.thin * p.vary;
+}
+/** Give every paper its place in one of the shows, with its face to the middle of the table. */
+function call(i, wait) {
+  on = i % shows.length; const { prints, strips } = shows[on];
+  const give = (p, s) => { p.slot = s; p.side = Math.sin(s.turn) * (W / 2 - s.x) - Math.cos(s.turn) * (H / 2 - s.y) < 0 ? -1 : 1; p.pull = 0; p.free = wait(p); };
+  papers.filter((p) => p.look.photo).forEach((p, k) => give(p, prints[k])); papers.filter((p) => !p.look.photo).forEach((p, k) => give(p, strips[k]));
+  hold = on ? 9 : 12;
+}
+function strew() {
+  const laid = [];
+  for (const p of papers) {
+    let best = -1; for (let k = 0; k < 30; k++) { const x = rand(60, W - 60), y = rand(90, H - 70), d = Math.min(p.look.photo ? 1e9 : 1e4, ...laid.filter((q) => q.look.photo === p.look.photo).map((q) => Math.hypot(q.x - x, q.y - y))) * (x < Math.min(W, 560) && y < (wide ? 210 : 280) ? 0.1 : 1); if (d > best) { best = d; p.x = x; p.y = y; } }
+    laid.push(p); Object.assign(p, { z: p.look.photo ? rand(0, 20) : rand(20, 45), turn: (p.look.tall ? Math.PI / 2 : 0) + rand(-0.45, 0.45), long: p.own, vx: 0, vy: 0, vz: 0, spin: 0, tx: 0, ty: 0, loose: 1, stand: 0, curl: 0, lean: 0, bow: 0.15 });
+  }
+}
+function hit(p, vx, vy, force) {
+  p.vx += (vx - p.vx) * force; p.vy += (vy - p.vy) * force; p.vz += (rand(200, 520) - p.vz) * force; p.spin += rand(-7, 7) * force; p.pull = 0; p.free = Math.max(p.free, p.look.photo ? rand(2, 3.6) : rand(1.4, 3));
+}
+/** The part of a paper nearest to a point. */
+function nearest(p, x, y) { let d = 1e9, dx = 0, dy = 0; for (let i = 0; i <= PARTS; i += 4) { const a = p.x + p.spine[i][0] - x, b = p.y + p.spine[i][1] - y, l = Math.hypot(a, b); if (l < d) { d = l; dx = a; dy = b; } } return [d, dx / (d || 1), dy / (d || 1)]; }
+function burst(x, y, reach, speed) {
+  for (const p of papers) { const d = nearest(p, x, y)[0]; if (d < reach) { const f = (1 - d / reach) ** 0.6, a = Math.atan2(p.y - y, p.x - x) + rand(-0.3, 0.3), v = speed * rand(0.5, 1.15) * f; hit(p, Math.cos(a) * v, Math.sin(a) * v, 0.4 + 0.6 * f); } }
+  hold = Math.max(hold, 7);
+}
+function move(dt) {
+  const quick = Math.hypot(mouse.vx, mouse.vy), reach = (wide ? 62 : 46) + Math.min(70, quick * 0.04), breeze = halted ? -999 : ((clock * 0.12) % 1.5 - 0.25) * W;
+  for (const p of papers) {
+    if (quick > 60) { const [d, dx, dy] = nearest(p, mouse.x, mouse.y); if (d < reach) { const f = 1 - d / reach, v = Math.min(1300, quick); hit(p, (mouse.vx / quick * 0.6 + dx * 0.7) * v, (mouse.vy / quick * 0.6 + dy * 0.7) * v, clamp(f * 1.6) * (1 - Math.exp(-dt * 20))); hold = Math.max(hold, 5); } }
+    const s = p.slot; let far = 1;
+    if (p.free > 0) {
+      p.free -= dt; const drag = Math.exp(-dt * 1.7); p.vx *= drag; p.vy *= drag; p.vz = p.vz * Math.exp(-dt * 2.4) + ((50 + 50 * p.seed - p.z) * 2.6) * dt;
+      const right = p.look.tall ? Math.PI / 2 : 0, off = right + (p.seed - 0.5) * 0.5 - p.turn; p.spin = p.spin * Math.exp(-dt * 1.6) + (off - TAU * Math.round(off / TAU)) * 5 * dt;
+      p.vx += Math.sin(clock * 1.3 + p.seed * 9) * 24 * dt; p.vy += Math.cos(clock * 1.1 + p.seed * 7) * 24 * dt;
+      const e = p.look.photo ? 90 : 40; if (p.x < e) p.vx += (e - p.x) * 14 * dt; if (p.x > W - e) p.vx -= (p.x - W + e) * 14 * dt; if (p.y < e) p.vy += (e - p.y) * 14 * dt; if (p.y > H - e) p.vy -= (p.y - H + e) * 14 * dt;
+    } else {
+      p.pull = Math.min(1, p.pull + dt * 0.7); const k = 32 * p.pull * p.pull, c = 2 * Math.sqrt(k) * 0.94 + 0.5, dx = s.x - p.x, dy = s.y - p.y, d = Math.hypot(dx, dy), curl = p.way * 8 * p.pull * (1 - p.pull);
+      p.vx += (dx * k - dy * curl - p.vx * c) * dt; p.vy += (dy * k + dx * curl - p.vy * c) * dt; p.vz += (-p.z * (5 + 24 * p.pull) - p.vz * (5 + 5 * p.pull)) * dt;
+      const turn = s.turn - p.turn - TAU * Math.round((s.turn - p.turn) / TAU); p.spin += (turn * k - p.spin * c) * dt; far = step(6, 230, d);
+    }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + p.vz * dt); p.turn += p.spin * dt;
+    p.loose += (far - p.loose) * (1 - Math.exp(-dt * (far > p.loose ? 6 : 4.5))); if (p.loose < 0.0005) p.loose = 0; p.long = s.long + (p.own - s.long) * p.loose;
+    const g = Math.exp(-(((p.x + p.y * 0.35 - breeze) / 90) ** 2)) * (1 - p.loose), e = 1 - Math.exp(-dt * 9), sway = p.loose * 0.2 * clamp(p.z / 40);
+    p.tx += (clamp(p.vy * 0.0013, -0.9, 0.9) + sway * Math.sin(clock * 1.7 + p.seed * 20) - p.tx) * e; p.ty += (clamp(-p.vx * 0.0013, -0.9, 0.9) + sway * Math.cos(clock * 1.4 + p.seed * 30) - p.ty) * e;
+    p.bow += (0.15 + clamp(Math.hypot(p.vx, p.vy) / 1100) * 0.9 + 0.12 * Math.sin(clock * 2 + p.seed * 40) - p.bow) * e;
+    // First it stands, and only then can it bend; a breeze going by leans the straight ones over a little.
+    p.stand = step(0, 0.6, 1 - p.loose); p.curl = step(0.5, 1, 1 - p.loose); p.lean = s.bent ? 0 : g * 0.5; follow(p);
+  }
+}
+/** Where its spine lies, from its middle: straight when it is loose, along its stroke when it is home. */
+function follow(p) {
+  const part = p.long / PARTS; let x = 0, y = 0, mx = 0, my = 0; p.spine[0][0] = p.spine[0][1] = 0;
+  for (let i = 0; i < PARTS; i++) { const a = p.turn + p.curl * p.slot.bend[i]; x += Math.cos(a) * part; y += Math.sin(a) * part; p.spine[i + 1][0] = x; p.spine[i + 1][1] = y; mx += x; my += y; }
+  mx /= PARTS + 1; my /= PARTS + 1; for (const q of p.spine) { q[0] -= mx; q[1] -= my; }
+}
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  const dt = Math.min(0.033, last ? (now - last) / 1000 : 0); last = now; if (!dt) return; clock += dt;
+  if (!halted && (hold -= dt) < 0) { call(on + 1, (p) => 0.4 + 0.9 * p.x / W + rand(0, 0.4)); for (const p of papers) { p.vz = rand(160, 380); p.vx += rand(-180, 180); p.vy += rand(-200, 80); } }
+  move(dt); paint.draw(shows[on].lens);
+  if (now - mouse.when > 60) mouse.vx = mouse.vy = 0;
+}
+function settle() {
+  const want = !still.matches && !!paint, run = want && seen && !document.hidden;
+  if (want !== live) {
+    live = want; root.classList.toggle('is-live', live); blow.hidden = !live;
+    if (live) { measure(); strew(); call(0, (p) => 2.4 + 1.1 * p.x / W + rand(0, 0.5)); hold += 4; } else root.style.minHeight = '';
+  }
+  if (run && !raf) { last = 0; raf = requestAnimationFrame(frame); } else if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
+}
+async function start() {
+  const { sheet, papers: looks, edge } = await press();
+  papers = looks.map((look) => ({ look, vary: rand(0.92, 1.08), seed: Math.random(), way: Math.random() < 0.5 ? -1 : 1, slot: null, pull: 0, free: 0, spine: Array.from({ length: PARTS + 1 }, () => [0, 0]) }));
+  paint = painter(sheet, papers, edge); if (!paint) return;
+  canvas.addEventListener('webglcontextlost', () => { paint = null; settle(); });
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observe(root);
+  blow.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if ('scatter' in b.dataset) burst(W / 2, H / 2, Math.hypot(W, H) * 0.7, 1200); else { halted = !halted; b.textContent = halted ? 'Go on' : 'Stop'; } });
+  addEventListener('pointermove', (e) => {
+    const dt = Math.max(4, e.timeStamp - mouse.when) / 1000; if (dt < 0.1) { mouse.vx = (e.pageX - mouse.x) / dt; mouse.vy = (e.pageY - mouse.y) / dt; } Object.assign(mouse, { x: e.pageX, y: e.pageY, when: e.timeStamp });
+  }, { passive: true });
+  root.addEventListener('pointerdown', (e) => { if (live && !e.button && !e.target.closest('a, button')) burst(e.pageX, e.pageY, wide ? 360 : 230, 1000); });
+  let was = innerWidth;
+  addEventListener('resize', () => { if (!live || (innerWidth === was && was <= 760)) return; was = innerWidth; measure(); call(on, () => 0); });
+  still.addEventListener('change', settle); document.addEventListener('visibilitychange', settle);
+}
+if (root) { if (still.matches) still.addEventListener('change', () => { if (!paint) start(); }, { once: true }); else start(); }
+
+// ---- the curve ----------------------------------------------------------------------------------
+const NS = 'http://www.w3.org/2000/svg', svg = document.querySelector('#curves svg');
+const TERMS = ['1Y', '2Y', '5Y', '10Y', '30Y'], WAS = [4.3, 3.7, 3.5, 3.9, 4.4], LOW = 2.5, HIGH = 5.5;
+const X = (i) => 70 + i * 128, Y = (v) => 310 - ((v - LOW) / (HIGH - LOW)) * 280;
+const make = (tag, attrs, parent = svg) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); parent.append(el); return el; };
+/** Through every point, no overshoot between them (monotone cubic). */
+function path(v, back = false) {
+  const n = v.length, x = v.map((_, i) => X(i)), y = v.map(Y), d = [], m = [];
+  for (let i = 0; i < n - 1; i++) d.push((y[i + 1] - y[i]) / (x[i + 1] - x[i]));
+  for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]));
+  const at = (i) => `${x[i]} ${y[i].toFixed(2)}`, arm = (i, s) => `${x[i] + (s * 128) / 3} ${(y[i] + (s * m[i] * 128) / 3).toFixed(2)}`;
+  let p = (back ? 'L' : 'M') + at(back ? n - 1 : 0);
+  if (back) for (let i = n - 1; i > 0; i--) p += `C${arm(i, -1)} ${arm(i - 1, 1)} ${at(i - 1)}`;
+  else for (let i = 0; i < n - 1; i++) p += `C${arm(i, 1)} ${arm(i + 1, -1)} ${at(i + 1)}`;
+  return p;
+}
+if (svg) {
+  const now = [4.0, 3.8, 3.9, 4.35, 4.7];
+  for (const v of [3, 4, 5]) { make('line', { class: 'grid', x1: 40, x2: 620, y1: Y(v), y2: Y(v) }); make('text', { x: 0, y: Y(v) + 4 }).textContent = `${v}%`; }
+  TERMS.forEach((t, i) => { make('text', { x: X(i), y: 345, 'text-anchor': 'middle' }).textContent = t; });
+  const between = make('path', { class: 'between' });
+  make('path', { class: 'was', d: path(WAS) });
+  const line = make('path', { class: 'now' });
+  const knots = now.map((_, i) => {
+    const g = make('g', { class: 'knot', tabindex: 0, role: 'slider', 'aria-label': `${TERMS[i]} rate`, 'aria-orientation': 'vertical', 'aria-valuemin': LOW, 'aria-valuemax': HIGH });
+    make('circle', { class: 'hit', r: 26 }, g); make('circle', { class: 'dot', r: 6 }, g); make('text', { y: -18 }, g);
+    const set = (v) => { now[i] = Math.min(HIGH, Math.max(LOW, v)); draw(); };
+    const drag = (e) => { const r = svg.getBoundingClientRect(); set(LOW + ((310 - ((e.clientY - r.top) / r.height) * 360) / 280) * (HIGH - LOW)); };
+    g.addEventListener('pointerdown', (e) => { g.setPointerCapture(e.pointerId); g.classList.add('is-held'); drag(e); });
+    g.addEventListener('pointermove', (e) => { if (g.classList.contains('is-held')) drag(e); });
+    for (const end of ['pointerup', 'pointercancel']) g.addEventListener(end, () => g.classList.remove('is-held'));
+    g.addEventListener('keydown', (e) => {
+      const by = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key];
+      if (by) { e.preventDefault(); set(now[i] + by); }
+    });
+    return g;
+  });
+  function draw() {
+    line.setAttribute('d', path(now)); between.setAttribute('d', `${path(now)}${path(WAS, true)}Z`);
+    knots.forEach((g, i) => {
+      g.setAttribute('transform', `translate(${X(i)} ${Y(now[i])})`);
+      g.setAttribute('aria-valuenow', now[i].toFixed(2)); g.setAttribute('aria-valuetext', `${now[i].toFixed(2)} percent`);
+      g.lastChild.textContent = `${now[i].toFixed(2)}%`;
+    });
+  }
+  draw();
+}

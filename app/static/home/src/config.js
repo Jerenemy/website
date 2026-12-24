@@ -61,6 +61,10 @@ export const PLACE = {
 };
 
 export const SHADING = {
+  // The works' glyphs (src/glyphs.js), cut into the treads.
+  glyphShade: 0.34,       // how much of the stone's lightness is left in a cut
+  glyphLean: 0.7,         // how steep its walls are
+  glyphRim: 0.16,         // how much lighter the worn edge round it is
   // Light directions are in STRUCTURE space, fixed to the stone, so the three visible face
   // families (+x, +y, +z) keep three fixed tones at every roll: with a screen-fixed key two
   // families must tie somewhere in every 120 degrees of turn. Chosen so that at the first
@@ -253,11 +257,16 @@ export const MOTION = {
 };
 
 export const TRADE = {
-  // The works changing places (src/trade.js): on their own now and then, and when one is thrown.
-  first: 5,               // s of the loop at rest before the first trade...
-  every: [7, 12],         // ...and between trades, at least and at most
-  threes: 0.27,           // share of trades that are three blocks round a ring...
-  pairs: 0.2,             // ...and that are two pairs at once; the rest are one pair
+  // The works changing places (src/trade.js): all at once, rarely, on their own; and when one is thrown.
+  first: 45,              // s of the loop at rest before the whole of it trades...
+  every: [180, 300],      // ...and before it does so again, at least and at most: an event, never a habit
+  ripple: 0.075,          // s between one block and the next leaving, on round the loop from the light...
+  aloft: 1.5,             // s from the last one leaving its slot to the first one over its new one
+  locks: 1.75,            // s: they drop in one after another round the loop, over this...
+  hurry: 0.62,            // ...faster and faster (1: evenly)
+  last: 0.42,             // s the last one hangs over the last gap before it falls
+  hush: 0.3, hushRate: 2.4,   // the picture darkens by this share while they are up, 1/s: the last contact brings it back
+  slam: 1.15,             // the last contact, as a share of the arrival's strike
   stagger: 0.11,          // s between the blocks of one trade setting off
   // The rise, out of the slot along its tread.
   rise: 0.62,             // s

@@ -115,10 +115,21 @@
 !app/static/site/themes/**
 !app/static/site/field/
 !app/static/site/field/*.js
+# /research: its two moving drawings, the data they read and its pictures
+!app/static/site/research/
+!app/static/site/research/*
 !app/static/site/fonts/
 !app/static/site/fonts/*
 !app/static/site/works/
 !app/static/site/works/*.css
+!app/static/site/works/*.js
+# EAR's example pictures and sounds, and the scripts that made them
+!app/static/ear/
+!app/static/ear/*.jpg
+!app/static/ear/*.svg
+!app/static/ear/*.mp3
+!design/ear/
+!design/ear/*
 # static images
 !app/static/img
 !app/static/img/*
@@ -128,6 +139,7 @@
 # the SCIC page's pictures (what each is and who made it: app/blueprints/scic/pictures.py)
 !app/static/img/scic/
 !app/static/img/scic/*
+!app/static/img/chatham/*
 # files
 !app/static/files
 !app/static/files/*
@@ -189,6 +201,8 @@ app/blog/*.pyc
 # Its captures (shots/), the other concepts and the proposal stay local.
 !design/
 !design/seo.md
+!design/zaychess/
+!design/zaychess/*.py
 !design/homepage-demo/
 !design/homepage-demo/CONCEPT.md
 !design/homepage-demo/INTEGRATION.md

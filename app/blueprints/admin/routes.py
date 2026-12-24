@@ -452,7 +452,7 @@ def _validate_line(value: str) -> list[str]:
 
 
 def _validate_href(value: str) -> str | None:
-    """A path on this site (/zaychess, /blog/zaybot) or an absolute http(s) URL."""
+    """A path on this site (/zaychess, /blog/polydiff) or an absolute http(s) URL."""
     if not value:
         return "Link is required."
     if any(ch.isspace() or ord(ch) < 32 for ch in value):

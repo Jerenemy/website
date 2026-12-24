@@ -176,7 +176,7 @@ class HomeTests(unittest.TestCase):
         self.assertIn(f'<span class="no">01 / {len(self.published()):02d}</span><span class="title">Me</span>', html)
         self.assertIn('aria-label="Jeremy Zay, home"', html)
         for element_id in ("stage", "masthead", "rail", "caption", "head", "cap-a", "cap-b", "detail", "cap-kind",
-                           "cap-line", "cap-open", "announce", "cap-hint", "links", "leader", "dock", "tag", "tag-no", "tag-title"):
+                           "cap-line", "cap-open", "announce", "cap-hint", "links", "leader", "dock", "tag", "tag-title"):
             self.assertIn(f'id="{element_id}"', html, element_id)
         self.assertEqual(page.importmap["imports"]["three"], "/static/home/vendor/three-r186/three.module.min.js")
         self.assertIn({"type": "module", "id": "scene", "src": versioned("/static/home/src/main.js")}, page.scripts)
@@ -312,19 +312,32 @@ class HomeTests(unittest.TestCase):
                     response.close()
                     self.assertEqual(response.status_code, 200)
 
-    def test_posters_page_shows_every_poster(self):
-        """The two research posters are one work: one page with both, newest first, each with its PDF."""
-        for path in ("/posters", "/posters/"):
+    def test_the_pages_research_replaced_lead_to_their_parts_of_it(self):
+        html = self.client.get("/research").text
+        for path, part in (("/posters", "posters"), ("/posters/", "posters"), ("/blog/polydiff", "polydiff")):
+            response = self.client.get(path)
+            self.assertEqual((response.status_code, response.location), (301, f"/research#{part}"), path)
+            self.assertIn(f'id="{part}"', html)
+
+    def test_research_page_reads_whole_without_scripts(self):
+        """The two moving drawings replace stills and a film strip that are in the page itself."""
+        html = self.client.get("/research").text
+        for state in ("healthy", "mutant", "molecule"):
+            self.assertIn(f'src="{versioned(f"/static/site/research/pocket-{state}.webp")}"', html)
+        self.assertRegex(html, r'class="tile__film"[^>]*>\s*<g><polygon')
+        self.assertIn('href="/ear/"', html)
+
+    def test_research_page_shows_every_poster(self):
+        """Both posters are on the one page, newest first, each with its PDF."""
+        for path in ("/research", "/research/"):
             self.assertEqual(self.client.get(path).status_code, 200, path)
-        html = self.client.get("/posters").text
+        html = self.client.get("/research").text
         self.assertLess(html.index('id="diffusion"'), html.index('id="reinforcement-learning"'))
         for pdf in ("/poster-diffusion-2025", "/poster-rl-2024"):
             self.assertIn(f'href="{pdf}"', html)
             self.assertEqual(self.client.get(pdf).status_code, 200, pdf)
-            # Each poster is drawn from its PDF file (static/site/pdf-figure.js), its image standing in.
-            self.assertIn(f'data-pdf="/static/files{pdf}.pdf"', html)
-            self.assertEqual(self.client.get(f"/static/files{pdf}.pdf").status_code, 200, pdf)
-        self.assertIn(f'src="{versioned("/static/site/pdf-figure.js")}"', html)
+        for poster in ("diffusion", "reinforcement-learning"):
+            self.assertIn(f'src="{versioned(f"/static/site/research/poster-{poster}.webp")}"', html)
 
     def test_contact_page_renders_the_form(self):
         for path in ("/contact", "/contact/"):
@@ -389,6 +402,22 @@ class HomeTests(unittest.TestCase):
             self.assertEqual(response.headers["Location"], "/contact?status=failed")
             self.assertIn("Failed to send message", self.client.get(response.headers["Location"]).text)
         self.assertEqual(self.client.get("/contact?status=<b>").text.count("<b>"), 0)
+
+
+class GlyphTests(unittest.TestCase):
+    """Each work's mark (static/home/src/glyphs.js) hangs on its id, never on its place."""
+
+    def test_every_shipped_work_has_a_drawn_glyph(self):
+        source = (HOME_STATIC / "src" / "glyphs.js").read_text()
+        table = source[source.index("export const GLYPHS = {"):source.index("\n};")]
+        drawn = set(re.findall(r"^  '?([\w-]+)'?: \{ strokes:", table, re.M))
+        ids = {item["id"] for item in json.loads(SHIPPED_PORTFOLIO.read_text())["items"]}
+        self.assertEqual(ids - drawn, set())
+
+    @unittest.skipUnless(shutil.which("node"), "node checks the drawings")
+    def test_the_glyphs_keep_their_rules(self):
+        run = subprocess.run(["node", str(ROOT / "design/homepage-demo/tools/check-glyphs.mjs")], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
 
 
 class StoreTests(unittest.TestCase):
@@ -524,10 +553,10 @@ class AdminTests(unittest.TestCase):
             self.assertIn(f'<option value="{kind}">', html)
         self.assertIn('name="line"', html)
         self.assertIn('name="href"', html)
-        html = self.client.get("/admin/portfolio/zaybot/edit").text
-        self.assertIn('<option value="engineering" selected>', html)
-        self.assertIn('value="An AlphaZero-style chess engine"', html)
-        self.assertIn('value="/blog/zaybot"', html)
+        html = self.client.get("/admin/portfolio/zaychess/edit").text
+        self.assertIn('<option value="product" selected>', html)
+        self.assertIn('value="Chess with a modern-retro feel"', html)
+        self.assertIn('value="/zaychess"', html)
 
     def test_create_and_update_persist_kind_line_href(self):
         response = self.post("/admin/portfolio/new")
@@ -575,7 +604,7 @@ class AdminTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("admin-form", response.text)
                 self.assertEqual(self.portfolio.read_text(), before)
-                response = self.post("/admin/portfolio/zaybot/edit", **fields)
+                response = self.post("/admin/portfolio/zaychess/edit", **fields)
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(self.portfolio.read_text(), before)
 

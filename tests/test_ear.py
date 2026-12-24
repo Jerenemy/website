@@ -3,6 +3,7 @@ added to layout.html can break it alone. These render its pages as the server do
 import importlib.util
 import io
 import os
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -32,6 +33,23 @@ class EarServiceTests(unittest.TestCase):
         for path in ("/", "/ce-loss"):
             with self.subTest(path=path):
                 self.assertEqual(client.get(path).status_code, 200)
+
+    def test_page_wears_the_visitors_theme(self):
+        client = load_service("https://model.invalid").app.test_client()
+        client.set_cookie("theme", "void")
+        self.assertIn('data-theme="void"', client.get("/").get_data(as_text=True))
+        client.set_cookie("theme", "../nope")
+        page = client.get("/").get_data(as_text=True)
+        self.assertNotIn("nope", page)
+        self.assertRegex(page, r"/static/site/works/ear\.js\?v=[0-9a-f]+")
+
+    def test_examples_exist(self):
+        client = load_service("https://model.invalid").app.test_client()
+        sources = re.findall(r'(?:data-src|src)="(/static/ear/[^"?]+)', client.get("/").get_data(as_text=True))
+        self.assertEqual(len(sources), 12)
+        for src in sources:
+            with self.subTest(src=src), client.get(src) as response:
+                self.assertEqual(response.status_code, 200)
 
     def test_missing_config_never_loads_the_model(self):
         before = "torch" in sys.modules

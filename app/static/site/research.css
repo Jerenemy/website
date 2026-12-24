@@ -1,0 +1,136 @@
+/* /research: a page made of clay. The protein, the ten thousand crumbs and the hexagons are one material,
+   and green is always a molecule. Those colours belong to the things drawn here (README, rule 1's exception);
+   the ground, the ink, the type and the space are the theme's. */
+.research {
+  --clay: #d58f68; --clay-2: #c67c56; --clay-3: #e2a680; --clay-edge: #93502f; --glaze: #1f8a66; --print: #f1e7d8;
+}
+.research h2 { color: var(--ink); font-size: clamp(30px, 3.6vw, 48px); line-height: 1.1; font-weight: var(--title-weight); letter-spacing: var(--title-track); text-wrap: balance; }
+.research h3, .research .state { color: var(--ink); font-size: var(--lede-size); line-height: var(--lede-lead); font-weight: var(--heading-weight); letter-spacing: normal; }
+.research section { margin-top: var(--s16); }
+.research section p { max-width: 46ch; text-wrap: pretty; }
+.research section p + p { margin-top: var(--s2); }
+.clay { fill: var(--clay); stroke: var(--clay); stroke-linejoin: round; }
+
+.research .page { overflow-x: clip; }   /* a paper carried off the side does not widen the page */
+
+/* A slider: a groove and a ball of clay. */
+.research input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: grab; touch-action: pan-y; }
+.research input[type="range"]:active { cursor: grabbing; }
+.research input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--hair); border-radius: 2px; }
+.research input[type="range"]::-moz-range-track { height: 2px; background: var(--hair); border-radius: 2px; }
+.research input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -13px; border: 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--clay-3), var(--clay) 45%, var(--clay-edge) 115%); }
+.research input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--clay-3), var(--clay) 45%, var(--clay-edge) 115%); }
+
+/* ---------------------------------------------------------------- the pocket */
+.pocket { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s5); margin-top: var(--s6); }
+.pocket .head { margin-top: var(--s5); }
+.pocket__head, .pocket__states, .pocket__source { grid-column: 1; }
+.pocket__states { margin: var(--s5) 0 0; padding: 0; list-style: none; }
+.pocket__states img { width: 100%; }
+.pocket__states p { margin-top: 4px; max-width: 44ch; text-wrap: pretty; }
+.pocket__source { margin-top: var(--s3); max-width: 52ch; }
+/* Without the live drawing: the three stills side by side. */
+.pocket:not(.is-live) > * { grid-column: 1 / -1; }
+.pocket:not(.is-live) .pocket__states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); }
+.pocket.is-live .pocket__states img { display: none; }
+.pocket__stage { grid-column: 2; grid-row: 1 / span 4; align-self: center; margin-right: calc(-1 * var(--s3)); }
+.pocket__stage canvas { display: block; width: 100%; height: min(660px, calc(100svh - 150px)); min-height: 440px; cursor: grab; touch-action: pan-y; }
+.pocket__stage canvas:active { cursor: grabbing; }
+.pocket__stage label { display: block; width: min(100%, 300px); margin: 0 auto; }
+.pocket__stage .note { text-align: center; }
+.is-live .pocket__states li { position: relative; padding: var(--s1) 0 var(--s1) var(--s4); cursor: pointer; }
+.is-live .pocket__states li::before { content: ""; position: absolute; left: 0; top: 17px; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ink-3); transition: background-color var(--t-mid) var(--ease), box-shadow var(--t-mid) var(--ease); }
+.is-live .pocket__states li.is-on::before { background: var(--clay-2); box-shadow: none; }
+.is-live .pocket__states li:last-child.is-on::before { background: var(--glaze); }
+.is-live .pocket__states button { padding: 0; border: 0; background: none; font: inherit; color: var(--ink-3); cursor: pointer; transition: color var(--t-mid) var(--ease); }
+.is-live .pocket__states p { color: var(--ink-3); font-size: var(--small-size); line-height: var(--small-lead); transition: color var(--t-mid) var(--ease); }
+.is-live .pocket__states li:hover button, .is-live .pocket__states .is-on button { color: var(--ink); }
+.is-live .pocket__states .is-on p { color: var(--ink-2); }
+
+/* ---------------------------------------------------------------- ten thousand tries */
+.tries { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s8); align-items: center; }
+.tries__crumbs { color: var(--clay); }
+.tries__crumbs svg { width: 100%; fill: currentColor; }
+.tries .hit { fill: var(--glaze); stroke: var(--bg); stroke-width: 5; paint-order: stroke; }
+.tries h2 + p, .tile h2 + p { margin-top: var(--s3); }
+.tries .note { margin-top: var(--s3) !important; }
+
+/* ---------------------------------------------------------------- the table
+   Loose papers: where each lies is here (--x --y --w, in hundredths of the table's width; --r, its turn);
+   research/table.js adds how far it has been carried (--dx --dy --dr). */
+.desk { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s5) var(--s8); }
+.desk__words { grid-column: 1 / -1; }
+.desk__words p { margin-top: var(--s2); }
+.desk__top { grid-column: 1 / -1; position: relative; --tall: 88; aspect-ratio: 100 / var(--tall); }
+.desk:not(.is-live) .desk__live-only { display: none; }
+.sheet { --x: 30; --y: 52; --w: 40; --r: 0; position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) / var(--tall) * 100%); width: calc(var(--w) * 1%); transform: translate(var(--dx, 0), var(--dy, 0)) rotate(calc(var(--r) * 1deg + var(--dr, 0deg))); box-shadow: 0 1px 2px rgba(20, 10, 0, .3), 0 14px 34px -16px rgba(20, 10, 0, .55); }
+.is-live .sheet { cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.is-live .sheet.is-held { cursor: grabbing; box-shadow: 0 2px 4px rgba(20, 10, 0, .22), 0 40px 60px -22px rgba(20, 10, 0, .55); }
+.is-live .sheet a { cursor: inherit; -webkit-user-drag: none; }
+.sheet a, .sheet img { display: block; }
+.sheet img { width: 100%; height: auto; -webkit-user-drag: none; }
+.sheet--print { padding: 10px 10px 0; background: #fbf8f2; }
+.sheet--print figcaption { padding: 4px 2px 6px; color: #2c2118; font-size: var(--lede-size); line-height: var(--lede-lead); }
+.sheet--1 { --x: 0; --y: 1; --w: 46; --r: -2; }
+.sheet--2 { --x: 48.5; --y: 1.5; --w: 24; --r: 2.5; }
+.sheet--3 { --x: 74.5; --y: 4; --w: 24; --r: -3; }
+.sheet--4 { --x: 58; --y: 22.5; --w: 24; --r: -1.5; }
+.sheet--5 { --x: 2; --y: 40; --w: 54; --r: 1; }
+.sheet--6 { --x: 57.5; --y: 46.5; --w: 42; --r: -2; }
+.desk__about .open { margin-top: var(--s2); }
+
+/* ---------------------------------------------------------------- polydiff */
+.tile { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s12) var(--s8); align-items: center; }
+.tile__film { width: 100%; overflow: visible; }
+.tile__film polygon, .tile__trays polygon { fill: var(--clay); stroke: var(--clay); stroke-width: 2.5; stroke-linejoin: round; }
+.tile__film, .tile__trays svg, .tile__board .clay { filter: drop-shadow(0 3px 0 var(--clay-edge)); }
+.tile__board .clay { filter: drop-shadow(0 1.4px 0 var(--clay-edge)); }
+.tile__film g:nth-child(-n+3) polygon { fill-opacity: .55; stroke-width: 2; }
+.tile.is-live .tile__film, .tile:not(.is-live) .tile__live-only { display: none; }
+.tile__board { position: relative; width: min(100%, 560px, 72svh); aspect-ratio: 1; margin: 0 auto; }
+.tile__board svg { width: 100%; height: 100%; overflow: visible; }
+.tile__board .clay { stroke-width: 7; }
+.tile__board .thread { fill: none; stroke: var(--tick); stroke-width: .5; stroke-dasharray: 1.5 2.5; stroke-linejoin: round; }
+.tile__board svg { display: block; }
+.knob { position: absolute; width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--ink) 0 5px, var(--bg) 5.5px 7px, transparent 7.5px); cursor: grab; touch-action: none; }
+.knob:active { cursor: grabbing; }
+.knob:hover, .knob:active { background: radial-gradient(circle, var(--ink) 0 7px, var(--bg) 7.5px 9px, transparent 9.5px); }
+.knob:focus-visible { outline-offset: -8px; }
+.tile__live label { display: flex; align-items: center; gap: var(--s2); width: min(100%, 560px); margin: var(--s2) auto 0; color: var(--ink-2); font-size: var(--small-size); }
+.tile__acts { display: flex; align-items: center; justify-content: space-between; width: min(100%, 560px); margin: 0 auto; }
+.tile .actions { margin-top: var(--s3); }
+.tile__trays { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--s6); align-items: start; }
+.tile__trays svg { width: 100%; overflow: visible; }
+.tile__trays figcaption { margin-top: var(--s3); color: var(--ink-2); font-size: var(--small-size); line-height: var(--small-lead); }
+.tile__trays b { display: block; color: var(--ink); font-size: 32px; line-height: 40px; font-weight: var(--title-weight); }
+.tile__trays h3 + p { margin-top: var(--s1); }
+
+/* ---------------------------------------------------------------- EAR */
+.heard { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s4) var(--s8); padding-top: var(--s5); border-top: 1px solid var(--rule); }
+.heard .open { margin-top: var(--s2); }
+
+@media (max-width: 900px) {
+  .pocket, .tries, .tile, .heard, .desk { grid-template-columns: minmax(0, 1fr); }
+  .pocket__stage { grid-column: 1; grid-row: auto; margin: var(--s2) 0 0; }
+  .pocket__stage canvas { height: min(104vw, 52svh); min-height: 300px; }
+  .pocket__states { margin-top: var(--s2); }
+  .research section { margin-top: var(--s12); }
+  .tries, .tile, .desk { gap: var(--s5); }
+  .tile__words { order: -1; }
+  .tile__trays { grid-template-columns: 1fr 1fr; gap: var(--s4) var(--s3); }
+  .tile__trays .tile__words { grid-column: 1 / -1; order: 0; }
+}
+@media (max-width: 640px) {
+  .pocket { margin-top: var(--s2); }
+  .pocket .head { margin-top: var(--s3); }
+  .pocket:not(.is-live) .pocket__states { grid-template-columns: 1fr; }
+  .desk__top { --tall: 320; }
+  .sheet--1 { --x: 1; --y: 2; --w: 96; --r: -1.5; }
+  .sheet--2 { --x: 0; --y: 91; --w: 52; --r: 2.5; }
+  .sheet--3 { --x: 48; --y: 95; --w: 52; --r: -3; }
+  .sheet--4 { --x: 24; --y: 149; --w: 54; --r: 1.5; }
+  .sheet--5 { --x: 0; --y: 203; --w: 88; --r: -1; }
+  .sheet--6 { --x: 38; --y: 270; --w: 62; --r: 2; }
+  .sheet--print { padding: 6px 6px 0; }
+}
+@media (forced-colors: active) { .knob { background: ButtonText; border: 14px solid Canvas; } }
