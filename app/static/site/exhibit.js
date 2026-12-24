@@ -1,213 +1,169 @@
-// THE EXHIBIT's motion (/me). One field of points (field/field.js) fills the dark hall; each room says what
-// it should be. On the way in: the light from the homepage's door, a timelapse of everything Jeremy has
-// made, then his name. After that nothing moves on its own: the visitor walks. Without WebGL 2, or with
-// reduced motion, the page is the same page, still (the forms stand; the timelapse is not played).
-import { createField, pointsOf } from './field/field.js';
-import { REACH, STANDS } from './field/forms.js';
+// THE EXHIBIT's motion (/me). The page is one hall, and the scroll turns the visitor through it: each title is
+// stones hung in the air (field/stones.js) that close into its word from one angle. A word stands closed while its
+// words are read; then the view turns on, it comes apart, and the next one closes. The light is the sight: when it
+// sits in its ring, the visitor is standing in the right place. Without WebGL 2 the titles are letters filled with
+// still pictures (exhibit.css); with reduced motion, or in a window too short for it, the stones stand closed.
+import { createStones, clamp, smooth, fetchPicture, FACES } from './field/stones.js';
 
 const root = document.documentElement, $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const narrow = matchMedia('(max-width: 900px)'), upright = matchMedia('(max-width: 900px) and (orientation: portrait)');
-const token = (name, el = document.body) => getComputedStyle(el).getPropertyValue(name).trim();
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const endReel = () => { root.classList.remove('is-reel'); };
-clearTimeout(window.__reelGuard);
+const token = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
+const FILM = JSON.parse($('#film').textContent), small = Math.min(screen.width, screen.height) < 600 || !!navigator.connection?.saveData;
+const urls = (el) => (el.dataset.film || '').split(' ').filter((n) => FILM[n]).map((n) => FILM[n][small ? 1 : 0]);
+const hall = $('.hall'), canvas = $('.stones'), light = $('.light'), seconds = () => performance.now() / 1000;
+clearTimeout(window.__late);
+const stones = createStones(canvas, { kind: Number(token('--stone-kind')) || 0, colours: token('--stones').split(/\s+/) });
+const live = (yes) => { root.classList.toggle('is-film', yes); root.classList.toggle('is-live', yes); };
+if (!stones) live(false); else {
+  const rooms = $$('.room').map((el, i) => ({ el, i, inner: $('.room__in', el), title: $('.room__title', el), ring: $('.ring', el), film: urls(el), at: null, turn: null, page: 0, shown: -1, word: null, box: null, spot: null }));
+  const see = $('.also__see'), rows = $$('.also [data-film]'), number = { word: null, from: 0, to: 0, born: -9, at: null, key: '' }, record = $('.record');
+  let W = 1, H = 1, flat = calm, raf = 0, last = 0, ready = false, sharp = 1, before = 0, judged = false, pace = [];
+  const tilt = { x: 0, y: 0, tx: 0, ty: 0 }, lamp = { x: 0, y: 0, on: 0, set: false };
 
-// A drawing belongs to its room: its canvas is in there with the words, so
-// the browser scrolls them as one thing and nothing has to be carried from room to room. Two canvases do
-// for all of them, the odd rooms' and the even rooms', for no more than two rooms are ever on screen; each
-// moves on only while it is out of sight, and its next drawing is waiting before the room comes in.
-const hall = $('.hall'), rooms = $$('.room'), hostOf = (el) => el.closest('.room__in, .lobby');
-const view = () => hall.clientHeight;   // the window at its shortest: a phone's address bar does not change it
-function hand(host) {
-  const canvas = Object.assign(document.createElement('canvas'), { className: 'field' });
-  canvas.setAttribute('aria-hidden', 'true'); host.prepend(canvas);
-  const field = createField(canvas, { calm, ink: token('--hall-ink'), accent: token('--accent'), behind: token('--hall-bg'), fade: true, unit: () => Math.min(hall.clientWidth, view()) / 2, sharpest: (w, h) => Math.max(1, Math.min(2, Math.sqrt(6e6 / (w * h)))) });
-  if (!field) { canvas.remove(); return null; }
-  return { canvas, field, room: null, on: false };
-}
-const first = hand(hostOf($('.lobby h1')));
-if (!first) { endReel(); rooms.forEach((r) => r.classList.add('is-on')); } else {
-  const field = first.field;   // the lobby's, and the timelapse's
-  root.classList.add('is-live');
-  const hands = [first, null], other = () => (hands[1] ||= hand(hostOf($('.room__form', rooms[1]))));
-  const h1 = $('.lobby h1'), photo = $('.room__photo'), seen = new Set();
-  let reeling = false;
-
-  /** Where an element is in its room, in the field's units: its middle. */
-  const place = (el) => () => { const r = el.getBoundingClientRect(), b = hostOf(el).getBoundingClientRect(), u = field.unit; return { x: (r.left + r.width / 2 - b.left - b.width / 2) / u, y: (b.top + b.height / 2 - r.top - r.height / 2) / u }; };
-  /** Points taken from something on the page stand on it: at the size it has now, whatever it was when they were taken. */
-  const over = (el, o) => { const was = el.getBoundingClientRect().width / field.unit, at = place(el); return { points: pointsOf(el, field, o), flat: true, at: () => ({ ...at(), scale: el.getBoundingClientRect().width / field.unit / was }) }; };
-
-  // ---- what each room shows
-  let name = null, taken = '';
-  /** The name. It is on the page from the first paint, so it is never taken away to be brought back: its letters turn to points where they stand. */
-  function drawName(o) {
-    // Without motion there is nothing to turn: the letters stay as they are.
-    if (calm) { field.alpha(0); return; }
-    const wide = `${h1.offsetWidth} ${h1.offsetHeight} ${field.unit}`;
-    if (wide !== taken) { taken = wide; name = { ...over(h1), grain: 1.5 }; }
-    if (o) field.to('name', { ...name, ...o }); else field.stand('name', name);
-    root.classList.add('is-drawn');
-  }
-  /** The drawing a room has at this scroll: one with two turns to the second half-way through. */
-  function formOf(room) {
-    if (room.dataset.name !== undefined) return 'name';
-    if (room.matches('[data-photo]')) return 'photo';
-    const forms = room.dataset.forms.split(' '), r = room.getBoundingClientRect(), p = -r.top / Math.max(1, r.height - innerHeight);
-    return forms[Math.min(forms.length - 1, Math.max(0, Math.floor(p * forms.length)))];
-  }
-  /** Puts a hand in a room, its drawing half out of the noise, or whole if it has been seen. */
-  function enter(h, room) {
-    h.room = room; h.key = formOf(room); hostOf($('.room__form, h1', room)).prepend(h.canvas);
-    h.field.alpha(1); h.canvas.classList.remove('is-spent'); h.field.word(wordOf(room)); size(h);
-    if (h.key === 'name') return drawName();
-    const whole = seen.has(room), start = { t: whole ? 1 : 0.4, wait: true };
-    if (h.key !== 'photo') return h.field.stand(h.key, drawing(room, h.key), start);
-    if (whole) return void h.canvas.classList.add('is-spent');
-    const put = () => { if (h.room === room && photo.naturalWidth) { h.field.stand('photo', { ...over(photo, { darkGround: true }), span: 1.6 }, start); look(); } };
-    if (photo.complete) put(); else { h.field.stand('noise', {}, start); photo.addEventListener('load', put, { once: true }); }
-  }
-  const ends = document.createRange();
-  /** A drawing stands round its room's word: as large as its place allows, the word at the height in it that STANDS gives. */
-  const round = (word, el, key) => () => {
-    const w = word.getBoundingClientRect(), r = el.getBoundingClientRect(), b = hostOf(el).getBoundingClientRect(), u = field.unit, low = STANDS[key] ?? 0.6, foot = w.top + w.height / 2;
-    const scale = Math.min(r.width / 2 / (REACH[key] || 1), (foot - r.top) / (1 + low));
-    // It does not stand off past the end of a short word.
-    ends.selectNodeContents(word); const x = Math.min(r.left + r.width / 2, ends.getBoundingClientRect().right + scale * 0.55);
-    return { x: (x - b.left - b.width / 2) / u, y: (b.top + b.height / 2 - foot + low * scale) / u, scale: scale / u };
-  };
-  /** The canvas at its size now. Where the words are under the drawing, not beside it, its points stop short of them. */
-  function size(h) {
-    const c = $('.room__copy', h.room), b = h.canvas.getBoundingClientRect(), under = c && upright.matches && wordOf(h.room);
-    h.field.floor(under ? b.bottom - c.getBoundingClientRect().top : 0); h.field.resize();
-  }
-  const wordOf = (room) => (room.dataset.forms ? $('.room__title .huge', room) : null);
-  const drawing = (room, key) => ({ at: round(wordOf(room), $('.room__form', room), key), span: 1.5 });
-  function look() {
-    if (reeling) return;
-    const h = innerHeight, off = (b) => Math.max(b.top - h, -b.bottom, 0), at = rooms.map((r) => r.getBoundingClientRect());
-    rooms.forEach((r, i) => { if (off(at[i]) === 0) r.classList.add('is-on'); });
-    [0, 1].forEach((side) => {
-      // The nearest room of this side; within half a window it is made ready.
-      let i = side; for (let k = side; k < rooms.length; k += 2) if (off(at[k]) < off(at[i])) i = k;
-      const d = off(at[i]), room = rooms[i], it = d < h / 2 ? (side ? other() : first) : hands[side];
-      if (!it) return;
-      if (d < h / 2 && it.room !== room) enter(it, room);
-      const on = d === 0 && it.room === room && !document.hidden && !it.canvas.matches('.is-spent');
-      if (on !== it.on) { it.on = on; if (on) it.field.start(); else it.field.stop(); }
-      if (!on) return;
-      const key = formOf(room);
-      if (key !== it.key) { it.key = key; it.field.to(key, { ...drawing(room, key), span: 1.1 }); }
-      // It gathers as its place comes into the window.
-      if (!seen.has(room) && key !== 'name' && (key !== 'photo' || photo.naturalWidth) && $('.room__form', room).getBoundingClientRect().top < h * 0.85) {
-        seen.add(room); it.field.go();
-        if (key === 'photo') setTimeout(() => { photo.classList.add('is-shown'); setTimeout(() => it.room === room && it.canvas.classList.add('is-spent'), 1400); }, calm ? 0 : 1000);
-      }
-      // Drawn again a frame later: WebKit shows a canvas that is not being animated one drawing late.
-      if (calm) { it.field.draw(); requestAnimationFrame(it.field.draw); }
-    });
-  }
-
-  // ---- the timelapse
-  const reel = $('.reel'), word = $('.reel__word'), year = $('.reel__year');
-  const REEL = JSON.parse(reel.dataset.reel);   // [form, word, its width in ems, year]
-  async function timelapse() {
-    reeling = true; let over = false; first.room = rooms[0]; first.key = 'name';
-    root.classList.add('is-reel'); root.classList.remove('is-drawn'); word.textContent = ''; year.textContent = '';
-    // A finger ends it by lifting or by scrolling, never by touching down: the page under it would take the tap.
-    const ends = ['wheel', 'scroll', 'touchmove', 'pointerup', 'keydown'], stop = () => { over = true; }, at = (k) => () => { const u = field.unit, w = word.getBoundingClientRect(), low = STANDS[k] ?? 0.6, top = innerHeight * 0.1, foot = w.top + w.height / 2, scale = Math.min((innerWidth * 0.46) / (REACH[k] || 1), (foot - top) / (1 + low)); return { x: 0, y: (view() / 2 - foot + low * scale) / u, scale: scale / u }; };
-    ends.forEach((e) => addEventListener(e, stop, { passive: true }));
-    const beat = async (ms) => { for (const t0 = performance.now(); !over && performance.now() - t0 < ms;) await wait(30); };
-    // The light: a point, coming nearer.
-    const t0 = performance.now(), near = () => { const t = Math.min(1, (performance.now() - t0) / 800); return { x: 0, y: 0, scale: 0.02 + 0.13 * t * t * t }; };
-    field.stand('light', { at: near, noise: 0 });
-    first.on = true; field.start();
-    // Forms are made while the light is on its way, one a frame, so none is made mid-beat.
-    for (const [k] of REEL) { field.prepare(k); await wait(0); }
-    await beat(700 - (performance.now() - t0));
-    for (let i = 0; i < REEL.length && !over; i++) {
-      const [k, text, em, y] = REEL[i];
-      // It gathers pace, and never changes more than two and a half times a second (WCAG 2.3.1 allows three).
-      const ms = Math.max(430, 680 - i * 45);
-      field.to(k, { at: at(k), span: (ms / 1000) * 0.62, noise: 0.42 });
-      await beat(ms * 0.2); if (over) break;
-      word.style.setProperty('--em', em); word.textContent = text; field.word(word); if (y) year.textContent = y.trim();
-      await beat(ms * 0.8);
+  // ---- where everything stands when its word is closed, from the top left of the window
+  function measure() {
+    W = hall.clientWidth; H = hall.clientHeight; flat = calm || getComputedStyle(rooms[1].inner).position !== 'sticky';
+    // As sharp as the screen, within what the card can fill at every frame.
+    stones.size(W, H, Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt((small ? 2.4e6 : 4.6e6) / (W * H)))) * sharp);
+    for (const r of rooms) {
+      const top = r.inner.getBoundingClientRect().top, b = r.title.getBoundingClientRect(), g = r.ring?.getBoundingClientRect(), key = `${Math.round(b.width)}x${Math.round(b.height)}${upright.matches}`;
+      r.box = { x: b.left, y: b.top - top, w: b.width, h: b.height }; r.spot = g ? { x: g.left + g.width / 2, y: g.top - top + g.height / 2 } : null;
+      if (r.key !== key) { r.key = key; r.word = null; }
     }
-    ends.forEach((e) => removeEventListener(e, stop));
-    word.textContent = ''; year.textContent = ''; field.word(null);
-    try { sessionStorage.setItem('me:intro', '1'); } catch { /* storage may be off */ }
-    reeling = false;
-    drawName({ span: over ? 0.8 : 1.5, noise: 0.75 });
-    setTimeout(endReel, over ? 400 : 700);
-    look(); ahead();
+  }
+  const lines = (title) => (upright.matches ? $$('.row', title).map((l) => l.textContent.trim().toUpperCase()) : [$('.huge', title).textContent.trim().toUpperCase()]);
+  function word(r) {
+    if (r.word) return r.word; const w = r.word = stones.lay(lines(r.title), r.box.w / Math.max(1, r.box.h), r.i + 2); w.pages = r.film.length > w.groups ? Math.min(3, Math.ceil(r.film.length / w.groups)) : 1;
+    for (const b of w.blocks) b.pages = Array.from({ length: w.pages }, (_, k) => ({ ch: b.ch, w: b.w, x: b.x, gx: b.gx, gw: b.gw, url: r.film[(b.group + k * w.groups) % Math.max(1, r.film.length)] }));
+    return w;
   }
 
-  // ---- the hand
-  const live = () => hands.filter((h) => h?.on), point = (e) => live().forEach((h) => h.field.pointer(e.clientX, e.clientY)), hold = (on) => hands.forEach((h) => h?.field.hold(on && h.on));
-  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') point(e); }, { passive: true });
-  // A finger on a drawing is a scroll until it has slid sideways, or rested there without the page moving.
-  const SLIP = 10;
-  let held = 0, grip = null, scrolled = -1e9;
-  addEventListener('scroll', () => { scrolled = performance.now(); if (grip) letGo(); }, { passive: true });
-  function letGo() { clearTimeout(held); grip = null; hold(false); }
-  $$('.room__form').forEach((el) => el.addEventListener('pointerdown', (e) => {
-    clearTimeout(held);
-    if (e.pointerType !== 'touch') { hold(true); return; }
-    if (!e.isPrimary || performance.now() - scrolled < 150) return;   // this touch stops a glide
-    grip = { id: e.pointerId, x: e.clientX, y: e.clientY, slid: false };
-    held = setTimeout(() => hold(true), 350);
-  }));
-  addEventListener('pointermove', (e) => {
-    if (!grip || e.pointerId !== grip.id) return;
-    const x = Math.abs(e.clientX - grip.x), y = Math.abs(e.clientY - grip.y);
-    if (!grip.slid && Math.hypot(x, y) > SLIP) { clearTimeout(held); if (x > y) grip.slid = true; }
-    if (grip.slid) point(e);
-  }, { passive: true });
-  ['pointerup', 'pointercancel', 'blur'].forEach((e) => addEventListener(e, letGo));
+  // ---- how the visitor has walked
+  /** How far the view is from a word's angle: -1 before it, 0 while it stands, 1 after. It comes to rest softly. */
+  const eased = (v) => { const u = clamp(Math.abs(v)); return Math.sign(v) * u ** 1.6; };
+  function walk(r) {
+    const b = r.el.getBoundingClientRect(), into = -b.top, end = b.height - innerHeight, final = r.i === rooms.length - 1;
+    r.shift = flat ? r.inner.getBoundingClientRect().top : final ? Math.min(0, r.inner.getBoundingClientRect().top) : 0;
+    r.seen = b.top < innerHeight * 1.05 && b.bottom > -innerHeight * 0.05;
+    if (flat) return { turn: 0, page: 0 };
+    const v = innerHeight, turn = into < 0 ? (r.i ? -eased(-into / (0.9 * v)) : 0) : final ? 0 : eased(Math.max(0, into - end + 0.08 * v) / (0.95 * v));
+    return { turn, page: clamp((into - 0.12 * v) / Math.max(1, end - 0.24 * v)) };
+  }
+  /** The pictures change while the word stands: each block turns over, a page of them at a time. */
+  const pages = (hold, n) => { let p = 0; for (let k = 1; k < n; k++) p += smooth((k - 0.32) / n, (k + 0.32) / n, hold); return p; };
 
-  // ---- the smaller works: a second, lighter field that shows the row in hand
-  const see = $('.also__see canvas'), rows = $$('.also [data-form]');
-  new IntersectionObserver(([e], io) => {
-    if (!e.isIntersecting) return;
-    io.disconnect();
-    const f = createField(see, { count: 22000, calm, ink: token('--ink'), accent: token('--accent') });
-    if (!f) return;
-    const at = () => ({ x: 0, y: 0, scale: 0.86 }), pick = (row) => { if (f.key !== row.dataset.form) f.to(row.dataset.form, { at, span: 0.8 }); };
-    pick(rows[0]);
-    rows.forEach((row) => { row.addEventListener('focusin', () => pick(row)); row.addEventListener('pointerenter', (ev) => { if (ev.pointerType !== 'touch') pick(row); }); });
-    // On a narrow screen the list is a rail to swipe: the work at its left edge is the one drawn.
-    const rail = rows[0].closest('ol'); let due = 0;
-    rail.addEventListener('scroll', () => { due ||= requestAnimationFrame(() => { due = 0; const left = rail.getBoundingClientRect().left, d = rows.map((el) => Math.abs(el.getBoundingClientRect().left - left)); pick(rows[d.indexOf(Math.min(...d))]); }); }, { passive: true });
-    // On a wide one without a hover, the row nearest the middle of the window is the one in hand.
-    let owed = 0;
-    if (matchMedia('(hover: none)').matches) addEventListener('scroll', () => { if (narrow.matches) return; owed ||= requestAnimationFrame(() => { owed = 0; const d = rows.map((el) => Math.abs(el.getBoundingClientRect().top - innerHeight * 0.62)); pick(rows[d.indexOf(Math.min(...d))]); }); }, { passive: true });
-    see.addEventListener('pointermove', (ev) => f.pointer(ev.clientX, ev.clientY));
-    new IntersectionObserver(([v]) => (v.isIntersecting ? f.start() : f.stop())).observe(see);
-    addEventListener('resize', f.resize);
-  }, { rootMargin: '30% 0px' }).observe($('.also'));
+  // ---- the opening: once a visit the visitor walks in; after that the name is only a step away
+  let begun = 0, from = 0, long = 1;
+  const opening = (t) => (begun ? -from * (1 - clamp((t - begun) / long)) ** 4 : -from);
+  function open(far) { from = far; long = far > 0.3 ? 2.8 : 1.3; begun = seconds(); wake(); }
 
-  // ---- the walk
-  let asked = 0;
-  addEventListener('scroll', () => { asked ||= requestAnimationFrame(() => { asked = 0; look(); }); }, { passive: true });
-  // A new size: every drawing stands where its place is now, in the same frame. A name or a photograph is
-  // drawn out with what it covers, and its points are taken again once the size has settled.
-  let settled = 0;
-  new ResizeObserver(() => hands.forEach((h) => h?.room && size(h))).observe(hall);
-  addEventListener('resize', () => { clearTimeout(settled); settled = setTimeout(() => { if (first.key === 'name' && !reeling && !field.busy) drawName(); }, 200); look(); });
-  document.addEventListener('visibilitychange', () => { if (reeling) { if (document.hidden) field.stop(); else field.start(); } else look(); });
-  $('[data-replay]')?.addEventListener('click', () => { if (!reeling) { scrollTo({ top: 0 }); timelapse(); } });
+  function frame(ms) {
+    raf = 0; const t = ms / 1000, gap = last ? t - last : 1 / 60, dt = Math.min(0.05, gap), ease = 1 - Math.exp(-dt / 0.085); last = t; let more = false;
+    // A card that cannot keep up draws fewer points rather than fewer frames.
+    if (ready && !judged && gap < 0.4) pace.push(gap);
+    if (pace.length === 14) {
+      const typical = pace.sort((x, y) => x - y)[7]; pace = [];
+      if (before && typical > before * 0.88) { sharp = 1; judged = true; measure(); }   // it was not the drawing (a screen held to 30 a second): as it was
+      else if (typical > 0.024 && sharp > 0.5) { before = typical; sharp *= 0.7; measure(); } else before = 0;
+    }
+    stones.begin(); tilt.x += (tilt.tx - tilt.x) * (1 - Math.exp(-dt / 0.16)); tilt.y += (tilt.ty - tilt.y) * (1 - Math.exp(-dt / 0.16)); if (Math.abs(tilt.tx - tilt.x) + Math.abs(tilt.ty - tilt.y) > 0.0002) more = true;
+    let along = 0, nearest = null;
+    for (const r of rooms) {
+      const to = walk(r); if (r.turn === null) { r.turn = to.turn; r.page = to.page; }
+      r.turn += (to.turn - r.turn) * ease; r.page += (to.page - r.page) * ease; if (Math.abs(to.turn - r.turn) + Math.abs(to.page - r.page) > 0.0004) more = true; else { r.turn = to.turn; r.page = to.page; }
+      let turn = r.turn; if (!r.i && begun && !flat) { const o = opening(t) * (1 - clamp(r.turn * 5)); turn += o; if (t - begun < long) more = true; }
+      const inn = r.i || !flat ? 1 - smooth(0.02, 0.17, Math.abs(turn)) : 1; if (Math.abs(inn - r.shown) > 0.004) { r.shown = inn; r.inner.style.setProperty('--in', inn.toFixed(3)); }
+      r.now = turn; r.off = flat ? Math.abs(r.shift) / H : Math.abs(turn); if (!nearest || r.off < nearest.off) nearest = r;
+      if (Math.abs(turn) < 0.985 && (r.seen || !flat) && ready) { const w = word(r), p = pages(r.page, w.pages); stones.add(w, { ...r.box, y: r.box.y + r.shift }, { turn, tilt: [tilt.x, tilt.y], page: p, faces: (b, k) => b.pages[Math.min(k, w.pages - 1)] }); }
+    }
+    more = also(t) || more;
+    const n = stones.draw();
+    // What will turn up next: the backs of the word that stands, and the faces of the one after it.
+    if (ready && went) { const k = rooms.indexOf(nearest); stones.ready(nearest.film); if (Math.abs(nearest.now) > 0.02 || nearest.page > 0.5) for (const r of [rooms[k + 1], rooms[k - 1]]) if (r && Math.abs(r.now) < 1) stones.ready(r.film.slice(0, 5)); if (nearSmall) stones.ready(rows.flatMap((row) => urls(row).slice(0, 1))); }
+    more = stones.busy || more;
+    more = shine(nearest, dt) || more; along = n;
+    if (more && !document.hidden) raf = requestAnimationFrame(frame); else { last = 0; pace = []; }
+    if (along && !root.classList.contains('is-live')) live(true);
+  }
+  const wake = () => { raf ||= requestAnimationFrame(frame); };
 
-  // Every room's drawing is made ahead, one at a time between frames, so none is made mid-scroll.
+  // ---- the light: in its ring while a word stands, out to the left and round while the view turns, and on the
+  // row in hand among the smaller works
+  function shine(r, dt) {
+    let x = 0, y = 0, on = 1; const s = r.spot, a = $('.also').getBoundingClientRect(), p = record.getBoundingClientRect();
+    if (number.at && a.top < innerHeight * 0.55 && a.bottom > innerHeight * 0.3) { const b = $('.index__no', number.at).getBoundingClientRect(); x = narrow.matches ? b.left + b.width / 2 : b.left - 18; y = narrow.matches ? number.at.getBoundingClientRect().top : b.top + b.height / 2; on = y > 40 && y < H - 20 ? 1 : 0; }
+    else if (!s || (p.top < innerHeight * 0.9 && p.bottom > innerHeight * 0.1)) { on = 0; x = lamp.x; y = lamp.y; }
+    else {
+      const go = Math.min(1, Math.abs(r.now)), arc = Math.sin(Math.min(1, go) * Math.PI / 2), side = narrow.matches ? 0.5 : 0.74;
+      x = s.x - arc * W * side; y = s.y + r.shift + Math.sin(go * Math.PI) * H * 0.07 * Math.sign(r.now) - arc * H * 0.16; if (narrow.matches) on = 1 - smooth(0.4, 0.7, go);
+      x += Math.sin(tilt.x) * -W * 0.5; y += Math.sin(tilt.y) * W * 0.4;
+    }
+    if (!lamp.set) { lamp.set = true; lamp.x = root.classList.contains('from-void') ? W / 2 : x; lamp.y = root.classList.contains('from-void') ? H / 2 : y; }
+    const e = 1 - Math.exp(-dt / (calm ? 0.001 : 0.07)); lamp.x += (x - lamp.x) * e; lamp.y += (y - lamp.y) * e; lamp.on += (on - lamp.on) * (1 - Math.exp(-dt / 0.12));
+    light.style.transform = `translate(${lamp.x.toFixed(2)}px, ${lamp.y.toFixed(2)}px)`; light.style.opacity = lamp.on.toFixed(3);
+    return Math.abs(x - lamp.x) + Math.abs(y - lamp.y) > 0.15 || Math.abs(on - lamp.on) > 0.01;
+  }
+
+  // ---- the smaller works: the number of the row in hand, in stone, its pictures on it. Another row, and the stones turn over.
+  const digits = (n) => String(n + 1).padStart(2, '0');
+  function sheet(n) {   // one page: the number's letters, where they stand and what is on them
+    const w = stones.lay([digits(n)], 0.95, 40, 2), film = urls(rows[n]);
+    return w.blocks.map((b) => ({ ch: b.ch, w: b.w, x: b.x, gx: b.gx, gw: b.gw, url: film[b.group % Math.max(1, film.length)], tint: n, family: w.family }));
+  }
+  const sheets = [];
+  function also(t) {
+    if (!see.offsetParent && getComputedStyle(see).display === 'none') return false; const b = see.getBoundingClientRect(); if (b.top > H * 1.1 || b.bottom < -H * 0.1 || !ready || !number.at) return false;
+    number.word ||= stones.lay(['00'], 0.95, 40, 2);
+    const c = (b.top + b.height / 2) / H, turn = flat ? 0 : c > 0.66 ? -eased((c - 0.66) / 0.5) : c < 0.24 ? eased((0.24 - c) / 0.5) : 0, page = calm ? 1 : clamp((t - number.born) / 0.95);
+    const s = [sheets[number.from] ||= sheet(number.from), sheets[number.to] ||= sheet(number.to)];
+    stones.add(number.word, { x: b.left, y: b.top, w: b.width, h: b.height }, { turn, tilt: [tilt.x, tilt.y], page, faces: (k, p) => s[Math.min(1, p)][number.word.blocks.indexOf(k)] });
+    return page < 1;
+  }
+  function pick(row) {
+    if (number.at === row) return; const n = rows.indexOf(row); number.from = number.at ? number.to : n; number.to = n; number.at = row; number.born = seconds(); wake();
+  }
+  rows.forEach((row) => { row.addEventListener('focusin', () => pick(row)); row.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') pick(row); }); });
+  // On a narrow screen the list is a rail to swipe: the work at its left edge is the one shown.
+  const rail = rows[0].closest('ol'); let due = 0;
+  rail.addEventListener('scroll', () => { due ||= requestAnimationFrame(() => { due = 0; const left = rail.getBoundingClientRect().left, d = rows.map((el) => Math.abs(el.getBoundingClientRect().left - left)); pick(rows[d.indexOf(Math.min(...d))]); }); }, { passive: true });
+  // On a wide one without a hover, the row nearest the middle of the window is the one in hand.
+  const unpointed = matchMedia('(hover: none)').matches;
+  function middle() { if (!unpointed || narrow.matches) return; const d = rows.map((el) => Math.abs(el.getBoundingClientRect().top - innerHeight * 0.5)); pick(rows[d.indexOf(Math.min(...d))]); }
+  pick(rows[0]);
+
+  // ---- what is asked for ahead: a room's pictures when it is two windows away, the letters one at a time between frames
+  let went = false, nearSmall = false; const asked = new Set();
+  function near() {
+    if (!went) return; const v = innerHeight, a = $('.also').getBoundingClientRect(); nearSmall = a.top < v * 1.5 && a.bottom > 0;
+    for (const el of [...rooms.map((r) => r.el), ...rows]) { if (asked.has(el)) continue; const b = el.getBoundingClientRect(); if (b.top < 3 * v && b.bottom > -2 * v) { asked.add(el); urls(el).forEach((u) => fetchPicture(u).catch(() => {})); } }
+  }
   function ahead() {
-    const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 120));
-    const jobs = [other, ...rooms.flatMap((r, i) => (r.dataset.forms?.split(' ') || []).map((k) => () => (i % 2 ? other() : first)?.field.prepare(k)))];
+    if (went) return; went = true; near(); const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 60)), jobs = [];
+    for (const r of rooms.slice(1)) jobs.push(() => { for (const ch of word(r).chars) jobs.push(() => stones.field(ch, r.word.family)); });
+    rows.forEach((_, n) => jobs.push(() => { for (const f of (sheets[n] ||= sheet(n))) jobs.push(() => stones.field(f.ch, f.family)); }));
     (function next() { const job = jobs.shift(); if (job) idle(() => { job(); next(); }); })();
   }
 
-  // The letters must be themselves before the points take their shape.
-  const font = document.fonts ? Promise.race([document.fonts.load('800 100px "Archivo"', 'JEREMY ZAY'), wait(1500)]) : Promise.resolve();
-  if (root.classList.contains('is-reel') && performance.now() < 3500 && !calm && scrollY < innerHeight / 2) font.then(timelapse);
-  else { endReel(); font.then(() => { look(); ahead(); }); }
+  // ---- the hand, the walk
+  if (!calm && matchMedia('(hover: hover)').matches) {
+    addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; tilt.tx = (e.clientX / innerWidth - 0.5) * 0.05; tilt.ty = (e.clientY / innerHeight - 0.5) * 0.03; wake(); }, { passive: true });
+    root.addEventListener('pointerleave', () => { tilt.tx = tilt.ty = 0; wake(); });
+  }
+  addEventListener('scroll', () => { near(); middle(); wake(); }, { passive: true });
+  const resized = () => { measure(); wake(); }; new ResizeObserver(resized).observe(hall); new ResizeObserver(resized).observe($('#main'));
+  document.addEventListener('visibilitychange', () => { last = 0; wake(); }); addEventListener('pageshow', wake);
+  stones.wake = wake; stones.lost = (yes) => { if (yes) live(false); else { live(true); wake(); } };
+  $('[data-replay]')?.addEventListener('click', () => { scrollTo({ top: 0, behavior: 'instant' }); lamp.set = true; open(0.62); });
+
+  const font = document.fonts ? Promise.race([Promise.all(FACES.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
+  font.then(async () => {
+    measure(); let seen = true; try { seen = !!sessionStorage.getItem('me:intro'); sessionStorage.setItem('me:intro', '1'); } catch { /* storage may be off */ }
+    if (scrollY < innerHeight / 2) {
+      // The name comes in with most of its pictures on it, if they are nearly here.
+      const w = word(rooms[0]), mine = rooms[0].film.slice(0, w.groups).map((u) => fetchPicture(u).catch(() => {})); for (const ch of w.chars) { stones.field(ch, w.family); await new Promise((r) => setTimeout(r)); } await Promise.race([Promise.all(mine), new Promise((r) => setTimeout(r, 900))]);
+      if (!calm) { from = seen ? 0.14 : 0.62; open(from); }
+    }
+    ready = true; live(true); wake(); ahead();
+  });
 }

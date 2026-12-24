@@ -15,6 +15,12 @@
   --accent: #ffb84a;
   --select-bg: var(--ink);
   --select-ink: var(--bg);
+  /* /me's hall: this world's air, top and foot, and what its titles are made of (tokens.css). */
+  --hall-top: #0b0b20;
+  --hall-foot: #30163f;
+  --stone-kind: 1;
+  --stones: #e256b4 #a24fe2 #4f66ee;
+
   --world-bg: #1a1236;
   --world-ink: #f6f1ff;
   --world-ink-2: #cdc3ea;

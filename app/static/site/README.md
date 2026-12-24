@@ -136,20 +136,30 @@ Mark anything that should rise into place with `data-reveal` (the macros already
 ## Things drawn in points
 
 `field/` draws anything as a cloud of points that condenses out of noise. `forms.js` holds the shapes (a
-function each: molecule, board, tree, sonar, ...), `field.js` moves the points between them (WebGL 2, no
-library), and `figure.js` puts one beside a page's title: `ui.head("Title", form="tree")`. To draw a new
+function each: board, sonar, asteroids, qr), `field.js` moves the points between them (WebGL 2, no
+library), and `figure.js` puts one beside a page's title: `ui.head("Title", form="board")`. To draw a new
 work, add a function to `FORMS`, and its `REACH` if it is wider than it is tall.
 
-/me is built from the same field (`exhibit.css`, `exhibit.js`): dark `.room`s with one work in each, and
-pale `.wall`s that slide over them. Its words are all in `templates/me.html`, so it reads whole without
-WebGL, scripts or motion. Each drawing belongs to its room: the canvas lies in the room with the words, so the
-browser scrolls them as one thing. Two canvases take turns, one for the odd rooms and one for the even, and
-each moves only while it is off screen (`enter` in `exhibit.js`). Don't carry a drawing from room to room, move a
-canvas in sight, or blank one on a resize: the room stands empty meanwhile. A drawing goes round its
-room's big word, half behind the letters and half across them (`word()` in `field.js`); `STANDS` in
-`forms.js` says how far down the form the word stands. The timelapse on the way in plays once a visit and stops at any key, click or scroll; it must never
-change picture more than three times a second. The big lettering is Archivo (SIL Open
-Font License, `fonts/`); `--em` on each word is its width in ems, which is how it fills the line.
+## /me: words that close from one angle
+
+/me (`exhibit.css`, `exhibit.js`) is one hall, the homepage's air in every theme, and the scroll turns the visitor
+through it. Each `.room` pins its words while its title stands; a `.wall` is a few words or a list between rooms.
+A title is blocks of the theme's stone, hung near and far along the line of sight, so that they are the word from one
+angle and loose stones from any other: the homepage's impossible triangle, in letters. `field/stones.js` draws them
+(WebGL 2, no library, no mesh: each letter is a distance field and each block a slab the fragment walks through).
+
+* All of its words are in `templates/me.html`, and the page is whole without WebGL, scripts or motion: the titles are
+  then plain letters filled with their first three pictures (`--still`), and under reduced motion the stones stand closed.
+* The stones fill the title's own box (`.room__title`), whatever its shape: `lay` picks the width of letter that fits. The
+  type is Archivo (SIL Open Font License, `fonts/`). `--e`, `--st` and `--pull` set only the plain letters.
+* A title's pictures are its `data-film`, by name, from `static/img/me/`: `x.webp` (960 x 640) and `x-s.webp`
+  (600 x 400, for phones). The first ones are on the faces as the word closes; the rest are on the backs, and the blocks
+  turn over as the visitor scrolls on. Use only real pictures of the work that are already public, and prefer ones with
+  colour to the edge: a white one is lost on pale stone.
+* A theme sets the hall (`--hall-top`, `--hall-foot`) and the stones (`--stone-kind`, `--stones`): see `tokens.css`.
+* The light (`.light`) is the page's one point of colour. It sits in a room's ring when its word stands closed.
+* Everything is drawn on one canvas fixed behind the page, and only while something moves. Where a card cannot keep
+  up, it is drawn less sharp (`sharp` in `exhibit.js`).
 
 ## Motion
 

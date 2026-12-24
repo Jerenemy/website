@@ -73,13 +73,13 @@
   /* The display voice: only /me and its story use it (static/site/exhibit.css), as large as the window. */
   --display: "Archivo", "Arial Black", "Helvetica Neue", Arial, sans-serif;
 
-  /* The hall: /me's dark rooms, where things drawn in points glow. Dark in every theme. */
-  --hall-bg: #070708;
-  --hall-ink: #ededed;
-  --hall-ink-2: #b4b4b4;
-  --hall-ink-3: #868686;
-  --hall-hair: rgba(237, 237, 237, 0.34);
-  --hall-rule: rgba(237, 237, 237, 0.14);
+  /* The hall: /me stands in the homepage's air, with its titles in blocks of the homepage's stuff
+     (static/site/field/stones.js). --stone-kind: 0 stone, 1 jelly, 2 plastic, 3 pixels, 4 wood; --stones: their
+     colours, as #rrggbb, one after another through a word. */
+  --hall-top: #060606;
+  --hall-foot: #1f1f1f;
+  --stone-kind: 0;
+  --stones: #e4e4e4;
 
   /* ---------------------------------------------------------------- space
      An 8 px grid. --margin is the page's edge, the same as the homepage's. */
