@@ -8,6 +8,7 @@
 //     config: { PALETTE: {…}, PLACE: {…}, SHADING: {…}, MOTION: {…}, LANTERN: {…}, DUST: {…}, … },
 //     glsl: { surface: `…`, glyph: `…`, air: `…`, light: `…`, mote: `…` },
 //     body: { kind: 'soft' | 'mesh', … },   // only when the blocks are not boxes (THE BODY, below)
+//     paint: (blocks) => ({ width, height, data }),   // a picture of its own, drawn once (THE PAINT, below)
 //   };
 //
 // `config` is laid over src/config.js before the scene is built (deep-merged; arrays, such as a
@@ -44,6 +45,13 @@
 // module then fails to load (the console warns and the scene keeps its own world).
 // Mind GLSL's reserved words when naming variables: `half`, `patch`, `filter`, `input`, `output`,
 // `sample`, `fixed`, `long`, `short`, `double` are among the ones that fail to compile.
+//
+// THE PAINT. A material that is drawn, not computed, is a picture: `paint` is called once, before the first
+// frame, and what it returns (RGBA bytes, the colours sRGB, row 0 at v = 0) is the sampler2D uPaint, declared
+// by the chunk that reads it (three.js decodes the colours to linear light; alpha comes as it is). It is given
+// every block round the loop: { index (SurfaceIn.block), id (its work's; null on a corner), side, step (-1: a
+// corner), half: [along, up, across], mark(x, y) }, the last its glyph's signed distance at a point, all in the
+// glyph's own units (24 across, y down, from its centre; below 0 inside a stroke).
 //
 // THE BODY. Without one the blocks are the boxes of src/monument.js and `surface` is their stuff. A
 // theme whose blocks have another form gives a `body` instead (its `surface` is then moot), and
@@ -119,6 +127,7 @@ export const THEME = {
   name: 'void',
   glsl: { surface: '', glyph: '', air: '', light: '', mote: '' },
   body: null,   // the blocks' real form, when the theme gives one (THE BODY, below)
+  paint: null,  // its picture, when it draws one (THE PAINT, above)
 };
 
 // ---------------------------------------------------------------- the shared GLSL
@@ -475,6 +484,10 @@ export function applyTheme(theme, name = 'theme') {
     if (kind === 'soft' && typeof shape !== 'string') throw new Error('a soft body needs a shape (a string)');
     if (kind === 'mesh' && typeof mesh !== 'function') throw new Error('a mesh body needs a mesh (a function)');
     THEME.body = theme.body;
+  }
+  if (theme.paint) {
+    if (typeof theme.paint !== 'function') throw new Error('paint is a function');
+    THEME.paint = theme.paint;
   }
   THEME.name = name;
   return THEME;

@@ -2,16 +2,38 @@
 // block, and the GLSL a material asks where the strokes are (src/theme.js `glyph` and THE BODY).
 import * as THREE from 'three';
 import { drawAll, ACROSS, CELL, REACH, SPAN } from './glyphs.js';
+import { THEME } from './theme.js';
 
 /** The marks of the works as they stand now. A mark is keyed by the block it starts on, which is what a block's
  *  material is keyed by too (src/trade.js `skin`), so when works change places each one's mark goes with it. */
 export function createGlyphs(tribar, works) {
-  const { data, width, height } = drawAll(tribar.blocks.map((b) => works[b.station]?.id ?? null));
+  const ids = tribar.blocks.map((b) => works[b.station]?.id ?? null);
+  const { data, width, height } = drawAll(ids);
   const texture = new THREE.DataTexture(data, width, height, THREE.RedFormat, THREE.UnsignedByteType);
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
   texture.unpackAlignment = 1;
   texture.needsUpdate = true;
-  return { uniforms: { uGlyphs: { value: texture }, uGlyphTurn: { value: 0 } }, dispose: () => texture.dispose() };
+  const uniforms = { uGlyphs: { value: texture }, uGlyphTurn: { value: 0 } };
+  if (THEME.paint) uniforms.uPaint = { value: painted(tribar.blocks, ids, data, width) };
+  return { uniforms, dispose: () => { texture.dispose(); uniforms.uPaint?.value.dispose(); } };
+}
+
+/** The theme's own picture (src/theme.js, THE PAINT), as a texture. */
+function painted(blocks, ids, glyphs, across) {
+  const markOf = (i) => (x, y) => {
+    const u = Math.floor((x / SPAN + 0.5) * CELL), v = Math.floor((y / SPAN + 0.5) * CELL);
+    if (u < 0 || v < 0 || u >= CELL || v >= CELL) return REACH;
+    return (128 - glyphs[(Math.floor(i / ACROSS) * CELL + v) * across + (i % ACROSS) * CELL + u]) * REACH / 127;
+  };
+  const { data, width, height } = THEME.paint(blocks.map((b, index) => ({
+    index, id: ids[index], side: b.side, step: b.step, mark: markOf(index),
+    half: [b.half[b.travel], b.half[b.tread], b.half[3 - b.travel - b.tread]],
+  })));
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.UnsignedByteType);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 export const GLYPH_SIZE = 0.72;    // beams: the 24 units, on a block a beam long or more
