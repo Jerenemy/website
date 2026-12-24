@@ -290,6 +290,7 @@ details.index__item .index__answer > * + * { margin-top: var(--s2); }
 
 /* ---------------------------------------------------------------- tables */
 .table { overflow-x: auto; }
+.table { position: relative; }  /* or its hidden labels widen the page */
 .table table { width: 100%; border-collapse: collapse; font-size: var(--small-size); line-height: var(--small-lead); }
 .table caption { padding-bottom: var(--s2); text-align: left; color: var(--ink-3); font-size: var(--label-size); letter-spacing: var(--track); text-transform: uppercase; }
 .table th { color: var(--ink-3); font-weight: 400; font-size: var(--label-size); letter-spacing: var(--track); text-transform: uppercase; text-align: left; }
