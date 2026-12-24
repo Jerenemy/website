@@ -1,0 +1,39 @@
+/* eQoScan's page: its code is one container. Scanned, it goes out; scanned again, it comes back (eqoscan.js). */
+.head { --code: 480px; --code-top: -40px; overflow-x: clip; }
+.head__form { cursor: pointer; transition: transform var(--t-slow) var(--ease), opacity var(--t-slow) var(--ease); }
+.head.is-out .head__form { transform: translateX(26%); opacity: 0.1; }
+.scan__say { flex-basis: 100%; min-height: var(--small-lead); color: var(--ink-2); font-size: var(--small-size); line-height: var(--small-lead); }
+html:not(.js) .scan__say, html:not(.js) .scan { display: none; }
+
+/* The reader's line. It clears the page's ground around itself, so it shows on the code in every theme. */
+.beam {
+  position: absolute; right: calc(var(--code) * 0.14); top: calc(var(--code-top) + var(--code) * 0.17);
+  width: calc(var(--code) * 0.72); height: 1px; background: var(--ink); box-shadow: 0 0 0 4px var(--bg);
+  opacity: 0; pointer-events: none;
+}
+.is-scanning .beam { animation: beam var(--t-slow) ease-in-out; }
+@keyframes beam {
+  0% { opacity: 0; transform: none; } 12%, 88% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(calc(var(--code) * 0.66)); }
+}
+
+@media (max-width: 900px) {
+  .head { --code: min(72vw, 340px); --code-top: 0px; }
+  .beam { right: calc(50% - var(--code) * 0.36); }
+}
+/* A phone: the code as wide as the first screen allows, with its first scan in reach under it. */
+@media (max-width: 640px) {
+  .frame { position: relative; z-index: 1; }   /* the canvas's empty edge lies under the links */
+  .head { --code: clamp(240px, 100svh - 300px, 100vw); --code-top: calc(var(--code) * -0.1); margin-top: var(--s3); margin-inline: calc(-1 * var(--margin)); padding-inline: var(--margin); }
+  .head__form { width: calc(100% + 2 * var(--margin)); height: var(--code); margin: var(--code-top) calc(-1 * var(--margin)) calc(var(--code) * -0.1); }
+  .head__title { margin-top: var(--s2); }
+  .head__line { margin-top: var(--s2); }
+  .head__actions { margin-top: var(--s2); row-gap: 0; }
+  .show { margin-top: var(--s8); }
+  .points { gap: var(--s3); }
+  .points > li { display: grid; grid-template-columns: 4ch 1fr; }
+  .points .no { line-height: var(--text-lead); }
+  .points h3 { margin-top: 0; }
+  .points p { grid-column: 2; }
+  .facts > :last-child { grid-column: 1 / -1; }
+}

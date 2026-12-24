@@ -202,6 +202,8 @@ class SeoTests(unittest.TestCase):
         eqoscan = self.head("/eqoscan")
         for author in eqoscan.json_ld[0]["author"][1:]:
             self.assertIn(author["name"], eqoscan.text)
+        for words in ("Check it out", "Internship Prize"):   # its scan, and the award its structured data states
+            self.assertIn(words, eqoscan.text)
         for path in self.public_paths():   # no page may claim a score it was not given
             self.assertNotRegex(json.dumps(self.head(path).json_ld), "aggregateRating|reviewRating")
 
