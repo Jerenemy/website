@@ -39,7 +39,7 @@ button { font: inherit; color: inherit; }
    between any two pages leaves every word of the frame in place. */
 /* The frame spans the window, as on the homepage; the content keeps to the left of it (where
    the homepage's caption and its plain index sit), never wider than --page-max. */
-.page { padding: var(--margin); }
+.page { padding: var(--margin) max(var(--margin), env(safe-area-inset-right)) max(var(--margin), env(safe-area-inset-bottom)) max(var(--margin), env(safe-area-inset-left)); }
 .page > main, .page > .pager, .page > .foot { max-width: var(--page-max); }
 .frame { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s4); }
 .masthead a { color: var(--ink); }
@@ -379,6 +379,9 @@ html.from-void body::after {
 }
 @media (max-width: 480px) {
   .links ul { justify-content: space-between; gap: 0; flex-wrap: nowrap; }
+  .foot .themes { width: 100%; }
+  .foot .themes ul { justify-content: space-between; gap: 0; flex-wrap: nowrap; }
+  .foot .themes a { letter-spacing: 0.07em; }
 }
 @media (max-width: 359px) { .links a { letter-spacing: 0.07em; } }
 /* A finger: 16 px text keeps iOS from zooming into a field; actions get 44 px rows. */
@@ -386,6 +389,10 @@ html.from-void body::after {
   .field input, .field textarea { font-size: 16px; line-height: 24px; }
   .open { padding: 14px 0; }
   .open::after { bottom: 10px; }
-  .links a { display: inline-block; padding: 8px 0; margin: -8px 0; }
+  /* The words stay where they are; the finger gets 44 px around them. */
+  .masthead a, .links a, .foot a, .tabs a, .pager__index { position: relative; }
+  .masthead a::before, .links a::before, .foot a::before, .tabs a::before, .pager__index::before { content: ""; position: absolute; inset: -14px -6px; }
+  .links a::before { inset: -14px -5px; }
+  .tabs a::before { inset: 0 -12px; }
 }
 @media (forced-colors: active) { .here { background: Highlight; forced-color-adjust: none; } }
