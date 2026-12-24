@@ -1,30 +1,65 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
+{#- What the app does is written in a file open in the app: its window, drawn with its own reading
+    styles (static/site/works/skylight.css). Theme and type are radio buttons that the styles read,
+    so they work without a script. -#}
 {% block title %}Skylight · Jeremy Zay{% endblock %}
 {% block description %}Skylight is a fast, light Mac app for reading Markdown, Jupyter notebooks, CSV, JSON and source code.{% endblock %}
+{% block body_class %}skylight{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ asset_url('site/works/skylight.css') }}">
+{%- endblock %}
+{% macro choice(name, options, chosen) -%}
+<fieldset class="sl-choice">
+  <legend class="sr">{{ name }}</legend>
+  {%- for option in options %}
+  <label><input type="radio" name="sl-{{ name | lower }}" value="{{ option | lower }}"{% if option == chosen %} checked{% endif %}><span>{{ option }}</span></label>
+  {%- endfor %}
+</fieldset>
+{%- endmacro %}
 {% block content %}
-  {% call ui.head("Skylight", line="A fast, light Mac app for reading Markdown, notebooks, data and code.", where="macOS 14 and later") %}
-    {{ ui.open(url_for('skylight.support'), "Support") }}
+  {% call ui.head("Skylight", line="A fast, light Mac app for reading Markdown, notebooks, data and code.", where="macOS 14 and later",
+                  mark=asset_url('img/skylight-icon.webp')) %}
+    {{ ui.open(store_url, "Mac App Store", external=True) }}
+    {#- A phone can't install a Mac app, but it can pass the link on; the script shows this where it works. #}
+    <button class="open" type="button" data-share="{{ store_url }}" hidden><span>Send to your Mac</span>{{ ui.arrow() }}</button>
   {% endcall %}
   {{ ui.tabs(tabs, label="Skylight pages") }}
 
-  {% call ui.sect("01", "What it opens") %}
-    <div class="prose">
-      <p class="lede">Markdown (including R Markdown and Quarto files), Jupyter notebooks, CSV and TSV tables, JSON, YAML, TOML and source code.</p>
-      <p>Markdown gets tables, task lists, footnotes, callouts, math and Mermaid diagrams. Notebooks show their cells, outputs, plots and tables. A CSV file opens as a table you can sort.</p>
+  <article class="app-skylight" aria-label="Skylight with a Markdown file open" data-reveal>
+    <div class="sl-bar">
+      <span class="sl-lights" aria-hidden="true"></span>
+      <p class="sl-file"><b>Skylight.md</b><span>Markdown</span></p>
+      <div class="sl-choices">
+        {{ choice("Theme", ["Light", "Sepia", "Dark"], "Sepia") }}
+        {{ choice("Type", ["Sans", "Serif", "Mono"], "Serif") }}
+      </div>
     </div>
-  {% endcall %}
-
-  {% call ui.sect("02", "Reading") %}
-    <div class="prose">
+    <div class="sl-doc">
+      <h2>What it opens</h2>
+      <table>
+        <tbody>
+          <tr><th scope="row">Markdown</th><td>Tables, task lists, footnotes, callouts, math and Mermaid diagrams. R Markdown and Quarto files too.</td></tr>
+          <tr><th scope="row">Notebooks</th><td>Jupyter cells with their outputs, plots and tables.</td></tr>
+          <tr><th scope="row">Data</th><td>CSV and TSV as a table you can sort.</td></tr>
+          <tr><th scope="row">Code</th><td>JSON, YAML, TOML and source code.</td></tr>
+        </tbody>
+      </table>
+      <h2>While you read</h2>
       <ul>
-        <li>An outline in the sidebar follows you as you scroll.</li>
-        <li>Find in page shows how many matches there are.</li>
-        <li>Light, sepia and dark themes, a choice of sans, serif or mono type, and adjustable text size and line width.</li>
-        <li>When you save a file in another editor, Skylight reloads it and keeps your place.</li>
-        <li>Press Space on a Markdown file or notebook in Finder to preview it with Quick Look.</li>
+        <li>The outline in the sidebar follows you as you scroll.</li>
+        <li>Find shows how many matches there are.</li>
+        <li>Text size and line width adjust.</li>
+        <li>When you save the file in another editor, Skylight reloads it and keeps your place.</li>
       </ul>
-      <p>It's a native Mac app with a single web view inside, so it sits at 0% CPU while you read.</p>
+      <div class="sl-tip">
+        <p><strong>Tip</strong></p>
+        <p>Press <kbd>Space</kbd> on a Markdown file or notebook in Finder to preview it with Quick Look.</p>
+      </div>
+      <p>Skylight is a native Mac app with a single web view inside, so it sits at 0% CPU while you read.</p>
     </div>
-  {% endcall %}
+  </article>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ asset_url('site/works/skylight.js') }}" defer></script>
 {% endblock %}

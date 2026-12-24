@@ -2,6 +2,10 @@
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}Skylight privacy policy · Jeremy Zay{% endblock %}
 {% block description %}Skylight collects no data. What it keeps on your Mac, and when it connects to the internet.{% endblock %}
+{% block body_class %}skylight{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ asset_url('site/works/skylight.css') }}">
+{%- endblock %}
 {% block content %}
   {% call ui.head("Skylight privacy policy", line="Skylight collects no data.", where="Updated November 17, 2026") %}
   {% endcall %}
