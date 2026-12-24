@@ -58,6 +58,7 @@ WORKS = {
     "skylight.about": {
         "@type": "SoftwareApplication", "name": "Skylight", "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "macOS 14 or later",
+        "downloadUrl": "https://apps.apple.com/us/app/skylight-markdown-reader/id6836041916?mt=12",
     },
     "public.eqoscan": {
         "@type": "SoftwareApplication", "name": "eQoScan", "applicationCategory": "UtilitiesApplication",

@@ -83,7 +83,7 @@
     var to = new URL(a.href, location.href);
     if (to.origin !== location.origin) return;
     if (to.pathname === location.pathname && to.search === location.search) return;   // a hash on this page
-    if (/\.(pdf|zip|dmg|jar|png|jpe?g|svg)$/i.test(to.pathname) || a.dataset.noTransition !== undefined) return;
+    if (/(\.(pdf|zip|dmg|jar|png|jpe?g|svg)|^\/resume)$/i.test(to.pathname) || a.dataset.noTransition !== undefined) return;
     e.preventDefault();
     root.classList.add('is-leaving');
     setTimeout(function () { location.href = to.href; }, seconds('--t-fast', 160));
