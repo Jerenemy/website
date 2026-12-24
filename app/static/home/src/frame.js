@@ -169,6 +169,9 @@ export function createFrame(parts, hooks) {
       const need = ui.portraitReserve(layout.height), top = ui.portraitCeiling();
       if (need !== reserve || top !== ceiling) { reserve = need; ceiling = top; layout = stage.resize(reserve, ceiling); }
       ui.setLayout(layout);   // again, with what was measured: whether the strip must step aside
+    } else if (layout.low) {
+      layout = stage.resize(0, 0, ui.landscapeEdge());
+      ui.setLayout(layout);
     }
     dust.uniforms.uExtent.value.set(layout.width / (2 * layout.ppu), layout.height / (2 * layout.ppu));
     dust.uniforms.uPixelRatio.value = layout.dpr;

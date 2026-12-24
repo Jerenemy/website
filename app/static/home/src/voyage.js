@@ -70,13 +70,14 @@ export function createVoyage(tribar, onMove, start = 0) {
       set(gesture.from + max * Math.tanh(gesture.raw / max));
     },
     /** End of a gesture. Snaps in the direction of travel, so a small deliberate gesture
-     *  always advances one station instead of springing back. */
-    settle() {
+     *  always advances one station instead of springing back.
+     *  @param past what commits to the next one beyond the first (a finger turning the loop by hand) */
+    settle(past = MOTION.snapBias) {
       if (!gesture.active) return;
       gesture.active = false;
       const travelled = position - gesture.from;
       const whole = Math.trunc(travelled), part = Math.abs(travelled - whole);
-      set(gesture.from + whole + (part >= MOTION.snapBias ? Math.sign(travelled) : 0));
+      set(gesture.from + whole + (part >= (whole ? past : MOTION.snapBias) ? Math.sign(travelled) : 0));
     },
     /** Go to a station by the shorter way round. */
     goTo(station) {
