@@ -81,6 +81,10 @@ button.person__name::before { content: ""; position: absolute; inset: 0; }
 .roll__year { grid-column: 1 / -1; padding: var(--s3) 0 var(--s1); color: var(--ink-2); font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--title-weight); font-variant-numeric: tabular-nums; }
 .roll.is-ready:not(.is-all) .roll__year { display: none; }
 .person:target .person__name { text-decoration: underline; text-underline-offset: 3px; }
+/* Signing in to see them. */
+.who--in .form { max-width: 360px; margin-top: var(--s3); }
+.who__leave { margin-top: var(--s3); color: var(--ink-3); }
+.who__leave button { min-height: 44px; margin: -10px 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 .who__fix { margin-top: var(--s3); color: var(--ink-3); }
 /* Only the chain, until the script is here to choose: no list that shows and then folds. */
 @media (scripting: enabled) {

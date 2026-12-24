@@ -1,0 +1,48 @@
+{% extends "layout.html" %}
+{% import "partials/_ui.html" as ui with context %}
+{% import "admin/_admin.html" as admin with context %}
+{% block title %}SCIC · Admin{% endblock %}
+{% block head %}
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages/admin.css') }}">
+{% endblock %}
+{% block content %}
+  {% call ui.head("SCIC", where="Admin", line="Only these addresses can see the people on /scic, each with a code sent to it.") %}
+    {{ ui.open(url_for('scic.hub'), "Open the page", quiet=True) }}
+  {% endcall %}
+  {{ admin.nav("scic") }}
+  {% include "admin/_flash.html" %}
+
+  {% call ui.sect("01", "Add") %}
+    <form class="form" method="post" action="{{ url_for('scic.people_allow') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <p class="field">
+        <label for="emails">Wesleyan addresses</label>
+        <textarea id="emails" name="emails" required spellcheck="false" autocapitalize="off" placeholder="One or many, in any layout"></textarea>
+      </p>
+      {{ admin.button("Add") }}
+    </form>
+  {% endcall %}
+
+  {% call ui.sect("02", "Allowed", wide=True) %}
+    <div class="table admin-table">
+      <table>
+        <thead><tr><th>Address</th><th><span class="sr">Actions</span></th></tr></thead>
+        <tbody>
+          {% for email in emails %}
+          <tr>
+            <td data-label="Address" class="admin-table__lead">{{ email }}</td>
+            <td class="admin-table__actions">
+              <form method="post" action="{{ url_for('scic.people_disallow') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="email" value="{{ email }}">
+                {{ admin.button("Remove", quiet=True) }}
+              </form>
+            </td>
+          </tr>
+          {% else %}<tr><td colspan="2">Nobody yet, so nobody can see the people but you, signed in here.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endcall %}
+{% endblock %}
