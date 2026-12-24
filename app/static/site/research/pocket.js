@@ -3,6 +3,7 @@
 // place) and 2VUK (Y220C, with PhiKan083 bound). Each drawing state is a list item already on the page,
 // with a still in it; this module puts one live drawing beside them and turns their headings into
 // buttons. Without WebGL 2 the stills stay. It draws only when something has changed.
+import { grab, slide } from './touch.js';
 const VERT = `#version 300 es
 layout(location=0) in vec3 pos; layout(location=1) in vec2 shade; layout(location=2) in vec3 nrm; layout(location=3) in float mark;
 uniform mat3 turn; uniform vec3 move, eye; uniform vec2 zoom; uniform float size;
@@ -75,7 +76,7 @@ async function start(root) {
 
   const stage = root.querySelector('.pocket__stage'), range = stage.querySelector('input'), items = [...root.querySelectorAll('[data-state]')];
   let yaw = 0, pitch = 0, healthy = 1, seat = 0, from = null, frame = 0, lost = false;
-  let target = { healthy: 1, seat: 0 };
+  let target = { healthy: 1, seat: 0 }, close = 1;
 
   function mesh(m, o) {
     gl.uniform1f(at.molecule, m === meshes.molecule ? 1 : 0); gl.uniform1f(at.healthy, m === meshes.healthy ? 1 : 0); gl.uniform1f(at.alpha, o.alpha ?? 1);
@@ -87,13 +88,14 @@ async function start(root) {
   function draw() {
     if (lost || !canvas.clientWidth) return;
     const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
-    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; close = parseFloat(getComputedStyle(canvas).getPropertyValue('--close')) || 1; }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(p);
-    const a = Math.cos(yaw), b = Math.sin(yaw), c = Math.cos(pitch), d = Math.sin(pitch), f = 4.75 * Math.min(1, w / h);
+    const a = Math.cos(yaw), b = Math.sin(yaw), c = Math.cos(pitch), d = Math.sin(pitch), f = 4.75 * Math.min(1, w / h) * close;
     gl.uniformMatrix3fv(at.turn, false, [a, d * b, -c * b, 0, c, d, b, -d * a, c * a]);
-    gl.uniform3f(at.eye, 0, -9.5, 125); gl.uniform2f(at.zoom, f * h / w, f); gl.uniform1f(at.size, scale); gl.uniform1f(at.seat, seat);
+    gl.uniform3f(at.eye, 0, -9.5 + (close - 1) * 26, 125);   // closer in, its top stays where it was
+    gl.uniform2f(at.zoom, f * h / w, f); gl.uniform1f(at.size, scale); gl.uniform1f(at.seat, seat);
     if (healthy < 1) mesh(meshes.mutant, {});
     if (seat > 0.001) mesh(meshes.molecule, { alpha: Math.min(1, seat * 1.6), away: 1 - seat });
     if (healthy > 0.001) { if (healthy < 1) gl.clear(gl.DEPTH_BUFFER_BIT); mesh(meshes.healthy, { alpha: healthy }); }
@@ -110,9 +112,10 @@ async function start(root) {
     draw();
   }
   function turnTo(y, x = pitch) { yaw = Math.max(-1.3, Math.min(1.3, y)); pitch = Math.max(-0.45, Math.min(0.45, x)); range.value = Math.round(yaw * 180 / Math.PI); later(); }
-  function show(state, turn) {
+  /** Changes the drawing to a state and turns the pocket back to the front, from where it is or from `turn`. */
+  function show(state, turn = yaw, tilt = pitch) {
     target = { healthy: state === 'healthy' ? 1 : 0, seat: state === 'molecule' ? 1 : 0 };
-    from = { healthy, seat, turn, pitch: turn == null ? null : 0.25 };
+    from = { healthy, seat, turn, pitch: tilt };
     items.forEach((item) => { const on = item.dataset.state === state; item.classList.toggle('is-on', on); item.querySelector('button').setAttribute('aria-pressed', on); });
     later();
   }
@@ -127,14 +130,16 @@ async function start(root) {
   stage.prepend(canvas); stage.hidden = false; root.classList.add('is-live');
 
   range.addEventListener('input', () => { if (from) from.turn = null; turnTo(range.value * Math.PI / 180); });
+  slide(range);
   let held = null;
-  canvas.addEventListener('pointerdown', (e) => { held = { x: e.clientX, y: e.clientY, yaw, pitch }; canvas.setPointerCapture(e.pointerId); if (from) from.turn = null; });
-  canvas.addEventListener('pointermove', (e) => { if (held) turnTo(held.yaw + (e.clientX - held.x) * 0.008, e.pointerType === 'touch' ? held.pitch : held.pitch + (e.clientY - held.y) * 0.006); });
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((name) => canvas.addEventListener(name, () => { held = null; }));
+  grab(canvas, {
+    start: (e) => { held = { x: e.clientX, y: e.clientY, yaw, pitch }; if (from) from.turn = null; },
+    move: (e) => { turnTo(held.yaw + (e.clientX - held.x) * 0.008, e.pointerType === 'touch' ? held.pitch : held.pitch + (e.clientY - held.y) * 0.006); },
+  });
   canvas.addEventListener('webglcontextlost', () => { lost = true; root.classList.remove('is-live'); stage.hidden = true; });
   new ResizeObserver(later).observe(canvas);
   root.pocket = { show, turnTo };   // how the stills are taken
-  show('healthy', calm.matches ? null : -0.7);
+  show('healthy', -0.7, 0.25);
 }
 
 const root = document.querySelector('[data-pocket]');

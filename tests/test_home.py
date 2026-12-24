@@ -344,6 +344,7 @@ class HomeTests(unittest.TestCase):
             self.assertEqual(self.client.get(pdf).status_code, 200, pdf)
         for poster in ("diffusion", "reinforcement-learning"):
             self.assertIn(f'src="{versioned(f"/static/site/research/poster-{poster}.webp")}"', html)
+            self.assertIn(versioned(f"/static/site/research/poster-{poster}-800.webp") + " 800w", html)   # a phone's
 
     def test_contact_page_renders_the_form(self):
         for path in ("/contact", "/contact/"):
