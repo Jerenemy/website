@@ -2,7 +2,7 @@
 {#- What Zaychess's three pages share: the head (its icon, its place in the loop, its one line)
     and the tabs between them. `current` is the page's endpoint. -#}
 {% macro zaychess_head(current, title=None) -%}
-{% call ui.head(title or "Zaychess", line=work_nav.work.line if work_nav else "A chess app built to feel good to play",
+{% call ui.head(title or "Zaychess", line=work_nav.work.line if work_nav else "A chess app, and an engine that taught itself",
                 mark=url_for('static', filename='zaychess/img/app-icon.png'), mark_alt="Zaychess app icon",
                 form="board" if current == 'public.zaychess' else None) %}
   {%- if current == 'public.zaychess' %}

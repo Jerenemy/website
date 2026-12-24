@@ -1,3 +1,5 @@
+import importlib.util
+import json
 import os
 import subprocess
 import logging
@@ -35,7 +37,9 @@ logger = logging.getLogger("EarService")
 
 # The ML service natively loads the main website's template directory for Jinja inheritance
 TEMPLATE_DIR = os.path.abspath(os.path.join(BASE_DIR, '..', '..', 'app', 'templates'))
-app = Flask(__name__, template_folder=TEMPLATE_DIR)
+STATIC_DIR = os.path.abspath(os.path.join(TEMPLATE_DIR, '..', 'static'))
+# nginx serves /static/ on the server; locally this app does, from the same folder
+app = Flask(__name__, template_folder=TEMPLATE_DIR, static_folder=STATIC_DIR)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 # Forwarding holds the whole upload in memory
 app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024
@@ -55,13 +59,35 @@ def override_url_for():
         return flask_url_for(endpoint, **values)
     return dict(url_for=custom_url_for)
 
+# The site's themes and versioned asset URLs (app/design.py), loaded by path: importing the `app`
+# package would start the whole site in this process.
+_spec = importlib.util.spec_from_file_location('site_design', os.path.join(TEMPLATE_DIR, '..', 'design.py'))
+design = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(design)
+SITE_SETTINGS = os.path.join(TEMPLATE_DIR, '..', 'data', 'site_settings.json')
+app.config['SITE_THEME'] = os.environ.get('SITE_THEME', 'chalk')   # as app/config.py
+
+def current_theme():
+    """The look the visitor has on the rest of the site: their choice, else the site's own."""
+    known = design.theme_names(STATIC_DIR)
+    for name in (request.args.get('theme'), request.cookies.get(design.THEME_COOKIE)):
+        if name in known:
+            return name
+    try:
+        with open(SITE_SETTINGS, encoding='utf-8') as f:
+            settings = json.load(f)
+    except (OSError, ValueError):
+        settings = None
+    return design.site_theme(STATIC_DIR, settings if isinstance(settings, dict) else {})
+
 # The site's page (app/templates/layout.html) reads what the main site's app/design.py gives
 # every template: the frame's name and links, the year, the theme, the page's place among the
-# works. EAR is not one of the works and keeps the default theme. Keep the links in step with
-# _home_person() in app/blueprints/public/routes.py.
+# works. EAR is not one of the works. Keep the links in step with _home_person() in
+# app/blueprints/public/routes.py.
 @app.context_processor
 def site_frame():
     from datetime import date
+    theme = current_theme()
     return dict(
         frame={
             'name': 'Jeremy Zay',
@@ -75,9 +101,10 @@ def site_frame():
         },
         year=date.today().year,
         work_nav=None,
-        site_theme='void',
-        site_theme_css=None,
-        site_theme_meta={'scheme': 'dark', 'bg': '#050505'},
+        asset_url=design.asset_url,
+        site_theme=theme,
+        site_theme_css=None if theme == design.DEFAULT_THEME else design.asset_url(f'site/themes/{theme}/theme.css'),
+        site_theme_meta=design.theme_meta(STATIC_DIR, theme),
     )
 
 if LOCAL_MODEL:

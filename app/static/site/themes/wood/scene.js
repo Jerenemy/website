@@ -120,6 +120,18 @@ const LOOK = /* glsl */ `
       bump += to / size * e * 0.5;
     }
     albedo *= 1.0 - 0.24 * dent;
+    // The work's glyph, cut with a gouge and stained; the stain has worn off the high places since.
+    float px = 0.7 * length(fwidth(b.box));
+    if (b.isStep > 0.5 && nOwn.y > 0.7) {
+      float fit = glyphFit(b.ext, b.travel);
+      vec2 at = glyphPlace(b.box, b.travel, b.up);
+      float d = glyphAt(id, at, fit) + 0.006 * (valueNoise(q * vec3(9.0, 30.0, 30.0)) - 0.5);
+      float in_ = smoothstep(px, -px, d);
+      vec2 slope = glyphSlope(id, at, fit);
+      bump.xz = bump.xz * (1.0 - in_) + slope * 0.75 * in_ * smoothstep(-0.055, -0.015, d);
+      albedo = mix(albedo, dark * vec3(0.20, 0.17, 0.16) * (1.0 + 0.9 * smudge + 0.6 * fibre), in_ * 0.92);
+      albedo *= 1.0 - 0.10 * smoothstep(0.03, 0.0, d) * (1.0 - in_);
+    }
     bump -= nOwn * dot(bump, nOwn);
     vec3 nB = normalize(b.nBox - (b.travel * bump.x + b.up * bump.y + across * bump.z));
     vec3 n = normalize(b.n + (nB - b.nBox));

@@ -1,0 +1,23 @@
+{#- A chess position in the app's own squares and pieces (static/site/works/zaychess.css), White at the
+    bottom. `fen` is the placement field; each piece carries its square as data-sq, for the moves the
+    page makes. `lit` squares can be highlighted. The caller's body is drawn over the pieces. -#}
+{% macro board(fen, alt, lit=()) -%}
+<div class="zc-board">
+  <div class="zc-squares" role="img" aria-label="{{ alt }}">
+    {%- for sq in lit %}
+    <i class="zc-lit" data-lit="{{ sq }}" style="--f:{{ 'abcdefgh'.index(sq[0]) }};--r:{{ 8 - sq[1] | int }}"></i>
+    {%- endfor %}
+    {%- for row in fen.split('/') %}
+    {%- set at = namespace(f=0) %}{% set r = loop.index0 %}
+    {%- for ch in row %}
+    {%- if ch in '12345678' %}{% set at.f = at.f + ch | int %}
+    {%- else %}
+    <img class="zc-piece" data-sq="{{ 'abcdefgh'[at.f] }}{{ 8 - r }}" style="--f:{{ at.f }};--r:{{ r }}" src="{{ url_for('static', filename='zaychess/img/pieces/' ~ ('w' if ch in 'KQRBNP' else 'b') ~ ch | lower ~ '.webp') }}" alt="" width="192" height="192" loading="lazy" draggable="false">
+    {%- set at.f = at.f + 1 %}
+    {%- endif %}
+    {%- endfor %}
+    {%- endfor %}
+  </div>
+  {{- caller() if caller }}
+</div>
+{%- endmacro %}

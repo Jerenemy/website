@@ -133,7 +133,7 @@ class SeoTests(unittest.TestCase):
     def test_sitemap_lists_the_pages_posts_and_pdfs_and_they_all_answer(self):
         urls = self.sitemap()
         self.assertEqual(len(urls), len(set(urls)))
-        for path in ("/", "/me", "/blog", "/posters", "/zaychess", "/feint", "/resume", "/poster-diffusion-2025"):
+        for path in ("/", "/me", "/blog", "/research", "/zaychess", "/feint", "/resume", "/poster-diffusion-2025"):
             self.assertIn(ORIGIN + path, urls)
         for post in self.posts.glob("*.md"):
             self.assertIn(f"{ORIGIN}/blog/{post.stem}", urls)
@@ -157,6 +157,14 @@ class SeoTests(unittest.TestCase):
         next(item for item in data["items"] if item["id"] == "eqoscan")["is_published"] = False
         self.portfolio.write_text(json.dumps(data))
         self.assertNotIn(ORIGIN + "/eqoscan", self.sitemap())
+
+    def test_zaybot_is_part_of_the_zaychess_page(self):
+        for path in ("/blog/zaybot", "/blog/zaybot/"):
+            response = self.client.get(path)
+            self.assertEqual((response.status_code, response.headers["Location"]), (301, "/zaychess#zaybot"))
+        self.assertIn('id="zaybot"', self.client.get("/zaychess").text)
+        self.assertNotIn(ORIGIN + "/blog/zaybot", self.sitemap())
+        self.assertNotIn("/blog/zaybot", self.client.get("/").text + self.client.get("/me").text + self.client.get("/blog").text)
 
     def test_robots_points_at_the_sitemap(self):
         response = self.client.get("/robots.txt")
@@ -185,7 +193,7 @@ class SeoTests(unittest.TestCase):
 
     def test_works_and_posts_name_their_authors_as_the_page_does(self):
         for path, kind in (("/zaychess", "SoftwareApplication"), ("/skylight", "SoftwareApplication"), ("/game", "VideoGame"),
-                           ("/posters", "CollectionPage"), ("/blog/polydiff", "BlogPosting"), ("/eqoscan", "SoftwareApplication")):
+                           ("/research", "CollectionPage"), ("/blog/zaychess", "BlogPosting"), ("/eqoscan", "SoftwareApplication")):
             with self.subTest(path=path):
                 data = self.head(path).json_ld[0]
                 self.assertEqual((data["@context"], data["@type"], data["url"]), ("https://schema.org", kind, ORIGIN + path))

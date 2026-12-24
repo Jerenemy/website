@@ -6,19 +6,22 @@
 //
 //   export default {
 //     config: { PALETTE: {…}, PLACE: {…}, SHADING: {…}, MOTION: {…}, LANTERN: {…}, DUST: {…}, … },
-//     glsl: { surface: `…`, air: `…`, light: `…`, mote: `…` },
+//     glsl: { surface: `…`, glyph: `…`, air: `…`, light: `…`, mote: `…` },
 //     body: { kind: 'soft' | 'mesh', … },   // only when the blocks are not boxes (THE BODY, below)
 //   };
 //
 // `config` is laid over src/config.js before the scene is built (deep-merged; arrays, such as a
 // colour, are replaced whole), so a theme tunes the key light, the mist, the halo or the motes by
-// name, and never has to rewrite a shader to do it. `glsl` holds the four looks a theme can
+// name, and never has to rewrite a shader to do it. `glsl` holds the five looks a theme can
 // draw itself, one shader chunk each, every one defining a function the scene's shaders call:
 //
 //   surface  Surface surfaceAt(SurfaceIn s)   the blocks' material (src/monument.js); optionally also
 //            float surfaceCover(SurfaceIn s), the fragment's coverage (0..1; default 1): a theme whose
 //            blocks are not boxes carves their outline with it. silhouetteCover(s, r), below, is the
 //            coverage of a box whose arrises are rounded by r beams, antialiased: the usual answer.
+//   glyph    Surface glyphOn(Surface m, SurfaceIn s)   the work's glyph (src/glyphs.js) in that material: asked on a
+//            step's tread, it takes the material there and gives it back marked. glyphFit, glyphPlace, glyphAt and
+//            glyphSlope (src/glyphTexture.js glyphGLSL) say where the strokes are; how they are made is the theme's.
 //   air      vec3 airAt(AirIn a)              the air behind everything (src/backdrop.js)
 //   light    vec3 lightAt(LightIn l)          the light itself as drawn (src/lantern.js); with
 //            LANTERN.blend 'over' also float lightCover(LightIn l), its coverage
@@ -72,6 +75,9 @@
 //
 //   echo     false: a flight leaves no outlines of its box in the air (src/echo.js); a form that is no box wants none
 //
+//   glyph    each step shows its work's mark, in the body's own stuff. A look that has a tread asks the same four
+//            functions (src/glyphTexture.js glyphGLSL), with b.block, b.box, b.travel, b.up and b.ext, where b.isStep > 0.5.
+//
 //   door     how the light goes in: 'round' (the ellipse within the slot; draw the hole in `look` from
 //            b.door and b.doorAt) or 'swallow' (no opening hides it: a clear body it is seen inside). Left out,
 //            the light is masked by the stone's own slot, which the look must then draw.
@@ -111,7 +117,7 @@ import * as CONFIG from './config.js';
 
 export const THEME = {
   name: 'void',
-  glsl: { surface: '', air: '', light: '', mote: '' },
+  glsl: { surface: '', glyph: '', air: '', light: '', mote: '' },
   body: null,   // the blocks' real form, when the theme gives one (THE BODY, below)
 };
 
@@ -341,6 +347,30 @@ export const VOID_SURFACE = () => /* glsl */ `
     return Surface(vec3(albedo), vec3(0.0), 0.0, 1.0, vec3(0.0));
   }
 `;
+
+/** The glyph: cut into the stone, its walls catching the key (SHADING.glyph*). */
+export const VOID_GLYPH = () => {
+  const S = CONFIG.SHADING, f = (v) => v.toFixed(4);
+  return /* glsl */ `
+  Surface glyphOn(Surface m, SurfaceIn s) {
+    float fit = glyphFit(s.ext, s.travel), px = 0.7 * length(fwidth(s.box));
+    vec2 at = glyphPlace(s.box, s.travel, s.up);
+    float d = glyphAt(s.block, at, fit);
+    if (d > 0.05) return m;
+    float cut = smoothstep(px, -px, d);
+    // A V-shaped cut: its walls lean from the edge to the middle, where it is darkest.
+    float wall = cut * smoothstep(-0.05, -0.02, d);
+    vec2 out_ = glyphSlope(s.block, at, fit);
+    vec3 across = 1.0 - s.travel - s.up;
+    m.bump = m.bump * (1.0 - cut) - (s.travel * out_.x + across * out_.y) * ${f(S.glyphLean)} * wall;
+    m.albedo *= mix(1.0, ${f(S.glyphShade)}, cut);
+    // The arris left standing round it, a little worn.
+    m.albedo *= 1.0 + ${f(S.glyphRim)} * smoothstep(px + 0.012, px, d) * (1.0 - cut);
+    m.gloss *= 1.0 - cut;
+    return m;
+  }
+`;
+};
 
 /** The void's blocks are boxes: every fragment of them counts. */
 export const VOID_COVER = /* glsl */ `

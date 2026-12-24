@@ -29,7 +29,7 @@ WEBSITE_ID = f"{ORIGIN}/#website"
 PAGES = (
     "public.index", "public.me", "public.blog", "public.contact",
     "public.zaychess", "public.zaychess_support", "public.zaychess_privacy",
-    "public.eqoscan", "public.chatham", "public.game", "public.posters",
+    "public.eqoscan", "public.chatham", "public.game", "public.research",
     "skylight.about", "skylight.support", "skylight.privacy",
     "feint.about", "feint.support", "feint.privacy",
     "blink.support", "blink.privacy",
@@ -120,7 +120,7 @@ def _structured_data(endpoint: str, url: str, title: str, description: str) -> d
         data = {"@type": "BlogPosting", "headline": post["title"], **page, "mainEntityOfPage": url, "author": author()}
         if post["date"]:   # only a date the post states: a file's own date is when it was last deployed
             data["datePublished"] = post["date"]
-    elif endpoint == "public.posters":
+    elif endpoint == "public.research":
         store = get_portfolio_store()
         data = {"@type": "CollectionPage", "name": title, **page, "author": author(), "hasPart": [
             {"@type": "CreativeWork", "genre": "Research poster", "name": name, "author": _authors(others),
