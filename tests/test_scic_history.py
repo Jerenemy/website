@@ -8,6 +8,7 @@ from markupsafe import escape
 from PIL import Image
 
 from app import create_app
+from app.blueprints import scic
 from app.blueprints.scic import history, people, pictures
 
 
@@ -16,7 +17,9 @@ class HistoryTests(unittest.TestCase):
     def setUpClass(cls):
         app = create_app()
         app.config.update(TESTING=True)
-        cls.page = app.test_client().get('/scic')
+        with mock.patch.object(scic, 'people_shown', return_value=True):
+            cls.page = app.test_client().get('/scic')
+        cls.public = [app.test_client().get(path) for path in ('/scic', '/scic/reviews', '/scic/clash', '/sitemap.xml')]
         cls.people = {p['name']: p for p in history.tutors()}
 
     def test_every_semester_once_in_order(self):
@@ -97,10 +100,25 @@ class HistoryTests(unittest.TestCase):
                 self.assertRegex(href, r'^https?://[^/]+(/|$)')
                 self.assertIn(f'href="{escape(href)}"', html)
         fewer = {name: links for name, links in people.LINKS.items() if name != 'Sam Ephron'}
-        with mock.patch.object(people, 'LINKS', fewer):
+        with mock.patch.object(people, 'LINKS', fewer), mock.patch.object(scic, 'people_shown', return_value=True):
             html = create_app().test_client().get('/scic').get_data(as_text=True)
         self.assertNotIn('/in/sam-ephron', html)
         self.assertIn('Sam Ephron', html)
+
+    def test_the_public_pages_name_nobody_but_me(self):
+        for page in self.public:
+            self.assertEqual(page.status_code, 200)
+            html = page.get_data(as_text=True)
+            for name in {*self.people, *history.ROLES} - {'Jeremy Zay'}:
+                self.assertNotIn(name, html)
+                self.assertNotRegex(html, rf'\b{re.escape(name.split()[-1])}\b')
+            for links in people.LINKS.items():
+                if links[0] != 'Jeremy Zay':
+                    for href in links[1].split():
+                        self.assertNotIn(href, html)
+            for _, rosters, _ in history.ROSTERS:
+                for href in rosters:
+                    self.assertNotIn(str(escape(href)), html)
 
     def test_no_addresses_on_the_page(self):
         self.assertNotIn('@wes', self.page.get_data(as_text=True))
@@ -113,7 +131,8 @@ class PictureTests(unittest.TestCase):
         cls.app.config.update(TESTING=True)
 
     def html(self):
-        return self.app.test_client().get('/scic').get_data(as_text=True)
+        with mock.patch.object(scic, 'people_shown', return_value=True):
+            return self.app.test_client().get('/scic').get_data(as_text=True)
 
     def test_every_picture_is_there_described_and_credited(self):
         html = self.html()

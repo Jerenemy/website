@@ -2,7 +2,7 @@
 {% import "partials/_ui.html" as ui with context %}
 {#- Who made a picture that is not mine, and on what terms. -#}
 {%- macro credit(c) -%}
-<span class="plate__credit"><a href="{{ c.href }}" target="_blank" rel="noopener">{{ c.by }}<span class="sr"> (opens in a new tab)</span></a>
+<span class="plate__credit">{% if shown or c.licence %}<a href="{{ c.href }}" target="_blank" rel="noopener">{{ c.by }}<span class="sr"> (opens in a new tab)</span></a>{% else %}{{ c.by }}{% endif %}{#- the archived page is a roster -#}
   {%- if c.licence %}, <a href="{{ c.licence[1] }}" target="_blank" rel="noopener license">{{ c.licence[0] }}<span class="sr"> (opens in a new tab)</span></a>{% endif %}</span>
 {%- endmacro %}
 {#- Pictures with their words. A set by one maker is credited once, under the last. -#}
@@ -43,9 +43,9 @@
 {%- set count = namespace(n=0) -%}
 {%- macro next_no() -%}{% set count.n = count.n + 1 %}{{ '%02d' % count.n }}{%- endmacro %}
 {% block title %}SCIC · Jeremy Zay{% endblock %}
-{% block description %}A history of Wesleyan's Scientific Computing and Informatics Center since 2006, and the {{ tutors | length }} people I found who have tutored there.{% endblock %}
+{% block description %}A history of Wesleyan's Scientific Computing and Informatics Center since 2006{% if shown %}, and the {{ tutors | length }} people I found who have tutored there{% endif %}.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='site/scic.css') }}">{% endblock %}
-{% block scripts %}<script type="module" src="{{ asset_url('site/scic.js') }}"></script>{% endblock %}
+{% block scripts %}{% if shown %}<script type="module" src="{{ asset_url('site/scic.js') }}"></script>{% endif %}<script type="module" src="{{ asset_url('site/scic-views.js') }}"></script>{% endblock %}
 {% block content %}
   <svg class="sr" aria-hidden="true">
     <symbol id="icon-linkedin" viewBox="0 0 16 16"><path d="M1.5 5.6h2.8V15H1.5zM2.9 1a1.65 1.65 0 1 1 0 3.3 1.65 1.65 0 0 1 0-3.3zM6.1 5.6h2.7v1.3c.5-.9 1.5-1.6 2.9-1.6 2.6 0 3.3 1.6 3.3 4V15h-2.8v-5.1c0-1.2-.2-2.2-1.5-2.2-1.400 0-1.800 1-1.800 2.200V15H6.100z"/></symbol>
@@ -63,7 +63,7 @@
         <g transform="rotate(-90)">
           <circle class="shell__wedge" r="{{ (inner + outer) / 2 }}" stroke-width="{{ outer - inner + 24 }}" pathLength="{{ slots }}" stroke-dasharray="0 {{ slots }}" />
           {%- for p in tutors %}{% set r = (inner + (outer - inner) * loop.index0 / (tutors | length - 1)) | round(1) %}
-          <g class="spell{% if p.name in linked %} spell--chain{% endif %}" data-name="{{ p.name }}" data-r="{{ r }}">{% for run in p.runs %}<circle class="arc arc--{{ run.kind }}" r="{{ r }}" pathLength="{{ slots }}" stroke-dasharray="{{ run.len - 0.15 }} {{ slots }}" stroke-dashoffset="-{{ run.at }}" style="--at: {{ run.at }}" />{% endfor %}</g>
+          <g class="spell{% if shown and p.name in linked %} spell--chain{% endif %}"{% if shown %} data-name="{{ p.name }}" data-r="{{ r }}"{% endif %}>{% for run in p.runs %}<circle class="arc arc--{{ run.kind }}" r="{{ r }}" pathLength="{{ slots }}" stroke-dasharray="{{ run.len - 0.15 }} {{ slots }}" stroke-dashoffset="-{{ run.at }}" style="--at: {{ run.at }}" />{% endfor %}</g>
           {%- endfor %}
         </g>
         {%- for term in history.TERMS %}{% if term.startswith('Fall') %}
@@ -74,13 +74,16 @@
       </svg>
       <div class="shell__middle">
         <p class="shell__say" role="status"><span class="shell__big">{{ tutors | length }}</span><span class="shell__small">tutors since 2009</span></p>
+        {%- if shown %}
         <p class="shell__turn" hidden>
           <button type="button" data-turn="-1"><span aria-hidden="true">←</span><span class="sr">The year before</span></button>
           <button type="button" data-turn="1"><span aria-hidden="true">→</span><span class="sr">The next year</span></button>
         </p>
+        {%- endif %}
       </div>
     </div>
   </figure>
+  {%- if shown %}
   <div class="who" id="tutors">
     <div class="who__head">
       <h2 class="who__title" data-title data-rest="From the first roster to me, each shared a semester with the next.">Everyone, by the year they arrived</h2>
@@ -96,6 +99,7 @@
     </ul>
     <p class="who__fix small">Missing, wrong, or want off the page? <a class="link" href="{{ url_for('public.contact') }}">Tell me</a></p>
   </div>
+  {%- endif %}
   </div>
   {{ ui.tabs(scic_tabs('scic.hub'), label="SCIC pages") }}
 
@@ -113,23 +117,25 @@
         <span class="moment__year">{{ year }}</span>
         <div class="moment__words">
           <h2 class="moment__title">{{ title }}</h2>
-          <p class="moment__text">{{ text }}</p>
+          <p class="moment__text">{{ text if shown else unnamed.get(title, text) }}</p>
           {%- if title in views %}{% set view = views[title] %}
           <details class="view" data-view="{{ view.embed }}">
             <summary><span>Exley from Church Street, {{ view.day }}</span></summary>
             <p class="small"><a class="link" href="{{ view.href }}" target="_blank" rel="noopener">Open it in Google Street View<span class="sr"> (opens in a new tab)</span></a></p>
           </details>
           {%- endif %}
-          {%- if pictures and names %}{{ crowd(names) }}{% endif %}
+          {%- if shown and pictures and names %}{{ crowd(names) }}{% endif %}
         </div>
         <div class="moment__things{% if pictures | length > 1 %} moment__things--row{% endif %}">
-          {%- if pictures %}{{ plates(pictures) }}{% elif names %}{{ crowd(names) }}{% endif -%}
+          {%- if pictures %}{{ plates(pictures) }}{% elif shown and names %}{{ crowd(names) }}{% endif -%}
         </div>
       </li>
       {%- endfor %}
     </ol>
   {% endcall %}
 
+  {#- The rosters name everyone, so they go with the people. #}
+  {%- if shown %}
   {% call ui.sect(next_no(), "Sources", id="sources") %}
     <details class="view">
       <summary><span>Where this comes from</span></summary>
@@ -146,4 +152,5 @@
       </ul>
     </details>
   {% endcall %}
+  {%- endif %}
 {% endblock %}

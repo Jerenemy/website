@@ -208,6 +208,11 @@ SOURCES = {
 # (year, title, what happened, the sources it rests on, the faculty and staff it names). A year may come
 # twice. The page draws the people beside the words, so the words need not name them; the tutors are in
 # the spiral and nowhere else.
+# What an event says to someone who may not see the people (people_shown, in __init__.py).
+UNNAMED = {
+    'The proposal': 'Seven people ask for a center to go with it, with student tutors like the Writing Workshop’s.',
+}
+
 EVENTS = [
     ('2006', 'The cluster',
      'Three professors win a $190,000 NSF grant for a computing cluster with 288 processors.', ['minutes', 'cluster'],

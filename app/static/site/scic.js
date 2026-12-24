@@ -1,7 +1,6 @@
 /* /scic, worked through its spiral. The dark arcs are always the people in the list. Touch a year,
    or step through them from the middle, and the list is that year's tutors; touch a name, or the
    year again, for one person. A finger only has to find a year, a wide slice, never an arc.
-   Also opens the Street View panoramas, which ask nothing of Google until then.
    Without any of this the page lists everyone. */
 
 const shell = document.querySelector('.shell'), roll = document.querySelector('.roll');
@@ -121,15 +120,3 @@ drawing.addEventListener('click', (e) => {
 shell.querySelector('.shell__turn').hidden = all.hidden = false;
 draw();
 roll.classList.add('is-ready');
-
-for (const view of document.querySelectorAll('.view[data-view]')) {
-  view.addEventListener('toggle', () => {
-    if (!view.open || view.querySelector('iframe')) return;
-    const frame = document.createElement('iframe');
-    frame.src = view.dataset.view;
-    frame.title = `${view.querySelector('summary').textContent.trim()}, in Google Street View`;
-    frame.allowFullscreen = true;
-    frame.referrerPolicy = 'strict-origin-when-cross-origin';
-    view.querySelector('summary').after(frame);
-  });
-}
