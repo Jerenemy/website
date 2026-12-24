@@ -20,25 +20,17 @@
 {%- endif %}
 {%- endfor %}
 {%- endmacro %}
-{#- A person's ring: the seventeen years from fall 2009 at the top, clockwise, and in it the time they
-    were here. The faculty and staff have a ring and no time in it. -#}
-{%- macro ring(p) -%}
-<span class="ring" aria-hidden="true"><svg viewBox="0 0 44 44"><g transform="rotate(-90 22 22)"><circle class="ring__track" cx="22" cy="22" r="20" />
-  {%- for r in p.runs if r.kind != 'gap' %}<circle class="arc arc--{{ r.kind }}" cx="22" cy="22" r="20" pathLength="{{ slots }}" stroke-dasharray="{{ r.len }} {{ slots }}" stroke-dashoffset="-{{ r.at }}" />{% endfor -%}
-</g></svg><span>{{ p.initials }}</span></span>
-{%- endmacro %}
-{#- A person: their ring, name, year (or what they did) and links. -#}
+{#- A person, as the page sets everyone: the name, a word on what they did if they did more than tutor, and
+    their links, all in one run of text. -#}
 {%- macro person(p) -%}
-{{ ring(p) }}<span class="person__body"><span class="person__name">{{ p.name }}</span>
-  {%- set notes = [p.year | replace("'", "’") if p.year, p.job] | select | list %}
-  {%- if notes %}<span class="person__more">{{ notes | join(' · ') }}</span>{% endif %}</span>
+<span class="person__name">{{ p.name }}</span>{% if p.job %}<span class="person__job">{{ p.job }}</span>{% endif %}
 {%- if p.links %}<span class="person__links">
   {%- for l in p.links %}<a class="person__link" href="{{ l.href }}" target="_blank" rel="noopener" title="{{ l.label }}"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#icon-{{ l.icon }}" /></svg><span class="sr">{{ p.name }}: {{ l.label }} (opens in a new tab)</span></a>{% endfor %}</span>{% endif %}
 {%- endmacro %}
-{%- set slots = history.TERMS | length + 1 -%}
 {%- macro crowd(names) -%}
-<ul class="crowd">{% for name in names %}<li class="person">{{ person(people[name]) }}</li>{% endfor %}</ul>
+<ul class="credits credits--small">{% for name in names %}<li class="person">{{ person(people[name]) }}</li>{% endfor %}</ul>
 {%- endmacro %}
+{%- set slots = history.TERMS | length + 1 -%}
 {%- set linked = chain | map(attribute=0) | list -%}
 {%- set count = namespace(n=0) -%}
 {%- macro next_no() -%}{% set count.n = count.n + 1 %}{{ '%02d' % count.n }}{%- endmacro %}
@@ -84,14 +76,14 @@
   <div class="who" id="tutors">
     <div class="who__head">
       <h2 class="who__title" data-title data-rest="From the first roster to me, each shared a semester with the next.">Everyone, by the year they arrived</h2>
-      <button type="button" class="who__all" data-all aria-pressed="false" hidden>All {{ tutors | length }}</button>
+      <button type="button" class="who__all" data-all hidden>All {{ tutors | length }}</button>
     </div>
-    <ul class="roll">
+    <ul class="credits roll">
       {%- for group in tutors | groupby('since') %}{% for p in group.list %}
       {%- if loop.first %}
       <li class="roll__year" aria-hidden="true">{{ group.grouper }}</li>
       {%- endif %}
-      <li class="person{% if p.name in linked %} is-linked{% endif %}" id="{{ p.id }}" data-name="{{ p.name }}" data-at="{{ p.at | join(' ') }}" data-years="{{ p.years | join(' ') }}" data-when="{{ p.when }}">{{ person(p) }}<span class="sr">{{ p.when }}</span></li>
+      <li class="person{% if p.name in linked %} is-linked{% endif %}" id="{{ p.id }}" data-name="{{ p.name }}" data-at="{{ p.at | join(' ') }}" data-years="{{ p.years | join(' ') }}" data-when="{{ p.when }}"{% if p.year %} data-class="{{ p.year | replace("'", "’") }}"{% endif %}>{{ person(p) }}<span class="sr">{{ p.when }}</span></li>
       {%- endfor %}{% endfor %}
     </ul>
     <p class="who__fix small">Missing, wrong, or want off the page? <a class="link" href="{{ url_for('public.contact') }}">Tell me</a></p>
@@ -106,28 +98,32 @@
   {%- endif %}
 
   {% call ui.sect(next_no(), "History", id="history", wide=True) %}
-    <ol class="events">
+    <div class="strip">
+    <ol class="strip__track" data-strip tabindex="0" aria-label="The history, year by year">
       {%- for year, title, text, keys, names in history.EVENTS %}
       {%- set pictures = beside[loop.index0] %}
-      <li class="moment">
-        <span class="moment__year">{{ year }}</span>
-        <div class="moment__words">
-          <h2 class="moment__title">{{ title }}</h2>
-          <p class="moment__text">{{ text }}</p>
-          {%- if title in views %}{% set view = views[title] %}
-          <details class="view" data-view="{{ view.embed }}">
-            <summary><span>Exley from Church Street, {{ view.day }}</span></summary>
-            <p class="small"><a class="link" href="{{ view.href }}" target="_blank" rel="noopener">Open it in Google Street View<span class="sr"> (opens in a new tab)</span></a></p>
-          </details>
-          {%- endif %}
-          {%- if pictures and names %}{{ crowd(names) }}{% endif %}
-        </div>
-        <div class="moment__things{% if pictures | length > 1 %} moment__things--row{% endif %}">
-          {%- if pictures %}{{ plates(pictures) }}{% elif names %}{{ crowd(names) }}{% endif -%}
-        </div>
+      <li class="moment{% if pictures | length > 1 %} moment--wide{% endif %}">
+        <p class="moment__year">{{ year }}</p>
+        <h2 class="moment__title">{{ title }}</h2>
+        <p class="moment__text">{{ text }}</p>
+        {%- if names %}{{ crowd(names) }}{% endif %}
+        {%- if pictures %}
+        <div class="moment__things{% if pictures | length > 1 %} moment__things--row{% endif %}">{{ plates(pictures) }}</div>
+        {%- endif %}
+        {%- if title in views %}{% set view = views[title] %}
+        <details class="view" data-view="{{ view.embed }}">
+          <summary><span>Exley from Church Street, {{ view.day }}</span></summary>
+          <p class="small"><a class="link" href="{{ view.href }}" target="_blank" rel="noopener">Open it in Google Street View<span class="sr"> (opens in a new tab)</span></a></p>
+        </details>
+        {%- endif %}
       </li>
       {%- endfor %}
     </ol>
+    <p class="strip__turn" hidden>
+      <button type="button" data-slide="-1"><span aria-hidden="true">←</span><span class="sr">Earlier</span></button>
+      <button type="button" data-slide="1"><span aria-hidden="true">→</span><span class="sr">Later</span></button>
+    </p>
+    </div>
   {% endcall %}
 
   {% call ui.sect(next_no(), "Sources", id="sources") %}

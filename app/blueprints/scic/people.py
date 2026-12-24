@@ -99,9 +99,3 @@ def links(name):
         icon, label = HOSTS.get(href.split('/')[2], ('web', 'website'))
         found.append({'href': href, 'icon': icon, 'label': label})
     return found
-
-
-def initials(name):
-    """The first letters of the first and last names: what stands in the middle of a ring."""
-    words = name.split()
-    return words[0][0] + words[-1][0]

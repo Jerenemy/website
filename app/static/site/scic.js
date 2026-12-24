@@ -15,7 +15,7 @@ const slots = Number(wedge.getAttribute('pathLength'));
 
 const people = [...roll.querySelectorAll('.person')].map((row) => {
   const arcs = shell.querySelector(`.spell[data-name="${CSS.escape(row.dataset.name)}"]`);
-  return { row, arcs, r: Number(arcs.dataset.r), name: row.dataset.name, when: row.dataset.when,
+  return { row, arcs, r: Number(arcs.dataset.r), name: row.dataset.name, when: row.dataset.when, grade: row.dataset.class,
     at: new Set(row.dataset.at.split(' ').map(Number)), years: row.dataset.years.split(' '),
     linked: row.classList.contains('is-linked') };
 });
@@ -26,6 +26,7 @@ const listed = (p) => everyone || (year ? p.years.includes(year) : p.linked);
 function draw() {
   const one = hovered || picked, count = people.filter((p) => p.years.includes(year)).length;
   roll.classList.toggle('is-all', everyone);
+  roll.classList.toggle('is-picking', !!one);
   shell.classList.toggle('is-picking', !!one);
   shell.classList.toggle('is-named', !!one);
   for (const p of people) {
@@ -45,10 +46,10 @@ function draw() {
     wedge.setAttribute('r', (edge + 112) / 2);
     wedge.setAttribute('stroke-width', edge - 112);
   }
-  [big.textContent, small.textContent] = one ? [one.name, one.when]
+  [big.textContent, small.textContent] = one ? [one.name, one.grade ? `${one.when}\nClass of ${one.grade}` : one.when]
     : year ? [year, `${count} tutors`] : resting;
   title.textContent = everyone ? 'Everyone, by the year they arrived' : year ? `Tutors in ${year}` : title.dataset.rest;
-  all.setAttribute('aria-pressed', everyone);
+  all.textContent = everyone ? 'Fewer' : `All ${people.length}`;
 }
 
 function turnTo(next) { year = next; everyone = false; picked = hovered = null; draw(); }
@@ -100,11 +101,12 @@ let dragged = false, from = null;
 drawing.addEventListener('pointerdown', (e) => { dragged = false; from = [e.clientX, e.clientY]; });
 drawing.addEventListener('pointermove', (e) => {
   const at = place(e);
-  if (e.buttons && from) {  // a finger or a held mouse turns through the years; up and down still scrolls
+  if (e.pointerType !== 'mouse') return;  // a finger here is on its way down the page: only a tap counts
+  if (e.buttons && from) {  // a held mouse turns through the years
     if (!dragged && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 8) return;
     dragged = true;
     if (yearAt(at) !== year) turnTo(yearAt(at));
-  } else if (e.pointerType === 'mouse') {
+  } else {
     const over = near(at, year ? people.filter(listed) : people, 40);
     if (over !== hovered) { hovered = over; draw(); }
   }
@@ -121,6 +123,27 @@ drawing.addEventListener('click', (e) => {
 shell.querySelector('.shell__turn').hidden = all.hidden = false;
 draw();
 roll.classList.add('is-ready');
+
+/* The history's strip: a finger moves it; a mouse gets arrows. */
+const track = document.querySelector('[data-strip]'), slides = [...document.querySelectorAll('[data-slide]')];
+const stops = [...track.children];
+let aim = null;  // where a press is taking it, so that two quick presses go two years
+function ends() {
+  slides[0].disabled = track.scrollLeft < 2;
+  slides[1].disabled = track.scrollLeft > track.scrollWidth - track.clientWidth - 2;
+}
+for (const button of slides) {
+  button.addEventListener('click', () => {
+    const at = aim ?? track.scrollLeft, left = stops[0].offsetLeft, where = stops.map((s) => s.offsetLeft - left);
+    const next = Number(button.dataset.slide) > 0 ? where.find((x) => x > at + 2) : where.findLast((x) => x < at - 2);
+    aim = Math.min(next ?? at, track.scrollWidth - track.clientWidth);
+    track.scrollTo({ left: aim, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+}
+let still;
+track.addEventListener('scroll', () => { ends(); clearTimeout(still); still = setTimeout(() => { aim = null; }, 150); }, { passive: true });
+document.querySelector('.strip__turn').hidden = false;
+ends();
 
 for (const view of document.querySelectorAll('.view[data-view]')) {
   view.addEventListener('toggle', () => {
