@@ -2,27 +2,52 @@
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}WTT{% endblock %}
 {% block description %}Leave your email to stay updated about WTT.{% endblock %}
-{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block head %}
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="{{ asset_url('site/contact.css') }}">
+{% endblock %}
+{% block body_class %}writing{% endblock %}
 {% block content %}
   {%- if success %}
-  {{ ui.head("WTT", where="Signup") }}
-  <p class="status" role="status" data-reveal>Thanks—you’re on the list!</p>
+  {{ ui.head("WTT", line="Thanks. You’re on the list.", where="Signed up") }}
   {%- else %}
-  {{ ui.head("WTT", line="Leave your email to stay updated", where="Signup") }}
-  <form class="form" method="post" action="{{ url_for('wtt.signup') }}" data-reveal>
+  {{ ui.head("WTT", line="Leave your email to stay updated.", where="Signup") }}
+  <form id="wtt-form" class="form sheet" method="post" action="{{ url_for('wtt.signup') }}" data-reveal>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="honeypot" aria-hidden="true">
-      <label for="website">Website</label>
-      <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
-    </div>
-    <p class="field">
+    {#- Not rendered, so no person (or autofill) fills it; a bot does, and is not kept. #}
+    <p hidden><label>Leave empty <input name="website" tabindex="-1" autocomplete="off"></label></p>
+    <p class="field field--line">
       <label for="email">Email</label>
-      <input id="email" name="email" type="email" autocomplete="email" inputmode="email"
+      <input id="email" name="email" type="email" autocomplete="email" enterkeyhint="send"
              maxlength="254" required value="{{ email }}" placeholder="you@example.com"
              {% if error %}aria-invalid="true" aria-describedby="error"{% endif %}>
     </p>
-    {%- if error %}<p id="error" class="status error" role="alert">{{ error }}</p>{% endif %}
-    <button class="open send" type="submit"><span>Sign up</span>{{ ui.arrow() }}</button>
+    <div class="sheet__end">
+      <button class="open send" type="submit"><span>Sign up</span>{{ ui.arrow() }}</button>
+      <p id="error" class="status" role="status">{{ error or "" }}</p>
+    </div>
   </form>
+  {%- endif %}
+{% endblock %}
+{% block scripts %}
+  {%- if not success %}
+  <script>
+    // The browser posts the form; on a slow connection this says so, and a second tap does nothing.
+    (function () {
+      var form = document.getElementById('wtt-form'), button = form.querySelector('.send'), status = document.getElementById('error');
+      form.addEventListener('submit', function (e) {
+        if (form.classList.contains('is-busy')) { e.preventDefault(); return; }
+        form.classList.add('is-busy');
+        button.setAttribute('aria-disabled', 'true');
+        status.textContent = 'Signing you up…';
+      });
+      addEventListener('pageshow', function (e) {   // back to a page kept in memory
+        if (!e.persisted) return;
+        form.classList.remove('is-busy');
+        button.removeAttribute('aria-disabled');
+        status.textContent = '';
+      });
+    })();
+  </script>
   {%- endif %}
 {% endblock %}
