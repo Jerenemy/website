@@ -141,10 +141,12 @@ work, add a function to `FORMS`, and its `REACH` if it is wider than it is tall.
 
 /me is built from the same field (`exhibit.css`, `exhibit.js`): dark `.room`s with one work in each, and
 pale `.wall`s that slide over them. Its words are all in `templates/me.html`, so it reads whole without
-WebGL, scripts or motion. The drawing's one canvas lives inside the room it draws for and
-moves from room to room (`enter` in `exhibit.js`): browsers scroll without waiting for scripts, so a drawing
-that script moved after the scroll would jerk. Keep it that way, and keep the words travelling with the
-scroll. The timelapse on the way in plays once a visit and stops at any key, click or scroll; it must never
+WebGL, scripts or motion. Each drawing belongs to its room: the canvas lies in the room with the words, so the
+browser scrolls them as one thing. Two canvases take turns, one for the odd rooms and one for the even, and
+each moves only while it is off screen (`enter` in `exhibit.js`). Don't carry a drawing from room to room, move a
+canvas in sight, or blank one on a resize: the room stands empty meanwhile. A drawing goes round its
+room's big word, half behind the letters and half across them (`word()` in `field.js`); `STANDS` in
+`forms.js` says how far down the form the word stands. The timelapse on the way in plays once a visit and stops at any key, click or scroll; it must never
 change picture more than three times a second. The big lettering is Archivo (SIL Open
 Font License, `fonts/`); `--em` on each word is its width in ems, which is how it fills the line.
 

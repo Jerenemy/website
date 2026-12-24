@@ -3,7 +3,7 @@
 // made, then his name. After that nothing moves on its own: the visitor walks. Without WebGL 2, or with
 // reduced motion, the page is the same page, still (the forms stand; the timelapse is not played).
 import { createField, pointsOf } from './field/field.js';
-import { REACH } from './field/forms.js';
+import { REACH, STANDS } from './field/forms.js';
 
 const root = document.documentElement, $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -13,93 +13,116 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const endReel = () => { root.classList.remove('is-reel'); };
 clearTimeout(window.__reelGuard);
 
-// The canvas lives in the room it draws for, reaching a window's height past it on the side the last
-// form is leaving by, so the browser scrolls drawing and words as one thing. (Fixed to the window and
-// moved by script it always trailed the scroll, which Safari and Firefox do not hold back for a script.)
-const hall = $('.hall'), canvas = Object.assign(document.createElement('canvas'), { className: 'field' }), PAST = 1, SPARE = 0.2;
-canvas.setAttribute('aria-hidden', 'true');
+// A drawing belongs to its room: its canvas is in there with the words, so
+// the browser scrolls them as one thing and nothing has to be carried from room to room. Two canvases do
+// for all of them, the odd rooms' and the even rooms', for no more than two rooms are ever on screen; each
+// moves on only while it is out of sight, and its next drawing is waiting before the room comes in.
+const hall = $('.hall'), rooms = $$('.room'), hostOf = (el) => el.closest('.room__in, .lobby');
 const view = () => hall.clientHeight;   // the window at its shortest: a phone's address bar does not change it
-const fit = () => { canvas.style.height = `${Math.round(view() * (1 + PAST + SPARE))}px`; };
-fit(); $('.lobby').prepend(canvas);
-const field = createField(canvas, { calm, ink: token('--hall-ink'), accent: token('--accent'), unit: () => Math.min(hall.clientWidth, view()) / 2, sharpest: (w, h) => Math.max(1, Math.min(2, Math.sqrt(9e6 / (w * h)))) });
-if (!field) { canvas.remove(); endReel(); $$('.room').forEach((r) => r.classList.add('is-on')); } else {
+function hand(host) {
+  const canvas = Object.assign(document.createElement('canvas'), { className: 'field' });
+  canvas.setAttribute('aria-hidden', 'true'); host.prepend(canvas);
+  const field = createField(canvas, { calm, ink: token('--hall-ink'), accent: token('--accent'), behind: token('--hall-bg'), fade: true, unit: () => Math.min(hall.clientWidth, view()) / 2, sharpest: (w, h) => Math.max(1, Math.min(2, Math.sqrt(6e6 / (w * h)))) });
+  if (!field) { canvas.remove(); return null; }
+  return { canvas, field, room: null, on: false };
+}
+const first = hand(hostOf($('.lobby h1')));
+if (!first) { endReel(); rooms.forEach((r) => r.classList.add('is-on')); } else {
+  const field = first.field;   // the lobby's, and the timelapse's
   root.classList.add('is-live');
-  const rooms = $$('.room');
-  // The page may already be part-way down (a slow script, or a Back): what is on screen stays.
-  rooms.forEach((r) => { const b = r.getBoundingClientRect(); if (b.bottom > 0 && b.top < innerHeight) r.classList.add('is-on'); });
-  const h1 = $('.lobby h1'), photo = $('.room__photo');
-  let current = null, shown = '', reeling = false, walls = 0;
+  const hands = [first, null], other = () => (hands[1] ||= hand(hostOf($('.room__form', rooms[1]))));
+  const h1 = $('.lobby h1'), photo = $('.room__photo'), seen = new Set();
+  let reeling = false;
 
-  const hostOf = (el) => el.closest('.room__in, .lobby');
-  let host = null;
-  /** Moves the canvas into the element's room. What is drawn stays put on the screen; the new form stands in its room. */
-  const enter = (el) => () => {
-    const next = hostOf(el), was = canvas.getBoundingClientRect().top;
-    if (next !== host) {
-      const down = !host || next.getBoundingClientRect().top >= host.getBoundingClientRect().top;
-      host?.closest('.room').classList.remove('has-field'); next.closest('.room').classList.add('has-field');
-      host = next; canvas.style.top = `${-Math.round(view() * (down ? PAST : SPARE))}px`; next.prepend(canvas);
-    }
-    const now = canvas.getBoundingClientRect();
-    return { by: (now.top - was) / field.unit, dy: (now.top + now.height / 2 - next.getBoundingClientRect().top - view() / 2) / field.unit };
-  };
-  /** Where an element is in its room, in the field's units: its middle, and the scale at which a form that reaches `wide` fits it. */
-  const place = (el, k = 1, wide = 1) => () => { const r = el.getBoundingClientRect(), b = hostOf(el).getBoundingClientRect(), u = field.unit; return { x: (r.left + r.width / 2 - b.left - b.width / 2) / u, y: (view() / 2 - (r.top - b.top) - r.height / 2) / u, scale: (Math.min(r.width / wide, r.height) / 2 / u) * k }; };
-  const exact = (el) => () => ({ ...place(el)(), scale: 1 });
+  /** Where an element is in its room, in the field's units: its middle. */
+  const place = (el) => () => { const r = el.getBoundingClientRect(), b = hostOf(el).getBoundingClientRect(), u = field.unit; return { x: (r.left + r.width / 2 - b.left - b.width / 2) / u, y: (b.top + b.height / 2 - r.top - r.height / 2) / u }; };
+  /** Points taken from something on the page stand on it: at the size it has now, whatever it was when they were taken. */
+  const over = (el, o) => { const was = el.getBoundingClientRect().width / field.unit, at = place(el); return { points: pointsOf(el, field, o), flat: true, at: () => ({ ...at(), scale: el.getBoundingClientRect().width / field.unit / was }) }; };
 
   // ---- what each room shows
-  let nameKey = 0;
+  let name = null, taken = '';
+  /** The name. It is on the page from the first paint, so it is never taken away to be brought back: its letters turn to points where they stand. */
   function drawName(o) {
-    // Without motion there is nothing to gather: the letters stand as they are.
-    if (calm) { shown = 'name'; field.alpha(0); return; }
+    // Without motion there is nothing to turn: the letters stay as they are.
+    if (calm) { field.alpha(0); return; }
+    const wide = `${h1.offsetWidth} ${h1.offsetHeight} ${field.unit}`;
+    if (wide !== taken) { taken = wide; name = { ...over(h1), grain: 1.5 }; }
+    if (o) field.to('name', { ...name, ...o }); else field.stand('name', name);
     root.classList.add('is-drawn');
-    // The points are asked for at the size the letters have now: a new size is a new word.
-    shown = 'name'; return field.to(`name${nameKey}`, { points: pointsOf(h1, field), at: exact(h1), enter: enter(h1), flat: true, noise: 0.5, grain: 1.5, ...o });
   }
-  let photoTimer = 0;
-  function show(room) {
-    if (room.dataset.name !== undefined) return void (shown !== 'name' && drawName({ span: 1.3 }));
-    field.alpha(1);
-    if (room.matches('[data-photo]')) {
-      if (shown === 'photo' || !photo.complete || !photo.naturalWidth) { if (!photo.complete) photo.addEventListener('load', () => current === room && show(room), { once: true }); return; }
-      clearTimeout(photoTimer); shown = 'photo'; photo.classList.remove('is-shown');
-      field.to(`photo${nameKey}`, { points: pointsOf(photo, field, { darkGround: true }), at: exact(photo), enter: enter(photo), flat: true, span: 1.6 }).then(() => { photoTimer = setTimeout(() => current === room && photo.classList.add('is-shown'), calm ? 0 : 900); });
-      return;
-    }
-    // A room with two things to show turns to the second half-way through.
-    const forms = room.dataset.forms.split(' '), r = room.getBoundingClientRect(), p = -r.top / Math.max(1, r.height - innerHeight), k = forms[Math.min(forms.length - 1, Math.max(0, Math.floor(p * forms.length)))];
-    if (k !== shown) { shown = k; const el = $('.room__form', room); field.to(k, { at: place(el, 0.95, REACH[k]), enter: enter(el), span: 1.25 }); }
+  /** The drawing a room has at this scroll: one with two turns to the second half-way through. */
+  function formOf(room) {
+    if (room.dataset.name !== undefined) return 'name';
+    if (room.matches('[data-photo]')) return 'photo';
+    const forms = room.dataset.forms.split(' '), r = room.getBoundingClientRect(), p = -r.top / Math.max(1, r.height - innerHeight);
+    return forms[Math.min(forms.length - 1, Math.max(0, Math.floor(p * forms.length)))];
   }
+  /** Puts a hand in a room, its drawing half out of the noise, or whole if it has been seen. */
+  function enter(h, room) {
+    h.room = room; h.key = formOf(room); hostOf($('.room__form, h1', room)).prepend(h.canvas);
+    h.field.alpha(1); h.canvas.classList.remove('is-spent'); h.field.word(wordOf(room)); size(h);
+    if (h.key === 'name') return drawName();
+    const whole = seen.has(room), start = { t: whole ? 1 : 0.4, wait: true };
+    if (h.key !== 'photo') return h.field.stand(h.key, drawing(room, h.key), start);
+    if (whole) return void h.canvas.classList.add('is-spent');
+    const put = () => { if (h.room === room && photo.naturalWidth) { h.field.stand('photo', { ...over(photo, { darkGround: true }), span: 1.6 }, start); look(); } };
+    if (photo.complete) put(); else { h.field.stand('noise', {}, start); photo.addEventListener('load', put, { once: true }); }
+  }
+  const ends = document.createRange();
+  /** A drawing stands round its room's word: as large as its place allows, the word at the height in it that STANDS gives. */
+  const round = (word, el, key) => () => {
+    const w = word.getBoundingClientRect(), r = el.getBoundingClientRect(), b = hostOf(el).getBoundingClientRect(), u = field.unit, low = STANDS[key] ?? 0.6, foot = w.top + w.height / 2;
+    const scale = Math.min(r.width / 2 / (REACH[key] || 1), (foot - r.top) / (1 + low));
+    // It does not stand off past the end of a short word.
+    ends.selectNodeContents(word); const x = Math.min(r.left + r.width / 2, ends.getBoundingClientRect().right + scale * 0.55);
+    return { x: (x - b.left - b.width / 2) / u, y: (b.top + b.height / 2 - foot + low * scale) / u, scale: scale / u };
+  };
+  /** The canvas at its size now. Where the words are under the drawing, not beside it, its points stop short of them. */
+  function size(h) {
+    const c = $('.room__copy', h.room), b = h.canvas.getBoundingClientRect(), under = c && upright.matches && wordOf(h.room);
+    h.field.floor(under ? b.bottom - c.getBoundingClientRect().top : 0); h.field.resize();
+  }
+  const wordOf = (room) => (room.dataset.forms ? $('.room__title .huge', room) : null);
+  const drawing = (room, key) => ({ at: round(wordOf(room), $('.room__form', room), key), span: 1.5 });
   function look() {
     if (reeling) return;
-    const h = innerHeight, seen = rooms.map((r) => [r, r.getBoundingClientRect()]).filter(([, b]) => b.bottom > 0 && b.top < h);
-    // Of two rooms, the one in the middle of the window; one coming from behind a wall begins as soon
-    // as a third of it shows, or on an upright phone its edge: a flick goes far, and the dark must not be empty.
-    const near = upright.matches ? 0.9 : 0.67, mid = upright.matches ? 0.7 : 0.5;   // upright, a drawing is the top of its room
-    const room = (seen.length > 1 ? seen.find(([, b]) => b.top <= h * mid && b.bottom > h * mid) : seen.find(([, b]) => b.top <= h * near && b.bottom > h * (1 - near)))?.[0];
-    // Nothing is drawn behind a wall that covers the window.
-    const covered = !seen.length;
-    if (covered !== !!walls) { walls = covered ? 1 : 0; if (covered) field.stop(); else field.start(); }
-    if (room) { if (room !== current) { current = room; } room.classList.add('is-on'); show(room); }
-    rooms.forEach((r) => { if (r !== room) { const b = r.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) r.classList.remove('is-on'); } });
-    // Drawn again a frame later: WebKit shows a canvas that is not being animated one drawing late.
-    if (calm) { field.draw(); requestAnimationFrame(field.draw); }
+    const h = innerHeight, off = (b) => Math.max(b.top - h, -b.bottom, 0), at = rooms.map((r) => r.getBoundingClientRect());
+    rooms.forEach((r, i) => { if (off(at[i]) === 0) r.classList.add('is-on'); });
+    [0, 1].forEach((side) => {
+      // The nearest room of this side; within half a window it is made ready.
+      let i = side; for (let k = side; k < rooms.length; k += 2) if (off(at[k]) < off(at[i])) i = k;
+      const d = off(at[i]), room = rooms[i], it = d < h / 2 ? (side ? other() : first) : hands[side];
+      if (!it) return;
+      if (d < h / 2 && it.room !== room) enter(it, room);
+      const on = d === 0 && it.room === room && !document.hidden && !it.canvas.matches('.is-spent');
+      if (on !== it.on) { it.on = on; if (on) it.field.start(); else it.field.stop(); }
+      if (!on) return;
+      const key = formOf(room);
+      if (key !== it.key) { it.key = key; it.field.to(key, { ...drawing(room, key), span: 1.1 }); }
+      // It gathers as its place comes into the window.
+      if (!seen.has(room) && key !== 'name' && (key !== 'photo' || photo.naturalWidth) && $('.room__form', room).getBoundingClientRect().top < h * 0.85) {
+        seen.add(room); it.field.go();
+        if (key === 'photo') setTimeout(() => { photo.classList.add('is-shown'); setTimeout(() => it.room === room && it.canvas.classList.add('is-spent'), 1400); }, calm ? 0 : 1000);
+      }
+      // Drawn again a frame later: WebKit shows a canvas that is not being animated one drawing late.
+      if (calm) { it.field.draw(); requestAnimationFrame(it.field.draw); }
+    });
   }
 
   // ---- the timelapse
   const reel = $('.reel'), word = $('.reel__word'), year = $('.reel__year');
   const REEL = JSON.parse(reel.dataset.reel);   // [form, word, its width in ems, year]
   async function timelapse() {
-    reeling = true; let over = false;
+    reeling = true; let over = false; first.room = rooms[0]; first.key = 'name';
     root.classList.add('is-reel'); root.classList.remove('is-drawn'); word.textContent = ''; year.textContent = '';
     // A finger ends it by lifting or by scrolling, never by touching down: the page under it would take the tap.
-    const ends = ['wheel', 'scroll', 'touchmove', 'pointerup', 'keydown'], stop = () => { over = true; }, at = () => ({ x: 0, y: innerWidth < innerHeight ? 0.12 : 0.14, scale: 0.62 });
+    const ends = ['wheel', 'scroll', 'touchmove', 'pointerup', 'keydown'], stop = () => { over = true; }, at = (k) => () => { const u = field.unit, w = word.getBoundingClientRect(), low = STANDS[k] ?? 0.6, top = innerHeight * 0.1, foot = w.top + w.height / 2, scale = Math.min((innerWidth * 0.46) / (REACH[k] || 1), (foot - top) / (1 + low)); return { x: 0, y: (view() / 2 - foot + low * scale) / u, scale: scale / u }; };
     ends.forEach((e) => addEventListener(e, stop, { passive: true }));
     const beat = async (ms) => { for (const t0 = performance.now(); !over && performance.now() - t0 < ms;) await wait(30); };
     // The light: a point, coming nearer.
     const t0 = performance.now(), near = () => { const t = Math.min(1, (performance.now() - t0) / 800); return { x: 0, y: 0, scale: 0.02 + 0.13 * t * t * t }; };
-    field.to('light', { at: near, enter: enter(h1), span: 0.01, noise: 0 });
-    field.start();
+    field.stand('light', { at: near, noise: 0 });
+    first.on = true; field.start();
     // Forms are made while the light is on its way, one a frame, so none is made mid-beat.
     for (const [k] of REEL) { field.prepare(k); await wait(0); }
     await beat(700 - (performance.now() - t0));
@@ -107,39 +130,40 @@ if (!field) { canvas.remove(); endReel(); $$('.room').forEach((r) => r.classList
       const [k, text, em, y] = REEL[i];
       // It gathers pace, and never changes more than two and a half times a second (WCAG 2.3.1 allows three).
       const ms = Math.max(430, 680 - i * 45);
-      field.to(k, { at, enter: enter(h1), span: (ms / 1000) * 0.62, noise: 0.42 });
+      field.to(k, { at: at(k), span: (ms / 1000) * 0.62, noise: 0.42 });
       await beat(ms * 0.2); if (over) break;
-      word.style.setProperty('--em', em); word.textContent = text; if (y) year.textContent = y.trim();
+      word.style.setProperty('--em', em); word.textContent = text; field.word(word); if (y) year.textContent = y.trim();
       await beat(ms * 0.8);
     }
     ends.forEach((e) => removeEventListener(e, stop));
-    word.textContent = ''; year.textContent = '';
+    word.textContent = ''; year.textContent = ''; field.word(null);
     try { sessionStorage.setItem('me:intro', '1'); } catch { /* storage may be off */ }
-    reeling = false; current = null;
+    reeling = false;
     drawName({ span: over ? 0.8 : 1.5, noise: 0.75 });
     setTimeout(endReel, over ? 400 : 700);
     look(); ahead();
   }
 
   // ---- the hand
-  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') field.pointer(e.clientX, e.clientY); }, { passive: true });
+  const live = () => hands.filter((h) => h?.on), point = (e) => live().forEach((h) => h.field.pointer(e.clientX, e.clientY)), hold = (on) => hands.forEach((h) => h?.field.hold(on && h.on));
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') point(e); }, { passive: true });
   // A finger on a drawing is a scroll until it has slid sideways, or rested there without the page moving.
   const SLIP = 10;
   let held = 0, grip = null, scrolled = -1e9;
   addEventListener('scroll', () => { scrolled = performance.now(); if (grip) letGo(); }, { passive: true });
-  function letGo() { clearTimeout(held); grip = null; field.hold(false); }
+  function letGo() { clearTimeout(held); grip = null; hold(false); }
   $$('.room__form').forEach((el) => el.addEventListener('pointerdown', (e) => {
     clearTimeout(held);
-    if (e.pointerType !== 'touch') { field.hold(true); return; }
+    if (e.pointerType !== 'touch') { hold(true); return; }
     if (!e.isPrimary || performance.now() - scrolled < 150) return;   // this touch stops a glide
     grip = { id: e.pointerId, x: e.clientX, y: e.clientY, slid: false };
-    held = setTimeout(() => field.hold(true), 350);
+    held = setTimeout(() => hold(true), 350);
   }));
   addEventListener('pointermove', (e) => {
     if (!grip || e.pointerId !== grip.id) return;
     const x = Math.abs(e.clientX - grip.x), y = Math.abs(e.clientY - grip.y);
     if (!grip.slid && Math.hypot(x, y) > SLIP) { clearTimeout(held); if (x > y) grip.slid = true; }
-    if (grip.slid) field.pointer(e.clientX, e.clientY);
+    if (grip.slid) point(e);
   }, { passive: true });
   ['pointerup', 'pointercancel', 'blur'].forEach((e) => addEventListener(e, letGo));
 
@@ -167,24 +191,23 @@ if (!field) { canvas.remove(); endReel(); $$('.room').forEach((r) => r.classList
   // ---- the walk
   let asked = 0;
   addEventListener('scroll', () => { asked ||= requestAnimationFrame(() => { asked = 0; look(); }); }, { passive: true });
-  // A phone's address bar changes the window but not the hall: then there is nothing to redraw.
-  const size = () => `${hall.clientWidth} ${view()}`;
-  let sized = 0, was = size();
-  addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(() => {
-    if (size() !== was) { was = size(); fit(); if (host) canvas.style.top = `${-Math.round(view() * SPARE)}px`; field.resize(); nameKey++; shown = ''; }
-    look();
-  }, 160); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) field.stop(); else if (!walls) field.start(); });
+  // A new size: every drawing stands where its place is now, in the same frame. A name or a photograph is
+  // drawn out with what it covers, and its points are taken again once the size has settled.
+  let settled = 0;
+  new ResizeObserver(() => hands.forEach((h) => h?.room && size(h))).observe(hall);
+  addEventListener('resize', () => { clearTimeout(settled); settled = setTimeout(() => { if (first.key === 'name' && !reeling && !field.busy) drawName(); }, 200); look(); });
+  document.addEventListener('visibilitychange', () => { if (reeling) { if (document.hidden) field.stop(); else field.start(); } else look(); });
   $('[data-replay]')?.addEventListener('click', () => { if (!reeling) { scrollTo({ top: 0 }); timelapse(); } });
 
   // Every room's drawing is made ahead, one at a time between frames, so none is made mid-scroll.
   function ahead() {
-    const forms = [...new Set(rooms.flatMap((r) => r.dataset.forms?.split(' ') || []))], idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 120));
-    (function next() { const k = forms.shift(); if (k) idle(() => { field.prepare(k); next(); }); })();
+    const idle = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 120));
+    const jobs = [other, ...rooms.flatMap((r, i) => (r.dataset.forms?.split(' ') || []).map((k) => () => (i % 2 ? other() : first)?.field.prepare(k)))];
+    (function next() { const job = jobs.shift(); if (job) idle(() => { job(); next(); }); })();
   }
 
   // The letters must be themselves before the points take their shape.
   const font = document.fonts ? Promise.race([document.fonts.load('800 100px "Archivo"', 'JEREMY ZAY'), wait(1500)]) : Promise.resolve();
   if (root.classList.contains('is-reel') && performance.now() < 3500 && !calm && scrollY < innerHeight / 2) font.then(timelapse);
-  else { endReel(); font.then(() => { field.start(); look(); ahead(); }); }
+  else { endReel(); font.then(() => { look(); ahead(); }); }
 }

@@ -19,8 +19,12 @@
 .exhibit .page > .pager { padding: var(--s3) var(--margin) 0; }
 .exhibit .page > .foot { padding: var(--s8) var(--margin) var(--margin); }
 .hall { position: fixed; inset: 0 0 auto; height: 100vh; height: 100svh; z-index: 0; pointer-events: none; background: var(--hall-bg); }
-/* The drawing: in its room (exhibit.js moves it there), behind the words of every room and under the walls. */
-.field { position: absolute; left: 0; width: 100%; z-index: -1; pointer-events: none; }
+/* The drawing: in its room (exhibit.js puts it there) and as large. The lobby's is behind the words; a work's
+   goes round its word, which hides the half behind it and is crossed by the half in front (field.js, word()). */
+.field { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; transition: opacity 0.8s var(--ease); }
+.room__in > .field { z-index: 1; }
+.room[data-photo] .field { z-index: 0; }
+.field.is-spent { opacity: 0; }
 .exhibit #main { overflow: clip; }   /* never hidden: that would unstick the rooms */
 /* The light, until the field can draw it. */
 .is-reel:not(.is-live) .hall::after { content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: var(--accent); }
@@ -36,7 +40,6 @@
 
 /* ---------------------------------------------------------------- the first room: a name */
 .room { position: relative; z-index: 1; color: var(--hall-ink-2); container-type: inline-size; }
-.room.has-field { z-index: 0; }
 .room ::selection { background: var(--hall-ink); color: var(--hall-bg); }
 .room .label { color: var(--hall-ink-3); }
 .room .open { color: var(--hall-ink); }
@@ -55,21 +58,22 @@
 .lobby__line { max-width: 34ch; color: var(--hall-ink); font-size: var(--lede-size); line-height: var(--lede-lead); text-wrap: pretty; }
 .lobby__acts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); justify-content: flex-end; }
 /* While the field holds the name, the letters are its points; the text stays, unseen, to be read and selected. */
-.is-drawn h1 { color: transparent; }
+.is-live .lobby h1 { transition: color 0.7s var(--ease), opacity 1.1s var(--ease); }
+.is-reel .lobby h1 { transition: none; }
+.is-drawn .lobby h1 { color: transparent; }
 .is-drawn h1::selection, .is-drawn h1 ::selection { color: var(--hall-bg); }
 
 /* ---------------------------------------------------------------- a room: one thing he made */
 .room--work { height: 200vh; height: 200svh; }
+.room--work[data-forms~="board"] { height: 260vh; height: 260svh; }   /* two drawings: time for the second to stand */
 .room__in {
   position: sticky; top: 0; height: 100vh; height: 100svh; padding: calc(var(--margin) * 2) var(--margin) var(--margin);
   display: grid; grid-template: "copy form" 1fr "title title" auto / minmax(300px, 4fr) 7fr; column-gap: var(--s8); row-gap: var(--s4);
 }
-.room__copy { grid-area: copy; align-self: center; max-width: 40ch; }
+.room__copy { grid-area: copy; position: relative; z-index: 2; align-self: center; max-width: 40ch; }
 .room__form { grid-area: form; min-height: 0; touch-action: pan-y; }
 .room__title { grid-area: title; }
 .room__title .huge { display: block; --tallest: 30svh; }
-.is-live .room__title .huge { font-stretch: 72%; transition: font-stretch 1.3s var(--ease); }
-.is-live .room.is-on .room__title .huge { font-stretch: 125%; }
 .room__big { font-family: var(--display); font-weight: 300; font-stretch: 100%; font-size: clamp(52px, 7.4vw, 112px); line-height: 0.95; letter-spacing: -0.045em; color: var(--hall-ink); white-space: nowrap; }
 .room__unit { margin-top: var(--s1); color: var(--hall-ink); font-size: var(--small-size); line-height: var(--small-lead); }
 .room__copy .text { margin-top: var(--s4); text-wrap: pretty; }
@@ -80,7 +84,7 @@
 .room__copy > :nth-child(2) { --n: 1; } .room__copy > :nth-child(3) { --n: 2; } .room__copy > :nth-child(4) { --n: 3; } .room__copy > :nth-child(5) { --n: 4; }
 
 /* The photograph the points settle into, then become. */
-.room[data-photo] .room__form { position: relative; }
+.room[data-photo] .room__form { position: relative; z-index: 1; }
 .room__photo { position: absolute; inset: 0; margin: auto; width: auto; height: auto; max-width: 100%; max-height: 100%; }
 .is-live .room__photo { opacity: 0; transition: opacity 1.4s var(--ease); }
 .is-live .room__photo.is-shown { opacity: 1; }
@@ -113,12 +117,12 @@
 .is-reel { touch-action: manipulation; }
 .reel { position: fixed; inset: 0; z-index: 4; pointer-events: none; color: var(--hall-ink); container-type: size; opacity: 0; }
 .is-reel .reel { opacity: 1; }
+.is-reel .lobby { z-index: 5; }   /* the drawing, round the timelapse's words too */
 .reel__year { position: absolute; left: var(--margin); top: var(--margin); font-family: var(--display); font-weight: 300; font-size: clamp(40px, 6vw, 92px); line-height: 0.8; letter-spacing: -0.04em; }
 .reel__word { position: absolute; left: var(--margin); bottom: var(--margin); --tallest: 30cqh; }
 .reel__skip { position: absolute; right: var(--margin); top: var(--margin); }
 .is-reel .frame, .is-reel .lobby > :not(.field) { opacity: 0; pointer-events: none; }
 .frame, .lobby > :not(.field) { transition: opacity 1.1s var(--ease); }
-.js .exhibit .lobby h1 { transition: none; }
 
 /* Through the homepage's door: its air is still here, and the light hangs in it; then the dark opens
    round the light like a pupil. */
@@ -143,8 +147,7 @@ html.from-void .exhibit::after {
 
 /* ---------------------------------------------------------------- narrower */
 @media (max-width: 900px) {
-  .room__in { grid-template: "form" minmax(0, 1fr) "copy" auto "title" auto / 1fr; row-gap: var(--s3); padding-top: calc(var(--margin) * 2 + var(--s4)); }
-  .room__copy { align-self: end; }
+  .room__in { grid-template: "form" minmax(0, 1fr) "title" auto "copy" auto / 1fr; row-gap: var(--s3); padding-top: calc(var(--margin) * 2 + var(--s4)); }
   .room__copy .text { margin-top: var(--s2); }
   /* The drawing stands behind a rail of the works: swipe either. A card's link is its words, not the drawing. */
   .also { --see: min(44svh, 420px); grid-template: auto auto / minmax(0, 1fr); gap: var(--s2) 0; }
@@ -195,7 +198,7 @@ html.from-void .exhibit::after {
   #curves .room__form { margin-bottom: var(--s2); }
   .is-live .room__copy > * { opacity: 1; transform: none; transition: none; }
   .room--work { height: 150svh; }
-  .room--work[data-forms~="board"] { height: 200svh; }
+  .room--work[data-forms~="board"] { height: 230svh; }
 }
 /* A small phone, upright: the same room, set tighter. */
 @media (max-width: 640px) and (max-height: 640px) {
@@ -220,5 +223,6 @@ html.from-void .exhibit::after {
 }
 /* A short window (a phone on its side): the room lets its words set its height. No upright phone may cross
    into this as its address bar comes and goes. */
-@media (max-height: 619px) and (orientation: landscape), (max-height: 480px) { .room--work { height: auto; } .room__form { min-height: 34vh; } .room__in { position: relative; height: auto; min-height: 100vh; } .lobby { height: auto; min-height: 100vh; } }
-@media (prefers-reduced-motion: reduce) { .is-live [data-replay] { display: none; } .room--work { height: 100vh; height: 100svh; } html.from-void .exhibit::after { display: none; } }
+@media (max-height: 619px) and (orientation: landscape), (max-height: 480px) { .room--work, .room--work[data-forms~="board"] { height: auto; } .room__form { min-height: 34vh; } .room__in { position: relative; height: auto; min-height: 100vh; } .lobby { height: auto; min-height: 100vh; } }
+@media (prefers-reduced-motion: reduce) { .is-live [data-replay] { display: none; } .room--work, .room--work[data-forms~="board"] { height: 100vh; height: 100svh; } html.from-void .exhibit::after { display: none; } }
+

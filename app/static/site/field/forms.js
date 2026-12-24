@@ -162,7 +162,7 @@ const FORMS = {
   },
   thaw(b, rnd) {    // a drop of ink, thawed
     b.add(1, () => { const u = rnd(), t = u * Math.PI, r = 0.62 * Math.sin(t) * Math.sin(t / 2) ** 1.4, a = rnd() * TAU; return [r * Math.cos(a), 0.9 * Math.cos(t), r * Math.sin(a), 0.3 + 0.7 * Math.max(0, Math.cos(a - 0.8)) ** 2]; });
-    b.add(0.02, () => { const a = rnd() * TAU, r = 0.05 * Math.sqrt(rnd()); return [-0.2 + r * Math.cos(a), -0.3 + r * Math.sin(a), 0.5, 2]; });
+    b.add(0.02, () => { const a = rnd() * TAU, r = 0.05 * Math.sqrt(rnd()); return [-0.15 + r * Math.cos(a), -0.3 + r * Math.sin(a), 0.4, 2]; });
   },
   cue(b, rnd) {     // a phone, recording
     const w = 0.44, h = 0.92, r = 0.13, pts = [];
@@ -200,6 +200,8 @@ export const POSE = {
 };
 /** How far a form reaches to each side as it is held, in its own units (one that is not here: 1). */
 export const REACH = { molecule: 1.45, curves: 1.4, archive: 1.55, asteroids: 1.45, board: 1.25, tree: 1.2, sonar: 1.15 };
+/** Where the room's word stands in a form (/me): how far below its middle, in its own units. Half the form passes behind the letters and half before them. */
+export const STANDS = { molecule: 0.72, board: 0.5, tree: 0.55, sonar: 0.5, archive: 0.7, curves: 0.55, qr: 1.15, asteroids: 0.6, blink: 0.75, thaw: 0.62, tribar: 0.85 };
 export const names = Object.keys(FORMS);
 export function form(name, n) {
   const rnd = seeded([...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)), b = builder(rnd);
