@@ -12,8 +12,8 @@
   {% endcall %}
   {{ ui.tabs(scic_tabs('scic.reviews'), label="SCIC pages") }}
 
+  {%- if summary.count %}
   {% call ui.sect("01", "Rating") %}
-    {%- if summary.count %}
     <div class="rating">
       <p class="rating__score"><span class="rating__n">{{ '%.1f' % summary.average }}</span>{{ stars(summary.average | round | int) }}</p>
       <p class="rating__count label">{{ summary.count }} {{ 'review' if summary.count == 1 else 'reviews' }}</p>
@@ -23,27 +23,14 @@
         {%- endfor %}
       </ol>
     </div>
-    {%- else %}
-    <p class="note">No reviews yet.</p>
-    {%- endif %}
-  {% endcall %}
-
-  {%- if reviews %}
-  {% call ui.sect("02", "Reviews") %}
-    <ol class="reviews">
-      {%- for review in reviews %}
-      <li class="review">
-        <p class="review__head">{{ stars(review.rating) }}<span class="review__who">{{ review.name or 'Anonymous' }}</span><time class="review__when label" datetime="{{ review.created_at }}">{{ review.created_at[:10] }}</time></p>
-        <p class="review__text">{{ review.text }}</p>
-      </li>
-      {%- endfor %}
-    </ol>
   {% endcall %}
   {%- endif %}
 
-  {% call ui.sect("03" if reviews else "02", "Write a review", id="write") %}
+  {% call ui.sect("02" if reviews else "01", "Write a review", id="write") %}
     {%- if posted %}
     <p class="status" role="status">Thanks. Your review is up.</p>
+    {%- elif not reviews %}
+    <p class="note">No reviews yet.</p>
     {%- endif %}
     <form class="form" method="post" action="{{ url_for('scic.reviews') }}#write">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -61,16 +48,29 @@
         </div>
       </fieldset>
       <p class="field">
-        <label for="name">Name (optional)</label>
-        <input id="name" name="name" type="text" autocomplete="name" maxlength="{{ name_max }}" value="{{ form.get('name', '') }}" placeholder="Shown with your review">
-      </p>
-      <p class="field">
         <label for="text">Review</label>
         <textarea id="text" name="text" maxlength="{{ text_max }}" required placeholder="What did we work on, and did it help?"
                   {% if error %}aria-invalid="true" aria-describedby="error"{% endif %}>{{ form.get('text', '') }}</textarea>
+      </p>
+      <p class="field">
+        <label for="name">Name (optional)</label>
+        <input id="name" name="name" type="text" autocomplete="name" autocapitalize="words" maxlength="{{ name_max }}" value="{{ form.get('name', '') }}" placeholder="Shown with your review">
       </p>
       {%- if error %}<p id="error" class="status error" role="alert">{{ error }}</p>{% endif %}
       <button class="open send" type="submit"><span>Post review</span>{{ ui.arrow() }}</button>
     </form>
   {% endcall %}
+
+  {%- if reviews %}
+  {% call ui.sect("03", "Reviews") %}
+    <ol class="reviews">
+      {%- for review in reviews %}
+      <li class="review">
+        <p class="review__head">{{ stars(review.rating) }}<span class="review__who">{{ review.name or 'Anonymous' }}</span><time class="review__when label" datetime="{{ review.created_at }}">{{ review.created_at[:10] }}</time></p>
+        <p class="review__text">{{ review.text }}</p>
+      </li>
+      {%- endfor %}
+    </ol>
+  {% endcall %}
+  {%- endif %}
 {% endblock %}

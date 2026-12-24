@@ -45,6 +45,11 @@ class ReviewTests(unittest.TestCase):
         self.assertIn(b'Anonymous', page)
         self.assertIn(b'2 reviews', page)
 
+    def test_the_form_comes_before_the_list(self):
+        self.post(rating='5', text='Fixed my loop.')
+        page = self.client.get('/scic/reviews').text
+        self.assertLess(page.index('id="write"'), page.index('Fixed my loop.'))
+
     def test_bad_input_is_refused(self):
         for data in ({'rating': '0', 'text': 'x'}, {'rating': '6', 'text': 'x'}, {'rating': 'abc', 'text': 'x'},
                      {'rating': '3', 'text': '   '}, {'rating': '3', 'text': 'x' * 2001},

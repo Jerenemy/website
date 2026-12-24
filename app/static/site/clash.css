@@ -54,7 +54,7 @@
    The full grid. Row player against column player, wins first; a lead in ink, a deficit
    quiet, a level record between. The names stay put while it scrolls sideways; pointing at a
    cell keeps its row and column and lets the rest fall back. */
-.matrix { overflow-x: auto; overscroll-behavior-x: contain; }
+.matrix { position: relative; overflow-x: auto; overscroll-behavior-x: contain; }
 .matrix:focus-visible { outline-offset: 2px; }
 .matrix table { border-collapse: separate; border-spacing: 0; font-size: var(--text-size); line-height: var(--text-lead); }
 #matrix-caption + .matrix { margin-top: var(--s3); }
@@ -81,16 +81,45 @@
 .matrix table.is-pointing thead th:not(.is-col) { opacity: 0.5; }
 .matrix table.is-pointing thead th.is-col { color: var(--ink); }
 
+/* A tablet held upright: the grid tightens so that it fits. */
+@media (max-width: 900px) {
+  .matrix__vs { display: none; }
+  .matrix th, .matrix td { padding: var(--s2) var(--s1); }
+  .matrix td { min-width: 0; }
+  .matrix table { width: 100%; }
+}
+/* A phone: the standings come straight after the title, then the biggest rivalry drawn big and
+   the others two by two. */
 @media (max-width: 640px) {
+  .head { margin-top: var(--s5); }
+  .head__actions { display: none; }
+  .head + .tabs { margin-top: var(--s3); }
+  .tabs a { padding: 14px 0; }
+  .clash-status { margin-top: var(--s2); }
+  .tabs + .sect, .clash-status + .sect { margin-top: var(--s3); padding-top: 0; border-top: 0; }
+  .sect { row-gap: var(--s2); }
+  .sect + .sect { margin-top: var(--s6); }
+  .form--sync .send { margin-top: 0; }
+  .grid-all { display: none; }
   .board__head { display: none; }
-  .board__row { grid-template-columns: 3ch minmax(0, 1fr) auto auto; row-gap: var(--s1); padding: var(--s2) 0; }
-  .board__name { font-size: var(--text-size); line-height: var(--text-lead); }
-  .board__n { font-size: var(--text-size); line-height: var(--text-lead); }
+  .board__row { grid-template-columns: 2ch minmax(0, 1fr) auto auto; column-gap: var(--s2); row-gap: 4px; padding: var(--s2) 0; }
+  .board__tag { display: none; }
   .board__unit { display: inline; }
   .board__rate { grid-column: 2 / -1; }
-  .board__none { grid-column: 2 / -1; text-align: left; }
-  .matrix th, .matrix td { padding: var(--s1) var(--s2); }
-  .matrix tbody th { padding-left: 0; }
-  .matrix td { min-width: 7ch; font-size: var(--small-size); }
+  .board__none { grid-column: 3 / -1; }
+  .versus { grid-template-columns: 1fr 1fr; gap: var(--s5) var(--s4); }
+  .versus__pair { min-width: 0; padding-top: 0; border-top: 0; }
+  .versus__line { grid-template-columns: 1fr 1fr; align-items: end; }
+  .versus__side { flex-direction: column-reverse; align-items: flex-start; gap: 0; }
+  .versus__side--right { flex-direction: column; align-items: flex-end; }
+  .versus__name { max-width: 100%; }
+  .versus__games { display: none; }
+  .versus__bar { margin-top: var(--s1); }
+  .versus__pair:first-child { grid-column: 1 / -1; }
+  .versus__pair:first-child .versus__line { grid-template-columns: 1fr auto 1fr; }
+  .versus__pair:first-child .versus__games { display: block; }
+  .versus__pair:first-child .versus__name { color: var(--ink); font-size: var(--text-size); line-height: var(--text-lead); }
+  .versus__pair:first-child .versus__n { font-size: calc(var(--title-size) * 2); line-height: 1; letter-spacing: var(--title-track); }
+  .note + .note { margin-top: var(--s1); }
 }
 @media (prefers-reduced-motion: reduce) { .matrix table.is-pointing * { opacity: 1 !important; } }
