@@ -1,77 +1,93 @@
-// The summer at Chatham (templates/works/chatham.html): the thoughts crossing the sky, and the curve.
-// Only transforms and opacity move, nothing follows the scroll, and it all stops when out of sight.
+// The summer at Chatham (templates/works/chatham.html): the walk down the hall, and the curve.
+// Every work hangs square to the visitor, some to the left of the way and some to the right. The visitor glides
+// from one to the next, almost stops, and goes on: the work slides past the shoulder as the next comes up out of
+// the mist. Only transforms and opacity change, nothing follows the scroll, and out of sight it all stops.
 
-// ---- thoughts ---------------------------------------------------------------------------------
-const sky = document.getElementById('sky'), hold = document.getElementById('sky-hold');
+const root = document.getElementById('summer'), hall = document.getElementById('hall'), walk = document.getElementById('hall-walk');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
-const thoughts = [...document.querySelectorAll('.thought')];
-let next = 0, timer = 0, seen = false, all = false;
-const out = new Map();   // thought -> { flight, box }
+const works = [...document.querySelectorAll('.work')].map((el, i) => {
+  const img = el.querySelector('img'), words = (el.textContent.trim().match(/\S+/g) ?? []).length;
+  // Where it hangs off the way (shares of the hall's width and height), and how long one stands before it.
+  return { el, img, x: (i % 2 ? 1 : -1) * (0.5 + 0.14 * ((i * 7) % 3)), y: img ? 0 : 0.09 * ((i % 3) - 1), stay: (img ? 2 : 1) + words * 0.17, turn: (i % 2 ? -1 : 1) * 9 };
+});
+const n = works.length, APART = 1500, GO = 1.9, AHEAD = 3, CREEP = 0.045;   // units between works; s from one to the next; how many are seen beyond it
+let at = 0, t = 0, dir = 1, crept = 0, halted = false, seen = false, raf = 0, last = 0, W = 0, H = 0;
+const look = { x: 0, y: 0, tx: 0, ty: 0 };   // the pointer moves the visitor's head a little
 
-/** The window's width without its scrollbar, which 100vw counts. */
-const gutter = () => sky.style.setProperty('--gutter', `${innerWidth - document.documentElement.clientWidth}px`);
-
-/** A free place for a w x h thought: of many tries, the one farthest from those already out. */
-function place(w, h) {
-  const W = sky.clientWidth, H = sky.clientHeight, m = Math.min(40, W * 0.05), low = H * 0.58;   // above the pale of the sky
-  let best = null, room = -Infinity;
-  for (let i = 0; i < 60; i++) {
-    const x = m + Math.random() * Math.max(0, W - w - 2 * m), y = 36 + Math.random() * Math.max(0, low - h - 36);
-    let gap = 1e4;
-    for (const { box: b } of out.values()) gap = Math.min(gap, Math.max(b.x - (x + w), x - (b.x + b.w), b.y - (y + h), y - (b.y + b.h)));
-    if (gap > room) { room = gap; best = { x, y, w, h }; }
+const ease = (u) => u * u * u * (10 + u * (6 * u - 15)), clamp = (v) => Math.min(1, Math.max(0, v));
+const mod = (i) => ((i % n) + n) % n;
+function measure() {
+  const wide = innerWidth > 760, head = root.querySelector('.head').getBoundingClientRect();
+  hall.style.setProperty('--hall-w', `${document.documentElement.clientWidth}px`);
+  W = hall.clientWidth; H = hall.clientHeight;
+  const box = hall.getBoundingClientRect(), low = Math.min(H, Math.max(560, innerHeight - box.top - scrollY));   // what the first screen shows of it
+  const top = wide ? 84 : head.bottom - box.top + 28, room = (low - top - (wide ? 70 : 64)) / 1.06, eye = top + (low - top - (wide ? 70 : 64)) / 2;
+  hall.style.setProperty('--clear', wide ? '0px' : `${top - 24}px`);
+  hall.style.setProperty('--eye-x', wide ? '67%' : '50%'); hall.style.setProperty('--eye-y', `${eye}px`);
+  for (const w of works) {
+    let width = wide ? Math.min(W * 0.4, 560) : W * 0.82;
+    if (w.img) {
+      const ratio = w.img.getAttribute('width') / w.img.getAttribute('height'), high = room - (!wide && w.el.classList.contains('work--both') ? 150 : 0);
+      width = Math.min(wide ? W * 0.5 : W * 0.86, high * ratio);
+      w.lift = !wide && w.el.classList.contains('work--both') ? 70 : 0;
+      w.el.style.setProperty('--floor', `${room / 2 + 60 + width / ratio / 2}px`);
+    }
+    w.el.style.setProperty('--w', `${width}px`);
   }
-  return room > 34 ? best : null;   // no room: it waits for one to leave
 }
-function send() {
-  timer = 0;
-  if (!running()) return;
-  const el = thoughts[next % thoughts.length], most = sky.clientWidth < 760 ? 2 : 4;
-  if (out.size < most && !out.has(el)) {
-    const box = place(el.offsetWidth, el.offsetHeight);
-    if (box) { next++; cross(el, box); }
+/** Works are met in order; `pos` is how far along, in works. It creeps while one stands and then glides on. */
+function draw() {
+  const { stay } = works[mod(at)], pos = at + crept + (dir - crept) * ease(clamp((t - stay) / GO));
+  const here = Math.floor(pos), k = pos - here, a = works[mod(here)], b = works[mod(here + 1)], m = ease(k), hush = innerWidth > 760 ? 0.8 : 1, plain = 1 - (a.img ? 0 : hush * (1 - m)) - (b.img ? 0 : hush * m);   // behind bare words the rest is fainter
+  const eyeX = a.x + (b.x - a.x) * m, eyeY = a.y + (b.y - a.y) * m;
+  for (const w of works) w.on = false;
+  for (let i = here + AHEAD; i >= here; i--) {
+    const w = works[mod(i)], far = i - pos, z = -far * APART;       // 0: before you; above 0: passing
+    const shown = far >= 0 ? clamp((AHEAD - far) / 1.4) ** 1.6 * (far > 0.12 ? Math.max(0.24 * plain, clamp(1.2 - far)) : 1) : clamp(1 - (z / 380) ** 1.5);
+    if (shown <= 0.004) continue;
+    w.on = true;
+    if (w.img && w.img.loading === 'lazy') w.img.loading = 'eager';
+    const x = (w.x - eyeX) * W * 0.62 - look.x * (1 + far) * 16, y = (w.y - eyeY) * H - look.y * (1 + far) * 9 - (w.lift ?? 0);
+    w.el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, ${z.toFixed(2)}px) translate(-50%, -50%) rotateY(${(w.turn * clamp(Math.abs(far))).toFixed(3)}deg)`;
+    w.el.style.opacity = shown.toFixed(3); w.el.style.zIndex = 100 - i + here;
   }
-  timer = setTimeout(send, out.size < 2 ? 900 : 2300);
+  for (const w of works) if (w.on !== w.was) { w.el.style.visibility = w.on ? 'visible' : ''; w.was = w.on; }
 }
-/** One thought comes up out of the distance, drifts by while it can be read, and passes the viewer. */
-function cross(el, box) {
-  const words = el.textContent.trim().split(/\s+/).length, stay = 5200 + words * 260 + (el.querySelector('img') ? 2500 : 0);
-  const a = Math.random() * 2 * Math.PI, dx = Math.cos(a) * 26, dy = Math.sin(a) * 14, tilt = (Math.random() - 0.5) * 5;
-  const at = (k, s, r) => `translate3d(${box.x + dx * k}px, ${box.y + dy * k}px, 0) scale(${s}) rotate(${r}deg)`;
-  const flight = el.animate([
-    { transform: at(-1.6, 0.72, tilt), opacity: 0, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)' },
-    { transform: at(-0.5, 0.98, tilt * 0.35), opacity: 1, offset: 0.2, easing: 'linear' },
-    { transform: at(0.5, 1.03, -tilt * 0.35), opacity: 1, offset: 0.82, easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)' },
-    { transform: at(1.8, 1.28, -tilt), opacity: 0 },
-  ], { duration: stay });
-  el.classList.add('is-out');
-  out.set(el, { flight, box });
-  flight.onfinish = () => land(el);
+function frame(now) {
+  raf = requestAnimationFrame(frame);
+  const dt = Math.min(0.05, last ? (now - last) / 1000 : 0), w = works[mod(at)]; last = now;
+  if (!halted || t > w.stay) t += dt;          // stopped: it finishes the way it is on, and stands
+  if (t <= w.stay) crept = CREEP * (t / w.stay);
+  if (t >= w.stay + GO) { at += dir; t = 0; dir = 1; crept = 0; }
+  look.x += (look.tx - look.x) * (1 - Math.exp(-dt * 3)); look.y += (look.ty - look.y) * (1 - Math.exp(-dt * 3));
+  draw();
 }
-function land(el) { el.classList.remove('is-out'); out.delete(el); }
-function clear() { for (const [el, { flight }] of [...out]) { land(el); flight.cancel(); } }
-const running = () => seen && !all && !still.matches && !document.hidden;
 function settle() {
-  const live = !all && !still.matches;
-  if (!live) clear();
-  sky.classList.toggle('is-live', live);
-  hold.hidden = still.matches; hold.textContent = all ? 'Let them drift' : 'Show all';
-  for (const { flight } of out.values()) running() ? flight.play() : flight.pause();
-  if (running() && !timer) send();
-}
-if (sky && Element.prototype.animate) {
-  gutter(); settle();
-  let wide = sky.clientWidth;
-  addEventListener('resize', () => { gutter(); if (sky.clientWidth !== wide) { wide = sky.clientWidth; clear(); } });   // a phone's bars coming and going change only the height
-  // A thought under the pointer waits to be read.
-  for (const el of thoughts) {
-    el.addEventListener('pointerenter', () => out.get(el)?.flight.pause());
-    el.addEventListener('pointerleave', () => { if (running()) out.get(el)?.flight.play(); });
+  const live = !still.matches, run = live && seen && !document.hidden;
+  if (live !== root.classList.contains('is-live')) {
+    root.classList.toggle('is-live', live); walk.hidden = !live;
+    if (live) { measure(); draw(); } else for (const w of works) { w.el.removeAttribute('style'); w.was = undefined; }
   }
-  hold.addEventListener('click', () => { all = !all; settle(); });
+  if (run && !raf) { last = 0; raf = requestAnimationFrame(frame); } else if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
+}
+/** One work on, or back. */
+function step(way) {
+  const { stay } = works[mod(at)];
+  if (t > stay) return;                         // already on the way
+  dir = way; t = stay + 0.001;
+}
+if (root) {
+  settle();
+  walk.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.step) step(+b.dataset.step); else { halted = !halted; b.textContent = halted ? 'Walk' : 'Stop'; }
+  });
+  root.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { look.tx = (e.clientX / innerWidth) * 2 - 1; look.ty = (e.clientY / innerHeight) * 2 - 1; } });
+  let width = innerWidth;
+  addEventListener('resize', () => { if (!root.classList.contains('is-live') || (innerWidth === width && width <= 760)) return; width = innerWidth; measure(); draw(); });
   still.addEventListener('change', settle);
   document.addEventListener('visibilitychange', settle);
-  new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observe(sky);
+  new IntersectionObserver(([e]) => { seen = e.isIntersecting; settle(); }).observe(root);
 }
 
 // ---- the curve ----------------------------------------------------------------------------------

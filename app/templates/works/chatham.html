@@ -2,51 +2,55 @@
 {% import "partials/_ui.html" as ui with context %}
 {#- The summer at Chatham Financial. The words of the thoughts are Jeremy's own: change them only if he asks.
 
-    A thought is (text, photo, alt). To give one a photograph, put the file in static/img/chatham/ and name
-    it here with its alt text; one with a photo and no words works too. They read as a plain list without
-    the script, with reduced motion, and to a screen reader; site/works/chatham.js sends them across the sky. #}
-{%- set thoughts = [
-  ("there was a disc golf course on the pa campus, next to longwood gardens.", None, ""),
-  ("driving a scooter to the gym at 5 am as the sun rose over the mountains, beams streaming up across the sky, to play basketball with the finance side of the office.", None, ""),
-  ("casual almost-suit tuesdays with louie.", None, ""),
-  ("bumper pool, this strange, hexagonal brand of pool with obstacles on the table.", None, ""),
-  ("lunch at whole foods every noon with my two other intern friends.", None, ""),
-  ("first yellow team to win the scavenger hunt. only because we didn't get docked, since i realized the gumdrop statue needed its gumdrops oriented correctly.", None, ""),
-  ("tennis with roxie and brian.", None, ""),
-  ("a strict set of rules for which spiders we were allowed to kill in which zones of the basement.", None, ""),
-  ("boulder or golden on weekends.", None, ""),
-  ("vish giving claude full access to his pc and having it fix his broken monitor.", None, ""),
-  ("pickup basketball with some other swe interns and my manager.", None, ""),
-  ("i lived in a house with a woman who i became friends with, along with this crazy old-ish conspiracy theorist.", None, ""),
+    The summer is a hall of works in the order they are met, each (thought, photograph): either may be none. A
+    photograph is a .webp in static/img/chatham/ with its size and its alt text. site/works/chatham.js walks the
+    hall; without it, or with reduced motion, the works stand on the page. A thought and a photograph share a
+    place only when they belong together. #}
+{%- set works = [
+  (None, ("interns", 1300, 729, "Twenty-one interns lined up outside Chatham's Pennsylvania office")),
+  ("there was a disc golf course on the pa campus, next to longwood gardens.", None),
+  ("driving a scooter to the gym at 5 am as the sun rose over the mountains, beams streaming up across the sky, to play basketball with the finance side of the office.", ("elevator", 825, 1100, "A mirror photo in an elevator: Jeremy with a hand on a scooter, two friends behind")),
+  (None, ("painting", 1300, 975, "Two canvases held up at a paint night: pines around a green moon, and a portrait in blues and greens")),
+  ("lunch at whole foods every noon with my two other intern friends.", None),
+  (None, ("minion", 825, 1100, "A minion made from a painted board and paper, with a real banana for an arm, among scissors and markers")),
+  ("casual almost-suit tuesdays with louie.", ("blazer", 825, 1100, "A mirror photo of Jeremy in a grey blazer, a black t-shirt and jeans")),
+  ("bumper pool, this strange, hexagonal brand of pool with obstacles on the table.", None),
+  ("a strict set of rules for which spiders we were allowed to kill in which zones of the basement.", None),
+  (None, ("tictacs", 1300, 975, "Four tiny boxes of Tic Tacs lined up on a desk divider")),
+  ("first yellow team to win the scavenger hunt. only because we didn't get docked, since i realized the gumdrop statue needed its gumdrops oriented correctly.", None),
+  (None, ("desk", 825, 1100, "Jeremy coding at a desk in a bucket hat, one shoe and sock off")),
+  ("vish giving claude full access to his pc and having it fix his broken monitor.", None),
+  (None, ("coffee", 825, 1100, "Coffee foam from above, clinging to the sides of a glass")),
+  ("i lived in a house with a woman who i became friends with, along with this crazy old-ish conspiracy theorist.", None),
+  ("tennis with roxie and brian.", None),
+  (None, ("card", 825, 1100, "A Chatham Financial tumbler beside a handwritten card for Intern Appreciation Day")),
+  ("boulder or golden on weekends.", None),
+  ("pickup basketball with some other swe interns and my manager.", None),
 ] %}
 {% block title %}Chatham · {{ frame.name }}{% endblock %}
 {% block description %}Jeremy Zay's summer as a software engineering intern at Chatham Financial in Denver: what he remembers, and Curve Explorer, the feature he built.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ asset_url('site/works/chatham.css') }}">{% endblock %}
 {% block content %}
-  {{ ui.head("Chatham", line="My first technical internship, in Denver, summer 2026.", where="Internship") }}
-
-  <section class="sky" id="sky" aria-label="What I remember">
-    <div class="sky__air" aria-hidden="true"></div>
-    <svg class="sky__range" viewBox="0 0 1600 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <path class="far" d="M0 250 L70 214 122 236 205 158 262 196 318 142 392 206 455 176 520 214 600 128 648 160 706 96 768 150 812 128 884 196 950 152 1010 190 1092 118 1150 172 1214 146 1290 212 1352 170 1420 218 1500 176 1600 226 V420 H0Z"/>
-      <path class="mid" d="M0 300 L90 262 170 292 262 236 340 280 430 246 520 296 640 222 720 270 800 242 905 300 1000 252 1100 288 1190 232 1290 290 1390 256 1490 298 1600 262 V420 H0Z"/>
-      <path class="near" d="M0 352 C140 318 250 346 380 334 S640 306 800 338 1080 350 1220 324 1460 336 1600 320 V420 H0Z"/>
-    </svg>
-    <ul class="sky__thoughts" id="thoughts">
-      {%- for text, photo, alt in thoughts %}
-      <li class="thought{% if photo %} thought--photo{% endif %}">
-        {%- if photo %}<img src="{{ url_for('static', filename='img/chatham/' ~ photo) }}" alt="{{ alt }}" loading="lazy" decoding="async">{% endif %}
-        {%- if text %}<p>{{ text }}</p>{% endif %}</li>
+  <div class="summer" id="summer">
+    {{ ui.head("Chatham", line="My first technical internship, in Denver, summer 2026.", where="Internship") }}
+    <div class="hall" id="hall" role="group" aria-label="What I remember">
+      {%- for thought, photo in works %}
+      <figure class="work{% if photo %} work--photo{% endif %}{% if thought and photo %} work--both{% endif %}">
+        {%- if photo %}<span class="print"><img src="{{ asset_url('img/chatham/' ~ photo[0] ~ '.webp') }}" width="{{ photo[1] }}" height="{{ photo[2] }}" alt="{{ photo[3] }}" loading="lazy" decoding="async"></span>{% endif %}
+        {%- if thought %}{% if photo %}<figcaption>{{ thought }}</figcaption>{% else %}<p>{{ thought }}</p>{% endif %}{% endif %}
+      </figure>
       {%- endfor %}
-    </ul>
-    <button class="sky__hold" id="sky-hold" type="button" hidden>Show all</button>
-  </section>
+    </div>
+    <div class="hall__walk label" id="hall-walk" role="group" aria-label="Walk the hall" hidden>
+      <button type="button" data-step="-1">Back</button><button type="button" data-stop>Stop</button><button type="button" data-step="1">On</button>
+    </div>
+  </div>
 
   {% call ui.sect("01", "Curve Explorer", id="curve-explorer", wide=True) %}
-    <div class="pair pair--curves">
+    <div class="pair">
       <figure class="curves" id="curves">
         <svg viewBox="0 0 640 360" role="group" aria-label="Two invented curves. The solid one has five handles that move up and down."></svg>
-        <figcaption><span class="t">Drag a point and the curve rebuilds. These numbers are invented.</span></figcaption>
+        <figcaption>Drag a point and the curve rebuilds. These numbers are invented.</figcaption>
       </figure>
       <div>
         <h2 class="sect__title">Three jobs on one screen</h2>
