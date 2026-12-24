@@ -1,0 +1,95 @@
+/* Skylight's pages. The window on /skylight is the app drawn in the page: inside .app-skylight the
+   colours, type and spacing are the app's own reader (its light, sepia and dark themes), so they are
+   written here and not in tokens.css. The rest sets the site's pieces closer together on a phone. */
+.app-skylight {
+  --sl-bg: #f7f1e3; --sl-fg: #3d3224; --sl-muted: #75654f; --sl-faint: #a89878;
+  --sl-rule: rgba(92, 64, 24, 0.13); --sl-surface: #efe6d2; --sl-tip: #28a745; --sl-tip-ink: #1c7430;
+  --sl-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --sl-font: ui-serif, "New York", "Iowan Old Style", Charter, Georgia, serif;
+  --sl-size: 16px; --sl-lead: 1.62;
+  margin-top: var(--s8); overflow: hidden; border-radius: var(--radius-window);
+  background: var(--sl-bg); color: var(--sl-fg); box-shadow: var(--shadow-device);
+  font-family: var(--sl-sans);
+}
+.app-skylight:has([value="light"]:checked) {
+  --sl-bg: #fff; --sl-fg: #1d1d1f; --sl-muted: #5f5f66; --sl-faint: #9a9aa1;
+  --sl-rule: rgba(0, 0, 0, 0.085); --sl-surface: #f5f5f7;
+}
+.app-skylight:has([value="dark"]:checked) {
+  --sl-bg: #1c1c1e; --sl-fg: #e8e8ea; --sl-muted: #a8a8ae; --sl-faint: #6c6c72;
+  --sl-rule: rgba(255, 255, 255, 0.1); --sl-surface: #26262a; --sl-tip: #4cc764; --sl-tip-ink: #4cc764;
+}
+.app-skylight:has([value="sans"]:checked) { --sl-font: var(--sl-sans); --sl-lead: 1.68; }
+.app-skylight:has([value="mono"]:checked) { --sl-font: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; --sl-size: 14.4px; --sl-lead: 1.7; }
+
+.sl-bar { display: flex; align-items: center; gap: 16px; padding: 10px 16px; }
+.sl-lights { flex: none; width: 52px; height: 12px; background:
+  radial-gradient(circle at 6px 50%, #ff5f57 0 5.5px, transparent 6px),
+  radial-gradient(circle at 26px 50%, #febc2e 0 5.5px, transparent 6px),
+  radial-gradient(circle at 46px 50%, #28c840 0 5.5px, transparent 6px); }
+.sl-file { font-size: 13px; line-height: 17px; }
+.sl-file b { display: block; font-weight: 600; }
+.sl-file span { color: var(--sl-muted); }
+.sl-choices { display: flex; gap: 12px; margin-left: auto; }
+.sl-choice { display: flex; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 22px; background: var(--sl-surface); }
+.sl-choice label { position: relative; flex: 1; cursor: pointer; }
+.sl-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.sl-choice span { display: grid; place-items: center; min-width: 56px; height: 44px; border: 4px solid var(--sl-surface); border-radius: 22px; color: var(--sl-muted); font-size: 13px; line-height: 16px; }
+.sl-choice :checked + span { background: var(--sl-bg); color: var(--sl-fg); font-weight: 600; }
+.sl-choice :focus-visible + span { outline: 2px solid var(--sl-fg); outline-offset: -2px; }
+
+.sl-doc { max-width: 49em; margin: 0 auto; padding: 2.6em 3.5em 4em; font: 400 var(--sl-size)/var(--sl-lead) var(--sl-font); overflow-wrap: break-word; }
+.sl-doc > * + * { margin-top: 1.1em; }
+.sl-doc h2 { font-size: 1.7em; line-height: 1.22; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+.sl-doc * + h2 { margin-top: 1.6em; }
+.sl-doc table { width: 100%; border-collapse: collapse; }
+.sl-doc th, .sl-doc td { padding: 0.65em 0; border-top: 1px solid var(--sl-rule); text-align: left; vertical-align: top; }
+.sl-doc th { width: 7.5em; padding-right: 1em; font-weight: 600; }
+.sl-doc tr:last-child > * { border-bottom: 1px solid var(--sl-rule); }
+.sl-doc ul { padding-left: 1.3em; }
+.sl-doc li + li { margin-top: 0.4em; }
+.sl-doc li::marker { color: var(--sl-faint); }
+.sl-doc p, .sl-doc li, .sl-doc td { text-wrap: pretty; }
+.sl-doc strong { font-weight: 600; }
+.sl-doc kbd { padding: 0.2em 0.45em; border: 1px solid var(--sl-rule); border-bottom-width: 2px; border-radius: 5px; background: var(--sl-surface); font: 0.8em/1 var(--sl-sans); }
+.sl-tip { padding: 0.9em 1.1em; border-left: 3px solid var(--sl-tip); border-radius: 8px; background: color-mix(in srgb, var(--sl-tip) 8%, transparent); }
+.sl-tip strong { color: var(--sl-tip-ink); }
+.app-skylight, .sl-choice, .sl-choice span { transition: background-color var(--t-mid) var(--ease), color var(--t-mid) var(--ease), border-color var(--t-mid) var(--ease); }
+.js .app-skylight[data-reveal].is-in { transition: opacity var(--t-slow) var(--ease), transform var(--t-slow) var(--ease), background-color var(--t-mid) var(--ease), color var(--t-mid) var(--ease); }
+
+/* .open sets a display, which would show the button that its script has not. */
+.skylight .open[hidden] { display: none; }
+
+/* The support page's questions: the plus stays at the end of its row on a phone too. */
+.skylight details.index__item > summary { grid-template-columns: 1fr auto; }
+.skylight details.index__item .index__title { grid-column: 1; }
+.skylight details.index__item .index__meta { grid-column: 2; grid-row: 1; font-size: var(--text-size); }
+.skylight details.index__item .index__answer { padding-left: 0; }
+/* A finger on a link inside a sentence: a taller target that leaves the lines where they are. */
+.skylight .prose a { padding: 12px 0; }
+
+@media (max-width: 900px) {
+  .sl-doc { padding: 1.6em 2em 2.4em; }
+}
+@media (max-width: 640px) {
+  .skylight .head { margin-top: var(--s5); }
+  .skylight .head__title { margin-top: var(--s2); }
+  .skylight .head__line { margin-top: var(--s2); }
+  .skylight .head__actions { margin-top: var(--s2); column-gap: var(--s3); }
+  .skylight .tabs { margin-top: var(--s2); }
+  .skylight .sect { margin-top: var(--s6); }
+  .skylight .tabs + .sect { margin-top: var(--s3); border-top: 0; }
+  /* The icon beside the name, so the window starts on the first screen. */
+  .skylight .head:has(.head__mark) { display: grid; grid-template-columns: auto 1fr; column-gap: var(--s2); }
+  .skylight .head__mark { grid-row: 1 / 3; align-self: center; margin: 0; }
+  .skylight .head__mark ~ .head__title { margin-top: var(--s1); }
+  .skylight .head__mark ~ .head__line, .skylight .head__mark ~ .head__actions { grid-column: 1 / -1; }
+
+  .app-skylight { margin: var(--s3) calc(var(--s1) * -1) 0; }
+  .sl-bar { flex-wrap: wrap; gap: 10px 16px; padding: 12px; }
+  .sl-choices { flex: 1 0 100%; gap: 8px; }
+  .sl-choice { flex: 1; }
+  .sl-choice span { min-width: 0; }
+  .sl-doc { padding: 1.2em 1.25em 2em; }
+  .sl-doc th { width: 6.4em; padding-right: 0.8em; }
+}
