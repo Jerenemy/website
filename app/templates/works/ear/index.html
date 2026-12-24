@@ -14,7 +14,7 @@
 {% endblock %}
 {% macro example(name, kind, file) -%}
 <li class="ear-float"><button type="button" class="ear-try" data-kind="{{ kind }}" data-name="{{ name }}" data-src="{{ url_for('static', filename='ear/' ~ file) }}"
-  aria-label="{% if kind == 'image' %}Search with the {{ name }} picture{% else %}Play the {{ name }} sound and search with it{% endif %}">
+  aria-label="{% if kind == 'image' %}Search with {{ 'a photo of Jeremy' if name == 'me' else 'the ' ~ name ~ ' picture' }}{% else %}Play the {{ name }} sound and search with it{% endif %}">
   <img src="{{ url_for('static', filename='ear/' ~ file.replace('.mp3', '.svg')) }}" alt="" width="720" height="720">
   <span class="ear-try__name">{% if kind == 'audio' %}{{ play() }}{% endif %}{{ name | capitalize }}</span>
 </button></li>
@@ -36,7 +36,7 @@
         {{ example("drums", "audio", "drums.mp3") }}
         {{ example("guitar", "image", "guitar.jpg") }}
         {{ example("trumpet", "audio", "trumpet.mp3") }}
-        {{ example("accordion", "image", "accordion.jpg") }}
+        {{ example("me", "image", "me.jpg") }}
         {{ example("xylophone", "audio", "xylophone.mp3") }}
       </ul>
     </section>

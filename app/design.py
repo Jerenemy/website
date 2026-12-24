@@ -192,6 +192,8 @@ def init_app(app: Flask) -> None:
             "module_map": module_map,
             "prefetch_paths": prefetch_paths(works, frame["links"]),
             "site_theme": theme,
+            # What a theme must settle before first paint (partials/_theme.html).
+            "site_theme_head": asset_url(f"site/themes/{theme}/head.js") if (Path(static_folder) / "site" / "themes" / theme / "head.js").is_file() else None,
             "site_theme_css": None if theme == DEFAULT_THEME else asset_url(f"site/themes/{theme}/theme.css"),
             # The scene's side of the theme (static/home/src/theme.js loads it); None: the scene's own world.
             "site_theme_scene": asset_url(f"site/themes/{theme}/scene.js") if theme != DEFAULT_THEME and _has_scene(static_folder, theme) else None,

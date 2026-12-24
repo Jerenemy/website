@@ -41,6 +41,9 @@ STATIC_DIR = os.path.abspath(os.path.join(TEMPLATE_DIR, '..', 'static'))
 # nginx serves /static/ on the server; locally this app does, from the same folder
 app = Flask(__name__, template_folder=TEMPLATE_DIR, static_folder=STATIC_DIR)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+# The site's deploy changes these templates and their scripts without restarting this process: an old
+# page kept in memory would meet the new script and break.
+app.config['TEMPLATES_AUTO_RELOAD'] = True
 # Forwarding holds the whole upload in memory
 app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)

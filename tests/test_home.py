@@ -139,6 +139,12 @@ class HomeTests(unittest.TestCase):
     def published(self):
         return PortfolioStore(str(self.portfolio)).list_items()
 
+    def test_minecraft_settles_its_sky_before_first_paint(self):
+        page = self.client.get("/?theme=minecraft").get_data(as_text=True)
+        self.assertIn("themes/minecraft/head.js", page)
+        self.assertLess(page.index("themes/minecraft/theme.css"), page.index("themes/minecraft/head.js"))
+        self.assertNotIn("head.js", self.client.get("/?theme=chalk").get_data(as_text=True))
+
     def test_health_answers_ok_and_is_never_cached(self):
         response = self.client.get("/health")
         self.assertEqual(response.status_code, 200)

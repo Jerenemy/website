@@ -37,6 +37,7 @@ import { createIdle } from './idle.js';
 import { createState } from './state.js';
 import { createFrame } from './frame.js';
 import { createIntents } from './intents.js';
+import { createShuffle } from './shuffle.js';
 import { createSound } from './sound.js';
 
 const root = document.documentElement;
@@ -123,6 +124,7 @@ function createApp(canvas, context) {
     abandon: recoverScene,
   });
   const intents = createIntents(parts, frame);
+  const shuffle = createShuffle(document.getElementById('shuffle'), frame.shuffle);
   let unbind = () => {};
   ui.setCurrent(start, true);
   // Back to a page the browser kept alive: the scene is still here, at the work it was leaving.
@@ -135,7 +137,7 @@ function createApp(canvas, context) {
     start() { unbind = bindInput(canvas, intents.input, document.getElementById('caption')); frame.start(); },
     putAway() { unbind(); unbind = () => {}; intents.setFocus(-1, ''); frame.putAway(true); },
     bringBack(i) { unbind = bindInput(canvas, intents.input, document.getElementById('caption')); frame.putAway(false); intents.travel(i); },
-    dispose() { unbind(); window.removeEventListener('pageshow', onPageShow); frame.dispose(); sound.dispose(); },
+    dispose() { unbind(); window.removeEventListener('pageshow', onPageShow); frame.dispose(); sound.dispose(); shuffle.dispose(); },
   };
 }
 

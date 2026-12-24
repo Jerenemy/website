@@ -719,6 +719,11 @@ export function createFrame(parts, hooks) {
     },
     /** Test hook: a trade now. */
     trade(size) { const made = !state.calm && arrival.done && departure.t < 0 && trade.now(carry, size); mark(); return made; },
+    /** The visitor's switch (src/shuffle.js): turned on, they change places now, or as soon as they are free to. */
+    shuffle(on, pressed) {
+      const now = on && pressed && !state.calm && arrival.done && departure.t < 0 && trade.resting && trade.now(carry);
+      trade.unasked(on, pressed && !now); mark();
+    },
     /** The light leaves for the door from where it is drawn this frame. */
     depart() { departure.t = 0; tilt.release(); mark(); },
     /** The link has been followed: no more frames until the page is shown again. */
