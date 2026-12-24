@@ -2,6 +2,7 @@
 // predicts the clean shape, 50 steps), its weights rounded to 8 bits in polydiff.bin. Six points of noise go
 // in; `run` is the repository's own reverse diffusion (polydiff/models/diffusion.py, p_sample), with the
 // noise added at each step held still, so that moving a corner changes only what that corner changes.
+import { grab, slide } from './touch.js';
 const STEPS = 50, HALF = 32, WIDTHS = [[64, 64], [256, 76], [256, 256], [256, 256], [12, 256]];   // each layer: outputs, inputs
 const SIZE = 100, UNIT = 42;   // the drawing's half width, and how much of it one unit of the model takes
 const NS = 'http://www.w3.org/2000/svg';
@@ -67,9 +68,12 @@ async function start(root) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'knob'; b.setAttribute('aria-label', `Starting point ${i + 1}. Arrow keys move it.`);
     let held = null;
-    b.addEventListener('pointerdown', (e) => { stop(); held = [e.clientX, e.clientY, from[i * 2], from[i * 2 + 1]]; b.setPointerCapture(e.pointerId); });
-    b.addEventListener('pointermove', (e) => { if (held) { const k = 2 * SIZE / UNIT / svg.clientWidth; move(i, held[2] + (e.clientX - held[0]) * k, held[3] - (e.clientY - held[1]) * k); } });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => b.addEventListener(n, () => { held = null; }));
+    grab(b, {
+      hold: true,
+      start: (e) => { stop(); held = [e.clientX, e.clientY, from[i * 2], from[i * 2 + 1]]; b.classList.add('is-held'); },
+      move: (e) => { const k = 2 * SIZE / UNIT / svg.clientWidth; move(i, held[2] + (e.clientX - held[0]) * k, held[3] - (e.clientY - held[1]) * k); },
+      end: () => { b.classList.remove('is-held'); },
+    });
     b.addEventListener('keydown', (e) => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (d) { e.preventDefault(); stop(); move(i, from[i * 2] + d[0] * 0.12, from[i * 2 + 1] + d[1] * 0.12); } });
     svg.parentElement.append(b);
     return b;
@@ -96,6 +100,7 @@ async function start(root) {
   }
   function deal() { from = Float32Array.from({ length: 12 }, () => inside(gauss())); noise = Float32Array.from({ length: STEPS * 12 }, gauss); path = run(net, from, noise); play(); }
 
+  slide(range);
   range.addEventListener('input', () => { stop(); draw(); });
   again.addEventListener('click', deal);
   root.classList.add('is-live'); live.hidden = false; deal();

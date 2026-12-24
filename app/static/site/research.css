@@ -64,7 +64,7 @@
 .desk__top { grid-column: 1 / -1; position: relative; --tall: 88; aspect-ratio: 100 / var(--tall); }
 .desk:not(.is-live) .desk__live-only { display: none; }
 .sheet { --x: 30; --y: 52; --w: 40; --r: 0; position: absolute; left: calc(var(--x) * 1%); top: calc(var(--y) / var(--tall) * 100%); width: calc(var(--w) * 1%); transform: translate(var(--dx, 0), var(--dy, 0)) rotate(calc(var(--r) * 1deg + var(--dr, 0deg))); box-shadow: 0 1px 2px rgba(20, 10, 0, .3), 0 14px 34px -16px rgba(20, 10, 0, .55); }
-.is-live .sheet { cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.is-live .sheet { cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .is-live .sheet.is-held { cursor: grabbing; box-shadow: 0 2px 4px rgba(20, 10, 0, .22), 0 40px 60px -22px rgba(20, 10, 0, .55); }
 .is-live .sheet a { cursor: inherit; -webkit-user-drag: none; }
 .sheet a, .sheet img { display: block; }
@@ -78,6 +78,7 @@
 .sheet--5 { --x: 2; --y: 40; --w: 54; --r: 1; }
 .sheet--6 { --x: 57.5; --y: 46.5; --w: 42; --r: -2; }
 .desk__about .open { margin-top: var(--s2); }
+.desk__figure { display: none; }
 
 /* ---------------------------------------------------------------- polydiff */
 .tile { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s12) var(--s8); align-items: center; }
@@ -92,9 +93,9 @@
 .tile__board .clay { stroke-width: 7; }
 .tile__board .thread { fill: none; stroke: var(--tick); stroke-width: .5; stroke-dasharray: 1.5 2.5; stroke-linejoin: round; }
 .tile__board svg { display: block; }
-.knob { position: absolute; width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--ink) 0 5px, var(--bg) 5.5px 7px, transparent 7.5px); cursor: grab; touch-action: none; }
+.knob { position: absolute; width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--ink) 0 5px, var(--bg) 5.5px 7px, transparent 7.5px); cursor: grab; touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .knob:active { cursor: grabbing; }
-.knob:hover, .knob:active { background: radial-gradient(circle, var(--ink) 0 7px, var(--bg) 7.5px 9px, transparent 9.5px); }
+.knob:hover, .knob:active, .knob.is-held { background: radial-gradient(circle, var(--ink) 0 7px, var(--bg) 7.5px 9px, transparent 9.5px); }
 .knob:focus-visible { outline-offset: -8px; }
 .tile__live label { display: flex; align-items: center; gap: var(--s2); width: min(100%, 560px); margin: var(--s2) auto 0; color: var(--ink-2); font-size: var(--small-size); }
 .tile__acts { display: flex; align-items: center; justify-content: space-between; width: min(100%, 560px); margin: 0 auto; }
@@ -111,26 +112,65 @@
 
 @media (max-width: 900px) {
   .pocket, .tries, .tile, .heard, .desk { grid-template-columns: minmax(0, 1fr); }
-  .pocket__stage { grid-column: 1; grid-row: auto; margin: var(--s2) 0 0; }
-  .pocket__stage canvas { height: min(104vw, 52svh); min-height: 300px; }
-  .pocket__states { margin-top: var(--s2); }
   .research section { margin-top: var(--s12); }
   .tries, .tile, .desk { gap: var(--s5); }
+  .heard { gap: var(--s2); }
+
+  /* The protein from edge to edge, its three states in a groove under it, and the words of the one shown. */
+  .pocket { margin-top: var(--s2); }
+  .pocket .head { margin-top: var(--s3); }
+  .pocket .head__line { margin-top: var(--s2); font-size: var(--text-size); line-height: var(--text-lead); }
+  .pocket__stage { position: relative; grid-column: 1; grid-row: auto; margin: 0 calc(-1 * var(--margin)); }
+  .pocket__stage canvas { --close: 1.18; height: calc(100svh - 346px); -webkit-mask: linear-gradient(#000 82%, transparent); mask: linear-gradient(#000 82%, transparent); min-height: 250px; max-height: 660px; }
+  .pocket__stage .note { position: absolute; right: var(--margin); bottom: 0; }
+  .pocket__stage label:not(:focus-within) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the protein itself is what a finger turns */
+  .is-live .pocket__states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: var(--s1); }
+  .is-live .pocket__states li { display: contents; }
+  .is-live .pocket__states li::before { display: none; }
+  .is-live .pocket__states .state { grid-row: 1; font-size: var(--text-size); line-height: var(--text-lead); }
+  .is-live .pocket__states button { position: relative; width: 100%; min-height: 64px; padding: 34px 0 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .is-live .pocket__states button::before { content: ""; position: absolute; left: 0; right: 0; top: 17px; height: 2px; background: var(--hair); }
+  .is-live .pocket__states li:first-child button::before { left: 50%; }
+  .is-live .pocket__states li:last-child button::before { right: 50%; }
+  .is-live .pocket__states button::after { content: ""; position: absolute; left: 50%; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 2px var(--ink-3); transform: translate(-50%, -50%); transition: width var(--t-mid) var(--ease), height var(--t-mid) var(--ease); }
+  .is-live .pocket__states .is-on button::after { width: 28px; height: 28px; background: radial-gradient(circle at 35% 30%, var(--clay-3), var(--clay) 45%, var(--clay-edge) 115%); box-shadow: none; }
+  .is-live .pocket__states li:last-child.is-on button::after { background: var(--glaze); }
+  .is-live .pocket__states p { grid-area: 2 / 1 / auto / -1; margin-top: var(--s2); visibility: hidden; font-size: var(--text-size); line-height: var(--text-lead); }   /* all three in one place, so nothing below moves */
+  .is-live .pocket__states .is-on p { visibility: visible; }
+  /* Until the drawing is there, and without it: the stills, side by side to swipe, about as tall. */
+  .pocket:not(.is-live) .pocket__states { display: flex; gap: var(--s3); margin: 0 calc(-1 * var(--margin)); padding: 0 var(--margin); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--margin); scrollbar-width: none; }
+  .pocket:not(.is-live) .pocket__states li { flex: 0 0 min(84%, 420px); scroll-snap-align: start; }
+  .pocket:not(.is-live) .pocket__states img { height: calc(100svh - 346px); min-height: 250px; max-height: 660px; object-fit: contain; }
+
+  .desk__about + .desk__about { margin-top: var(--s2); }
+  .desk__about h3 + p { margin-top: var(--s1); }
+  .desk__figure { display: block; margin: var(--s2) 0; max-width: 560px; }
+  .desk__figure img { width: 100%; height: auto; }
+  .desk__figure figcaption { margin-top: var(--s2); color: var(--ink); text-wrap: pretty; }
+
   .tile__words { order: -1; }
   .tile__trays { grid-template-columns: 1fr 1fr; gap: var(--s4) var(--s3); }
   .tile__trays .tile__words { grid-column: 1 / -1; order: 0; }
 }
 @media (max-width: 640px) {
-  .pocket { margin-top: var(--s2); }
-  .pocket .head { margin-top: var(--s3); }
-  .pocket:not(.is-live) .pocket__states { grid-template-columns: 1fr; }
-  .desk__top { --tall: 320; }
-  .sheet--1 { --x: 1; --y: 2; --w: 96; --r: -1.5; }
-  .sheet--2 { --x: 0; --y: 91; --w: 52; --r: 2.5; }
-  .sheet--3 { --x: 48; --y: 95; --w: 52; --r: -3; }
-  .sheet--4 { --x: 24; --y: 149; --w: 54; --r: 1.5; }
-  .sheet--5 { --x: 0; --y: 203; --w: 88; --r: -1; }
-  .sheet--6 { --x: 38; --y: 270; --w: 62; --r: 2; }
+  .research section { margin-top: var(--s8); }
+  .desk { gap: var(--s4); }
+  .desk__top { --tall: 236; }
+  .sheet--1 { --x: 1; --y: 1; --w: 97; --r: -1.5; }
+  .sheet--2 { --x: 0; --y: 86; --w: 50; --r: 2.5; }
+  .sheet--3 { --x: 49; --y: 91; --w: 51; --r: -3; }
+  .sheet--4 { --x: 0; --y: 134; --w: 48; --r: -2; }
+  .sheet--5 { --x: 41; --y: 141; --w: 59; --r: 1.5; }
+  .sheet--6 { --x: 1; --y: 183; --w: 59; --r: -2; }
   .sheet--print { padding: 6px 6px 0; }
+}
+/* A finger: bigger points to take hold of, and sliders that wait to see where it is going (research/touch.js). */
+@media (pointer: coarse) {
+  .is-live label { touch-action: pan-y; }
+  .is-live label input[type="range"] { pointer-events: none; }
+  .knob { width: 52px; height: 52px; margin: -26px; background: radial-gradient(circle, var(--ink) 0 9px, var(--bg) 9.5px 11.5px, transparent 12px); -webkit-tap-highlight-color: transparent; }
+  .knob:hover { background: radial-gradient(circle, var(--ink) 0 9px, var(--bg) 9.5px 11.5px, transparent 12px); }
+  .knob:active, .knob.is-held { background: radial-gradient(circle, var(--ink) 0 14px, var(--bg) 14.5px 16.5px, transparent 17px); }
+  .tile__acts .open { min-height: 44px; }
 }
 @media (forced-colors: active) { .knob { background: ButtonText; border: 14px solid Canvas; } }
