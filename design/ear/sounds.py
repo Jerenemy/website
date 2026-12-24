@@ -80,15 +80,17 @@ def trumpet():
 GROUND = {"drums": "#c4533a", "trumpet": "#3f6688", "xylophone": "#7a4466"}
 
 
-def tile(x, ground, bars=26):
-    """The sound's own waveform (loudness over time) as a square picture."""
+def tile(x, ground, bars=48):
+    """The sound's own waveform (loudness over time), clockwise around a circle from the top."""
     loud = np.array([np.sqrt((part ** 2).mean()) for part in np.array_split(x, bars)])
-    tall = 40 + 380 * (loud / loud.max()) ** 0.8
-    step = 560 / bars
-    rects = "".join(f'<rect x="{80 + i * step + step * .19:.1f}" y="{360 - h / 2:.1f}" width="{step * .62:.1f}" height="{h:.1f}" rx="{step * .31:.1f}"/>' for i, h in enumerate(tall))
+    marks = []
+    for i, v in enumerate((loud / loud.max()) ** 0.8):
+        a = 2 * np.pi * i / bars - np.pi / 2
+        near, far = 175, 178 + 125 * v
+        marks.append(f"M{360 + near * np.cos(a):.1f} {360 + near * np.sin(a):.1f}L{360 + far * np.cos(a):.1f} {360 + far * np.sin(a):.1f}")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720" width="720" height="720"><defs><radialGradient id="l" cx=".35" cy=".25" r=".95">'
             f'<stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#1a0800" stop-opacity=".28"/></radialGradient></defs>'
-            f'<path fill="{ground}" d="M0 0h720v720H0z"/><path fill="url(#l)" d="M0 0h720v720H0z"/><g fill="#fff3dc">{rects}</g></svg>')
+            f'<path fill="{ground}" d="M0 0h720v720H0z"/><path fill="url(#l)" d="M0 0h720v720H0z"/><path d="{"".join(marks)}" stroke="#fff3dc" stroke-width="10" stroke-linecap="round"/></svg>')
 
 
 if __name__ == "__main__":

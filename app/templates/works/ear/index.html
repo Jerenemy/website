@@ -1,8 +1,10 @@
 {#- EAR's search, rendered by the standalone EAR service (projects/ear/service.py), which reads
     this templates folder; /ear/ on the site proxies to it (app/blueprints/ear/routes.py).
     static/site/works/ear.js drives the page by its ids and draws the matches from the
-    <template>; static/site/works/ear.css is its look. The examples are searched live, like any
-    upload; where they came from: design/ear/README.md. -#}
+    <template>; static/site/works/ear.css is its look. The page is a pool: you drop a picture or
+    a sound in the middle, what is close to it surfaces near it, and a sound that plays ripples
+    through the pictures around it. The examples are searched live, like any upload; where they
+    came from: design/ear/README.md. -#}
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}EAR · Embedding Audio-visual Retrieval{% endblock %}
@@ -11,7 +13,7 @@
   <link rel="stylesheet" href="{{ asset_url('site/works/ear.css') if asset_url is defined else url_for('static', filename='site/works/ear.css') }}">
 {% endblock %}
 {% macro example(name, kind, file) -%}
-<li><button type="button" class="ear-try" data-kind="{{ kind }}" data-name="{{ name }}" data-src="{{ url_for('static', filename='ear/' ~ file) }}"
+<li class="ear-float"><button type="button" class="ear-try" data-kind="{{ kind }}" data-name="{{ name }}" data-src="{{ url_for('static', filename='ear/' ~ file) }}"
   aria-label="{% if kind == 'image' %}Search with the {{ name }} picture{% else %}Play the {{ name }} sound and search with it{% endif %}">
   <img src="{{ url_for('static', filename='ear/' ~ file.replace('.mp3', '.svg')) }}" alt="" width="720" height="720">
   <span class="ear-try__name">{% if kind == 'audio' %}{{ play() }}{% endif %}{{ name | capitalize }}</span>
@@ -25,57 +27,56 @@
   <div class="ear-stage">
     {% call ui.head("EAR", line="Show it a picture and it finds sounds to match. Play it a sound and it finds pictures.", where="Embedding Audio-visual Retrieval") %}{% endcall %}
 
-    <section class="ear-examples" aria-labelledby="examples-title" data-reveal>
+    <section class="ear-pool ear-pool--start" id="start" aria-labelledby="examples-title" data-reveal>
+      <canvas class="ear-water" aria-hidden="true"></canvas>
       <h2 class="ear-h" id="examples-title">Tap one to try it</h2>
+      <label class="ear-middle" for="fileInput" id="drop"><span class="ear-drop__fine">Drop your own picture or sound here</span><span class="ear-drop__touch">Or choose your own</span></label>
       <ul>
         {{ example("violin", "image", "violin.jpg") }}
-        {{ example("guitar", "image", "guitar.jpg") }}
-        {{ example("accordion", "image", "accordion.jpg") }}
         {{ example("drums", "audio", "drums.mp3") }}
+        {{ example("guitar", "image", "guitar.jpg") }}
         {{ example("trumpet", "audio", "trumpet.mp3") }}
+        {{ example("accordion", "image", "accordion.jpg") }}
         {{ example("xylophone", "audio", "xylophone.mp3") }}
       </ul>
     </section>
 
-    <section class="ear-own" aria-labelledby="own-title" data-reveal>
-      <div class="ear-drop" id="drop">
-        <h2 class="ear-h" id="own-title"><span class="ear-drop__fine">Or drop in your own picture or sound</span><span class="ear-drop__touch">Or use your own picture or sound</span></h2>
-        <div class="ear-row">
-          <label class="ear-btn ear-btn--main">Choose a file<input type="file" id="fileInput" class="sr" accept="image/*,audio/*"></label>
-          <button type="button" class="ear-btn" id="openCamera">Take a photo</button>
-          <button type="button" class="ear-btn" id="openMic">Record a sound</button>
-        </div>
+    <section class="ear-own" aria-label="Use your own" data-reveal>
+      <div class="ear-row">
+        <label class="ear-btn ear-btn--main">Choose a file<input type="file" id="fileInput" class="sr" accept="image/*,audio/*"></label>
+        <button type="button" class="ear-btn" id="openCamera">Take a photo</button>
+        <button type="button" class="ear-btn" id="openMic">Record a sound</button>
       </div>
       <p class="note">EAR searches a set of music clips, so instruments work best. Your file is deleted after the search.</p>
     </section>
   </div>
 
   <section class="ear-results" id="results" aria-labelledby="results-title" hidden>
-    <div class="ear-query">
-      <p class="ear-h" id="query-title"></p>
-      <div class="ear-query__media" id="query-media"></div>
+    <h2 class="ear-found__title" id="results-title" tabindex="-1"></h2>
+    <p class="ear-found__note" id="results-note"></p>
+    <div class="ear-error" id="error" hidden>
+      <button type="button" class="ear-btn ear-btn--main" id="retry">Try again</button>
     </div>
-    <div class="ear-found">
-      <h2 class="ear-found__title" id="results-title" tabindex="-1"></h2>
-      <p class="ear-found__note" id="results-note"></p>
-      <div class="ear-error" id="error" hidden>
-        <button type="button" class="ear-btn ear-btn--main" id="retry">Try again</button>
+    <div class="ear-pool ear-pool--found" id="found">
+      <canvas class="ear-water" aria-hidden="true"></canvas>
+      <div class="ear-query">
+        <div class="ear-query__media" id="query-media"></div>
+        <p class="ear-h" id="query-title"></p>
       </div>
-      <ul class="ear-grid" id="col-cross"></ul>
-      <div id="same" hidden>
-        <h3 class="ear-h" id="same-title"></h3>
-        <ul class="ear-strip" id="col-same" aria-labelledby="same-title"></ul>
-        <p class="note">The number shows how close a match is. An exact match scores 1. EAR gets some wrong.</p>
-      </div>
+      <h3 class="ear-h ear-side ear-side--cross" id="cross-title"></h3>
+      <ul class="ear-cross" id="col-cross" aria-labelledby="cross-title"></ul>
+      <h3 class="ear-h ear-side ear-side--same" id="same-title"></h3>
+      <ul class="ear-same" id="col-same" aria-labelledby="same-title"></ul>
     </div>
+    <p class="note" id="found-note"><span class="ear-wide">On each side, the closest matches are nearest the middle.</span> An exact match scores 1. EAR gets some wrong.</p>
   </section>
   <p class="sr" id="announce" role="status"></p>
 
   {% call ui.sect("", "How it works") %}
     <ol class="points">
-      <li><span class="no">01</span><h3>Two networks read your file</h3><p>ResNet-50 looks at pictures and wav2vec 2.0 listens to sounds. Other people trained both. EAR adds one layer to each, and that layer turns your file into 512 numbers.</p></li>
+      <li><span class="no">01</span><h3>Two networks read your file</h3><p>ResNet-50 looks at pictures and wav2vec 2.0 listens to sounds. Other people trained both. EAR adds a layer that turns your file into 512 numbers.</p></li>
       <li><span class="no">02</span><h3>Pictures and sounds share a map</h3><p>The numbers work like coordinates. EAR was trained to put a picture of a violin near the sound of one.</p></li>
-      <li><span class="no">03</span><h3>You get the closest matches</h3><p>EAR finds your file's place on the map and shows the five nearest sounds and the five nearest pictures.</p></li>
+      <li><span class="no">03</span><h3>You get the closest matches</h3><p>EAR shows the five sounds and five pictures nearest your file.</p></li>
     </ol>
     {{ ui.open("/ear/ce-loss", "Try the cross-entropy loss demo") }}
   {% endcall %}
@@ -92,7 +93,7 @@
 
   <dialog class="ear-dialog" id="mic" aria-labelledby="mic-title">
     <h2 class="ear-h" id="mic-title">Record a sound</h2>
-    <canvas id="level" width="960" height="280" role="img" aria-label="Microphone level"></canvas>
+    <canvas id="level" width="600" height="600" role="img" aria-label="Microphone level"></canvas>
     <p class="ear-dialog__msg"><span id="mic-msg" role="status"></span> <span id="mic-time"></span></p>
     <div class="ear-row">
       <button type="button" class="ear-btn ear-btn--main" id="stop">Stop and search</button>
@@ -102,8 +103,8 @@
 
   {#- A match: its picture, a play button over it, its name and score. -#}
   <template id="match">
-    <li class="ear-match">
-      <button type="button" class="ear-match__media"><img alt="" loading="lazy" decoding="async">{{ play() }}<span class="ear-bar" aria-hidden="true"></span></button>
+    <li class="ear-match ear-float">
+      <button type="button" class="ear-match__media"><img alt="" loading="lazy" decoding="async">{{ play() }}</button>
       <p class="ear-match__name"><span></span><span class="ear-match__score"></span></p>
     </li>
   </template>

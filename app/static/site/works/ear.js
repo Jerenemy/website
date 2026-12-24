@@ -21,7 +21,6 @@
   function release() {
     if (!playing) return;
     playing.classList.remove('is-playing');
-    playing.style.removeProperty('--p');
     playing.setAttribute('aria-label', 'Play ' + playing.dataset.what);
     playing = null;
   }
@@ -43,16 +42,109 @@
     });
   }
   player.addEventListener('ended', release);
-  (function progress() {
-    if (playing && isFinite(player.duration) && player.duration) playing.style.setProperty('--p', player.currentTime / player.duration);
-    requestAnimationFrame(progress);
-  })();
+  player.addEventListener('playing', function () { if (playing) sing(playing); });
   function hears(button, sound, what) {
     button.dataset.sound = sound;
     button.dataset.what = what;
     button.setAttribute('aria-label', 'Play ' + what);
     button.addEventListener('click', function () { toggle(button); });
   }
+
+  // ---------------------------------------------------------------- the water
+  // Still rings around the middle of each pool. A sound that plays sends its own loudness outward
+  // from where it is, and whatever floats rocks as it passes; a search that waits sends slow rings.
+  var SPEED = 380, STEP = 34, FINE = 11;   // pixels a second, between still rings, between moving ones
+  var waits = 0, awake = false, song = null, heard = {};
+  var pools = [$('start'), $('found')].map(function (el) { return { el: el, canvas: el.querySelector('canvas'), stirred: false, drops: [] }; });
+
+  // How loud a sound is over time, 0 to 1, thirty steps a second.
+  function envelope(url) {
+    return heard[url] || (heard[url] = fetch(url).then(function (r) { return r.blob(); }).then(decode).then(function (s) { return s && loudness(s, Math.ceil(s.duration * 30)); }).catch(function () { return null; }));
+  }
+  function sing(button) {
+    if (reduced.matches) return;
+    var mine = song = { button: button, levels: null };
+    envelope(button.dataset.sound).then(function (levels) { mine.levels = levels; });
+    wake();
+  }
+  function source(pool, now) {
+    if (playing && song && song.button === playing && song.levels && pool.el.contains(playing)) {
+      var levels = song.levels, at = player.currentTime;
+      return { el: playing, level: function (ago) { return levels[Math.floor((at - ago) * 30)] || 0; } };
+    }
+    if (waits && pool.el === $('found')) return { el: $('query-media'), level: function (ago) {
+      var t = (now - waits) / 1000 - ago;
+      return t < 0 ? 0 : 0.6 * Math.pow(Math.max(0, Math.sin(t * Math.PI / 0.9)), 6);
+    } };
+    return null;
+  }
+  function paint(pool, now) {
+    var box = pool.el.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), c = pool.canvas;
+    if (!box.width || !box.height) return false;
+    var w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    var g = c.getContext('2d'), far = Math.max(box.width, box.height) * 0.72;
+    var spot = function (el) { var r = el.getBoundingClientRect(); return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top, r: Math.min(r.width, r.height) / 2 }; };
+    var ring = function (at, r, alpha, width) { g.globalAlpha = alpha; g.lineWidth = width; g.beginPath(); g.arc(at.x, at.y, r, 0, 7); g.stroke(); };
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, box.width, box.height);
+    g.strokeStyle = getComputedStyle(pool.el).color;
+    var mid = spot(pool.el === $('found') ? $('query-media') : $('drop'));
+    for (var r = mid.r + STEP; r < far; r += STEP) ring(mid, r, 0.26 * (1 - r / far), 1);
+    var from = [], sung = source(pool, now);
+    if (sung) { var at = spot(sung.el); from.push({ x: at.x, y: at.y, r: at.r, el: sung.el, reach: far, push: 9, level: sung.level }); }
+    pool.drops = pool.drops.filter(function (d) { return now - d.t < 1500; });
+    pool.drops.forEach(function (d) {
+      from.push({ x: d.x, y: d.y, r: 0, reach: d.reach, push: 16, level: function (ago) { return Math.exp(-Math.pow(((now - d.t) / 1000 - ago - 0.12) / 0.09, 2)) * d.size; } });
+    });
+    if (!from.length && !pool.stirred) return false;
+    from.forEach(function (f) {
+      for (r = f.r + 4; r < f.reach; r += FINE) {
+        var loud = f.level((r - f.r) / SPEED);
+        if (loud > 0.03) ring(f, r, 0.75 * loud * (1 - r / f.reach), 0.6 + 2.6 * loud);
+      }
+    });
+    pool.el.querySelectorAll('.ear-float').forEach(function (el) {
+      var x = 0, y = 0, p = from.length ? spot(el) : null;
+      from.forEach(function (f) {
+        if (f.el && el.contains(f.el)) return;
+        var dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy) || 1;
+        var push = f.push * f.level(Math.max(0, d - f.r) / SPEED) * Math.max(0, 1 - d / (f.reach * 1.4));
+        x += dx / d * push; y += dy / d * push;
+      });
+      el.style.setProperty('--rock-x', Math.max(-16, Math.min(16, x)).toFixed(1) + 'px');
+      el.style.setProperty('--rock-y', Math.max(-16, Math.min(16, y)).toFixed(1) + 'px');
+    });
+    pool.stirred = from.length > 0;
+    return true;
+  }
+  // A hand in the water: a pointer that moves leaves small rings behind it, a press a large one.
+  function touch(pool, e, size, reach) {
+    var box = pool.el.getBoundingClientRect();
+    pool.drops.push({ x: e.clientX - box.left, y: e.clientY - box.top, t: performance.now(), size: size, reach: reach });
+    if (pool.drops.length > 10) pool.drops.shift();
+    wake();
+  }
+  if (!reduced.matches) pools.forEach(function (pool) {
+    var x = 0, y = 0;
+    pool.el.addEventListener('pointermove', function (e) {
+      if (e.pointerType === 'touch' || Math.hypot(e.clientX - x, e.clientY - y) < 60) return;
+      x = e.clientX; y = e.clientY;
+      touch(pool, e, 0.45, 210);
+    });
+    pool.el.addEventListener('pointerdown', function (e) { touch(pool, e, 1, 420); });
+  });
+  function wake() {
+    if (awake || reduced.matches) return;
+    awake = true;
+    requestAnimationFrame(function flow(now) {
+      var moving = pools.map(function (pool) { return paint(pool, now); }).some(Boolean);
+      if (moving || playing || waits) requestAnimationFrame(flow); else awake = false;
+    });
+  }
+  var still = function () { pools.forEach(function (pool) { paint(pool, performance.now()); }); };
+  if (window.ResizeObserver) { var sizes = new ResizeObserver(still); pools.forEach(function (pool) { sizes.observe(pool.el); }); }
+  still();
 
   // ---------------------------------------------------------------- getting a file ready
   // What the service cannot read, the browser often can: pictures of other kinds (and very large
@@ -107,14 +199,16 @@
   }
 
   // ---------------------------------------------------------------- the waveform
+  // Around a circle, clockwise from the top.
   function bars(canvas, levels, total) {
-    var g = canvas.getContext('2d'), w = canvas.width, h = canvas.height, pad = w * 0.08, step = (w - 2 * pad) / total;
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = CREAM;
+    var g = canvas.getContext('2d'), w = canvas.width, wide = w * 1.25 / total;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, w, w);
+    g.strokeStyle = CREAM; g.lineCap = 'round'; g.lineWidth = Math.max(2, wide * 0.5);
     for (var i = 0; i < total; i++) {
-      var on = i < levels.length, tall = Math.max(step * 0.62, on ? levels[i] * h * 0.62 : 0);
-      g.globalAlpha = on ? 1 : 0.3;
-      g.fillRect(pad + (i + 0.19) * step, (h - tall) / 2, step * 0.62, tall);
+      var on = i < levels.length, a = i / total * 2 * Math.PI - Math.PI / 2, out = w * (0.26 + (on ? 0.17 * levels[i] : 0) + 0.004);
+      g.globalAlpha = on ? 1 : 0.35;
+      g.beginPath(); g.moveTo(w / 2 + Math.cos(a) * w * 0.26, w / 2 + Math.sin(a) * w * 0.26); g.lineTo(w / 2 + Math.cos(a) * out, w / 2 + Math.sin(a) * out); g.stroke();
     }
   }
   function loudness(sound, n) {
@@ -151,7 +245,7 @@
       else {
         var sound = from.picture ? null : await decode(file);
         if (mine !== search) return;
-        if (sound) showWave(loudness(sound, 26));
+        if (sound) showWave(loudness(sound, 48));
         if (!SENDS.audio.test(file.name) || file.size > MAX_BYTES) {
           if (!sound) throw new Trouble('Your browser could not open that sound. Try an MP3 or WAV under 20 MB.');
           file = await toWav(sound);
@@ -193,14 +287,13 @@
     } else {
       var canvas = document.createElement('canvas');
       canvas.width = canvas.height = 520;
-      media.style.background = 'var(--ear-clay)';
       media.append(canvas);
-      bars(canvas, [], 26);
+      bars(canvas, [], 48);
     }
     if (kind !== 'audio') return;
     var button = document.createElement('button');
     button.type = 'button'; button.className = 'ear-hear';
-    button.append(icon(), Object.assign(document.createElement('span'), { className: 'ear-bar' }));
+    button.append(icon());
     hears(button, queryUrl, 'the sound you searched with');
     media.append(button);
     if (from.button) toggle(button);   // an example: its tile says it plays
@@ -211,7 +304,8 @@
   function open(title, note) {
     results.hidden = false;
     $('error').hidden = true;
-    $('same').hidden = true;
+    $('found').hidden = $('found-note').hidden = false;
+    $('cross-title').textContent = $('same-title').textContent = '';
     $('col-cross').textContent = ''; $('col-same').textContent = '';
     $('results-title').textContent = title;
     $('results-note').textContent = note;
@@ -221,14 +315,8 @@
     open(title, '');
     results.classList.add('is-loading');
     results.setAttribute('aria-busy', 'true');
-    for (var i = 0; i < 5; i++) {
-      var tile = $('match').content.firstElementChild.cloneNode(true);
-      tile.style.setProperty('--n', i);
-      tile.setAttribute('aria-hidden', 'true');
-      tile.querySelector('button').replaceWith(Object.assign(document.createElement('div'), { className: 'ear-match__media' }));
-      tile.querySelector('p').firstChild.textContent = '-';
-      $('col-cross').append(tile);
-    }
+    waits = performance.now();
+    wake();
     say(title);
     slow = setTimeout(function () {
       var text = 'The model sleeps when nobody is using it. Waking it takes about ten seconds.';
@@ -238,12 +326,14 @@
   }
   function settle() {
     clearTimeout(slow);
+    waits = 0;
     results.classList.remove('is-loading');
     results.removeAttribute('aria-busy');
   }
   function fail(trouble) {
     settle();
     open('That did not work', trouble.text);
+    $('found').hidden = $('found-note').hidden = true;
     $('error').hidden = false;
     say(trouble.text);
     results.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'start' });
@@ -257,7 +347,8 @@
       image ? 'Press play to listen. The pictures are frames from the recordings.' : 'Press play to hear the recording a picture came from.');
     draw($('col-cross'), cross);
     draw($('col-same'), same);
-    $('same').hidden = !same.length;
+    $('found').hidden = $('found-note').hidden = !cross.length && !same.length;
+    $('cross-title').textContent = image ? 'Sounds' : 'Pictures';
     $('same-title').textContent = image ? 'Similar pictures' : 'Similar sounds';
     say('Found ' + cross.length + (image ? ' sounds and ' : ' pictures and ') + same.length + (image ? ' pictures.' : ' sounds.'));
     $('results-title').focus({ preventScroll: true });
@@ -277,16 +368,21 @@
   async function waveform(button, img, sound) {
     var canvas = document.createElement('canvas');
     canvas.width = canvas.height = 400;
+    button.parentNode.classList.add('is-round');
+    button.parentNode.style.setProperty('--ratio', 1);
+    bars(canvas, [], 40);   // a ring of dots until the sound is read
     img.replaceWith(canvas);
     var file = await fetch(sound).then(function (r) { return r.ok ? r.blob() : null; }, function () { return null; });
-    var heard = file && await decode(file);
-    if (heard) bars(canvas, loudness(heard, 22), 22);
+    var sounded = file && await decode(file);
+    if (sounded) bars(canvas, loudness(sounded, 40), 40);
   }
   function draw(into, items) {
     items.forEach(function (match, i) {
       var tile = $('match').content.firstElementChild.cloneNode(true);
       var button = tile.querySelector('button'), img = tile.querySelector('img'), text = tile.querySelectorAll('p span');
       var name = String(match.label).replace(/_/g, ' '), both = pair(match);
+      tile.style.setProperty('--n', i);
+      img.onload = function () { tile.style.setProperty('--ratio', img.naturalWidth / img.naturalHeight); };   // whole, in its own shape
       tile.classList.add('ear-match--' + (match.type === 'audio' ? 'audio' : 'image'));
       img.onerror = function () { if (match.type === 'audio') waveform(button, img, match.url); else img.remove(); };
       if (both.picture) img.src = both.picture; else img.remove();
@@ -313,9 +409,8 @@
         ask({ file: new File([blob], d.src.split('/').pop().split('?')[0], { type: blob.type }), name: title, picture: d.kind === 'audio' ? button.querySelector('img').src : null, button: button });
       } catch (e) {
         if (mine !== search) return;
-        settle();
-        open('That did not work', 'That example would not load. Check your connection and tap it again.');
-        say($('results-note').textContent);
+        fail(new Trouble('That example would not load. Check your connection and tap it again.'));
+        $('error').hidden = true;   // tapping it again is the retry
       }
     });
   });
@@ -394,9 +489,9 @@
     }, 'image/jpeg', 0.92);
   });
 
-  // Recording: the row of bars fills once in the ten seconds the model hears, each as tall as
+  // Recording: the circle of bars fills once in the ten seconds the model hears, each as tall as
   // the sound was loud, and then the search starts by itself.
-  var BARS = 40, take = null;
+  var BARS = 60, take = null;
   $('openMic').addEventListener('click', async function () {
     $('mic-time').textContent = '';
     bars($('level'), [], BARS);
