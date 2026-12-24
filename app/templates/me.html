@@ -87,7 +87,7 @@
 
   {% call room("chess", "Chess", 4.38, "board tree", "Zaychess and ZayBot · 2025 to 2026", "500,000", "games my engine played against itself") %}
       <p class="text">Zaychess is a chess app on the Mac App Store, with opponents that run on your machine and a matchmaking server I wrote for playing other people. I also trained an engine of my own, ZayBot, by self-play. Its policy and value network ended 600 Elo above where it started, and it searches 3,000 nodes a second.</p>
-      <div class="actions">{{ ui.open(url_for('public.zaychess'), "Zaychess") }}{{ ui.open(url_for('public.blog_post', slug='zaybot'), "How ZayBot works") }}</div>
+      <div class="actions">{{ ui.open(url_for('public.zaychess'), "Zaychess") }}{{ ui.open(url_for('public.zaychess', _anchor='zaybot'), "How ZayBot works") }}</div>
   {% endcall %}
 
   <section class="wall wall--word" aria-label="Teaching"><div class="in">

@@ -13,6 +13,7 @@ boxes, numbers for order, and **one point of colour per page that means "you are
 | `static/site/site.css` | Every piece (head, sections, lists, actions, devices, forms, tables, pager, motion). No values of its own. | change how a piece is built. |
 | `static/site/site.js` | Arrival (reveal) and leaving (page fade where View Transitions are missing). | change the motion's logic (timings are tokens). |
 | `static/site/works/<work>.css` | A work's *rendering of itself* (an app screen), scoped to `.app-<work>`. | draw a product. |
+| `static/site/works/<work>.js` | What moves in that rendering (Zaychess: its loose pieces and its search). | move a product. |
 | `static/site/research.css`, `static/site/research/` | /research's own look (clay) and what moves on it: the p53 pocket, the papers on the table, and Polydiff running in the page. | redraw them. |
 | `templates/layout.html` | The page: head, frame, main, pager, foot. | change every page's skeleton. |
 | `templates/partials/_ui.html` | The pieces as Jinja macros. | add a piece. |

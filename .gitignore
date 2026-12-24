@@ -120,6 +120,7 @@
 !app/static/site/fonts/*
 !app/static/site/works/
 !app/static/site/works/*.css
+!app/static/site/works/*.js
 !app/static/site/works/ear.js
 # EAR's example pictures and sounds, and the scripts that made them
 !app/static/ear/
@@ -195,6 +196,8 @@ app/blog/*.pyc
 # Its captures (shots/), the other concepts and the proposal stay local.
 !design/
 !design/seo.md
+!design/zaychess/
+!design/zaychess/*.py
 !design/homepage-demo/
 !design/homepage-demo/CONCEPT.md
 !design/homepage-demo/INTEGRATION.md
