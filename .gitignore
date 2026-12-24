@@ -113,6 +113,9 @@
 !app/static/site/themes/**
 !app/static/site/field/
 !app/static/site/field/*.js
+# /research: its two moving drawings, the data they read and its pictures
+!app/static/site/research/
+!app/static/site/research/*
 !app/static/site/fonts/
 !app/static/site/fonts/*
 !app/static/site/works/
