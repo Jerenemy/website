@@ -82,14 +82,14 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
       const L = LAYOUT.tall;
       const top = Math.max(L.topMin, ceiling + L.topGap);
       const below = Math.max(L.below, reserve);
-      // The picture turns so the light rests in place: across, it needs its whole circle; above the
+      // The picture turns so the light rests in place: across, its whole circle, times the bleed; above the
       // light, only as far as it really reaches at any station (src/tribar.js reach).
       const above = tribar.reach + LAYOUT.roamPad;
       const across = (width - 2 * L.side) / (2 * bound);
-      ppu = Math.max(across / 4, Math.min(across, (height - top - below) / above));   // a floor for windows too short to hold it
+      ppu = Math.max(across / 4, Math.min(across * L.bleed, L.rise * (height - top - below) / above));   // a floor for windows too short to hold it
       const spare = Math.max(0, height - top - below - above * ppu);
       restX = Math.round(width / 2);
-      restY = Math.round(top + spare * L.slack + above * ppu);
+      restY = Math.round(Math.min(height - below, top + spare * L.slack + above * ppu));   // what is too tall goes up, never down
       layout.restAngle = L.restAngle;
     } else {
       const L = LAYOUT.wide;

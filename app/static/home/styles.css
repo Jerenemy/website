@@ -264,6 +264,22 @@ html.gl.is-tall .leader { left: var(--rest-x) !important; width: 1px !important;
 html.gl.is-tall .dock { width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; }
 /* The narrowest phones: the five links keep one row by tightening their tracking. */
 @media (max-width: 359px) { html.gl.is-tall .links a { letter-spacing: 0.07em; } }
+/* The monument's far corner may stand behind the masthead: there the picture thins to the air behind it. */
+@media (max-width: 480px) {
+  html.gl.is-tall #stage { -webkit-mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); }
+}
+/* On a phone every row spared is stone: the themes keep to one, and a short screen (a browser with its
+   bars showing) hangs the caption close under the light. */
+@media (max-width: 480px) {
+  html.gl.is-tall .themes ul { flex-wrap: nowrap; justify-content: space-between; gap: 0; }
+  html.gl.is-tall .themes a { position: relative; letter-spacing: 0.07em; }
+  html.gl.is-tall .themes a::after { content: ""; position: absolute; inset: -12px -5px; }
+}
+@media (max-height: 760px) {
+  html.gl.is-tall .leader { height: 14px; top: calc(var(--rest-y) + 16px); }
+  html.gl.is-tall .caption { top: calc(var(--rest-y) + 40px); }
+  html.gl.is-tall .detail { padding-top: 6px; }
+}
 
 @media (max-width: 640px) {
   :root { --margin: 20px; }

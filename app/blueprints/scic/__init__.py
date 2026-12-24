@@ -1,7 +1,7 @@
 """/scic: the hub for my work at Wesleyan's Scientific Computing and Informatics Center.
 
 Its pages live in their own blueprints (the Clash table is clash_royale's /scic/clash); add one to
-PAGES and it appears in the hub's list and in the tabs every SCIC page shows. The hub also tells the
+PAGES and it appears in the tabs every SCIC page shows. The hub also tells the
 SCIC's history and names everyone found to have tutored there; the record is history.py, people's
 links (with how to remove them) are people.py, and the pictures (with how to add your own) are
 pictures.py.
@@ -23,10 +23,10 @@ from . import history, pictures
 
 bp = Blueprint('scic', __name__)
 
-# (endpoint, name, one line): in the order the hub lists them.
+# (endpoint, name), in the order of the tabs.
 PAGES = [
-    ('clash.page', 'Clash', "Our friendly Clash Royale battles: who's on top, and who beats whom."),
-    ('scic.reviews', 'Reviews', 'Rate my tutoring out of five stars and say how it went.'),
+    ('clash.page', 'Clash'),
+    ('scic.reviews', 'Reviews'),
 ]
 
 NAME_MAX, TEXT_MAX = 60, 2000
@@ -36,7 +36,7 @@ DAILY_LIMIT = 3  # reviews one address may post in 24 hours
 def tabs(current):
     """The row of tabs at the top of every SCIC page: the hub first, then each page."""
     return [(url_for('scic.hub'), 'SCIC', current == 'scic.hub')] + [
-        (url_for(endpoint), name, current == endpoint) for endpoint, name, _ in PAGES]
+        (url_for(endpoint), name, current == endpoint) for endpoint, name in PAGES]
 
 
 @bp.app_context_processor
@@ -46,9 +46,8 @@ def scic_nav():
 
 @bp.get('/scic', strict_slashes=False)
 def hub():
-    pages = [{'href': url_for(endpoint), 'name': name, 'line': line} for endpoint, name, line in PAGES]
     tutors = history.tutors()
-    return render_template('scic/hub.html', pages=pages, history=history, tutors=tutors,
+    return render_template('scic/hub.html', history=history, tutors=tutors,
                            people=history.everyone(tutors), chain=history.handover(tutors), views=pictures.VIEWS,
                            album=pictures.album(history.EVENTS), beside=pictures.beside(history.EVENTS))
 

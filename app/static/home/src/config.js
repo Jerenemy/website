@@ -358,8 +358,11 @@ export const LAYOUT = {
     railReach: 320,       // px: nor the rail further right of the monument's edge than this
   },
   // Portrait: the light rests below the monument, plumb above the caption, and the monument is as
-  // big as the phone allows: as wide as the screen, or as tall as the room between the masthead
-  // and what must stay free below the light.
+  // tall as the room between the masthead and what must stay free below the light. Its sides run
+  // off the screen's: a phone stands close to it, and the loop turns the rest into view. `bleed` is
+  // how many times the width it would fit in it may take, so a tall phone still sees a triangle; `rise` is
+  // the same for the height, on a short one: the far corner goes up behind the masthead, where the
+  // picture thins to air (styles.css) and the words stay clear.
   // `below` is the least height kept free under the dock for caption, index and links; the
   // interface measures what they really need (the head clear of the strip at rest; while a work is
   // presented, the tallest caption clear of the links, the strip stepping aside on a phone too
@@ -368,7 +371,7 @@ export const LAYOUT = {
   // (the theme switcher).
   // Height left over (a tall phone, the site saved to the home screen) goes `slack` above the
   // monument and the rest below the caption.
-  tall: { restAngle: -Math.PI / 2, topMin: 64, topGap: 14, slack: 0.4, below: 200, side: 6 },
+  tall: { restAngle: -Math.PI / 2, topMin: 64, topGap: 4, slack: 0.4, below: 200, side: 6, bleed: 1.9, rise: 1.2 },
   roamPad: 0.25,
 };
 
