@@ -41,6 +41,9 @@ html.gl.is-live.is-leaving .view { opacity: 0; animation: none; transition: opac
   html.two-views.gl .view { top: auto; bottom: calc(var(--margin) - 14px); right: calc(var(--margin) + 34px); }
 }
 
+/* Where a phone on its side has its own layout (is-low), the top row has room beside the name. */
+html.two-views.gl.is-low .view { top: 6px; bottom: auto; right: auto; left: calc(var(--edge, var(--margin)) + 144px); }
+
 /* ---------------------------------------------------------------- the list */
 .rail .k { display: none; }
 html.gl .rail .mark { display: none; }
