@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='site/listening-test.css') }}">
 {% endblock %}
 {% block content %}
-  {% call ui.head("Guitar listening test", where="Don't Fret", line="Eight short pieces of guitar, each played a few different ways. Rate how real each one sounds. It takes about ten minutes, and headphones help.") %}{% endcall %}
+  {% call ui.head("Guitar listening test", where="Don't Fret", line="Eight short pieces of guitar, each played a few different ways. Rate how real each one sounds. It takes about ten minutes.") %}{% endcall %}
 
   {% call ui.sect("01", "The test", id="test") %}
     <div class="lt" id="lt" data-manifest="{{ manifest_url }}" data-answers="{{ url_for('dont_fret.save_answers') }}">
@@ -20,9 +20,8 @@
           <p class="lede">Some of these clips are studio recordings of a real guitarist. The others come from Don't Fret, my Mac app that teaches guitar, which builds its sound from a model of a real guitar. Play each clip, then move its slider to how much it sounds like a recording of a real acoustic guitar.</p>
         </div>
         <dl class="facts">
-          <div><dt>Time</dt><dd>About ten minutes: {{ seconds }} seconds a clip, as many listens as you like.</dd></div>
           <div><dt>Listen on</dt><dd>Headphones, somewhere quiet, at a comfortable volume.</dd></div>
-          <div><dt>Switch freely</dt><dd>The clips play together, so switching between them keeps your place in the music.</dd></div>
+          <div><dt>Switch freely</dt><dd>Each clip lasts {{ seconds }} seconds, and you can hear it as often as you like. The clips play together, so switching keeps your place in the music.</dd></div>
         </dl>
         <form class="form lt-form" id="lt-form">
           <div class="field">
