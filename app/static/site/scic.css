@@ -36,7 +36,8 @@
     .walk__stage { position: sticky; top: var(--pin); grid-template-columns: 1fr; gap: 0; }
     .stop { display: contents; }
     .stop__view, .stop figcaption { grid-column: 1; }
-    .stop__view { grid-row: 1; aspect-ratio: 3 / 2; }
+    /* No ground of its own: behind a picture of another shape is the picture it grew out of. */
+    .stop__view { grid-row: 1; aspect-ratio: 3 / 2; background: none; }
     .stop__view img { height: 100%; object-fit: contain; }
     .stop figcaption { grid-row: 2; }
     /* Both scales run linearly over one stretch, so the picture in the doorway stays in its place. */
@@ -73,6 +74,17 @@
 .chapter__events { margin: 0; padding: 0; list-style: none; }
 .chapter__pictures { position: sticky; top: var(--s5); }
 .chapter__pictures .plate + .plate { margin-top: var(--s5); }
+/* The pictures come down like prints dropped on a table, each a little crooked, and straighten as
+   their years are read. */
+.chapters { margin: 0 calc(-1 * var(--margin)); padding: 0 var(--margin); overflow-x: clip; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .chapter { --tilt: 7deg; view-timeline: --chapter block; }
+    .chapter:nth-child(even) { --tilt: -7deg; }
+    .chapter__pictures .plate { animation: land linear both; animation-timeline: --chapter; animation-range: cover 5% cover 48%; }
+  }
+}
+@keyframes land { from { transform: translateY(var(--s12)) rotate(var(--tilt)) scale(1.12); } to { transform: none; } }
 .moment { display: grid; grid-template-columns: 4em 1fr; column-gap: var(--s3); align-items: baseline; }
 .moment + .moment { margin-top: var(--s5); }
 .moment__year { color: var(--ink); font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--title-weight); font-variant-numeric: tabular-nums; }
