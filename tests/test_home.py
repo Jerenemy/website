@@ -333,6 +333,18 @@ class HomeTests(unittest.TestCase):
         self.assertRegex(html, r'class="tile__film"[^>]*>\s*<g><polygon')
         self.assertIn('href="/ear/"', html)
 
+    def test_a_post_shows_its_picture_in_the_list_and_leads_on_at_its_end(self):
+        """The front matter's `image` and `about`: real files and pages, as are the pictures in the text."""
+        listed = self.client.get("/blog").text
+        self.assertIn('alt="A pawn being dragged on the Zaychess board', listed)
+        post = self.client.get("/blog/zaychess").text
+        self.assertRegex(post, r'post__end">\s*<a class="open" href="/zaychess"')
+        pictures = re.findall(r'<img[^>]* src="([^"]+)"', listed + post)
+        self.assertGreaterEqual(len(pictures), 4)
+        for src in pictures:
+            with self.client.get(src) as response:
+                self.assertEqual(response.status_code, 200, src)
+
     def test_research_page_shows_every_poster(self):
         """Both posters are on the one page, newest first, each with its PDF."""
         for path in ("/research", "/research/"):
