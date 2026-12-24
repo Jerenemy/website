@@ -263,7 +263,8 @@ LEADERS = [
      'cluster, taught tutors to use it in a workshop every June.', ['roster', 'meij'], ['Adam Robbins-Pianka', 'Henk Meij']),
     ('Head tutors',
      'Francis Chien was student manager from 2010 to 2013, Mansoor Alam was a head tutor, and Tiffany Coons took '
-     'the job in June 2016.', ['profiles', 'coons'], ['Francis Chien', 'Mansoor Alam', 'Tiffany Coons']),
+     'the job in June 2016. Ambrose Vannier had it in 2025–26, and Tara Pandey has it now.', ['profiles', 'coons'],
+     ['Francis Chien', 'Mansoor Alam', 'Tiffany Coons', 'Ambrose Vannier', 'Tara Pandey']),
 ]
 
 # What each person proposed or ran, where the page has room for a word beside the name.

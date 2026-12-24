@@ -1,7 +1,8 @@
 {#- The site's look, for any page's <head>: the mark, the tokens (every value; static/site/tokens.css)
     and the active theme's tokens over them (app/design.py; static/site/themes/<name>/theme.css).
     The homepage includes this too, and reads the theme's scene module from <html data-scene>. #}
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23050505'/%3E%3Cpath d='M16 6 27 25H5z' fill='none' stroke='%23d8d8d8' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='5' cy='25' r='3.2' fill='%23ff4a1c'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M12.9 20.6L10.6 24.6L30.5 24.6L18.3 3.4L13.7 3.4L23.6 20.6z' fill='%23c9c9c9' stroke='%23c9c9c9' stroke-width='0.38' stroke-linejoin='round'/%3E%3Cpath d='M19.1 20.6L23.6 20.6L13.7 3.4L1.5 24.6L3.8 28.6L13.7 11.4z' fill='%238c8c8c' stroke='%238c8c8c' stroke-width='0.38' stroke-linejoin='round'/%3E%3Cpath d='M16.0 15.3L13.7 11.4L3.8 28.6L28.2 28.6L30.5 24.6L10.6 24.6z' fill='%23555555' stroke='%23555555' stroke-width='0.38' stroke-linejoin='round'/%3E%3Ccircle cx='5.0' cy='25.2' r='2.9' fill='%2300a9e0'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="{{ asset_url('site/tokens.css') if asset_url is defined else url_for('static', filename='site/tokens.css') }}">
   {%- if site_theme_css %}
   <link rel="stylesheet" href="{{ site_theme_css }}">
