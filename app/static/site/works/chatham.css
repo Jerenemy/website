@@ -1,34 +1,39 @@
-/* The summer at Chatham (templates/works/chatham.html): a pale hall with photographs on wires and thoughts
-   between them, walked slowly (site/works/chatham.js). The page stays the site's own; the prints are prints. */
+/* The summer at Chatham (templates/works/chatham.html): a body of photographs rolling over a table of paper
+   scraps (site/works/chatham.js). The page stays the site's own. */
 .summer { position: relative; isolation: isolate; }
-.work { margin: 0; }
-.print { position: relative; display: block; padding: 10px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 26px 50px -22px rgba(0, 0, 0, 0.45), 0 8px 16px -10px rgba(0, 0, 0, 0.25); }
-.print img { width: 100%; }
-.work p, .work figcaption { color: var(--ink); font-size: var(--lede-size); line-height: var(--lede-lead); font-weight: var(--title-weight); text-wrap: pretty; }
+.scraps, .photos { margin: 0; padding: 0; list-style: none; }
+.body, .grip { display: none; }
 
-/* Standing on the page: without the script, or with reduced motion. */
-.summer:not(.is-live) .hall { columns: 3 260px; column-gap: var(--s6); margin-top: var(--s8); }
-.summer:not(.is-live) .work { break-inside: avoid; padding: 2px 2px var(--s6); }
-.summer:not(.is-live) figcaption { margin-top: var(--s2); }
+.ridge { display: block; width: 100%; height: auto; margin-top: var(--s6); fill: var(--ink); transform: scaleX(-1); }
+.is-live .ridge { position: absolute; left: 0; bottom: 64px; margin: 0; animation: ridge 2.6s cubic-bezier(0.5, 0, 0.1, 1) both; }
+@keyframes ridge { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
-/* The hall, over the first screen and the whole width of the window. --eye-x, --eye-y: the vanishing point. */
-.summer.is-live { min-height: max(620px, calc(100svh - 2 * var(--margin) - 20px)); }
-.is-live .hall {
-  position: absolute; z-index: -1; overflow: hidden; left: calc(-1 * var(--margin)); top: calc(-1 * var(--margin) - 20px); width: var(--hall-w, 100vw); bottom: 0;
-  perspective: 1100px; perspective-origin: var(--eye-x) var(--eye-y);
-  -webkit-mask: linear-gradient(transparent var(--clear, 0px), #000 calc(var(--clear, 0px) + 24px) 88%, transparent); mask: linear-gradient(transparent var(--clear, 0px), #000 calc(var(--clear, 0px) + 24px) 88%, transparent);
-}
-.is-live .hall::before { content: ""; position: absolute; inset: calc(var(--eye-y) + 6%) 0 0; background: linear-gradient(transparent, var(--rule)); }   /* the floor, out of the mist */
-.is-live .work { position: absolute; left: var(--eye-x); top: var(--eye-y); width: var(--w); transform-style: preserve-3d; visibility: hidden; will-change: transform, opacity; }
-.is-live .print::before { content: ""; position: absolute; left: 16%; right: 16%; bottom: 100%; height: 1400px; border: solid var(--hair); border-width: 0 1px; }   /* its wires */
-.is-live .work--photo::after { content: ""; position: absolute; left: -12%; right: -12%; top: var(--floor); height: 260px; transform: translateY(-50%) rotateX(90deg); background: radial-gradient(closest-side, rgba(0, 0, 0, 0.3), transparent); }
-.is-live .work p { font-size: clamp(22px, 2.5vw, 36px); line-height: 1.3; letter-spacing: -0.015em; }
-.is-live .work figcaption { position: absolute; right: calc(100% + var(--s5)); bottom: 0; width: min(300px, 24vw); }
+/* A scrap is nearly the colour of what it lies on. */
+.scrap span { display: block; padding: 5px 11px 6px; background: color-mix(in srgb, var(--bg) 93%, var(--ink)); color: color-mix(in srgb, var(--ink) 62%, var(--bg)); font-size: 14px; line-height: 20px; white-space: nowrap; }
+.scrap--0 span { clip-path: polygon(0 7%, 38% 0, 100% 4%, 98% 93%, 55% 100%, 2% 95%); }
+.scrap--1 span { padding: 4px 9px; border-radius: 2px; font-family: var(--font-mono); font-size: 12px; box-shadow: inset 0 0 0 1px var(--rule), inset 0 -2px 0 var(--rule); }
+.scrap--2 span { font-family: Georgia, "Times New Roman", serif; font-size: 17px; clip-path: polygon(2% 0, 97% 6%, 100% 88%, 70% 96%, 31% 92%, 0 100%); }
+.scrap--3 span { font-weight: 600; clip-path: polygon(0 0, 100% 9%, 97% 100%, 4% 90%); }
+.scrap--4 span { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 16px; clip-path: polygon(3% 8%, 60% 0, 100% 5%, 98% 60%, 100% 96%, 40% 100%, 0 92%); }
 
-.hall__walk { position: absolute; left: 0; bottom: 0; display: flex; gap: var(--s4); }
-.hall__walk[hidden] { display: none; }
-.hall__walk button { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; transition: color var(--t-mid) var(--ease); }
-.hall__walk button:hover, .hall__walk button:focus-visible { color: var(--ink); }
+/* Lying on the page: without the script, or with reduced motion. */
+.summer:not(.is-live) .scraps { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s6); }
+.summer:not(.is-live) .photos { columns: 3 230px; column-gap: var(--s2); margin-top: var(--s6); }
+.summer:not(.is-live) .photos li { break-inside: avoid; padding-bottom: var(--s2); }
+.photos img { display: block; width: 100%; height: auto; }
+
+/* The table: the whole first screen, from the top of the page. */
+.is-live .table { position: absolute; z-index: -1; overflow: hidden; left: calc(-1 * var(--margin)); top: var(--up, 0px); width: var(--table-w, 100vw); bottom: 0; pointer-events: none; }
+.is-live .scrap { position: absolute; left: 0; top: 0; will-change: transform; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.16)); }
+.is-live .body { display: block; position: absolute; left: 0; top: 0; will-change: transform; }
+.is-live .grip { display: block; position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: auto; cursor: grab; touch-action: pan-y; }
+.is-live .grip.is-held { cursor: grabbing; }
+.is-live .photos { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.roll { position: absolute; left: 0; bottom: 0; display: flex; gap: var(--s4); }
+.roll[hidden] { display: none; }
+.roll button { min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; transition: color var(--t-mid) var(--ease); }
+.roll button:hover, .roll button:focus-visible { color: var(--ink); }
 
 /* ---- Curve Explorer: a small curve to pull about */
 .curves svg { width: 100%; touch-action: pan-y; overflow: visible; }
@@ -43,7 +48,8 @@
 .curves figcaption { margin-top: var(--s2); color: var(--ink-3); font-size: var(--small-size); line-height: var(--small-lead); }
 
 @media (max-width: 760px) {
-  .summer.is-live { min-height: max(740px, calc(100svh - 60px)); }
-  .is-live .work figcaption { right: auto; left: 50%; top: calc(100% + var(--s3)); bottom: auto; width: 84vw; margin-left: -42vw; font-size: 17px; line-height: 24px; }
+  .is-live .ridge { width: 175%; left: -8%; }
+  .is-live .scrap:nth-child(2n) { display: none; }
+  .is-live .scrap span { zoom: 0.86; }
   .curves text { font-size: 18px; }
 }
