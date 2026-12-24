@@ -182,10 +182,14 @@ const mouse = { x: -999, y: -999, vx: 0, vy: 0, when: 0 };
 function measure() {
   const up = root.getBoundingClientRect().top + scrollY, high = Math.max(innerWidth > 760 ? 620 : 540, innerHeight); wide = innerWidth > 760; W = document.documentElement.clientWidth;
   root.style.minHeight = `${high - up}px`; table.style.setProperty('--up', `${-up}px`); table.style.setProperty('--table-w', `${W}px`); H = high; tall = W < H * 0.85; paint.size(W, H);
-  const head = root.querySelector('.head__line').getBoundingClientRect().bottom + scrollY, ridge = table.querySelector('.ridge').clientHeight || W * 300 / 1600; box = { top: head + (wide ? 24 : 12), low: H - (wide ? 76 : 60) };
+  const head = root.querySelector('.head__line').getBoundingClientRect().bottom + scrollY, ridge = (table.querySelector('.ridge').clientWidth || W) * 300 / 1600; box = { top: head + (wide ? 24 : 12), low: H - (wide ? 76 : 60) };
+  // The name stands clear of the mountains, whose peak is just under its F: where there is little room they sink to the
+  // foot of the table, though not into the buttons, then flatten a little, and only then is the name any smaller.
+  const PEAK = 0.934, foot = (flat) => Math.max(2, 40 - ridge * flat * (wide ? 0.28 : 0.18)), under = (flat) => H - foot(flat) - ridge * flat * PEAK - 18, least = tall ? 1 : 0.72;
+  const sink = (low) => { let flat = 1; while (flat > least && under(flat) < low) flat -= 0.01; table.style.setProperty('--ridge-h', `${ridge * flat}px`); table.style.setProperty('--ridge-b', `${clamp(H - low - 18 - ridge * flat * PEAK, foot(flat), 60)}px`); };
   const big = () => { const top = head + (wide ? 26 : 34), low = H - (tall ? 60 + ridge * 0.7 : 90), w = 1.02 + 0.655, h = Math.min(low - top, W * (tall ? 0.9 : 0.6) / w); return mark((W - h * w) / 2, top + (low - top - h) / 2, h); };
-  const whole = () => { const w = width('CHATHAM', 0.26), h = Math.min((W - (wide ? 130 : 44)) / w, 250), all = h * 1.72; return name((W - h * w) / 2, Math.max(head + 30, Math.min(H - 60 - ridge * 0.93 - all, H * (wide ? 0.4 : 0.47) - all * 0.4)), h); };
-  const lines = () => { const low = H - 66 - ridge * 0.8, w = Math.min(W - (wide ? 120 : 40), (low - box.top - 12) / stacked); return stack((W - w) / 2, box.top + (low - box.top - w * stacked) / 2, w); };
+  const whole = () => { const w = width('CHATHAM', 0.26), h = Math.min((W - (wide ? 130 : 44)) / w, 250, (under(least) - head - 30) / 1.72), all = h * 1.72, y = Math.max(head + 30, Math.min(H - 78 - ridge * PEAK - all, H * (wide ? 0.4 : 0.47) - all * 0.4)); sink(y + all); return name((W - h * w) / 2, y, h); };
+  const lines = () => { const low = under(1), w = Math.min(W - (wide ? 120 : 40), (low - box.top - 12) / stacked), y = box.top + Math.max(6, (Math.min(low, H - 78 - ridge * PEAK) - box.top - w * stacked) / 2); sink(y + w * stacked); return stack((W - w) / 2, y, w); };
   shows = [tall ? lines() : whole(), big()];
   for (const p of papers) p.own = p.look.photo ? (wide ? clamp(W * (tall ? 0.36 : 0.19), 200, 330) : W * 0.46) * p.vary : Math.min(W * 0.62, (wide ? 27 : 21) / p.look.thin * p.vary);
 }

@@ -37,7 +37,7 @@
 /* The table: the whole first screen, from the top of the page. */
 .is-live .table { margin: 0; position: absolute; z-index: -1; overflow: hidden; left: calc(-1 * var(--margin)); top: var(--up, 0px); width: var(--table-w, 100vw); bottom: 0; pointer-events: none; }
 .is-live .paper { display: block; position: absolute; left: 0; top: 0; }
-.is-live .ridge { position: absolute; left: 0; bottom: 60px; margin: 0; animation: ridge 2.6s 1s cubic-bezier(0.5, 0, 0.1, 1) both; }
+.is-live .ridge { position: absolute; left: 0; bottom: var(--ridge-b, 60px); height: var(--ridge-h, auto); margin: 0; animation: ridge 2.6s 1s cubic-bezier(0.5, 0, 0.1, 1) both; }
 .is-live .scraps, .is-live .photos, .is-live .head__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the papers say it */
 .is-live .head { margin-top: var(--s6); }
 .is-live .head__line { max-width: none; margin-top: var(--s1, 8px); }
