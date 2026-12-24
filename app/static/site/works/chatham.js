@@ -259,14 +259,16 @@ function restack() {
   }
 }
 /** How much larger a loose paper is drawn for lying this high. */
-const near = (p, z) => 1 + (z + p.long * p.look.thin * 0.49) / 1500, UP = 180;
+const near = (p, z, stand = 0) => 1 + (z + p.long * p.look.thin * 0.49 * (1 - stand)) / 1500, UP = 180;
 /** Not over the edge, and not under the page's words: a loose paper is turned back at the side of the room, all of it
-    still in sight. One on its way to its place is only held off the words. */
+    still in sight. One on its way to its place is only held off the words, and only until it has its shape: the C's is
+    far longer straight than bent. The answer is how high its middle may be. */
 function keep(p, all = 0, homing = false) {
-  const c = Math.abs(Math.cos(p.turn)), s = Math.abs(Math.sin(p.turn)), k = near(p, p.z), half = p.long * (homing ? 0.5 : 0.53) * k, broad = p.look.thin * (1 - p.stand), ex = half * (c + broad * s) + 5, ey = homing ? Math.max(...p.spine.map(([, y]) => -y)) * k + half * broad * c : half * (s + broad * c) + 5;
+  if (homing && p.loose < 0.02) return p.slot.y;
+  const c = Math.abs(Math.cos(p.turn)), s = Math.abs(Math.sin(p.turn)), k = near(p, p.z, homing ? p.stand : 0), half = p.long * (homing ? 0.5 : 0.53) * k, broad = p.look.thin * (1 - p.stand), ex = half * (c + broad * s) + 5, ey = homing ? Math.max(...p.spine.map(([, y]) => -y)) * k + half * broad * c : half * (s + broad * c) + 5;
   const on = (v, mid) => mid + (v - mid) / k, mid = (box.top + box.low) / 2, back = (to, at) => (all || Math.abs(to - at) < 24 ? to : at + (to - at) * (homing ? 0.4 : 0.16));      // from where it is seen to where it is
   const top = Math.min(on(box.top + ey, H / 2), on(mid, H / 2)), y = clamp(p.y, top, homing ? 1e9 : Math.max(top, on(box.low - ey, H / 2)));
-  if (y !== p.y) { p.y = back(y, p.y); if (!homing) p.vy *= -0.35; else p.vy = Math.max(0, p.vy); } if (homing) return;
+  if (y !== p.y) { p.y = back(y, p.y); if (!homing) p.vy *= -0.35; else p.vy = Math.max(0, p.vy); } if (homing) return top;
   const x = clamp(p.x, Math.min(W / 2, on(ex, W / 2)), Math.max(W / 2, on(W - ex, W / 2))); if (x !== p.x) { p.x = back(x, p.x); p.vx *= -0.35; }
 }
 /** Bring a photograph up close, as large as the room, or with nothing put back the one that is. */
@@ -307,9 +309,11 @@ function move(dt) {
       if (p.goal) { p.vx += ((p.goal.x - p.x) * 60 - p.vx * 13) * dt; p.vy += ((p.goal.y - p.y) * 60 - p.vy * 13) * dt; }
       if (!p.aside) keep(p, 0, !!p.goal);
     } else {
-      p.goal = null; p.pull = Math.min(1, p.pull + dt * 0.7); const k = 32 * p.pull * p.pull, c = 2 * Math.sqrt(k) * 0.94 + 0.5, dx = s.x - p.x, dy = s.y - p.y, d = Math.hypot(dx, dy), curl = p.way * 8 * p.pull * (1 - p.pull);
+      p.goal = null; p.pull = Math.min(1, p.pull + dt * 0.7); const k = 32 * p.pull * p.pull, c = 2 * Math.sqrt(k) * 0.94 + 0.5, dx = s.x - p.x, dy = s.y - p.y, curl = p.way * 8 * p.pull * (1 - p.pull);
       p.vx += (dx * k - dy * curl - p.vx * c) * dt; p.vy += (dy * k + dx * curl - p.vy * c) * dt; p.vz += (-p.z * (5 + 24 * p.pull) - p.vz * (5 + 5 * p.pull)) * dt;
-      const turn = s.turn - p.turn - TAU * Math.round((s.turn - p.turn) / TAU); p.spin += (turn * k - p.spin * c) * dt; far = step(6, 230, d); keep(p, 0, true);
+      const turn = s.turn - p.turn - TAU * Math.round((s.turn - p.turn) / TAU); p.spin += (turn * k - p.spin * c) * dt;
+      // As near as the words let it come is near enough to bend, or it would wait there, straight, for good.
+      far = step(6, 230, Math.hypot(dx, Math.max(s.y, keep(p, 0, true)) - p.y));
     }
     p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + p.vz * dt); p.turn += p.spin * dt;
     p.loose += (far - p.loose) * (1 - Math.exp(-dt * (far > p.loose ? 6 : 4.5))); if (p.loose < 0.0005) p.loose = 0; p.long = s.long + (p.own - s.long) * p.loose;
