@@ -5,7 +5,7 @@ Reads systemd (my user units and the ones in /etc that run as me), supervisor, P
 Claude sessions, then adds any other process of mine that is using real CPU, memory or GPU. Only
 names are reported: a command line can hold a secret, so none is ever sent. Python 3.8, no packages.
 
-    python3 report.py --name theo --role "Lab PC" [--keep-clear]
+    python3 report.py --name theo --role "Lab PC" [--keep-clear] [--service-user account]
 """
 import argparse
 import getpass
@@ -58,8 +58,8 @@ def number(text):
     return int(text) if text and text.isdigit() and int(text) < 2 ** 60 else None
 
 
-def units(scope):
-    """My systemd services and timers: those I wrote, not the ones the system ships."""
+def units(scope, users=()):
+    """My systemd services and timers: those I wrote, not the ones the system ships. users: accounts of mine besides this one."""
     base = ["systemctl"] + (["--user"] if scope == "user" else [])
     names = {line.split()[0] for command in (["list-units", "--all"], ["list-unit-files"])
              for line in run(*base, *command, "--type=service,timer", "--no-legend", "--no-pager", "--plain").splitlines() if line.split()}
@@ -76,7 +76,7 @@ def units(scope):
             records[record["Id"]] = record
     found = []
     for name, record in records.items():
-        if not name.endswith(".service") or name.startswith("pm2-") or (scope == "system" and record.get("User") != ME):
+        if not name.endswith(".service") or name.startswith("pm2-") or (scope == "system" and record.get("User") not in (ME, *users)):
             continue
         timer = records.get(name[:-8] + ".timer", {})
         waiting = timer.get("ActiveState") == "active"
@@ -85,8 +85,8 @@ def units(scope):
             state = "restarting"   # stopped now, but systemd will start it again by itself
         elif active in ("active", "activating", "reloading"):
             state = "running"
-        elif active == "failed" and (waiting or record.get("UnitFileState") == "enabled"):
-            state = "failed"
+        elif active == "failed" and (waiting or record.get("UnitFileState") != "disabled"):
+            state = "failed"   # one I turned off on purpose isn't news
         elif waiting:
             state = "scheduled"
         else:
@@ -251,6 +251,7 @@ def main():
     parser.add_argument("--name", required=True)
     parser.add_argument("--role", default="")
     parser.add_argument("--keep-clear", action="store_true", help="nothing of mine should run here: the page warns if something does")
+    parser.add_argument("--service-user", action="append", default=[], help="another account that runs services of mine here")
     options = parser.parse_args()
 
     before = processes()
@@ -261,7 +262,7 @@ def main():
         info["cpu"] = round(100 * (info["ticks"] - before[pid]["ticks"]) / ticks) if pid in before else 0
     gpu = {int(line) for line in run("nvidia-smi", "--query-compute-apps=pid", "--format=csv,noheader").split() if line.isdigit()}
 
-    jobs = units("user") + units("system") + supervisor() + pm2() + docker() + cron() + claude_sessions()
+    jobs = units("user") + units("system", options.service_user) + supervisor() + pm2() + docker() + cron() + claude_sessions()
     jobs += strays({pid for item in jobs for pid in item["pids"]}, [item.get("cgroup") for item in jobs], gpu)
     for item in jobs:
         item.pop("pids")
