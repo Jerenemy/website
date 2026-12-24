@@ -1,66 +1,173 @@
-/* EAR, the audio-visual search (templates/ear/index.html) and its loss visualizer
-   (templates/ear/ce_loss.html). Only what the interactive demo needs that site.css lacks: the
-   states the inline scripts show and hide by id, the rows of matches, the recorder, the chart's
-   room and the slider. Every value is a token (static/site/tokens.css). */
+/* EAR, the audio-visual search (templates/works/ear/index.html, driven by ear.js) and its loss
+   visualizer (ce_loss.html). Type, ink and space are the theme's (static/site/tokens.css).
 
-/* ---------------------------------------------------------------- the query */
-.ear-actions { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
-.sect__title + .ear-actions { margin-top: var(--s4); }
-/* A file input is opened by its label, which wears the action's hairline. */
-.ear-actions .file-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.ear-actions label.open:focus-within::after { background: var(--ink); }
-
-/* The scripts open these with style.display; until then they are closed. */
-#preview-area, #results-wrapper, #loader, #media-overlay, #overlay-camera, #overlay-mic { display: none; }
-
-#preview-area {
-  flex-direction: column; align-items: flex-start; gap: var(--s2);
-  margin-top: var(--s6); padding-top: var(--s3); border-top: 1px solid var(--rule);
+   The search has one idea of its own: a pool. What you ask with goes in the middle, its matches
+   surface around it, and sound travels outward as rings (drawn on .ear-water by ear.js, which also
+   rocks every .ear-float as they pass). So here things are round, or whole photographs afloat. */
+.ear {
+  --ear-round: 8px;             /* a photograph's corners */
+  --ear-clay: #c4533a;          /* the ground of a sound with no picture */
+  --ear-cream: #fff3dc;         /* marks drawn over pictures */
+  --ear-shade: rgba(20, 8, 2, 0.62);
+  --ear-lift: 0 18px 40px -22px rgba(0, 0, 0, 0.55);
+  --ear-tap: 44px;
 }
-#preview-content img, .preview-media { max-width: calc(var(--s20) + var(--s5)); border: 1px solid var(--rule); }
-#preview-content audio { width: min(100%, calc(var(--s20) * 2)); }
-#loader { color: var(--ink-2); animation: ear-breathe 1.4s var(--ease) infinite; }
-#error-msg:empty { display: none; }
+.ear [hidden] { display: none; }
+.ear-h { color: var(--ink); font-size: var(--text-size); line-height: var(--text-lead); font-weight: var(--strong-weight); }
+
+.ear-pool { position: relative; container-type: inline-size; }
+.ear-pool ul { margin: 0; padding: 0; list-style: none; }
+.ear-water { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; --fade: transparent, #000 14%, #000 86%, transparent; -webkit-mask: linear-gradient(var(--fade)), linear-gradient(to right, var(--fade)); -webkit-mask-composite: source-in; mask: linear-gradient(var(--fade)) intersect, linear-gradient(to right, var(--fade)); }
+/* Rocked by the rings: ear.js writes these as one passes. */
+.ear-float { translate: var(--rock-x, 0) var(--rock-y, 0); }
+
+/* ---------------------------------------------------------------- the first screen */
+.ear-stage {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr;
+  grid-template-areas: ". pool" "head pool" "own pool" ". pool"; column-gap: var(--s5); margin-top: var(--s3);
+}
+.ear-stage .head { grid-area: head; margin-top: 0; }
+.ear-stage > .ear-own { grid-area: own; margin-top: var(--s5); }
+.ear-own .note { margin-top: var(--s3); max-width: 52ch; }
+.ear-pool--start { grid-area: pool; width: min(100%, 640px); justify-self: end; margin-top: 0; aspect-ratio: 100 / 104; }
+.ear-pool--start > .ear-h { position: absolute; left: 0; top: 0; }
+.ear-pool--start li { position: absolute; left: var(--x); top: var(--y); width: 25%; margin: -12.5% 0 0 -12.5%; }
+.ear-pool--start li:nth-child(1) { --x: 50%; --y: 14%; }
+.ear-pool--start li:nth-child(2) { --x: 83%; --y: 28%; }
+.ear-pool--start li:nth-child(3) { --x: 84%; --y: 68%; }
+.ear-pool--start li:nth-child(4) { --x: 50%; --y: 83%; }
+.ear-pool--start li:nth-child(5) { --x: 16%; --y: 68%; }
+.ear-pool--start li:nth-child(6) { --x: 17%; --y: 28%; }
+
+.ear-try { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.ear-try img { width: 100%; border-radius: 50%; box-shadow: var(--ear-lift); transition: transform var(--t-mid) var(--ease); }
+.ear-try:hover img { transform: scale(1.04); }
+.ear-try:active img { transform: scale(0.97); }
+.ear-try__name { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 6px; color: var(--ink); font-size: var(--small-size); line-height: var(--small-lead); }
+.ear-try__name .ear-play { width: 12px; height: 12px; }
+.ear-try:focus-visible { outline: none; }
+.ear-try:focus-visible img, .ear-try[aria-current="true"] img { outline: 2px solid var(--ink); outline-offset: 4px; }
+
+.ear-middle {
+  position: absolute; left: 50%; top: 49%; display: grid; place-items: center; width: 34%; aspect-ratio: 1; padding: 3%;
+  border: 1.5px dashed var(--hair); border-radius: 50%; background: var(--bg); transform: translate(-50%, -50%);
+  color: var(--ink); font-size: var(--text-size); line-height: 1.4; text-align: center; text-wrap: balance; cursor: pointer;
+  transition: transform var(--t-mid) var(--ease), border-color var(--t-mid) var(--ease), background-color var(--t-mid) var(--ease);
+}
+.ear-middle:hover { border-color: var(--ink); }
+.ear-middle.is-over { border-style: solid; border-color: var(--ink); background: var(--surface-2); transform: translate(-50%, -50%) scale(1.12); }
+.ear-drop__touch { display: none; }
+
+.ear-play { flex: none; fill: currentColor; }
+.ear-play__stop, .is-playing .ear-play__go { display: none; }
+.is-playing .ear-play__stop { display: inline; }
+.ear-row { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.ear-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: var(--ear-tap); padding: 0 var(--s2);
+  border: 1px solid var(--hair); border-radius: calc(var(--ear-tap) / 2); background: var(--bg); color: var(--ink);
+  font-size: var(--small-size); line-height: var(--small-lead); font-weight: var(--strong-weight); cursor: pointer;
+  transition: border-color var(--t-mid) var(--ease), background-color var(--t-mid) var(--ease);
+}
+.ear-btn:hover { border-color: var(--ink); }
+.ear-btn--main { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.ear-btn--main:hover { background: var(--ink-2); }
+.ear-btn:focus-visible, .ear-btn:focus-within { outline: 2px solid var(--ink); outline-offset: 3px; }
+.ear-btn:disabled { opacity: 0.45; cursor: default; }
 
 /* ---------------------------------------------------------------- the matches
-   Two columns (same modality, cross modality), each a list of rows on rules. */
-.columns-container { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); }
-.column-header { padding-bottom: var(--s2); color: var(--ink-2); }
-.column-header span { display: block; margin-top: 4px; color: var(--ink-3); }
-.results-list { border-bottom: 1px solid var(--rule); }
-.results-list > .note { padding: var(--s2) 0; border-top: 1px solid var(--rule); }
+   Placed by rank: each side's first is nearest the middle, its fifth furthest. --w and --h are the
+   most room a photograph gets (in hundredths of the pool); it keeps its own shape inside them. */
+.ear-results { margin-top: var(--s8); padding-top: var(--s4); border-top: 1px solid var(--rule); }
+.ear-found__title { color: var(--ink); font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--heading-weight); letter-spacing: -0.01em; }
+.ear-found__title:focus { outline: none; }
+.ear-found__note { max-width: 64ch; margin-top: 4px; }
+.ear-error { margin-top: var(--s3); }
+.ear-pool--found { aspect-ratio: 1200 / 800; margin-top: var(--s2); }
+.ear-query, .ear-match { position: absolute; left: var(--x); top: var(--y); }
+.ear-query { --x: 44%; --y: 50%; width: 18.5%; text-align: center; transform: translate(-50%, -50%); }
+.ear-query .ear-h { margin-top: var(--s1); }
+.ear-query__media { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 50%; box-shadow: var(--ear-lift); background: var(--ear-clay); }
+.ear-query__media :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ear-side { position: absolute; top: 2%; }
+.ear-side--cross { left: 55%; }
+.ear-side--same { left: 1%; }
 
-.result-card {
-  display: grid; grid-template-columns: var(--s12) 1fr; column-gap: var(--s3); align-items: center;
-  padding: var(--s2) 0; border-top: 1px solid var(--rule);
-}
-.card-media { width: var(--s12); height: var(--s12); overflow: hidden; background: var(--surface); }
-.card-media img { width: 100%; height: 100%; object-fit: cover; }
-/* A sound has no picture: its player takes the row, its name and score under it. */
-.result-card--audio { grid-template-columns: 1fr; row-gap: var(--s1); }
-.result-card--audio .card-media { width: 100%; height: auto; background: none; }
-.result-card--audio .card-media audio { display: block; width: 100%; }
-.card-label { color: var(--ink); font-size: var(--text-size); line-height: var(--text-lead); }
-.card-label::first-letter { text-transform: uppercase; }
-.card-score { margin-top: 4px; color: var(--ink-3); font-size: var(--label-size); line-height: var(--label-lead); letter-spacing: var(--track); text-transform: uppercase; }
+.ear-match { width: min(var(--w) * 1cqw, var(--h) * 1cqw * var(--ratio, 1.333)); transform: translate(-50%, -50%); animation: ear-surface var(--t-slow) var(--ease) backwards; animation-delay: calc(var(--n) * 110ms); }
+@keyframes ear-surface { from { opacity: 0; scale: 0.7; } }
+.ear-cross > :nth-child(1) { --x: 66%;   --y: 36%; --w: 24; --h: 19; }
+.ear-cross > :nth-child(2) { --x: 66.5%; --y: 74%; --w: 21; --h: 16; }
+.ear-cross > :nth-child(3) { --x: 90%;   --y: 52%; --w: 19; --h: 15; }
+.ear-cross > :nth-child(4) { --x: 89.5%; --y: 19%; --w: 19; --h: 15; }
+.ear-cross > :nth-child(5) { --x: 89.5%; --y: 84%; --w: 18; --h: 14; }
+.ear-same > :nth-child(1) { --x: 24.5%; --y: 38%; --w: 15; --h: 12; }
+.ear-same > :nth-child(2) { --x: 25%;   --y: 69%; --w: 15; --h: 12; }
+.ear-same > :nth-child(3) { --x: 8%;    --y: 54%; --w: 14; --h: 11; }
+.ear-same > :nth-child(4) { --x: 8.5%; --y: 24%; --w: 14; --h: 11; }
+.ear-same > :nth-child(5) { --x: 9%;    --y: 84%; --w: 14; --h: 11; }
 
-/* ---------------------------------------------------------------- the camera and the recorder
-   Over the page, on its own ground. */
-#media-overlay {
-  position: fixed; inset: 0; z-index: 100;
-  justify-content: center; align-items: center; padding: var(--margin);
-  background: var(--bg);
-}
-.overlay-content { width: min(100%, calc(var(--s20) * 3)); }
-.overlay-content > * + * { margin-top: var(--s3); }
-#camera-stream { width: 100%; background: var(--surface); border: 1px solid var(--rule); }
-.audio-wave {
-  display: flex; align-items: center; gap: var(--s2);
-  height: var(--s12); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
-}
-.recording-dot { width: var(--s1); height: var(--s1); border-radius: 50%; background: var(--ink); animation: ear-breathe 1s var(--ease) infinite; }
+.ear-match__media { position: relative; display: block; width: 100%; aspect-ratio: var(--ratio, 1.333); padding: 0; overflow: hidden; border: 0; border-radius: var(--ear-round); background: var(--surface-2); box-shadow: var(--ear-lift); color: var(--ear-cream); cursor: pointer; }
+.ear-match__media :is(img, canvas) { width: 100%; height: 100%; }
+.ear-match.is-round .ear-match__media { border-radius: 50%; background: var(--ear-clay); }
+.ear-hear { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ear-cream); cursor: pointer; }
+/* A sound's play button is the point of it, and sits in the middle; a picture's keeps to the corner. */
+.ear-match .ear-play, .ear-hear .ear-play { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; padding: 12px; border-radius: 50%; background: var(--ear-shade); transform: translate(-50%, -50%); transition: scale var(--t-mid) var(--ease); }
+.ear-match__media:hover .ear-play, .ear-hear:hover .ear-play { scale: 1.1; }
+.ear-match--image .ear-play { left: auto; top: auto; right: 8px; bottom: 8px; width: 32px; height: 32px; padding: 9px; transform: none; }
+.ear-match__media:disabled { cursor: default; }
+.ear-match__media:disabled .ear-play { display: none; }
+.ear-match__media:focus-visible, .ear-hear:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.ear-hear:focus-visible { outline-color: var(--ear-cream); outline-offset: -8px; }
+.ear-match__name { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--s1); margin-top: 6px; color: var(--ink); font-size: var(--small-size); line-height: var(--small-lead); }
+.ear-match__name > :first-child { display: block; min-width: 0; overflow-wrap: anywhere; }
+.ear-match__name > :first-child::first-letter { text-transform: uppercase; }
+.ear-match__score { color: var(--ink-3); }
+.is-loading .ear-side, .is-loading #found-note { display: none; }
 
-@keyframes ear-breathe { 50% { opacity: 0.35; } }
+/* ---------------------------------------------------------------- the camera and the recorder */
+.ear-dialog { width: min(560px, calc(100vw - 2 * var(--margin-phone))); padding: var(--s3); border: 0; border-radius: calc(var(--ear-round) * 2.5); background: var(--bg); color: var(--ink-2); box-shadow: var(--shadow-device); }
+.ear-dialog .ear-row { margin-top: var(--s3); }
+.ear-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.ear-dialog video { display: block; width: 100%; max-height: 56svh; margin-top: var(--s2); aspect-ratio: 4 / 3; border-radius: var(--ear-round); object-fit: contain; background: #000; }
+.ear-dialog canvas { display: block; width: min(100%, 300px, 50svh); margin: var(--s2) auto 0; aspect-ratio: 1; border-radius: 50%; background: var(--ear-clay); }
+.ear-dialog__msg { display: flex; justify-content: space-between; gap: var(--s2); margin-top: var(--s2); min-height: var(--small-lead); font-size: var(--small-size); line-height: var(--small-lead); }
+.ear-dialog.is-blocked :is(video, canvas, .ear-btn--main, #mic-time) { display: none; }
+.ear-dialog.is-blocked .ear-dialog__msg { color: var(--ink); font-size: var(--text-size); line-height: var(--text-lead); }
+
+/* Narrow: the pool runs down the page, your own thing at its head, the nearest first under it. */
+@media (max-width: 900px) {
+  .ear-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "pool" "own"; }
+  .ear-pool--start { justify-self: center; width: min(100%, 520px); margin-top: var(--s4); }
+  .ear-stage > .ear-own { margin-top: var(--s5); }
+  .ear-pool--found { aspect-ratio: auto; min-height: 320px; padding-top: var(--s3); }
+  .ear-query, .ear-match, .ear-side { position: relative; left: auto; top: auto; }
+  .ear-query { width: 148px; margin-inline: auto; transform: none; }
+  .ear-side { margin-top: var(--s5); }
+  .ear-wide { display: none; }
+  .ear-cross { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3) var(--s2); align-items: start; margin-top: var(--s2) !important; }
+  .ear-cross .ear-match, .ear-same .ear-match { width: 100%; transform: none; }
+  .ear-cross > :first-child { grid-column: 1 / -1; }
+  .ear-cross > .is-round:first-child { width: 64%; justify-self: center; }
+  .ear-cross > :nth-child(odd):not(:first-child) { margin-top: var(--s4); }
+  .ear-cross > :nth-child(4) { margin-top: calc(-1 * var(--s2)); }
+  /* The rest slide under a thumb. */
+  .ear-same { display: flex; align-items: flex-end; gap: var(--s2); overflow-x: auto; scroll-snap-type: x proximity; margin: var(--s1) calc(-1 * var(--margin)) 0 !important; padding: var(--s2) var(--margin) !important; scroll-padding-inline: var(--margin); }
+  .ear-same > .ear-match { flex: 0 0 min(40%, 220px); scroll-snap-align: start; }
+}
+@media (max-width: 640px) {
+  .ear-stage .head__title { margin-top: var(--s1); font-size: 48px; }
+  .ear-stage .head__line { margin-top: var(--s1); font-size: 18px; line-height: 26px; }
+  .ear-pool--start { margin-top: var(--s2); padding-top: 0; aspect-ratio: 100 / 118; }
+  .ear-pool--start li { width: 28%; margin: -14% 0 0 -14%; }
+  .ear-pool--start > .ear-h { font-size: var(--small-size); }
+  .ear-middle { font-size: var(--small-size); }
+  .ear-own .ear-btn { flex: 1 1 40%; }
+  .ear-own .ear-btn--main { flex-basis: 100%; }
+  .ear-results { margin-top: var(--s6); }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .ear-drop__fine { display: none; }
+  .ear-drop__touch { display: inline; }
+}
 
 /* ---------------------------------------------------------------- the loss visualizer */
 .ear-metrics dd { font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--title-weight); }
@@ -75,6 +182,5 @@
 .ear-range input[type="range"]::-moz-range-thumb { width: calc(var(--s1) * 1.5); height: calc(var(--s1) * 1.5); border: 0; border-radius: 0; background: var(--ink); }
 
 @media (max-width: 640px) {
-  .columns-container { grid-template-columns: 1fr; }
   .chart-container { height: calc(var(--s20) * 2); }
 }
