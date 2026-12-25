@@ -48,12 +48,20 @@ class FeintPagesTests(unittest.TestCase):
     def test_every_local_asset_exists_and_nothing_loads_from_elsewhere(self):
         for path in ("/feint", "/feint/support", "/feint/privacy"):
             html = self.client.get(path).get_data(as_text=True)
-            for src in re.findall(r'(?:src|href|srcset)="(/static/[^"]+)"', html):
+            for src in re.findall(r'(?:src|href|srcset|poster|data-poster)="(/static/[^"]+)"', html):
                 self.assertTrue((STATIC / src[len("/static/"):]).is_file(), f"{path}: missing {src}")
             # No third-party scripts, fonts or trackers: the only absolute URLs are our own and Apple's.
             for url in re.findall(r'(?:src|href)="(https?://[^"]+)"', html):
                 self.assertTrue(url.startswith(("https://jeremyzay.com", "https://apps.apple.com", "https://reportaproblem.apple.com")), url)
-            self.assertNotIn("<script", html, path)
+            # The one script is the clip player on /feint, our own file; nothing inline.
+            self.assertEqual(re.findall(r"<script[^>]*>", html),
+                             ['<script src="/static/feint/duels.js" defer>'] if path == "/feint" else [], path)
+
+    def test_every_fight_has_its_clip_and_a_link_to_it(self):
+        html = self.client.get("/feint").get_data(as_text=True)
+        clips = re.findall(r'<li class="fight"><a href="(/static/feint/video/duel/[^"]+\.mp4)"', html)
+        self.assertEqual(len(clips), 7)
+        self.assertEqual(len(set(clips)), 7)
 
 
 if __name__ == "__main__":

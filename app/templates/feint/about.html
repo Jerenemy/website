@@ -1,18 +1,27 @@
 {% extends "feint/_base.html" %}
-{#- Paintings and figures come from the game's key art and in-app banners; the three frames are captures from the game.
-    The sources are in Jerenemy/kiln (games/feint/art, marketing/appstore). The page has no scripts: the pods are
-    checkboxes, and "Seal them again" is a form reset. -#}
-{% macro img(path) %}{{ url_for('static', filename='feint/img/' ~ path) }}{% endmacro %}
+{#- Every clip is the game itself, recorded in the iOS Simulator from its scripted scenarios (Jerenemy/kiln,
+    tools/marketing/capture_appstore.sh), with the match controls hidden. The hero and the full-width clips are the same
+    scenes rendered wide. static/feint/duels.js plays them; the page reads and the fights open without it. -#}
+{% macro clip(name) %}{{ url_for('static', filename='feint/video/' ~ name) }}{% endmacro %}
 {% block title %}Feint: Hidden Duels, a 1v1 strategy game for iPhone{% endblock %}
 {% block description %}A turn-based 1v1 strategy game for iPhone. Your opponent's units stay sealed in pods until one of yours attacks. Free on the App Store.{% endblock %}
 {% block body_class %}is-home{% endblock %}
 {% block head %}
   <meta name="apple-itunes-app" content="app-id=6841293283">
-  <link rel="preload" as="image" type="image/webp" href="{{ img('hero.webp') }}" fetchpriority="high">
+  <script src="{{ url_for('static', filename='feint/duels.js') }}" defer></script>
 {% endblock %}
+{% macro wide(name, label) %}
+    <video muted loop playsinline preload="none" poster="{{ clip(name ~ '-wide.jpg') }}" aria-label="{{ label }}">
+      <source media="(max-width: 759px)" src="{{ clip(name ~ '-tall.mp4') }}" type="video/mp4">
+      <source src="{{ clip(name ~ '-wide.mp4') }}" type="video/mp4">
+    </video>
+{% endmacro %}
 {% block content %}
   <section class="hero" aria-labelledby="hero-title">
-    <div class="hero__art"><img src="{{ img('hero.webp') }}" width="941" height="1671" alt="A swordswoman with a chrome arm, painted against a crimson wall." fetchpriority="high" decoding="sync"></div>
+    <video muted loop playsinline autoplay preload="auto" poster="{{ clip('hero-wide.jpg') }}" aria-label="A Ghost cuts down an Overlord, who breaks into burning fragments.">
+      <source media="(max-width: 759px)" src="{{ clip('hero-tall.mp4') }}" type="video/mp4">
+      <source src="{{ clip('hero-wide.mp4') }}" type="video/mp4">
+    </video>
     <div class="hero__copy">
       <h1 id="hero-title" class="hero__title">Feint</h1>
       <p class="hero__line">A 1v1 strategy game where you can see your own ranks and none of your opponent's.</p>
@@ -23,65 +32,60 @@
     </div>
   </section>
 
-  <section class="pods" aria-labelledby="pods-title">
+  <section class="duels" aria-labelledby="duels-title">
     <div class="wrap">
-      <div class="pods__top">
-        <h2 id="pods-title">Your Agent is a 6.<br>Attack a pod.</h2>
-        <p>Enemy units stand on the board as identical sealed pods. Attacking is how you find out what's inside, and the higher rank wins.</p>
+      <div class="duels__top">
+        <h2 id="duels-title">Pick who attacks</h2>
+        <p>The other side of the board is sealed pods. You find out what's in one by sending somebody at it.</p>
       </div>
-      <form class="table">
-        <div class="table__scroll">
-          <ol class="table__row">
-            {%- for file, size, inside, result in pods %}
-            <li class="pod">
-              <input class="sr-only" type="checkbox" id="pod-{{ loop.index }}" autocomplete="off">
-              <label for="pod-{{ loop.index }}">
-                <span class="sr-only">Attack pod {{ loop.index }}</span>
-                <img class="pod__in{% if size %} pod__in--{{ size }}{% endif %}" src="{{ img('pods/' ~ file ~ '.webp') }}" alt="" decoding="async">
-                <img class="pod__half pod__half--l" src="{{ img('pods/pod.webp') }}" alt="" decoding="async">
-                <img class="pod__half pod__half--r" src="{{ img('pods/pod.webp') }}" alt="" decoding="async">
-              </label>
-              <p class="pod__out"><strong>{{ inside }}</strong><span>{{ result }}</span></p>
-            </li>
-            {%- endfor %}
-          </ol>
-        </div>
-        <div class="table__foot">
-          <p class="yours"><img src="{{ img('pods/agent.webp') }}" width="282" height="760" alt="" loading="lazy" decoding="async"><span><b>Agent, 6</b>Your unit</span></p>
-          <button type="reset">Seal them again</button>
-        </div>
-      </form>
+      <div class="stage"><video muted playsinline controls preload="none" poster="{{ clip('duel/' ~ duels[0][0] ~ '.jpg') }}" src="{{ clip('duel/' ~ duels[0][0] ~ '.mp4') }}" aria-label="The fight you picked"></video></div>
+      <ol>
+        {%- for file, rank, name, inside, result in duels %}
+        <li class="fight"><a href="{{ clip('duel/' ~ file ~ '.mp4') }}" data-poster="{{ clip('duel/' ~ file ~ '.jpg') }}">{{ rank }} <span>{{ name }}</span></a>
+          <p class="fight__out" aria-live="polite"><b>In the pod: {{ inside }}</b><span>{{ result }}</span></p></li>
+        {%- endfor %}
+      </ol>
+    </div>
+  </section>
+
+  <section class="ride" aria-labelledby="ride-title">
+    {{- wide('ride', 'The camera rides behind a Juggernaut as it walks up to a sealed pod and attacks.') }}
+    <div class="wrap">
+      <h2 id="ride-title">Ride along</h2>
+      <p>Hold one of your units and the camera drops to its eye height. Drag, and you go in with it.</p>
+    </div>
+  </section>
+
+  <section class="crew" aria-labelledby="crew-title">
+    <div class="wrap">
+      <h2 id="crew-title">Eight specialists</h2>
+      <ul class="crew__row">
+        {%- for file, name, rank, does in crew %}
+        <li><video muted loop playsinline preload="none" poster="{{ clip('crew/' ~ file ~ '.jpg') }}" aria-hidden="true"><source src="{{ clip('crew/' ~ file ~ '.mp4') }}" type="video/mp4"></video>
+          <h3>{{ name }}</h3><p><b>{{ rank }}.</b> {{ does }}</p></li>
+        {%- endfor %}
+      </ul>
     </div>
   </section>
 
   <section class="ranks" aria-labelledby="ranks-title">
-    <div class="wrap ranks__top"><h2 id="ranks-title">Ten ranks</h2></div>
-    <ol class="ranks__row" reversed>
-      {%- for no, name, rule, at in ranks %}
-      <li class="rank" tabindex="0" style="--at: {{ at }}">
-        <img src="{{ img('ranks/' ~ no ~ '.webp') }}" width="800" height="1420" alt="" loading="lazy" decoding="async">
-        <div class="rank__cap"><span class="rank__no">{{ no }}</span><h3>{{ name }}</h3><p>{{ rule }}</p></div>
-      </li>
-      {%- endfor %}
-    </ol>
-  </section>
-
-  <section class="plan" aria-labelledby="plan-title">
-    <img src="{{ img('band-plan.webp') }}" width="1536" height="512" alt="The Director leaning over a table of sealed pods under a lamp." loading="lazy" decoding="async">
     <div class="wrap">
-      <h2 id="plan-title">You place your crew in secret</h2>
-      <p>Build a crew for each board, then rearrange it in the seconds before a match. The other player only sees that you're ready. Specialists bend the rules: Cass Moreau reads as a Commander to enemy scans, and Aurelia Voss swaps two of her own hidden pods once a match.</p>
+      <h2 id="ranks-title">Ten ranks</h2>
+      <ol reversed>
+        {%- for no, name, rule in ranks %}
+        <li class="rank"><b>{{ no }}</b><div><h3>{{ name }}</h3><p>{{ rule }}</p></div></li>
+        {%- endfor %}
+      </ol>
     </div>
   </section>
 
-  <section class="frames" aria-labelledby="frames-title">
+  <section class="cache" aria-labelledby="cache-title">
     <div class="wrap">
-      <h2 id="frames-title">Fights happen on the board</h2>
-      <div class="frames__row">
-        <figure><img src="{{ img('game/board.webp') }}" width="900" height="1200" alt="Rows of sealed enemy pods across the board from your own units, each marked with its rank." loading="lazy" decoding="async"><figcaption>Plan from above. Your ranks are printed at your units' feet, and theirs are sealed.</figcaption></figure>
-        <figure><img src="{{ img('game/reveal.webp') }}" width="900" height="1200" alt="A Juggernaut, 7, beside the Operative, 5, it just revealed." loading="lazy" decoding="async"><figcaption>Hold a unit to drop the camera to its eye height, then drag to ride along with the move.</figcaption></figure>
-        <figure><img src="{{ img('game/duel.webp') }}" width="900" height="1200" alt="A Ghost cutting down an Overlord." loading="lazy" decoding="async"><figcaption>A Ghost, the lowest rank, taking an Overlord, the highest. It only works if the Ghost strikes first.</figcaption></figure>
+      <div>
+        <h2 id="cache-title">Open a cache after a match</h2>
+        <p>You get up to three tries to raise its tier before it opens. This one made it to gold and had a specialist in it.</p>
       </div>
+      <video muted loop playsinline preload="none" poster="{{ clip('cache.jpg') }}" aria-label="A sealed cache climbs from grey to gold, then breaks open in a beam of light with a specialist inside."><source src="{{ clip('cache.mp4') }}" type="video/mp4"></video>
     </div>
   </section>
 
@@ -93,7 +97,7 @@
         <div class="board" style="--n: {{ n }}">
           <svg viewBox="0 0 {{ n * 10 }} {{ n * 10 }}" role="img" aria-label="{{ n }} by {{ n }} squares, {{ rows }} rows filled on each side">
             {%- for y in range(n) %}{% for x in range(n) %}
-            <rect x="{{ x * 10 + 0.4 }}" y="{{ y * 10 + 0.4 }}" width="9.2" height="9.2" fill="{% if y < rows %}#b5184a{% elif y >= n - rows %}#2b2f8f{% else %}#d8cfbd{% endif %}"/>
+            <rect x="{{ x * 10 + 0.4 }}" y="{{ y * 10 + 0.4 }}" width="9.2" height="9.2" fill="{% if y < rows %}#0f8fa3{% elif y >= n - rows %}#b5184a{% else %}#d8cfbd{% endif %}"/>
             {%- endfor %}{% endfor %}
           </svg>
           <h3>{{ name }}, {{ n }}×{{ n }}</h3>
@@ -110,7 +114,7 @@
   </section>
 
   <section class="close" aria-labelledby="close-title">
-    <img src="{{ img('band-standoff.webp') }}" width="1536" height="512" alt="Two Agents facing each other across a gap between towers." loading="lazy" decoding="async">
+    {{- wide('close', 'An Operative takes the enemy Data Core in a column of blue light.') }}
     <div class="close__copy">
       <h2 id="close-title">Play Feint</h2>
       <div class="hero__act"><a class="btn btn--primary" href="{{ store_url }}">Get it on the App Store</a></div>
