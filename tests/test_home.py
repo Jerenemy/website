@@ -189,7 +189,7 @@ class HomeTests(unittest.TestCase):
         page = parse(html)
         self.assertIn("<title>Jeremy Zay</title>", html)
         self.assertIn('<span class="k">About</span><span class="t">Me</span>', html)
-        self.assertIn('<span class="sr">Me, About, </span><span class="line">A calm, non-technical alcove</span>', html)
+        self.assertIn('<span class="sr">Me, About, </span><span class="line">My bio</span>', html)
         self.assertIn(f'<span class="no">01 / {len(self.published()):02d}</span><span class="title">Me</span>', html)
         self.assertIn('aria-label="Jeremy Zay, home"', html)
         for element_id in ("stage", "masthead", "rail", "caption", "head", "cap-a", "cap-b", "detail", "cap-kind",
@@ -218,12 +218,12 @@ class HomeTests(unittest.TestCase):
         self.assertIn('href="/me/story"', html)
 
     def test_me_page_is_whole_without_a_script(self):
-        """The name, the photo, the print and the lists are in the page itself; only "New noise" waits for me.js."""
+        """The name, the photo, the print and the lists are in the page itself; the scripts only set the drawings moving."""
         html = self.client.get("/me").text
         self.assertEqual(re.sub(r"<[^>]+>", "", re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S)[1]), "Jeremy Zay")
         self.assertEqual(len(re.findall(r"<h1", html)), 1)
-        wide, phone = (re.search(rf'<svg class="print__{name}".*?</svg>', html, re.S)[0] for name in ("wide", "phone"))
-        self.assertEqual((wide.count("<g "), wide.count("<polygon"), phone.count("<g "), phone.count("<polygon")), (26, 312, 9, 126))
+        wide, phone = (re.search(rf'<div class="print__sheet print__{name}"><svg.*?</svg>', html, re.S)[0] for name in ("wide", "phone"))
+        self.assertEqual((wide.count("<g "), wide.count("<polygon"), phone.count("<g "), phone.count("<polygon")), (26, 234, 9, 90))
         for sheet in (wide, phone):   # each starts at the noise and ends at the last step
             steps = [int(n) for n in re.findall(r'data-step="(\d+)"', sheet)]
             self.assertEqual((steps[0], steps[-1]), (0, 50))
@@ -232,7 +232,7 @@ class HomeTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, url)
         still = re.search(r'<div class="run__field">(.*?)</div>', html, re.S)[1]   # silk.js starts from it
         self.assertEqual(still.count("<polygon"), 51)
-        for fact in ("Agentic engineering", "Five apps on the App Store", "Triple major", "Honors senior thesis", "SCIC tutor", "Program Analysis", "University of Hamburg"):
+        for fact in ("Agentic engineering", "Five apps on the App Store", "Triple major", "honors senior thesis", "SCIC tutor", "Program Analysis", "University of Hamburg"):
             self.assertIn(fact, html)
 
     def test_me_story_shows_its_photos(self):
@@ -304,7 +304,7 @@ class HomeTests(unittest.TestCase):
         for href in page.preloads[1:]:
             self.assertEqual(href, versioned(plain(href)))
             self.assertEqual(self.client.get(href).status_code, 200)
-        url = "/static/site/field/figure.js"
+        url = "/static/site/field/polydiff.js"   # me.js and silk.js import it
         self.assertEqual(parse(self.client.get("/me").text).importmap["imports"][url], versioned(url))
 
     def test_asset_version_follows_the_content(self):
