@@ -232,7 +232,7 @@ class HomeTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, url)
         still = re.search(r'<div class="run__field">(.*?)</div>', html, re.S)[1]   # silk.js starts from it
         self.assertEqual(still.count("<polygon"), 51)
-        for fact in ("Agentic engineering", "Five apps on the App Store", "Triple major", "Honors senior thesis"):
+        for fact in ("Agentic engineering", "Five apps on the App Store", "Triple major", "Honors senior thesis", "SCIC tutor", "Program Analysis", "University of Hamburg"):
             self.assertIn(fact, html)
 
     def test_me_story_shows_its_photos(self):

@@ -29,9 +29,8 @@
 .print .open, .run .open { flex: none; background: none; border: 0; cursor: pointer; }
 
 .me__part { margin-top: clamp(96px, 12vw, 160px); }
-.into { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s8) var(--s3); }
+.into { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5) var(--s3); }
 .into h3 { font-weight: 300; font-size: 34px; line-height: 40px; letter-spacing: -0.022em; }
-.into p { margin-top: var(--s1); max-width: 30em; color: var(--ink-2); text-wrap: pretty; }
 .far { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: center; }
 .run { margin: 0; padding-right: var(--s5); }
 .run__field { position: relative; touch-action: pan-y; }
@@ -75,7 +74,8 @@
   .print .open { display: block; width: fit-content; margin-top: var(--s1); }
   .print .open[hidden] { display: none; }
   .into, .far, .know { display: block; }
-  .into li + li, .know div + div { margin-top: var(--s5); }
+  .into li + li { margin-top: var(--s3); }
+  .know div + div { margin-top: var(--s5); }
   .into h3 { font-size: 28px; line-height: 34px; }
   .run { padding: 0; margin-bottom: var(--s8); }
   .story .sect__body > * + * { margin-top: var(--s6); }
