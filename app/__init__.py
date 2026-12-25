@@ -18,6 +18,7 @@ from .blueprints.skylight import bp as skylight_bp
 from .blueprints.feint import bp as feint_bp
 from .blueprints.thefates import bp as thefates_bp
 from .blueprints.blau import bp as blau_bp
+from .blueprints.dew import bp as dew_bp
 from .blueprints.dont_fret import bp as dont_fret_bp
 from .blueprints.machines import bp as machines_bp
 from .seo import bp as seo_bp
@@ -59,6 +60,7 @@ def create_app():
     app.register_blueprint(feint_bp)        # /feint: Feint's page, support and privacy policy (/feint/ itself is the game server's)
     app.register_blueprint(thefates_bp)     # /thefates: The Fates' page
     app.register_blueprint(blau_bp)         # /blau: Blau, the folding window stars
+    app.register_blueprint(dew_bp)          # /dew: Dew's page, the plant watering app
     app.register_blueprint(dont_fret_bp)    # /dont-fret/listening-test and its results in /admin
     app.register_blueprint(machines_bp)     # /admin/machines: what is running on which of my machines
     app.register_blueprint(seo_bp)          # /sitemap.xml, /robots.txt, and every public page's search tags

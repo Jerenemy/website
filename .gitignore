@@ -61,6 +61,11 @@
 !app/blueprints/blau/__init__.py
 !app/static/blau/
 !app/static/blau/**
+# Dew, my iPhone app for watering plants: its page (/dew)
+!app/blueprints/dew/
+!app/blueprints/dew/__init__.py
+!app/static/dew/
+!app/static/dew/**
 # Don't Fret's guitar listening test: the page, its answers API and admin results. The clips and
 # manifest are public static files; which clip is which lives in instance/ and is never committed
 !app/blueprints/dont_fret/
@@ -242,6 +247,7 @@ app/blog/*.pyc
 !tests/test_feint.py
 !tests/test_thefates.py
 !tests/test_blau.py
+!tests/test_dew.py
 !tests/test_outreach.py
 !tests/test_scic_reviews.py
 !tests/test_scic_history.py
