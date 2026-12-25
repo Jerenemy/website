@@ -25,15 +25,20 @@
 .print g:last-child polygon, .run polygon:last-child { stroke: var(--accent); stroke-width: 1.6; }
 .print__phone { display: none !important; }
 .print__ends { display: flex; justify-content: space-between; margin-top: var(--s3) !important; }
-.print figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); margin-top: var(--s2); color: var(--ink-2); font-size: var(--text-size); line-height: var(--text-lead); letter-spacing: 0; text-transform: none; }
-.print .open { flex: none; background: none; border: 0; cursor: pointer; }
+.print figcaption, .run figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); margin-top: var(--s2); color: var(--ink-2); font-size: var(--text-size); line-height: var(--text-lead); letter-spacing: 0; text-transform: none; }
+.print .open, .run .open { flex: none; background: none; border: 0; cursor: pointer; }
 
 .me__part { margin-top: clamp(96px, 12vw, 160px); }
 .into { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s8) var(--s3); }
 .into h3 { font-weight: 300; font-size: 34px; line-height: 40px; letter-spacing: -0.022em; }
 .into p { margin-top: var(--s1); max-width: 30em; color: var(--ink-2); text-wrap: pretty; }
 .far { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: center; }
-.run { width: 86%; max-width: 500px; margin: 0 auto; }
+.run { margin: 0; padding-right: var(--s5); }
+.run__field { position: relative; touch-action: pan-y; }
+.run canvas { position: absolute; top: -18%; left: calc(-1 * var(--margin)); width: calc(100% + 2 * var(--margin)); height: 136%; pointer-events: none; }
+.run.is-live svg { visibility: hidden; }
+.run:not(.is-live) .run__hint { display: none; }
+.run figcaption { margin-top: var(--s5); }
 .run polygon { stroke-width: 0.6; opacity: 0.6; }
 .run polygon:last-child { stroke-width: 2.4; opacity: 1; }
 .me h2.label, .know h3 { margin-bottom: var(--s2); font-weight: 400; }
@@ -72,7 +77,7 @@
   .into, .far, .know { display: block; }
   .into li + li, .know div + div { margin-top: var(--s5); }
   .into h3 { font-size: 28px; line-height: 34px; }
-  .run { width: 88%; margin-bottom: var(--s8); }
+  .run { padding: 0; margin-bottom: var(--s8); }
   .story .sect__body > * + * { margin-top: var(--s6); }
   .story .head { margin-top: var(--s6); }
   .story .head + .sect { margin-top: var(--s6); }

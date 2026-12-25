@@ -1,4 +1,4 @@
-// /me's print: "New noise" runs his diffusion model here (research/polydiff.js, the same network and steps as on
+// /me's print: "New noise" runs his diffusion model here (research/denoiser.js, the same network and steps as on
 // /research) and draws both sheets again, a step at a time. The model is fetched only when it is asked for.
 const root = document.querySelector('[data-print]'), button = root.querySelector('button');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
