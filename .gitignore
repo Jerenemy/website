@@ -265,4 +265,3 @@ app/blog/*.pyc
 
 # macOS folder metadata, wherever an allowlist above reaches
 .DS_Store
-!app/blueprints/public/apps.py
