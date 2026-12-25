@@ -94,7 +94,8 @@ def _authors(others=()) -> dict | list[dict]:
 def person() -> dict:
     """The person in full, for /me. sameAs is the frame's own links to his profiles elsewhere."""
     profiles = [link["href"] for link in _home_person()["links"] if link["id"] in ("github", "linkedin")]
-    return {**author(), "sameAs": profiles, **PERSON}
+    photo = absolute(url_for("static", filename="img/me.jpeg"))   # the picture on the page, at its full size
+    return {**author(), "image": photo, "sameAs": profiles, **PERSON}
 
 
 def _website() -> dict:

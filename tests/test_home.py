@@ -215,25 +215,23 @@ class HomeTests(unittest.TestCase):
     def test_me_page_is_the_first_work_and_links_its_story(self):
         html = self.client.get("/me").text
         self.assertIn("<title>Jeremy Zay · Software engineer and machine learning researcher</title>", html)
-        self.assertIn(f"01 / {len(self.published()):02d}", html)
-        self.assertIn('<span class="rail__name">About</span>', html)
         self.assertIn('href="/me/story"', html)
 
-    def test_me_titles_are_text_and_have_their_pictures(self):
-        """Every title on /me is real text, and the pictures on its stones exist in both sizes."""
+    def test_me_page_is_whole_without_a_script(self):
+        """The name, the photo, the print and the lists are in the page itself; only "New noise" waits for me.js."""
         html = self.client.get("/me").text
-        film = json.loads(re.search(r'<script type="application/json" id="film">(.*?)</script>', html, re.S)[1])
-        folder = ROOT / "app" / "static" / "img" / "me"
-        self.assertEqual(set(film), {p.stem for p in folder.glob("*.webp") if not p.stem.endswith("-s")})
-        named = [n for names in re.findall(r'data-film="([^"]*)"', html) for n in names.split()]
-        self.assertEqual(sorted(set(named) - set(film)), [])
-        self.assertEqual(sorted(set(film) - set(named)), [])   # nothing is kept that no title shows
-        for sizes in film.values():
-            self.assertEqual(len(sizes), 2)
-            for url in sizes:
-                self.assertEqual(self.client.get(url).status_code, 200, url)
-        titles = [re.sub(r"<[^>]+>", "", t) for t in re.findall(r'<h2 class="room__title"[^>]*>(.*?)</h2>', html, re.S)]
-        self.assertEqual(titles, ["Molecules", "Chess", "Sonar", "Karchive", "Curves", "Elsewhere"])
+        self.assertEqual(re.sub(r"<[^>]+>", "", re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S)[1]), "Jeremy Zay")
+        self.assertEqual(len(re.findall(r"<h1", html)), 1)
+        wide, phone = (re.search(rf'<svg class="print__{name}".*?</svg>', html, re.S)[0] for name in ("wide", "phone"))
+        self.assertEqual((wide.count("<g "), wide.count("<polygon"), phone.count("<g "), phone.count("<polygon")), (26, 312, 9, 126))
+        for sheet in (wide, phone):   # each starts at the noise and ends at the last step
+            steps = [int(n) for n in re.findall(r'data-step="(\d+)"', sheet)]
+            self.assertEqual((steps[0], steps[-1]), (0, 50))
+        for url in re.findall(r'(?:data-model-code|data-weights)="([^"]+)"', html) + re.findall(r'(/static/img/me-\d+\.webp\?v=\w+)', html):
+            with self.client.get(url) as response:
+                self.assertEqual(response.status_code, 200, url)
+        for fact in ("Five apps on the App Store", "Triple major", "Honors senior thesis"):
+            self.assertIn(fact, html)
 
     def test_me_story_shows_its_photos(self):
         html = self.client.get("/me/story").text
@@ -304,10 +302,8 @@ class HomeTests(unittest.TestCase):
         for href in page.preloads[1:]:
             self.assertEqual(href, versioned(plain(href)))
             self.assertEqual(self.client.get(href).status_code, 200)
-        me = parse(self.client.get("/me").text)
-        url = "/static/site/field/stones.js"
-        self.assertEqual(me.importmap["imports"][url], versioned(url))
-        self.assertIn(versioned(url), me.preloads)
+        url = "/static/site/field/figure.js"
+        self.assertEqual(parse(self.client.get("/me").text).importmap["imports"][url], versioned(url))
 
     def test_asset_version_follows_the_content(self):
         with tempfile.TemporaryDirectory() as folder, self.app.test_request_context():
