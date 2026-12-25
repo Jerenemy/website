@@ -41,7 +41,7 @@ main > * > *, .end > * { position: relative; z-index: 2; }
 
 /* The icon, with room around it. */
 .hero { height: 100vh; height: 100svh; min-height: 360px; background: var(--cobalt); color: var(--paper); overflow: hidden; }
-.spindle { position: absolute; right: 4vw; bottom: 15svh; height: 172svh; aspect-ratio: 600 / 2360; overflow: visible; }
+.spindle { position: absolute; right: 4vw; bottom: 15svh; height: min(172svh, 107vw); aspect-ratio: 600 / 2360; overflow: visible; }
 .spindle__swing { transform-origin: 512px -1400px; }
 .hero__words { position: absolute; left: var(--gutter); right: var(--gutter); bottom: max(7svh, 40px); }
 .hero h1 { margin-left: -.045em; font: 300 clamp(88px, 16.2vw, 330px)/.86 var(--display); letter-spacing: -.05em; }
