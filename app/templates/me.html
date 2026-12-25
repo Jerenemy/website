@@ -8,7 +8,7 @@
     (static/files/resume.pdf) and his own word: change them there and here together. Plain names, not sentences or a
     résumé's bullets, are how he wants it. #}
 {% block title %}{{ frame.name }} · Software engineer and machine learning researcher{% endblock %}
-{% block description %}Jeremy Zay, software engineer and machine learning researcher at Wesleyan University. Diffusion models, reinforcement learning and five apps on the App Store.{% endblock %}
+{% block description %}Jeremy Zay, software engineer and machine learning researcher at Wesleyan University. Diffusion models, reinforcement learning and six apps on the App Store.{% endblock %}
 {% block body_class %}me{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="{{ asset_url('site/me.css') }}">
@@ -19,7 +19,7 @@
 {% endblock %}
 {% block content %}
   <div class="opening">
-    {% call ui.head("Jeremy Zay", "Software engineer and machine learning researcher. Diffusion models, reinforcement learning, and five apps on the App Store.") %}{% endcall %}
+    {% call ui.head("Jeremy Zay", "Software engineer and machine learning researcher. Diffusion models, reinforcement learning, and six apps on the App Store.") %}{% endcall %}
     <figure class="opening__photo"><img src="{{ asset_url('img/me-960.webp') }}" srcset="{{ asset_url('img/me-960.webp') }} 960w, {{ asset_url('img/me-1440.webp') }} 1440w" sizes="(max-width: 760px) 100vw, 50vw" alt="Jeremy Zay at his Wesleyan graduation in a red cap, looking down" width="1440" height="960" fetchpriority="high" decoding="async"></figure>
   </div>
 
@@ -43,7 +43,7 @@
         ("2026", "Triple major", "Computer science, mathematics, integrative sciences"),
         ("2026", "Honors", "Computer science and the College of Integrative Sciences, with an honors senior thesis"),
         ("Summer 2026", "Chatham Financial", "Software engineering intern, Denver"),
-        ("Now", "Five apps on the App Store", ""),
+        ("Now", "Six apps on the App Store", ""),
         ("2027", "Master’s in computer science", "Wesleyan, expected"),
       ] %}
       <li class="years__one"><p class="label"><span class="here" aria-hidden="true"></span>{{ when }}</p><h3>{{ what }}</h3>{% if more %}<p>{{ more }}</p>{% endif %}</li>

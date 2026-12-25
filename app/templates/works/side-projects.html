@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% import "partials/_ui.html" as ui with context %}
+{% block title %}Side projects · {{ frame.name }}{% endblock %}
+{% block description %}Side projects by Jeremy Zay: eQoScan, reusable food containers tracked by QR code; EAR, a search that finds a picture by its sound; and Asteroids in Python.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset_url('site/works/side-projects.css') }}">{% endblock %}
+{% block body_class %}sides{% endblock %}
+{% block content %}
+  {#- One drawing in points stands beside the words and turns into whichever project is being read
+      (site/works/side-projects.js). Without WebGL 2 the words stand alone. #}
+  <div class="sides__grid">
+    {% call ui.head("Side projects", where="Side projects") %}{% endcall %}
+    <div class="sides__stage" aria-hidden="true"><canvas></canvas></div>
+    <article class="side" data-form="qr" data-reveal>
+      <h2>eQoScan</h2>
+      <p>Reusable food containers for campuses, tracked by QR code. Built in a weekend at WesHack, where it won the Internship Prize.</p>
+      {{ ui.open(url_for('public.eqoscan'), "See eQoScan") }}
+    </article>
+    <article class="side" id="ear" data-form="ear" data-reveal>
+      <h2>EAR</h2>
+      <p>Finds a picture by its sound, or a sound by its picture. Works with your own photos and recordings.</p>
+      {{ ui.open("/ear/", "Try EAR") }}
+    </article>
+    <article class="side" data-form="asteroids" data-reveal>
+      <h2>Asteroids</h2>
+      <p>The arcade classic in Python, from my high school senior project. Runs in the browser, with a leaderboard.</p>
+      <p class="side__acts">{{ ui.open(url_for('public.game_play'), "Play") }}{{ ui.open(url_for('public.game'), "High scores", quiet=True) }}</p>
+    </article>
+  </div>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset_url('site/works/side-projects.js') }}"></script>{% endblock %}

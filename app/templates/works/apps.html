@@ -1,0 +1,40 @@
+{% extends "layout.html" %}
+{% import "partials/_ui.html" as ui with context %}
+{% block title %}Apps for iPhone, iPad and Mac · {{ frame.name }}{% endblock %}
+{% block description %}Every app by Jeremy Zay for iPhone, iPad and Mac: {{ (on_store + in_testing) | map(attribute="name") | join(", ") }}.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset_url('site/works/apps.css') }}">{% endblock %}
+{% block body_class %}apps{% endblock %}
+{#- A wall of pictures, one an app, each in the app's own colours (app/blueprints/public/apps.py). #}
+{%- macro wall(apps, first=0) %}
+<ul class="wall">
+  {%- for app in apps %}
+  <li class="app app--{{ app.id }}" data-reveal>
+    <a href="{{ app.href }}">
+      <span class="app__picture">
+        <picture>
+          {%- if app.id == "feint" %}<source media="(max-width: 700px)" srcset="{{ asset_url('site/apps/feint-tall.webp') }}" width="900" height="1125">{% endif %}
+          <img src="{{ asset_url('site/apps/' ~ app.id ~ '.webp') }}" alt="" loading="{{ 'eager' if loop.index <= first else 'lazy' }}" decoding="async">
+        </picture>
+      </span>
+      <img class="app__icon" src="{{ asset_url('site/apps/' ~ app.id ~ '-icon.webp') }}" alt="" width="48" height="48" loading="lazy" decoding="async">
+      <span class="app__name">{{ app.name }}</span>
+      <span class="app__line">{{ app.line }}</span>
+      <span class="app__on label">{{ app.on }}</span>
+    </a>
+  </li>
+  {%- endfor %}
+</ul>
+{%- endmacro %}
+{% block content %}
+  {% call ui.head("Apps", where="Apps") %}{% endcall %}
+  <section aria-labelledby="store">
+    <h2 class="wall__name" id="store" data-reveal>App Store</h2>
+    {{- wall(on_store, 2) }}
+  </section>
+  {%- if in_testing %}
+  <section aria-labelledby="testing">
+    <h2 class="wall__name" id="testing" data-reveal>TestFlight</h2>
+    {{- wall(in_testing) }}
+  </section>
+  {%- endif %}
+{% endblock %}

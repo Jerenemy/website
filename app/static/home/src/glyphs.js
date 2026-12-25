@@ -48,6 +48,10 @@ export const GLYPHS = {
   asteroids: { strokes: ['M14.6 8.4 L8.8 20.9 L8.6 14.6 L2.9 12.4 Z', 'M16.6 14.9 L20.8 14.1 L21.2 18.4 L17.6 20.9 L14.9 18.4 Z'], dot: [18.9, 4.6] },
   // An ear with an eye in it.
   ear: { strokes: ['M5.1 10.2 C4.8 5.6 8.2 2.9 12.4 3 C17 3.1 19.8 6.4 19.4 10.4 C19 14.4 15.4 14.8 14.8 17.8 C14.1 21.3 9.4 21.9 7.7 18.6', 'M8.8 10.1 C10 6.6 14.2 6.5 15.8 9.4'], dot: [12.1, 11.9, 2.3] },
+  // Four apps on a screen, one of them just tapped.
+  apps: { strokes: ['M4 4 C6 3.7 8 3.7 9.7 4 C10 6 10 8 9.7 9.8 C8 10.1 6 10.1 4 9.8 C3.7 8 3.7 6 4 4', 'M14.4 4 C16.4 3.7 18.4 3.7 20.1 4 C20.4 6 20.4 8 20.1 9.8 C18.4 10.1 16.4 10.1 14.4 9.8 C14.1 8 14.1 6 14.4 4', 'M4 14.4 C6 14.1 8 14.1 9.7 14.4 C10 16.4 10 18.4 9.7 20.2 C8 20.5 6 20.5 4 20.2 C3.7 18.4 3.7 16.4 4 14.4'], dot: [17.2, 17.3, 3.3] },
+  // Three odd pieces, nothing to do with each other.
+  'side-projects': { strokes: ['M3 10.6 L8 3 L12.8 10.4 Z', 'M10.2 20.6 L10.6 14.2 L17.4 14.6 L17 21 Z'], dot: [18.6, 7.2, 2.9] },
   // Chalk, sharp and dry, running into a drop of ink.
   thaw: { strokes: ['M3 11.4 L6.2 3.4 L9.4 11.2 L12.6 3.6 L14.8 8.6 C15.8 11 19 7.6 19 13'], dot: [19, 18.6, 2.8] },
   // The hill, the stone, and whoever is behind it.

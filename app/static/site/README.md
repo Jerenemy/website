@@ -140,6 +140,14 @@ function each: board, sonar, asteroids, qr), `field.js` moves the points between
 library), and `figure.js` puts one beside a page's title: `ui.head("Title", form="board")`. To draw a new
 work, add a function to `FORMS`, and its `REACH` if it is wider than it is tall.
 
+## /apps and /side-projects
+
+Works that share one place on the homepage. /apps is a wall of pictures: the list is
+`app/blueprints/public/apps.py`, and an app moves from TestFlight to App Store by itself when its page's
+blueprint gets a `STORE_URL` (then change the count on /me; a test checks it). Each has `apps/<id>.webp` and
+`apps/<id>-icon.webp` here. /side-projects is one drawing in points (`field/`) that becomes whichever project
+is being read. `PARTS` in `app/design.py` says which pages belong to which, for the link back and the sitemap.
+
 ## /me: from noise to a shape
 
 /me (`me.css`, `templates/me.html`) says who he is, not what he made: that is the homepage's. It is one story told

@@ -15,7 +15,9 @@ from flask import Blueprint, Response, render_template, request, url_for
 from markupsafe import Markup
 
 from .blog import get_blog_store
+from .blueprints.public.apps import on_store
 from .blueprints.public.routes import HOME_NAME, ZAYCHESS_CURRENT_VERSION, ZAYCHESS_MIN_MACOS, _home_person
+from .design import PARTS
 from .portfolio import get_portfolio_store
 
 bp = Blueprint("seo", __name__)
@@ -29,7 +31,7 @@ WEBSITE_ID = f"{ORIGIN}/#website"
 PAGES = (
     "public.index", "public.me", "public.blog", "public.contact",
     "public.zaychess", "public.zaychess_support", "public.zaychess_privacy",
-    "public.eqoscan", "public.chatham", "public.game", "public.research",
+    "public.apps", "public.side_projects", "public.eqoscan", "public.chatham", "public.game", "public.research",
     "skylight.about", "skylight.support", "skylight.privacy",
     "feint.about", "feint.support", "feint.privacy",
     "thefates.about",
@@ -131,6 +133,10 @@ def _structured_data(endpoint: str, url: str, title: str, description: str) -> d
             {"@type": "CreativeWork", "genre": "Research poster", "name": name, "author": _authors(others),
              "dateCreated": year, "url": absolute(url_for(pdf))}
             for item_id, (name, others, year, pdf) in POSTERS.items() if store.get_item(item_id)]}
+    elif endpoint == "public.apps":
+        data = {"@type": "CollectionPage", "name": title, **page, "author": author(), "hasPart": [
+            {"@type": "SoftwareApplication", "name": app["name"], "operatingSystem": app["on"], "url": absolute(app["href"]) if app["href"].startswith("/") else app["href"]}
+            for app in on_store()]}
     elif endpoint in WORKS:
         work = dict(WORKS[endpoint])
         data = {**work, **page, "author": _authors(work.get("author", ()))}
@@ -165,11 +171,11 @@ def seo_context() -> dict:
 
 
 def sitemap_urls() -> list[str]:
-    """Every page worth finding: PAGES (less a work's page whose work is unpublished), the posts, the PDFs."""
+    """Every page worth finding: PAGES (less a work's page whose work is unpublished and not gathered on a published one), the posts, the PDFs."""
     items = get_portfolio_store().list_items(include_unpublished=True)
     paths = {published: {urlsplit(item["href"]).path.rstrip("/") for item in items if item["is_published"] is published}
              for published in (True, False)}
-    hidden = paths[False] - paths[True]
+    hidden = {path for path in paths[False] - paths[True] if PARTS.get(path) not in paths[True]}
     pages = [url_for(endpoint) for endpoint in PAGES]
     posts = [url_for("public.blog_post", slug=post["slug"]) for post in get_blog_store().list_posts()]
     return [absolute(path) for path in

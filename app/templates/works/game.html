@@ -5,7 +5,7 @@
 {% block head %}<link rel="stylesheet" href="{{ asset_url('site/works/asteroids.css') }}">{% endblock %}
 {% block body_class %}asteroids{% endblock %}
 {% block content %}
-  {% call ui.head("Asteroids", line=work_nav.work.line if work_nav else None, where="Game", form="asteroids") %}
+  {% call ui.head("Asteroids", line="The arcade classic, rebuilt in PyGame", where="Game", form="asteroids") %}
     {{ ui.open(url_for('public.game_play'), "Play") }}
   {% endcall %}
 
