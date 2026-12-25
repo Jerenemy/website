@@ -9,21 +9,38 @@ from flask import Blueprint, render_template, url_for
 
 bp = Blueprint('feint', __name__)
 
-# The store link. None until the App Store listing (or a public TestFlight link) exists: the page then says the game
-# is coming to iPhone instead of linking. Set it to https://apps.apple.com/app/id<APPLE_ID> once the app is live.
-STORE_URL = None
+STORE_URL = 'https://apps.apple.com/app/id6841293283'
 UPDATED = 'December 2, 2026'
 
-# The screenshot strip on the page, in App Store order: (file stem in static/feint/img/shots/, alt text).
-SHOTS = [
-    ('01', 'The Ghost takes the Overlord: a duel on the board, the Ghost cutting down the Overlord under a painted skyline.'),
-    ('02', "You can't see their army: a row of identical sealed enemy pods facing your units, each marked with its rank."),
-    ('03', 'Every fight is a reveal: a Juggernaut beside the enemy unit it just revealed, ranks 7 and 5.'),
-    ('04', 'She reads as a Commander: Cass "Ninth" Moreau on a lit turntable, her ability written below.'),
-    ('05', 'Make them guess wrong: a Ghost and an Overlord facing off, their ranks stamped above them.'),
-    ('06', 'Pick your crew: specialists standing on a rooftop table at night.'),
-    ('07', 'Open a cache every match: a sealed cache glowing violet between rows of figures.'),
-    ('08', 'New faces join the fight: a new specialist, Mother Sorrel, out of a cache in gold light.'),
+# The pods on the page, left to right: (image in static/feint/img/pods/, its size, what was inside, what happens when
+# your Agent, a 6, attacks it). Outcomes follow the game's rules (resolveCombat in kiln's games/feint/rules).
+PODS = [
+    ('breaker', '', 'Breaker, 3', 'Your 6 is higher. The Breaker leaves the board.'),
+    ('bomb', 'low', 'Logic Bomb', 'Your Agent is gone. Only a Breaker can defuse one.'),
+    ('operative', '', 'Operative, 5', 'Your 6 is higher, by one.'),
+    ('core', 'mid', 'Data Core', 'You took their Data Core. You win the match.'),
+    ('enemy-agent', '', 'Agent, 6', 'Equal ranks. Both units fall.'),
+]
+
+# The ten ranks, highest first: (rank, name, rule, where the face sits in the painting as object-position).
+RANKS = [
+    (10, 'Overlord', "Beats every rank. A Ghost's strike kills it.", '55% 35%'),
+    (9, 'Director', 'Only an Overlord outranks it.', '35% 20%'),
+    (8, 'Commander', 'Beats a 7 and everything under it.', '52% 10%'),
+    (7, 'Juggernaut', 'The biggest unit on the board, and still only a 7.', '60% 15%'),
+    (6, 'Agent', 'Falls to four ranks and beats the rest.', '62% 30%'),
+    (5, 'Operative', 'Sits in the middle of the order.', '62% 10%'),
+    (4, 'Enforcer', 'Beats a Breaker, a Runner or a Ghost.', '55% 5%'),
+    (3, 'Breaker', 'The only unit that defuses a Logic Bomb.', '68% 20%'),
+    (2, 'Runner', 'Dashes any distance along a free line.', '50% 5%'),
+    (1, 'Ghost', 'Strikes down the Overlord. Loses to the rest.', '70% 10%'),
+]
+
+# (name, squares a side, rows each army fills, note)
+BOARDS = [
+    ('Skirmish', 6, 2, '12 units a side, about five minutes'),
+    ('Standard', 8, 3, '24 units a side'),
+    ('Classic', 10, 4, '40 units a side'),
 ]
 
 
@@ -34,7 +51,8 @@ def pages(current):
 
 @bp.get('/feint')
 def about():
-    return render_template('feint/about.html', pages=pages('feint.about'), store_url=STORE_URL, shots=SHOTS)
+    return render_template('feint/about.html', pages=pages('feint.about'), store_url=STORE_URL,
+                           pods=PODS, ranks=RANKS, boards=BOARDS)
 
 
 @bp.get('/feint/support', strict_slashes=False)
