@@ -32,6 +32,7 @@ PAGES = (
     "public.eqoscan", "public.chatham", "public.game", "public.research",
     "skylight.about", "skylight.support", "skylight.privacy",
     "feint.about", "feint.support", "feint.privacy",
+    "thefates.about",
     "blink.support", "blink.privacy",
     "scic.hub", "scic.reviews",
 )
@@ -48,7 +49,7 @@ PERSON = {
 }
 
 # The works with a page here: what each is. No offers or ratings, because the pages show none.
-# Feint is not among them: its pages write their own tags and load no <script> of any kind.
+# Feint and The Fates are not among them: their pages write their own tags. Feint's load no <script> of any kind.
 WORKS = {
     "public.zaychess": {
         "@type": "SoftwareApplication", "name": "Zaychess", "applicationCategory": "GameApplication",

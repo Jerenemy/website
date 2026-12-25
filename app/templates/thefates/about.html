@@ -1,0 +1,186 @@
+{#- The Fates' page. It has its own frame, like Feint's: the app's type and colors, everything served from here.
+    Look: static/thefates/thefates.css. Movement: thefates.js; without it (or with reduced motion) the page is whole,
+    only still. Where its words and pictures come from: blueprints/thefates/__init__.py. -#}
+{%- set description = 'A knitting app for iPhone. Find a pattern, learn its stitches, and open it on the row you left.' -%}
+{%- set title = 'The Fates, a knitting app for iPhone' -%}
+{%- macro img(name) %}{{ url_for('static', filename='thefates/img/' ~ name) }}{% endmacro -%}
+{%- macro phone(name, alt) %}<img class="phone" src="{{ img('phone-' ~ name ~ '.webp') }}" width="804" height="1748" alt="{{ alt }}" loading="lazy" decoding="async">{% endmacro -%}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#1f4fb8">
+  <title>{{ title }}</title>
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="https://jeremyzay.com/thefates">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="The Fates">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="https://jeremyzay.com/thefates">
+  <meta property="og:image" content="https://jeremyzay.com{{ img('og.jpg') }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Fates, beside a drop spindle wound with cream yarn on cobalt blue.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ title }}">
+  <meta name="twitter:description" content="{{ description }}">
+  <meta name="twitter:image" content="https://jeremyzay.com{{ img('og.jpg') }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ img('icon-32.png') }}">
+  <link rel="apple-touch-icon" href="{{ img('icon-180.png') }}">
+  <link rel="preload" href="{{ url_for('static', filename='thefates/fonts/NewsreaderDisplay-Light.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ asset_url('thefates/thefates.css') }}">
+  <script src="{{ asset_url('thefates/thefates.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  {#- One thread for the whole page. It's drawn as far as the reader has come: "you are here", as in the app. #}
+  <svg class="thread" aria-hidden="true">
+    {#- Cream while it hangs from the spindle, cobalt once it reaches the page. #}
+    <defs><linearGradient id="dyed" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="1000"><stop offset="0" stop-color="#efeeec"/><stop offset="0" stop-color="#efeeec" data-dip/><stop offset="0" stop-color="#2f62d2" data-dip/><stop offset="1" stop-color="#2f62d2"/></linearGradient>
+    <linearGradient id="ply" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="1000"><stop offset="0" stop-color="#c9d3ea"/><stop offset="0" stop-color="#c9d3ea" data-dip/><stop offset="0" stop-color="#7f9fff" data-dip/><stop offset="1" stop-color="#7f9fff"/></linearGradient></defs>
+    <path class="thread__line" stroke="url(#dyed)"/><path class="thread__ply" stroke="url(#ply)"/></svg>
+
+  <main id="main">
+    <header class="hero">
+      <svg class="spindle" viewBox="212 -1400 600 2360" aria-hidden="true">
+        <g class="spindle__swing">
+          <path d="M512 -2400V160" stroke="#efeeec" stroke-width="26"/>
+          <path d="M490 152Q490 130 512 130T534 152L540 870Q532 950 512 950T484 870Z" fill="#93b4ff"/>
+          <path d="M484 194L540 170M484 227.3L540 203.3M484 260.7L540 236.7" stroke="#efeeec" stroke-width="20.8" stroke-linecap="round"/>
+          <path d="M332 756H692Q712 756 712 778C712 836 612 860 512 860S312 836 312 778Q312 756 332 756Z" fill="#93b4ff"/>
+          <clipPath id="cop"><path d="M512 270C617 308 762 440 762 563C762 676 692 742 512 742S262 676 262 563C262 440 407 308 512 270Z"/></clipPath>
+          <g clip-path="url(#cop)">
+            <rect x="250" y="260" width="524" height="490" fill="#efeeec"/>
+            <g class="spindle__wind" fill="none" stroke="#1f4fb8" stroke-width="18">
+              {%- for i in range(-2, 9) %}
+              <path d="M242 {{ 384 + i * 67.5 }}c170 44 370 12 540-80"/>
+              {%- endfor %}
+            </g>
+          </g>
+        </g>
+      </svg>
+      <div class="hero__words">
+        <h1>The Fates</h1>
+        <p>A knitting app for iPhone. It opens your pattern on the row you left.</p>
+        {%- if store_url %}
+        <a class="button button--pale" href="{{ store_url }}">Get it on the App Store</a>
+        {%- else %}
+        <p class="quiet">In testing now. Coming to the App Store.</p>
+        {%- endif %}
+      </div>
+    </header>
+
+    <section class="sisters" data-side="left">
+      <p class="sisters__words">In the Greek story, three sisters share one thread. Clotho spins it, Lachesis measures it and Atropos cuts it. A knitter would say cast on, count, bind off.</p>
+      <img src="{{ img('needles.webp') }}" width="1024" height="1612" alt="A ball of cobalt wool. Its yarn winds down a sunlit plaster wall to a piece of leaf lace on the needles." loading="lazy" decoding="async">
+    </section>
+
+    <section class="find" data-side="right" aria-labelledby="find-title">
+      <h2 id="find-title" class="sentence">I want to knit <button type="button" class="word" data-word aria-label="Change what to knit" aria-describedby="find-title">{{ patterns[0][1] }}</button><span aria-hidden="true">.</span></h2>
+      <p class="lede">Searching starts with one sentence. Tap a word to change it, or type what you’re after in your own words. The patterns come from Ravelry.</p>
+      <div class="racks" role="group" aria-label="What to knit">
+        {%- for image, words, name, details, alt in patterns %}
+        <button type="button" class="rack" data-words="{{ words }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
+          <img src="{{ img(image ~ '.webp') }}" width="900" height="1350" alt="{{ alt }}" loading="lazy" decoding="async">
+          <span class="rack__name"><b>{{ name }}</b> <span>{{ details }}</span></span>
+        </button>
+        {%- endfor %}
+      </div>
+    </section>
+
+    <section class="learn" aria-labelledby="learn-title" data-frames="{{ url_for('static', filename='thefates/knit/') }}">
+      <div class="learn__stage">
+        <img class="learn__still" src="{{ url_for('static', filename='thefates/knit/28.webp') }}" width="1440" height="900" alt="Two see-through hands knitting cream yarn on wooden needles. The stitch being made is dark blue." loading="lazy" decoding="async">
+        <canvas aria-hidden="true"></canvas>
+        <div class="learn__words">
+          <h2 id="learn-title">Forgot how a stitch goes?</h2>
+          <p class="learn__about">Lessons are one tap away while you knit. The yarn moves like yarn, and you can see through the hands.</p>
+          <ol>
+            {%- for frame, words in steps %}
+            <li data-frame="{{ frame }}">{{ words }}</li>
+            {%- endfor %}
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="knit" data-side="left" aria-labelledby="knit-title">
+      <div class="knit__words">
+        <h2 id="knit-title">Touch your row and it’s marked</h2>
+        <p class="lede">The thread stays there until you move it. Close the app, come back next week, and the pattern opens on that row. Try it on this one.</p>
+        <div class="widget" role="group" aria-label="Home screen widget">
+          <img src="{{ img('fabric.webp') }}" width="1024" height="1536" alt="" loading="lazy" decoding="async">
+          <div>
+            <p class="widget__name">Old Harbour Pullover</p>
+            <p class="widget__row" aria-live="polite">Row <span data-row>3</span> of 16</p>
+          </div>
+          <button type="button" data-next aria-label="Next row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+        <p class="quiet">The widget keeps count from your home screen, if you like to count. If you don’t, leave it off and the app shows your page.</p>
+      </div>
+      <div class="page">
+        <h3>Back</h3>
+        <p>Begin cable pattern:</p>
+        <ol class="rows">
+          {%- for words in rows %}
+          <li><button type="button" aria-pressed="{{ 'true' if loop.index == 3 else 'false' }}"><b>Row {{ loop.index }} ({{ 'RS' if loop.index is odd else 'WS' }}):</b> {{ words }}</button></li>
+          {%- endfor %}
+        </ol>
+        <div class="lifeline" aria-hidden="true"><svg preserveAspectRatio="none"><path/></svg></div>
+      </div>
+    </section>
+
+    <section class="see" aria-labelledby="see-title">
+      <div class="see__words">
+        <h2 id="see-title">See it before you cast on</h2>
+        <p class="lede">The app can read a pattern and draw the sweater it makes, stitch by stitch. This one came from the pattern above.</p>
+        <div class="yarns" role="group" aria-label="Yarn color">
+          {%- for image, name, color in yarns %}
+          <button type="button" style="--yarn: {{ color }}" data-yarn="{{ image }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><span class="sr">{{ name }}</span></button>
+          {%- endfor %}
+          <span class="yarns__name" aria-live="polite">{{ yarns[0][1] }}</span>
+        </div>
+        <p class="quiet">If any part of a pattern is unclear, the app says so and leaves the picture out.</p>
+      </div>
+      <div class="see__piece">
+        {%- for image, name, color in yarns %}
+        <img {% if loop.first %}class="is-on" src{% else %}data-src{% endif %}="{{ img('knitted-' ~ image ~ '.webp') }}" data-piece="{{ image }}" width="1200" height="1400" alt="A cabled pullover in {{ name|lower }} on a dress form, drawn by the app." loading="lazy" decoding="async">
+        {%- endfor %}
+      </div>
+    </section>
+
+    <section class="keep" data-side="right" aria-labelledby="keep-title">
+      <h2 id="keep-title">One tap and you’re knitting</h2>
+      <p class="lede">The app opens on what’s on your needles. Everything else you’ve bought, saved or only looked at is on the shelf.</p>
+      <div class="phones">
+        {{ phone('pattern', 'A pattern’s page: the Fern Cardigan, the yarn and needles it needs, and a button to import the PDF.') }}
+        {{ phone('now', 'The Knitting tab: the Fern Cardigan at row 7 of 12, with a Keep knitting button.') }}
+        {{ phone('shelf', 'The Shelf: a cardigan, a hat, socks and a pullover, each with the row it’s on.') }}
+      </div>
+    </section>
+
+    <section class="promise" data-side="left">
+      <p>There are no ads, and there won’t be any. If a pattern has a mistake, you can write the right number over it, and your correction stays.</p>
+    </section>
+  </main>
+
+  <footer class="end">
+    <img class="end__cloth" src="{{ img('fabric.webp') }}" width="1024" height="1536" alt="" loading="lazy" decoding="async">
+    <div class="end__card">
+      <img src="{{ img('icon-180.png') }}" width="180" height="180" alt="The Fates’ icon: a drop spindle wound with cream yarn, on cobalt." loading="lazy">
+      <p class="end__name">The Fates</p>
+      {%- if store_url %}
+      <a class="button" href="{{ store_url }}">Get it on the App Store</a>
+      {%- else %}
+      <p>Coming to iPhone, on iOS 26.</p>
+      {%- endif %}
+      <p class="end__made">Made by <a href="{{ url_for('public.index') }}">Jeremy Zay</a>. <a href="{{ url_for('public.contact') }}">Say hello</a></p>
+      <p class="end__fine">© {{ year }} Jeremy Zay. The patterns shown, and their ratings, are samples made for the app. Ravelry is a separate service. Apple, iPhone and App Store are trademarks of Apple Inc.</p>
+    </div>
+  </footer>
+</body>
+</html>
