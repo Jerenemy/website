@@ -1,0 +1,155 @@
+{#- Blau's page wears the app's look, not the site's frame: a dark window with one paper star in it. The star is a
+    fixed canvas behind everything (static/blau/page.js); each section only says where it hangs and what it does.
+    Without WebGL 2 or JavaScript the star is a still picture and the page reads the same. -#}
+{%- set title = "Blau: paper window stars that fold themselves" %}
+{%- set description = "Blau is an app that folds Waldorf window stars out of kite paper on your iPhone, iPad, Mac and Apple TV. Watch one fold, pick from sixty, or make your own." %}
+{%- set share = "https://jeremyzay.com" ~ url_for('static', filename='blau/img/share.jpg') %}
+{%- macro pic(name) %}{{ url_for('static', filename='blau/img/' ~ name) }}{% endmacro -%}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#09090d">
+  <title>{{ title }}</title>
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="https://jeremyzay.com/blau">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Blau">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="https://jeremyzay.com/blau">
+  <meta property="og:image" content="{{ share }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The word Blau beside an eleven-pointed star folded from blue kite paper, lit from behind.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ title }}">
+  <meta name="twitter:description" content="{{ description }}">
+  <meta name="twitter:image" content="{{ share }}">
+  <link rel="icon" type="image/png" href="{{ pic('icon-180.png') }}">
+  <link rel="apple-touch-icon" href="{{ pic('icon-180.png') }}">
+  <link rel="stylesheet" href="{{ asset_url('blau/blau.css') }}">
+  <script type="importmap">{{ {"imports": module_map('blau')} | tojson }}</script>
+  <script type="module" src="{{ asset_url('blau/page.js') }}"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="window" aria-hidden="true">
+    <img class="window__still" src="{{ pic('blau.webp') }}" width="1000" height="1000" alt="" fetchpriority="high">
+    <canvas class="window__star" id="star"></canvas>
+  </div>
+
+  <header class="bar">
+    <a class="bar__mark" href="#main">Blau</a>
+    <nav aria-label="On this page"><a href="#fold">Fold</a><a href="#stars">Stars</a><a href="#make">Make one</a><a href="#screens">Screens</a></nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" data-stage="hero" aria-labelledby="t-hero">
+      <div class="hero__copy">
+        <h1 id="t-hero">Blau</h1>
+        <p class="lead">Waldorf schools hang folded stars of kite paper in their windows. Blau folds them on your screen.</p>
+        <p class="acts">
+          {%- if store_url %}<a class="lit" href="{{ store_url }}">Get it on the App Store</a>{% endif %}
+          <a class="{{ 'glass' if store_url else 'lit' }}" href="#make">Make a star</a>
+          <a class="glass" href="#fold">Watch one fold</a>
+        </p>
+        <p class="quiet">For iPhone, iPad, Mac and Apple TV</p>
+      </div>
+    </section>
+
+    <div class="story" id="fold" data-stage="story">
+      <section class="step"><div><h2>Start with one sheet</h2><p>A rectangle of kite paper, twice as long as it is wide. Light comes straight through it.</p></div></section>
+      <section class="step"><div><h2>Fold the top corners in</h2><p>Both edges meet on the centre line. Where the paper is doubled, the blue gets deeper.</p></div></section>
+      <section class="step"><div><h2>Then the bottom corners</h2><p>This end will sit at the middle of the star, so it needs a point too.</p></div></section>
+      <section class="step"><div><h2>Fold the top in again</h2><p>The long edges come to the centre line a second time, and the sheet has become a leaf.</p></div></section>
+      <section class="step"><div><h2>Fan out eleven of them</h2><p>Each leaf overlaps its neighbours. The pattern comes from how many sheets the light has to cross.</p></div></section>
+    </div>
+
+    <section class="split" id="stars" data-stage="stars" aria-labelledby="t-stars">
+      <div class="hang">
+      <p class="label" aria-live="polite"><b id="star-name">Eleven Winds</b><span id="star-note"></span></p>
+      <div class="panel">
+        <h2 id="t-stars">Sixty stars to start with</h2>
+        <p class="panel__text live">Pick one and the star in the window turns into it.</p>
+        <div class="tabs live" id="shelf-tabs" role="group" aria-label="Kinds of star" hidden></div>
+        {%- for shelf in shelves %}
+        <div class="shelf" data-shelf="{{ shelf.title }}">
+          <h3>{{ shelf.title }}</h3>
+          <ul>
+            {%- for star in shelf.stars %}
+            <li><button type="button" data-star="{{ star.id }}"><img src="{{ pic('thumb/' ~ star.id ~ '.webp') }}" width="260" height="260" alt="" loading="lazy" decoding="async"><span>{{ star.name }}</span></button></li>
+            {%- endfor %}
+          </ul>
+        </div>
+        {%- endfor %}
+        <p class="acts live"><button class="glass" type="button" id="surprise">Invent a new one</button></p>
+      </div>
+      </div>
+    </section>
+
+    <section class="split split--make" id="make" data-stage="make" aria-labelledby="t-make">
+      <div class="hang">
+      <p class="label live"><button class="lit" type="button" id="watch">Watch it fold</button></p>
+      <div class="panel">
+        <h2 id="t-make">Make your own</h2>
+        <p class="panel__text">Choose a sheet, fold it, and dye it. The app has the same controls, with up to three rings.</p>
+        <div class="tabs maker__tabs live" id="parts" role="group" aria-label="What to change"><button type="button" data-part="sheet" aria-pressed="true">Sheet</button><button type="button" data-part="folds" aria-pressed="false">Folds</button><button type="button" data-part="paper" aria-pressed="false">Paper</button></div>
+        <form class="maker live" id="maker" data-part="sheet" onsubmit="return false">
+          <fieldset class="maker__points" data-of="sheet"><legend>Points</legend><input type="range" id="points" min="5" max="16" step="1" value="12" aria-label="Points"><output id="points-out" for="points">12</output></fieldset>
+          <fieldset data-of="sheet"><legend>Sheet</legend><div class="row" id="sheets"></div></fieldset>
+          <fieldset data-of="folds"><legend>Folds so far</legend><div class="row" id="folded"></div></fieldset>
+          <fieldset data-of="folds"><legend>Fold next</legend><div class="row" id="next"></div></fieldset>
+          <fieldset data-of="paper"><legend>Paper</legend><div class="row row--dye" id="papers"></div></fieldset>
+          <fieldset data-of="paper"><legend>Dipped in</legend><div class="row row--dye" id="dips"></div></fieldset>
+          <div class="maker__more" data-of="sheet"><label><input type="checkbox" id="inner" checked> A ring inside</label><label><input type="checkbox" id="swirl"> Pinwheel</label></div>
+        </form>
+        <p class="still-only">This part needs a browser with WebGL 2.</p>
+      </div>
+      </div>
+    </section>
+
+    <section class="solid" id="screens" aria-labelledby="t-screens">
+      <div class="wrap">
+        <h2 id="t-screens">Hang it on any screen you have</h2>
+        <ul class="lineup">
+          <li class="is-tv"><div class="tv"><img src="{{ pic('tv.webp') }}" width="1200" height="675" alt="A red and yellow star filling a television." loading="lazy" decoding="async"></div><h3>Apple TV</h3><p>Leave it on and it folds one star after another.</p></li>
+          <li class="is-mac"><div class="mac"><img src="{{ pic('mac.webp') }}" width="1000" height="625" alt="A blue and violet star on a Mac's desktop." loading="lazy" decoding="async"></div><h3>Mac</h3><p>Stars fold on the desktop, behind your icons.</p></li>
+          <li class="is-ipad"><div class="pad"><img src="{{ pic('ipad.webp') }}" width="560" height="747" alt="A star that runs from blue to pink on an iPad." loading="lazy" decoding="async"></div><h3>iPad</h3><p>Every star, and more room to design one.</p></li>
+          <li class="is-phone"><div class="phone"><img src="{{ pic('lock.webp') }}" width="620" height="1343" alt="A scarlet star on an iPhone's Lock Screen, under the clock." loading="lazy" decoding="async"><span class="clock" aria-hidden="true"><i>Friday, December 25</i>9:41</span></div><h3>iPhone</h3><p>Save a star as a Live Photo, and it folds when your phone wakes.</p></li>
+        </ul>
+      </div>
+
+      <div class="wrap wrap--app">
+        <div class="app__copy">
+          <h2>In your hand</h2>
+          <p>Swipe, and the star on screen folds into the next. Open any of them in the designer to change its folds and colours, and keep the ones you like.</p>
+          <div class="widget"><img src="{{ pic('widget.webp') }}" width="360" height="360" alt="The Blau widget, showing an orange and violet star." loading="lazy" decoding="async"><p>The widget brings a new star every hour. Tap it to gather the leaves, and again to fan them out.</p></div>
+        </div>
+        <ul class="phones">
+          <li><div class="phone"><img src="{{ pic('app-gallery.webp') }}" width="620" height="1348" alt="Blau's gallery on an iPhone: a large orange star above a shelf called Showpieces." loading="lazy" decoding="async"></div></li>
+          <li><div class="phone"><img src="{{ pic('app-star.webp') }}" width="620" height="1348" alt="A star called Moonflower filling the screen, with buttons to fold it again, edit it or use it as wallpaper." loading="lazy" decoding="async"></div></li>
+          <li><div class="phone"><img src="{{ pic('app-designer.webp') }}" width="620" height="1348" alt="The designer: a blue star above pictures of each fold made so far and the folds that could come next." loading="lazy" decoding="async"></div></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="last" data-stage="last" aria-labelledby="t-last">
+      <div>
+        <h2 id="t-last">It folds here too</h2>
+        <p>The big stars on this page are live. They use the app's own folding engine, rewritten to run in a browser.</p>
+        <p class="acts">{% if store_url %}<a class="lit" href="{{ store_url }}">Get it on the App Store</a>{% endif %}<button class="{{ 'glass' if store_url else 'lit' }} live" type="button" id="again">Fold it again</button></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Made by <a href="{{ url_for('public.index') }}">Jeremy Zay</a></p>
+    <p><a href="{{ url_for('public.contact') }}">Contact</a></p>
+    <p>© {{ year }} Jeremy Zay. Apple TV, iPad, iPhone and Mac are trademarks of Apple Inc.</p>
+  </footer>
+  <script type="application/json" id="shelves">{{ shelves | tojson }}</script>
+</body>
+</html>
