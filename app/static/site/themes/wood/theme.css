@@ -26,11 +26,6 @@
   --accent: #ffac55;
 
   /* The homepage's world: the air is the nursery's faded paint, so the interface is ink. */
-  /* /me's hall: this world's air, top and foot, and what its titles are made of (tokens.css). */
-  --hall-top: #c4cabe;
-  --hall-foot: #a7ada3;
-  --stone-kind: 4;
-  --stones: #e2bd8c #d7ac78 #e8c89c;
 
   --world-bg: #a3aca4;
   --world-ink: #22190f;

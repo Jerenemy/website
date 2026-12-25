@@ -2,13 +2,13 @@
 {% import "partials/_ui.html" as ui with context %}
 {#- Where he comes from: the personal pages behind /me, reached only from its last section. The
     words are Jeremy's own and live here. The photos are static/img/me*.jpeg, set large
-    here by static/site/exhibit.css (.story); the year under each is the date in the photo's own file.
+    here by static/site/me.css (.story); the year under each is the date in the photo's own file.
     The senior project talk is a YouTube embed (.figure--video) at the same size. #}
 {% block title %}Background · {{ frame.name }}{% endblock %}
 {% block description %}Jeremy Zay, in his own words: a childhood without screens, a Waldorf school, an Asteroids clone, Wesleyan, art and computer science.{% endblock %}
 {% block head %}<meta name="robots" content="noindex">
   <link rel="preload" href="{{ url_for('static', filename='site/fonts/archivo.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ asset_url('site/exhibit.css') }}">{% endblock %}
+  <link rel="stylesheet" href="{{ asset_url('site/me.css') }}">{% endblock %}
 {% block body_class %}story{% endblock %}
 {% block content %}
   {% call ui.head("Background") %}

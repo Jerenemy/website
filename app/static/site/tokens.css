@@ -70,16 +70,9 @@
   --measure: 64ch;               /* the longest comfortable line of reading text */
   --inset: 320px;                /* the widest a photograph set into reading text is drawn */
 
-  /* The display voice: only /me and its story use it (static/site/exhibit.css), as large as the window. */
+  /* The display voice: only /me's story uses it (static/site/me.css), as large as the window. */
   --display: "Archivo", "Arial Black", "Helvetica Neue", Arial, sans-serif;
 
-  /* The hall: /me stands in the homepage's air, with its titles in blocks of the homepage's stuff
-     (static/site/field/stones.js). --stone-kind: 0 stone, 1 jelly, 2 plastic, 3 pixels, 4 wood; --stones: their
-     colours, as #rrggbb, one after another through a word. */
-  --hall-top: #060606;
-  --hall-foot: #1f1f1f;
-  --stone-kind: 0;
-  --stones: #e4e4e4;
 
   /* ---------------------------------------------------------------- space
      An 8 px grid. --margin is the page's edge, the same as the homepage's. */

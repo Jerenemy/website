@@ -27,11 +27,6 @@
   --select-ink: var(--bg);
 
   /* Over the scene's white air: dark ink, dark marks. */
-  /* /me's hall: this world's air, top and foot, and what its titles are made of (tokens.css). */
-  --hall-top: #ebebeb;
-  --hall-foot: #cdcdcd;
-  --stone-kind: 0;
-  --stones: #efefef;
 
   --world-bg: #e9e9e9;   /* the air's middle: what the canvas fades from and to */
   --world-ink: #1e1e1e;

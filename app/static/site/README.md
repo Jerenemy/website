@@ -140,26 +140,16 @@ function each: board, sonar, asteroids, qr), `field.js` moves the points between
 library), and `figure.js` puts one beside a page's title: `ui.head("Title", form="board")`. To draw a new
 work, add a function to `FORMS`, and its `REACH` if it is wider than it is tall.
 
-## /me: words that close from one angle
+## /me: a print by his own model
 
-/me (`exhibit.css`, `exhibit.js`) is one hall, the homepage's air in every theme, and the scroll turns the visitor
-through it. Each `.room` pins its words while its title stands; a `.wall` is a few words or a list between rooms.
-A title is blocks of the theme's stone, hung near and far along the line of sight, so that they are the word from one
-angle and loose stones from any other: the homepage's impossible triangle, in letters. `field/stones.js` draws them
-(WebGL 2, no library, no mesh: each letter is a distance field and each block a slab the fragment walks through).
+/me (`me.css`, `me.js`, `templates/me.html`) says who he is, not what he made: that is the homepage's. It is flat and
+quiet: his name, one photograph, one large print, and short lists. His words for it: intentional, not trying too hard.
 
-* All of its words are in `templates/me.html`, and the page is whole without WebGL, scripts or motion: the titles are
-  then plain letters filled with their first three pictures (`--still`), and under reduced motion the stones stand closed.
-* The stones fill the title's own box (`.room__title`), whatever its shape: `lay` picks the width of letter that fits. The
-  type is Archivo (SIL Open Font License, `fonts/`). `--e`, `--st` and `--pull` set only the plain letters.
-* A title's pictures are its `data-film`, by name, from `static/img/me/`: `x.webp` (960 x 640) and `x-s.webp`
-  (600 x 400, for phones). The first ones are on the faces as the word closes; the rest are on the backs, and the blocks
-  turn over as the visitor scrolls on. Use only real pictures of the work that are already public, and prefer ones with
-  colour to the edge: a white one is lost on pale stone.
-* A theme sets the hall (`--hall-top`, `--hall-foot`) and the stones (`--stone-kind`, `--stones`): see `tokens.css`.
-* The light (`.light`) is the page's one point of colour. It sits in a room's ring when its word stands closed.
-* Everything is drawn on one canvas fixed behind the page, and only while something moves. Where a card cannot keep
-  up, it is drawn less sharp (`sharp` in `exhibit.js`).
+* The print is real: runs of Polydiff, the model on /research. A row is a run, a column a step of its 50, the finished
+  hexagon in the accent. It is saved as drawings in `partials/_me_print.html`, a wide sheet and a phone's, so the page
+  needs no script; `me.js` runs the model in the browser when "New noise" is pressed.
+* Short phrases, not sentences. No molecules. Nothing that /me/story already says.
+* The type is Archivo, light (SIL Open Font License, `fonts/`).
 
 ## Motion
 

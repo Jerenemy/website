@@ -25,10 +25,6 @@ CONTACT_STATUS = {
 }
 
 
-# What the stones of the name carry as /me opens: a picture from each of the things below it.
-ME_OPENING = ("cur-interns", "chess-play", "mol-docked", "sonar-covers", "cur-painting", "else-little")
-
-
 # The homepage's two views of the same works: the scene and the list (static/home/src/view.js).
 HOME_VIEWS = ("3d", "list")
 VIEW_COOKIE = "view"
@@ -124,13 +120,8 @@ def contact():
 
 @bp.get("/me")
 def me():
-    """The page about the person, the homepage's first block: what he builds, for whoever is hiring.
-    The words are written in its template; the pictures on its titles are static/img/me/, each
-    in two sizes (x.webp and x-s.webp)."""
-    folder = Path(current_app.static_folder) / "img" / "me"
-    film = {p.stem: [asset_url(f"img/me/{p.name}"), asset_url(f"img/me/{p.stem}-s.webp")]
-            for p in sorted(folder.glob("*.webp")) if not p.stem.endswith("-s")}
-    return render_template("me.html", film=film, opening={name: film[name] for name in ME_OPENING if name in film})
+    """The page about the person, the homepage's first block: what he is into, has done and works with."""
+    return render_template("me.html")
 
 
 @bp.get("/me/story")

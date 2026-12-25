@@ -188,6 +188,7 @@ class SeoTests(unittest.TestCase):
         claims = person["jobTitle"] + person["knowsAbout"] + [person["alumniOf"]["name"]] + [a["name"] for a in person["affiliation"]]
         self.assertEqual([claim for claim in claims if claim.lower() not in text], [])
         html = self.client.get("/me").text
+        self.assertEqual(person["image"], ORIGIN + "/static/img/me.jpeg")
         for profile in person["sameAs"]:
             self.assertIn(profile, html)
 

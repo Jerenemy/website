@@ -21,11 +21,6 @@
   --rule: rgba(230, 232, 217, 0.12);
 
   /* The homepage's interface, drawn over the dusk air. */
-  /* /me's hall: this world's air, top and foot, and what its titles are made of (tokens.css). */
-  --hall-top: var(--world-bg);
-  --hall-foot: color-mix(in srgb, var(--world-bg) 86%, var(--world-ink));
-  --stone-kind: 0;
-  --stones: #a7ab93;
 
   --world-bg: #0d1614;
   --world-ink: #e8ead8;
