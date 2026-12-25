@@ -1,6 +1,6 @@
 {#- Feint's pages (/feint, /feint/support, /feint/privacy) wear the game's look, not the site's frame: ink black,
     bone type, the two faction colours used sparingly, the game's own typefaces. Everything is local (no fonts,
-    scripts or trackers from elsewhere). Look: static/feint/feint.css. -#}
+    scripts or trackers from elsewhere). Look: static/feint/feint-2.css. -#}
 <!doctype html>
 <html lang="en">
 <head>
@@ -29,7 +29,7 @@
   <link rel="preload" href="{{ url_for('static', filename='feint/fonts/BigShoulders-ExtraBold.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ url_for('static', filename='feint/fonts/IBMPlexSansCondensed-Medium.woff2') }}" as="font" type="font/woff2" crossorigin>
   {%- block head %}{% endblock %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='feint/feint.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='feint/feint-2.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip" href="#main">Skip to content</a>
