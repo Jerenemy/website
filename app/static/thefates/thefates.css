@@ -1,0 +1,177 @@
+/* The Fates' page (templates/thefates/about.html). The app's palette and type: plaster, blue-black ink and one blue.
+   Newsreader is the voice; the system face does the small work. The thread marks where the reader is, nothing else. */
+
+@font-face { font-family: "Newsreader Display"; font-weight: 300; font-display: swap; src: url("fonts/NewsreaderDisplay-Light.woff2") format("woff2"); }
+@font-face { font-family: "Newsreader Text"; font-weight: 400; font-display: swap; src: url("fonts/NewsreaderText-Regular.woff2") format("woff2"); }
+
+:root {
+  --paper: #efeeec; --card: #fafaf9; --ink: #14203a; --soft: #525a69; --cobalt: #1f4fb8; --thread: #2f62d2; --wash: #dfe6f5;
+  --display: "Newsreader Display", Georgia, serif; --text: "Newsreader Text", Georgia, serif;
+  --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --gutter: clamp(24px, 7vw, 128px); --gap: clamp(150px, 22vw, 320px);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; background: var(--cobalt); }
+body { position: relative; margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.5 var(--ui); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+h1, h2, h3, p, ol { margin: 0; padding: 0; font-weight: inherit; }
+ol { list-style: none; }
+img { display: block; max-width: 100%; height: auto; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: var(--cobalt); text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--thread); outline-offset: 4px; border-radius: 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: 16px; top: -80px; z-index: 10; padding: 12px 18px; background: var(--card); border-radius: 99px; }
+.skip:focus { top: 16px; }
+
+h2 { font: 300 clamp(44px, 6.6vw, 104px)/1 var(--display); letter-spacing: -.03em; text-wrap: balance; }
+.lede { max-width: 31em; margin-top: 1.3em; font: 400 clamp(19px, 1.55vw, 23px)/1.5 var(--text); color: var(--ink); text-wrap: pretty; }
+.quiet { max-width: 30em; font-size: 15px; color: var(--soft); text-wrap: pretty; }
+.button { display: inline-flex; align-items: center; min-height: 52px; padding: 0 28px; border-radius: 99px; background: var(--cobalt); color: #fff; font-weight: 600; text-decoration: none; }
+.button--pale { background: var(--paper); color: var(--cobalt); }
+
+/* The thread. Behind the words and pictures, over the grounds. */
+.thread { position: absolute; left: 0; top: 0; z-index: 1; width: 100%; height: 1px; overflow: visible; pointer-events: none; }
+.thread path { fill: none; stroke-linecap: round; }
+.thread__line { stroke-width: 7; }
+.thread__ply { stroke-width: 2.4; opacity: .85; }
+main > *, .end { position: relative; }
+main > * > *, .end > * { position: relative; z-index: 2; }
+
+/* The icon, with room around it. */
+.hero { height: 100vh; height: 100svh; min-height: 360px; background: var(--cobalt); color: var(--paper); overflow: hidden; }
+.spindle { position: absolute; right: 4vw; bottom: 15svh; height: 172svh; aspect-ratio: 600 / 2360; overflow: visible; }
+.spindle__swing { transform-origin: 512px -1400px; }
+.hero__words { position: absolute; left: var(--gutter); right: var(--gutter); bottom: max(7svh, 40px); }
+.hero h1 { margin-left: -.045em; font: 300 clamp(88px, 16.2vw, 330px)/.86 var(--display); letter-spacing: -.05em; }
+.hero p { max-width: 32em; margin-top: 1.1em; font: 400 clamp(20px, 1.7vw, 26px)/1.4 var(--text); }
+.hero p.quiet { margin-top: .7em; font: 400 15px/1.5 var(--ui); color: #cfdcff; }
+
+.sisters { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(32px, 7vw, 120px); align-items: center; padding: var(--gap) var(--gutter) 0; }
+.sisters__words { font: 300 clamp(32px, 4.1vw, 66px)/1.16 var(--display); letter-spacing: -.022em; text-wrap: pretty; }
+.sisters img { width: 100%; border-radius: 4px; }
+
+.find { padding: var(--gap) var(--gutter) 0; }
+.sentence { font-size: clamp(46px, 8vw, 132px); min-height: 1em; }
+.word { font: inherit; letter-spacing: inherit; color: var(--cobalt); text-decoration: underline; text-decoration-thickness: .035em; text-underline-offset: .12em; white-space: nowrap; }
+.racks { display: flex; gap: clamp(6px, .9vw, 14px); height: clamp(420px, 52vw, 820px); margin-top: clamp(40px, 5vw, 80px); }
+.rack { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; border-radius: 4px; text-align: left; transition: flex-grow .8s var(--ease); }
+.rack img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
+.rack[aria-pressed="true"] { flex-grow: 5.5; cursor: default; }
+.rack:focus-visible { outline-offset: -5px; }
+.rack__name { position: absolute; left: 0; right: 0; bottom: 0; padding: 90px 24px 20px; color: #fff; background: linear-gradient(transparent, rgb(11 29 79 / .72)); font-size: 15px; white-space: nowrap; opacity: 0; transition: opacity .25s; }
+.rack__name b { display: block; font: 300 clamp(28px, 2.6vw, 42px)/1.15 var(--display); letter-spacing: -.02em; }
+.rack[aria-pressed="true"] .rack__name { opacity: 1; transition-delay: .35s; }
+
+/* The lesson fills the window and is worked by scrolling. Without the script it's one still. */
+.learn { margin-top: var(--gap); background: #eeedeb; z-index: 2; }
+.learn__stage { height: 100vh; height: 100svh; min-height: 360px; overflow: hidden; }
+.learn__still, .learn canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
+.learn canvas { opacity: 0; }
+@media (min-width: 761px) and (min-aspect-ratio: 1001/1000) {
+  /* The hands sit to the right, clear of the words. */
+  .learn__still, .learn canvas { left: 19vw; -webkit-mask-image: linear-gradient(90deg, transparent, #000 24%); mask-image: linear-gradient(90deg, transparent, #000 24%); }
+}
+.is-moving .learn { height: 420vh; }
+.is-moving .learn__stage { position: sticky; top: 0; }
+.is-ready .learn canvas { opacity: 1; }
+.is-ready .learn__still { visibility: hidden; }
+.learn__stage::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; height: 14%; pointer-events: none; top: 0; background: linear-gradient(var(--paper), transparent); }
+.learn__words { position: absolute; z-index: 2; left: var(--gutter); bottom: max(8svh, 40px); width: min(31vw, 480px); }
+.learn__words h2 { font-size: clamp(38px, 4.6vw, 76px); }
+.learn__about { max-width: 27em; margin-top: 1em; color: var(--soft); }
+.learn ol { display: grid; margin-top: 1.4em; font: 400 clamp(19px, 1.6vw, 24px)/1.4 var(--text); }
+.is-moving .learn li { grid-area: 1 / 1; opacity: 0; transition: opacity .3s; }
+.is-moving .learn li.is-on { opacity: 1; }
+
+.knit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(40px, 7vw, 120px); align-items: center; padding: var(--gap) var(--gutter) 0; }
+.knit h2 { font-size: clamp(44px, 5.6vw, 92px); }
+.page { position: relative; padding: clamp(28px, 4.4vw, 72px) clamp(18px, 4vw, 64px); background: #fff; box-shadow: 0 1px 2px rgb(11 29 79 / .08), 0 30px 70px -30px rgb(11 29 79 / .35); font: 400 clamp(14px, 1.1vw, 17px)/1.5 var(--text); }
+.page h3 { font: 300 34px/1 var(--display); letter-spacing: -.02em; }
+.page > p { margin: 1em 0 .4em; }
+.rows button { display: block; width: calc(100% + 24px); margin: 0 -12px; padding: 8px 12px 13px; border-radius: 4px; text-align: left; }
+.rows b { font-weight: 400; color: var(--soft); }
+@media (hover: hover) { .rows button:hover { background: rgb(31 79 184 / .045); } }
+.rows button[aria-pressed="true"] b { color: inherit; }
+/* It reaches past the paper's edges, the way a thread run through a row does. */
+.lifeline { position: absolute; z-index: 3; left: -14px; right: -14px; top: 0; height: 60px; background: rgb(47 98 210 / .11); pointer-events: none; opacity: 0; transition: transform .55s var(--ease), height .55s var(--ease); }
+.lifeline.is-set { opacity: 1; }
+.lifeline svg { position: absolute; left: 0; bottom: -5px; width: 100%; height: 10px; overflow: visible; }
+.lifeline path { fill: none; stroke: var(--thread); stroke-width: 3; stroke-linecap: round; }
+
+.widget { display: grid; grid-template-columns: 31% 1fr auto; align-items: end; width: min(100%, 390px); aspect-ratio: 2.13; margin: 40px 0 20px; overflow: hidden; border-radius: 28px; background: var(--card); box-shadow: 0 20px 50px -24px rgb(11 29 79 / .4); }
+.widget img { width: 100%; height: 100%; min-height: 0; object-fit: cover; align-self: stretch; }
+.widget > div { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; padding: 18px 0 18px 18px; }
+.widget__name { font: 400 22px/1.15 var(--text); letter-spacing: -.01em; }
+.widget__row { font-weight: 600; font-variant-numeric: tabular-nums; }
+.widget button { display: grid; place-items: center; width: 48px; height: 48px; margin: 16px; border-radius: 50%; background: var(--cobalt); transition: transform .2s var(--ease); }
+.widget button:active { transform: scale(.92); }
+.widget svg { width: 24px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
+
+/* The drawing's own wall, carried out to the window's edges. */
+.see { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: center; margin-top: var(--gap); padding: 0 0 0 var(--gutter); background: #ede6db; z-index: 2; overflow: hidden; }
+.see__piece { display: grid; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 88%, transparent); }
+.see__piece img { grid-area: 1 / 1; width: 100%; opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+.see__piece img.is-on { opacity: 1; visibility: visible; transition: opacity .5s; }
+.yarns { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 36px 0 28px; }
+.yarns button { width: 46px; height: 46px; border-radius: 50%; background: var(--yarn); box-shadow: inset 0 0 0 1px rgb(20 32 58 / .16); }
+.yarns button[aria-pressed="true"] { outline: 2.5px solid var(--cobalt); outline-offset: 4px; }
+.yarns button:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; border-radius: 50%; }
+.yarns__name { margin-left: 8px; font-family: var(--text); font-size: 20px; }
+
+.keep { padding: var(--gap) var(--gutter) 0; text-align: center; }
+.keep .lede { margin-inline: auto; }
+.phones { display: flex; justify-content: center; align-items: flex-start; gap: clamp(16px, 4vw, 72px); margin-top: clamp(48px, 6vw, 96px); }
+.phone { width: min(27vw, 340px); border-radius: 13.6% / 6.3%; box-shadow: 0 0 0 clamp(5px, .6vw, 9px) #0b0d14, 0 40px 80px -30px rgb(11 29 79 / .5); }
+.phone:nth-child(odd) { margin-top: clamp(40px, 7vw, 120px); }
+
+.promise { padding: var(--gap) var(--gutter); }
+.promise p { max-width: 19em; margin-inline: auto; font: 300 clamp(32px, 4.4vw, 70px)/1.16 var(--display); letter-spacing: -.022em; text-wrap: pretty; }
+
+.end { display: grid; place-items: center; min-height: 100vh; min-height: 100svh; padding: 80px 24px; background: var(--cobalt); overflow: hidden; }
+.end .end__cloth { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.end__card { width: min(100%, 460px); padding: 48px 36px 32px; text-align: center; background: var(--paper); border-radius: 4px; box-shadow: 0 40px 90px -20px rgb(5 10 28 / .7); }
+.end__card img { width: 112px; margin: 0 auto; border-radius: 22.5%; }
+.end__name { margin: 20px 0 10px; font: 300 60px/1 var(--display); letter-spacing: -.035em; }
+.end__made { margin-top: 30px; }
+.end__fine { margin-top: 20px; font-size: 12px; line-height: 1.5; color: var(--soft); }
+
+/* Phones, and tablets held upright. */
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .spindle { right: 50%; translate: 50% 0; bottom: 41svh; height: 144svh; }
+  .hero h1 { font-size: 25.5vw; }
+  .sisters, .knit, .see { grid-template-columns: minmax(0, 1fr); }
+  .sisters img { width: 78%; margin-left: auto; }
+  .racks { height: min(118vw, 78svh); }
+  .rack[aria-pressed="true"] { flex-grow: 7; }
+  .rack__name { padding: 80px 14px 14px; font-size: 13px; line-height: 1.35; white-space: normal; }
+  .rack__name b { margin-bottom: 4px; }
+  .rack[aria-pressed="false"] .rack__name { visibility: hidden; }
+  /* The hands get the top of the screen and the words the foot. */
+  .learn__still, .learn canvas { height: 62%; object-position: 52% 50%; }
+  .learn__still, .learn canvas { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+  .learn__words { right: var(--gutter); width: auto; bottom: max(4svh, 24px); }
+  .learn__words h2 { font-size: 38px; }
+  .learn__about { font-size: 15px; }
+  .page { margin: 0 -8px; }
+  .lifeline { left: -8px; right: -8px; }
+  .see { padding: 88px 0 0; }
+  .see__words { padding: 0 var(--gutter); }
+  .yarns__name { flex-basis: 100%; margin-left: 0; }
+  .phones { justify-content: flex-start; gap: 24px; margin-inline: calc(-1 * var(--gutter)); padding: 12px var(--gutter) 60px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .phone { flex: none; width: min(66vw, 340px); scroll-snap-align: center; }
+  .phone:nth-child(odd) { margin-top: 0; }
+  .thread__line { stroke-width: 5; }
+  .thread__ply { stroke-width: 1.8; }
+}
+
+/* A phone on its side has room for the step being shown, and no more. */
+@media (max-height: 480px) {
+  .is-moving .learn__about { display: none; }
+  .learn__words h2 { font-size: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; transition-delay: 0s !important; }
+}
