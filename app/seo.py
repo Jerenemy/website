@@ -34,6 +34,7 @@ PAGES = (
     "feint.about", "feint.support", "feint.privacy",
     "thefates.about",
     "blau.about",
+    "dew.about",
     "blink.support", "blink.privacy",
     "scic.hub", "scic.reviews",
 )

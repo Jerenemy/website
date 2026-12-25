@@ -1,0 +1,152 @@
+{#- Dew's page wears the app's look, not the site's frame: photos with water standing at the foot of them. Each
+    .water holds an <img>, and static/dew/water.js draws the water over it. Without WebGL 2 the stylesheet stands a
+    plain tint there instead, and without JavaScript the page is the pictures and the words. -#}
+{%- set title = "Dew: remembers when your plants need water" %}
+{%- set description = "Dew is an iPhone app for watering plants. Each plant is a photo with water standing at the foot of it. The water goes down as the days pass, and when it’s gone the plant is thirsty." %}
+{%- set share = "https://jeremyzay.com" ~ url_for('static', filename='dew/img/share.jpg') %}
+{%- macro img(name) %}{{ url_for('static', filename='dew/img/' ~ name) }}{% endmacro %}
+{%- macro phone(name, alt, height=1696) %}<img class="phone" src="{{ img('phone-' ~ name ~ '.webp') }}" width="780" height="{{ height }}" alt="{{ alt }}" loading="lazy" decoding="async">{% endmacro %}
+{%- macro drop() %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c3.4 4.6 6.4 8 6.4 11.9a6.4 6.4 0 0 1-12.8 0C5.6 10.5 8.6 7.1 12 2.5Z"/></svg>{% endmacro -%}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f2f5f4">
+  <title>{{ title }}</title>
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="https://jeremyzay.com/dew">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Dew">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="https://jeremyzay.com/dew">
+  <meta property="og:image" content="{{ share }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A monstera on a windowsill, its pot standing in clear water.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ title }}">
+  <meta name="twitter:description" content="{{ description }}">
+  <meta name="twitter:image" content="{{ share }}">
+  <link rel="icon" type="image/png" href="{{ img('icon-180.png') }}">
+  <link rel="apple-touch-icon" href="{{ img('icon-180.png') }}">
+  <link rel="stylesheet" href="{{ asset_url('dew/dew.css') }}">
+  <script type="importmap">{{ {"imports": module_map('dew')} | tojson }}</script>
+  <script type="module" src="{{ asset_url('dew/page.js') }}"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <main id="main">
+    <section class="hero" aria-labelledby="name">
+      <div class="hero__stage">
+        <div class="water hero__photo" data-moving data-level="1" data-reach="0.38" style="--level:.38">
+          <picture>
+            <source media="(max-width: 820px)" srcset="{{ img('window-tall.webp') }}" width="1088" height="1360">
+            <img src="{{ img('window.webp') }}" width="2048" height="1360" alt="A monstera in a pale stone pot on an old painted windowsill, on a misty morning." fetchpriority="high">
+          </picture>
+        </div>
+        <div class="hero__words">
+          <h1 id="name">Dew</h1>
+          <div class="hero__lines">
+            <p class="is-on">An iPhone app that remembers when your plants need water.</p>
+            <p>The water goes down as the days pass.</p>
+            <p>When it’s gone, the plant is thirsty.</p>
+          </div>
+          <div class="hero__plant">
+            <p class="status"><b>Monstera</b> <span data-status>Water in 9 days</span></p>
+            <button class="ink" type="button" data-pour disabled>Water</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="shelf" aria-labelledby="t-shelf">
+      <div class="shelf__top">
+        <h2 id="t-shelf">Every plant has its own rhythm</h2>
+        <p class="lede">A fern wants water every four days, a snake plant every eighteen. Drag the drop to let some days go by, and tap a plant when it’s thirsty.</p>
+      </div>
+      <p class="today" data-today aria-live="polite">Nobody’s thirsty. <b>Monstera</b> is next.</p>
+      <div class="days">
+        <input type="range" min="0" max="21" step="1" value="0" aria-label="Days from now" data-days>
+        <div class="days__ends" aria-hidden="true"><span>Today</span><span>In three weeks</span></div>
+      </div>
+      <ul class="plants">
+        {%- for id, name, days, ago, alt in plants %}
+        <li>
+          <button type="button" class="plant" data-plant="{{ name }}" data-every="{{ days }}" data-ago="{{ ago }}" aria-disabled="true">
+            <span class="water" data-level="{{ 1 - ago / days }}" style="--level:{{ (1 - ago / days) * 0.42 }}"><img src="{{ img(id ~ '.webp') }}" width="832" height="1040" alt="{{ alt }}" loading="lazy" decoding="async"><span class="plant__drop">{{ drop() }}</span></span>
+            <span class="plant__name">{{ name }}</span>
+            <span class="plant__when">Every {{ days }} days</span>
+          </button>
+        </li>
+        {%- endfor %}
+      </ul>
+    </section>
+
+    <section class="pair" aria-labelledby="t-pair">
+      <div class="pair__top">
+        <h2 id="t-pair">Too much, or too little</h2>
+        <p class="lede">Water a plant too often and it stands deep behind misted glass. Leave it too long and the colour goes out of its picture.</p>
+      </div>
+      <figure>
+        <div class="water" data-moving data-level="1" data-reach="0.72" data-fog="1" style="--level:.72"><img src="{{ img('boston-fern.webp') }}" width="832" height="1040" alt="The fern, up to its fronds in water, with the glass above it fogged and beaded with drops." loading="lazy" decoding="async"></div>
+        <figcaption><b>Too much water lately</b> Let the soil dry out before the next one. Roots need air as well.</figcaption>
+      </figure>
+      <figure>
+        <div class="water is-dry" data-level="0" style="--level:0"><img src="{{ img('pothos.webp') }}" width="832" height="1040" alt="The pothos with no water left and its colour faded." loading="lazy" decoding="async"></div>
+        <figcaption><b>Very dry</b> Pour slowly, in two goes. Very dry soil lets the first water run straight through.</figcaption>
+      </figure>
+    </section>
+
+    <section class="show" aria-labelledby="t-check">
+      <div class="show__words">
+        <h2 id="t-check">Not sure it’s all right? Take a photo</h2>
+        <p class="lede">Dew works out which of your plants it is, how it’s doing and what would help.</p>
+        <p class="quiet">Photo checks need a connection. The rest of the app works without one.</p>
+      </div>
+      <div class="show__phones">
+        {{ phone('looking', 'Water rising over a photo of an olive tree while the app has a look at it.') }}
+        {{ phone('result', 'What the photo check says about the olive: a little too much sun, and to move it a step back from the window.') }}
+      </div>
+    </section>
+
+    <section class="show show--turned" aria-labelledby="t-diary">
+      <div class="show__words">
+        <h2 id="t-diary">A diary for each plant</h2>
+        <p class="lede">Keep photos and notes as it grows, then slide the drop to go back through them.</p>
+      </div>
+      <div class="show__phones">
+        {{ phone('diary', 'A page of the olive’s diary: a photo from December, with a line of days beneath it and a drop at the end.') }}
+      </div>
+    </section>
+
+    <section class="show show--one" aria-labelledby="t-care">
+      <div class="show__words">
+        <h2 id="t-care">How much, and how often</h2>
+        <dl>
+          <div><dt>Measured in glasses</dt><dd>Say how big the pot is, and Dew says how many glasses to pour and for how long.</dd></div>
+          <div><dt>One reminder a day, at most</dt><dd>It names whoever’s thirsty. Mark them watered from the notification.</dd></div>
+          <div><dt>Sixty houseplants, built in</dt><dd>Light, water and air for each, and whether it’s safe around cats and dogs.</dd></div>
+        </dl>
+      </div>
+      <div class="show__phones">
+        {{ phone('thirsty', 'The monstera’s page: thirsty, most of a glass, poured slowly for about 10 seconds.', 1643) }}
+      </div>
+    </section>
+  </main>
+
+  <footer class="end">
+    <img src="{{ img('icon-180.png') }}" width="180" height="180" alt="" loading="lazy">
+    {%- if store_url %}
+    <p class="end__line">Dew is on the App Store.</p>
+    <a class="ink" href="{{ store_url }}">Get it for iPhone</a>
+    {%- else %}
+    <p class="end__line">Coming to iPhone, on iOS 26.</p>
+    {%- endif %}
+    <p>Made by <a href="{{ url_for('public.index') }}">Jeremy Zay</a>. <a href="{{ url_for('public.contact') }}">Say hello</a></p>
+    <p class="end__fine">© {{ year }} Jeremy Zay. The plant pictures were made with AI for this page. iPhone and App Store are trademarks of Apple Inc.</p>
+  </footer>
+</body>
+</html>
