@@ -60,6 +60,10 @@
       <a class="pager__index" href="{{ work_nav.index_href }}">All works</a>
       <a class="pager__next" href="{{ work_nav.next.href }}"><span>Next · {{ '%02d' % (work_nav.no % work_nav.total + 1) }}</span><span class="t">{{ work_nav.next.title }}</span></a>
     </nav>
+    {%- elif part_of %}
+    <nav class="pager" aria-label="Works">
+      <a class="pager__prev" href="{{ part_of.href }}"><span>All of them</span><span class="t">{{ part_of.title }}</span></a>
+    </nav>
     {%- endif %}
     {%- endblock %}
 

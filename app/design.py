@@ -170,6 +170,17 @@ def _work_nav(works: list[dict]) -> dict | None:
     return None
 
 
+# The works gathered on a page of their own (/apps, /side-projects) instead of having a place in the loop,
+# and the page that holds each. A path here is still a public page: app/seo.py lists it with its holder.
+PARTS = {"/zaychess": "/apps", "/skylight": "/apps", "/eqoscan": "/side-projects", "/game": "/side-projects"}
+
+
+def _part_of(works: list[dict]) -> dict | None:
+    """The gathering page this page belongs to, when that is one of the published works."""
+    holder = next((holder for path, holder in PARTS.items() if request.path == path or request.path.startswith(path + "/")), None)
+    return next((work for work in works if work["href"] == holder), None) if holder else None
+
+
 def init_app(app: Flask) -> None:
     app.config.setdefault("SITE_THEME", DEFAULT_THEME)
 
@@ -201,6 +212,7 @@ def init_app(app: Flask) -> None:
             "site_theme_meta": theme_meta(static_folder, theme),
             "frame": frame,
             "work_nav": _work_nav(works),
+            "part_of": _part_of(works),
             "year": date.today().year,
         }
 

@@ -1,0 +1,20 @@
+/* /side-projects: the words on the left, and on the right one drawing that becomes each project in turn. */
+.sides__grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s8); }
+.sides__grid > * { grid-column: 1; }
+.sides__stage { display: none; }
+.is-live .sides__stage { display: block; grid-column: 2; grid-row: 1 / span 4; position: sticky; top: 0; height: 100vh; height: 100svh; margin-right: calc(-1 * var(--s5)); }
+.sides__stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.side { padding: var(--s6) 0; }
+.is-live .side { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 82vh; min-height: 82svh; padding: 0; }
+.is-live .side:first-of-type { min-height: 48vh; min-height: 48svh; justify-content: flex-start; padding-top: var(--s6); }
+.side h2 { color: var(--ink); font-size: clamp(30px, 3.6vw, 48px); line-height: 1.1; font-weight: var(--title-weight); letter-spacing: var(--title-track); }
+.side p { margin-top: var(--s2); max-width: 40ch; text-wrap: pretty; }
+.side .open { margin-top: var(--s2); }
+.side__acts { display: flex; gap: var(--s4); margin-top: 0 !important; }
+
+@media (max-width: 900px) {
+  .sides__grid { grid-template-columns: minmax(0, 1fr); }
+  .is-live .sides__stage { grid-column: 1; grid-row: auto; z-index: 1; height: 46vh; height: 46svh; margin: 0 calc(-1 * var(--margin-phone)); background: linear-gradient(var(--bg) 92%, transparent); }
+  .is-live .side, .is-live .side:first-of-type { min-height: 54vh; min-height: 54svh; justify-content: flex-start; padding-top: var(--s4); }
+  .is-live .side:last-child { min-height: 0; padding-bottom: var(--s5); }   /* the drawing leaves with the last words */
+}

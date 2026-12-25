@@ -9,6 +9,7 @@ from ...design import asset_url
 from ...portfolio import get_portfolio_store
 from ...portfolio.store import KINDS
 from ...site_settings import get_site_settings_store
+from .apps import in_testing, on_store
 from . import bp
 
 ZAYCHESS_CURRENT_VERSION = "1.2"
@@ -253,6 +254,16 @@ def zaychess_privacy():
         'works/zaychess/zaychess_privacy.html',
         zaychess_current_version=ZAYCHESS_CURRENT_VERSION,
     )
+
+@bp.get("/apps", strict_slashes=False)
+def apps():
+    return render_template("works/apps.html", on_store=on_store(), in_testing=in_testing())
+
+
+@bp.get("/side-projects", strict_slashes=False)
+def side_projects():
+    return render_template("works/side-projects.html")
+
 
 @bp.get('/eqoscan')  
 def eqoscan():

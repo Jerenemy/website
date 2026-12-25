@@ -106,15 +106,10 @@
 .tile__trays b { display: block; color: var(--ink); font-size: 32px; line-height: 40px; font-weight: var(--title-weight); }
 .tile__trays h3 + p { margin-top: var(--s1); }
 
-/* ---------------------------------------------------------------- EAR */
-.heard { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s4) var(--s8); padding-top: var(--s5); border-top: 1px solid var(--rule); }
-.heard .open { margin-top: var(--s2); }
-
 @media (max-width: 900px) {
-  .pocket, .tries, .tile, .heard, .desk { grid-template-columns: minmax(0, 1fr); }
+  .pocket, .tries, .tile, .desk { grid-template-columns: minmax(0, 1fr); }
   .research section { margin-top: var(--s12); }
   .tries, .tile, .desk { gap: var(--s5); }
-  .heard { gap: var(--s2); }
 
   /* The protein from edge to edge, its three states in a groove under it, and the words of the one shown. */
   .pocket { margin-top: var(--s2); }

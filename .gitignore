@@ -140,6 +140,12 @@
 !app/static/site/works/
 !app/static/site/works/*.css
 !app/static/site/works/*.js
+# /apps: the wall of pictures
+!app/static/site/apps/
+!app/static/site/apps/*.webp
+!app/templates/works/apps.html
+!app/templates/works/side-projects.html
+!app/blueprints/public/apps.py
 # EAR's example pictures and sounds, and the scripts that made them
 !app/static/ear/
 !app/static/ear/*.jpg

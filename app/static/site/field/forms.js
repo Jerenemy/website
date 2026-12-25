@@ -95,6 +95,19 @@ const FORMS = {
     const n = QR.length, s = 1.7 / n;
     QR.forEach((row, j) => [...row].forEach((c, i) => { if (c === '1') b.add(1, () => [(i + rnd() * 0.97 - n / 2) * s, (n / 2 - j - rnd() * 0.97) * s, 0, 1]); }));
   },
+  /** An ear, a sound on its way in, and an eye where the drum would be. */
+  ear(b, rnd) {
+    const bow = (P, tone, w, k = 1) => {   // a cubic, as thick as `w` in the middle and thinner at its ends
+      const at = (u) => [0, 1].map((i) => (1 - u) ** 3 * P[0][i] + 3 * u * (1 - u) ** 2 * P[1][i] + 3 * u * u * (1 - u) * P[2][i] + u ** 3 * P[3][i]);
+      let L = 0; for (let i = 0; i < 12; i++) { const p = at(i / 12), q = at((i + 1) / 12); L += Math.hypot(p[0] - q[0], p[1] - q[1]); }
+      b.add(L * k, () => { const u = rnd(), a = rnd() * TAU, r = w * Math.sqrt(rnd()), p = at(u); return [p[0] + r * Math.cos(a), p[1] + r * Math.sin(a), 0.16 * Math.sin(u * 3) + r * Math.sin(a * 2), tone * (0.5 + 0.5 * rnd())]; });
+    };
+    const X = (x) => (x - 12.6) * 0.092 + 0.16, Y = (y) => (12 - y) * 0.092, C = (...v) => [0, 1, 2, 3].map((i) => [X(v[i * 2]), Y(v[i * 2 + 1])]);
+    for (const c of [C(5.1, 10.2, 4.8, 5.6, 8.2, 2.9, 12.4, 3), C(12.4, 3, 17, 3.1, 19.8, 6.4, 19.4, 10.4), C(19.4, 10.4, 19, 14.4, 15.4, 14.8, 14.8, 17.8), C(14.8, 17.8, 14.1, 21.3, 9.4, 21.9, 7.7, 18.6)]) bow(c, 1, 0.05, 2.2);
+    bow(C(8.4, 11.2, 9.4, 6.2, 14.6, 6.1, 16.2, 9.8), 0.85, 0.036, 2); bow(C(16.2, 9.8, 16.6, 12.6, 13.4, 13.4, 12.6, 15.6), 0.7, 0.03, 1.8);
+    b.ball([X(12.1), Y(10.9), 0.1], 0.085, 2, 22);
+    for (let k = 0; k < 4; k++) { const r = 0.24 + k * 0.17, h = 0.62; b.add(r * 1.5, () => { const a = Math.PI + (rnd() * 2 - 1) * h; return [X(5) + 0.18 + r * Math.cos(a), Y(11) + r * Math.sin(a), (rnd() - 0.5) * 0.05, (0.85 - k * 0.18) * (0.5 + 0.5 * rnd())]; }); }
+  },
   /** Nothing yet: a cloud with no shape in it. */
   noise(b, rnd) { const g = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(TAU * rnd()); b.add(1, () => [g() * 1.1, g() * 0.75, g() * 0.9, 0.15 + 0.5 * rnd() ** 2]); },
 };

@@ -232,7 +232,7 @@ class HomeTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, url)
         still = re.search(r'<div class="run__field">(.*?)</div>', html, re.S)[1]   # silk.js starts from it
         self.assertEqual(still.count("<polygon"), 51)
-        for fact in ("Agentic engineering", "Five apps on the App Store", "Triple major", "honors senior thesis", "SCIC tutor", "Program Analysis", "University of Hamburg"):
+        for fact in ("Agentic engineering", "Six apps on the App Store", "Triple major", "honors senior thesis", "SCIC tutor", "Program Analysis", "University of Hamburg"):
             self.assertIn(fact, html)
 
     def test_me_story_shows_its_photos(self):
@@ -394,7 +394,32 @@ class HomeTests(unittest.TestCase):
         for state in ("healthy", "mutant", "molecule"):
             self.assertIn(f'src="{versioned(f"/static/site/research/pocket-{state}.webp")}"', html)
         self.assertRegex(html, r'class="tile__film"[^>]*>\s*<g><polygon')
-        self.assertIn('href="/ear/"', html)
+
+    def test_the_apps_page_shows_every_app_with_its_pictures(self):
+        from app.blueprints.public.apps import APPS, in_testing, on_store
+        html = self.client.get("/apps").text
+        for name in ("Sonar", "Blink", "Thaw", "Dew"):
+            self.assertIn(f'app__name">{name}<', html)
+        self.assertLess(html.index('id="store"'), html.index('id="testing"'))
+        self.assertGreater(html.index("app--dew"), html.index('id="testing"'))   # Dew is on TestFlight
+        self.assertEqual(len(on_store()) + len(in_testing()), len(APPS))
+        words = {6: "Six", 7: "Seven", 8: "Eight", 9: "Nine"}[len(on_store())]
+        self.assertIn(f"{words} apps on the App Store", self.client.get("/me").text)
+        for app in on_store() + in_testing():
+            self.assertIn(f'href="{app["href"]}"', html)
+            if app["href"].startswith("/"):
+                self.assertEqual(self.client.get(app["href"]).status_code, 200, app["href"])
+        for src in re.findall(r'(?:src|srcset)="(/static/site/apps/[^"]+)"', html):
+            with self.client.get(src) as response:
+                self.assertEqual(response.status_code, 200, src)
+
+    def test_side_projects_gathers_them_and_each_leads_back(self):
+        html = self.client.get("/side-projects").text
+        for href in ("/eqoscan", "/ear/", "/game", "/game/play"):
+            self.assertIn(f'href="{href}"', html)
+        self.assertNotIn('href="/ear/"', self.client.get("/research").text)
+        for path, holder in (("/eqoscan", "/side-projects"), ("/game", "/side-projects"), ("/zaychess", "/apps"), ("/skylight", "/apps")):
+            self.assertIn(f'class="pager__prev" href="{holder}"', self.client.get(path).text, path)
 
     def test_a_post_shows_its_picture_in_the_list_and_leads_on_at_its_end(self):
         """The front matter's `image` and `about`: real files and pages, as are the pictures in the text."""

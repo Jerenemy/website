@@ -133,7 +133,7 @@ class SeoTests(unittest.TestCase):
     def test_sitemap_lists_the_pages_posts_and_pdfs_and_they_all_answer(self):
         urls = self.sitemap()
         self.assertEqual(len(urls), len(set(urls)))
-        for path in ("/", "/me", "/blog", "/research", "/zaychess", "/feint", "/resume", "/poster-diffusion-2025"):
+        for path in ("/", "/me", "/blog", "/research", "/zaychess", "/apps", "/side-projects", "/feint", "/resume", "/poster-diffusion-2025"):
             self.assertIn(ORIGIN + path, urls)
         for post in self.posts.glob("*.md"):
             self.assertIn(f"{ORIGIN}/blog/{post.stem}", urls)
@@ -154,7 +154,8 @@ class SeoTests(unittest.TestCase):
         for path in ("/admin", "/me/story", "/wtt", "/scic/clash", "/blink/v", "/sonar", "/dont-fret", "/api", "/health", "/ear", "/cue"):
             self.assertNotIn(ORIGIN + path, listed)
         data = json.loads(self.portfolio.read_text())
-        next(item for item in data["items"] if item["id"] == "eqoscan")["is_published"] = False
+        self.assertIn(ORIGIN + "/eqoscan", listed)   # not on the homepage, but on /side-projects
+        next(item for item in data["items"] if item["id"] == "side-projects")["is_published"] = False
         self.portfolio.write_text(json.dumps(data))
         self.assertNotIn(ORIGIN + "/eqoscan", self.sitemap())
 
@@ -194,7 +195,7 @@ class SeoTests(unittest.TestCase):
 
     def test_works_and_posts_name_their_authors_as_the_page_does(self):
         for path, kind in (("/zaychess", "SoftwareApplication"), ("/skylight", "SoftwareApplication"), ("/game", "VideoGame"),
-                           ("/research", "CollectionPage"), ("/blog/zaychess", "BlogPosting"), ("/eqoscan", "SoftwareApplication")):
+                           ("/research", "CollectionPage"), ("/apps", "CollectionPage"), ("/blog/zaychess", "BlogPosting"), ("/eqoscan", "SoftwareApplication")):
             with self.subTest(path=path):
                 data = self.head(path).json_ld[0]
                 self.assertEqual((data["@context"], data["@type"], data["url"]), ("https://schema.org", kind, ORIGIN + path))
