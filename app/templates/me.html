@@ -4,8 +4,8 @@
 {#- The page about the person: the homepage's first block (the portfolio item "me", kind "about"). Who he is
     now, in short: what he is into, has done and works with. The projects are the homepage's, and the personal
     story is its own page (me_story.html), linked at the foot. Look: static/site/me.css. The facts are the
-    résumé's (static/files/resume.pdf) and his own word: change them there and here together. Short phrases, not
-    sentences, are how he wants it. #}
+    résumé's (static/files/resume.pdf) and his own word: change them there and here together. Plain names, not
+    sentences or a résumé's bullets, are how he wants it. #}
 {% block title %}{{ frame.name }} · Software engineer and machine learning researcher{% endblock %}
 {% block description %}Jeremy Zay, software engineer and machine learning researcher at Wesleyan University. Diffusion models, reinforcement learning and five apps on the App Store.{% endblock %}
 {% block body_class %}me{% endblock %}
@@ -21,7 +21,7 @@
   <div class="me__top">
     <h1 class="me__name"><span>Jeremy </span><span>Zay</span></h1>
     <figure class="me__photo"><img src="{{ asset_url('img/me-960.webp') }}" srcset="{{ asset_url('img/me-960.webp') }} 960w, {{ asset_url('img/me-1440.webp') }} 1440w" sizes="(max-width: 640px) 100vw, 610px" alt="Jeremy Zay at his Wesleyan graduation in a red cap, looking down" width="1440" height="960" fetchpriority="high" decoding="async"></figure>
-    <p class="me__intro">Software engineer and machine learning researcher. Diffusion, reinforcement learning, and five apps on the App Store.</p>
+    <p class="me__intro">Software engineer and machine learning researcher. Diffusion models, reinforcement learning, and five apps on the App Store.</p>
   </div>
 
   <figure class="print" data-print data-model-code="{{ asset_url('site/research/denoiser.js') }}" data-weights="{{ asset_url('site/research/polydiff.bin') }}">
@@ -32,13 +32,8 @@
 
   <section class="me__part" aria-labelledby="into"><h2 class="sr" id="into">Interests</h2>
     <ul class="into">
-      {%- for name, line in [
-        ("AI", "Diffusion models, from tiny hexagons to 3D structures. Reinforcement learning, mostly chess: 500,000 games against itself, up about 600 Elo."),
-        ("Agentic engineering", "Several agents at once. Me steering."),
-        ("Search by meaning", "Questions in, the right moment of video out. Also sounds in, pictures out."),
-        ("Interfaces", "Type, spacing, color. Then the code."),
-      ] %}
-      <li><h3>{{ name }}</h3><p>{{ line }}</p></li>
+      {%- for name in ("AI: diffusion, RL", "Agentic engineering", "Semantic search", "Interfaces") %}
+      <li><h3>{{ name }}</h3></li>
       {%- endfor %}
     </ul>
   </section>
@@ -56,10 +51,11 @@
           ("Honors in computer science and the College of Integrative Sciences", "2026"),
           ("Honors senior thesis", "2026"),
           ("Master’s in computer science", "Expected 2027"),
-          ("Machine learning research, with $25,000+ in fellowships and grants", "Thayer Lab, 2024 to now"),
-          ("Software engineering internship at Chatham Financial", "Denver, 2026"),
-          ("AI classes for 200+ students, as a TA", "Six courses"),
-          ("300+ hours of one-on-one coding help", "2025 to now"),
+          ("Study abroad, University of Hamburg (UHH)", "Germany"),
+          ("Machine learning research", "Thayer Lab"),
+          ("Software engineering intern, Chatham Financial", "Denver, 2026"),
+          ("SCIC tutor", "Wesleyan"),
+          ("TA for AI, Computer Networks, Program Analysis, CS1, CS2 and Intro to Programming", "Wesleyan"),
         ] %}
         <li><span>{{ what }}</span>{% if when %} <span class="label">{{ when }}</span>{% endif %}</li>
         {%- endfor %}
