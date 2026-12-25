@@ -1,6 +1,6 @@
 {#- Feint's pages (/feint, /feint/support, /feint/privacy) wear the game's look, not the site's frame: ink black,
     bone type, the two faction colours used sparingly, the game's own typefaces. Everything is local (no fonts,
-    scripts or trackers from elsewhere). Look: static/feint/feint.css. -#}
+    scripts or trackers from elsewhere). Look: static/feint/feint-2.css. -#}
 <!doctype html>
 <html lang="en">
 <head>
@@ -19,7 +19,7 @@
   <meta property="og:image" content="https://jeremyzay.com{{ url_for('static', filename='feint/img/og.jpg') }}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Feint: a soldier on a dark game board facing sealed enemy pods, the word Feint beside him.">
+  <meta property="og:image:alt" content="Feint: a swordswoman with a chrome arm against a crimson wall, the word Feint beside her.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ self.title() }}">
   <meta name="twitter:description" content="{{ self.description() }}">
@@ -29,7 +29,7 @@
   <link rel="preload" href="{{ url_for('static', filename='feint/fonts/BigShoulders-ExtraBold.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ url_for('static', filename='feint/fonts/IBMPlexSansCondensed-Medium.woff2') }}" as="font" type="font/woff2" crossorigin>
   {%- block head %}{% endblock %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='feint/feint.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='feint/feint-2.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip" href="#main">Skip to content</a>
