@@ -79,8 +79,8 @@
 
   {#- The switch between the scene and the list below, for whoever can have both (static/home/src/view.js). #}
   <div class="view" id="view" role="group" aria-label="View">
-    <button type="button" data-view="3d" aria-pressed="{{ 'false' if home_view == 'list' else 'true' }}">3D</button>
-    <button type="button" data-view="list" aria-pressed="{{ 'true' if home_view == 'list' else 'false' }}">List</button>
+    <button type="button" data-view="3d" aria-pressed="{{ 'false' if home_view == 'list' else 'true' }}" aria-label="3D"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 13.4 4.9v6.2L8 14.2 2.6 11.1V4.9zM2.6 4.9 8 8l5.4-3.1M8 8v6.2"/></svg><span class="tip" aria-hidden="true">3D</span></button>
+    <button type="button" data-view="list" aria-pressed="{{ 'true' if home_view == 'list' else 'false' }}" aria-label="List"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.4 4h.01M2.4 8h.01M2.4 12h.01M5.6 4h8M5.6 8h8M5.6 12h8"/></svg><span class="tip" aria-hidden="true">List</span></button>
   </div>
 
   <main>

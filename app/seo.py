@@ -44,7 +44,7 @@ PERSON = {
     "jobTitle": ["Software engineer", "Machine learning researcher"],
     "alumniOf": WESLEYAN,
     "affiliation": [{"@type": "ResearchOrganization", "name": "Thayer Lab", "parentOrganization": WESLEYAN}],
-    "knowsAbout": ["Machine learning", "Diffusion models", "Reinforcement learning", "PyTorch", "Swift", "TypeScript", "React"],
+    "knowsAbout": ["Machine learning", "Diffusion models", "Reinforcement learning", "Agentic engineering", "PyTorch", "Swift", "TypeScript", "React"],
 }
 
 # The works with a page here: what each is. No offers or ratings, because the pages show none.

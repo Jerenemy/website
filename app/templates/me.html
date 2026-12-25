@@ -15,6 +15,7 @@
 {% endblock %}
 {% block scripts %}
   <script type="module" src="{{ asset_url('site/me.js') }}"></script>
+  <script type="module" src="{{ asset_url('site/silk.js') }}"></script>
 {% endblock %}
 {% block content %}
   <div class="me__top">
@@ -23,7 +24,7 @@
     <p class="me__intro">Software engineer and machine learning researcher. Diffusion, reinforcement learning, and five apps on the App Store.</p>
   </div>
 
-  <figure class="print" data-print data-model-code="{{ asset_url('site/research/polydiff.js') }}" data-weights="{{ asset_url('site/research/polydiff.bin') }}">
+  <figure class="print" data-print data-model-code="{{ asset_url('site/research/denoiser.js') }}" data-weights="{{ asset_url('site/research/polydiff.bin') }}">
     {{ drawn.sheets() }}
     <p class="print__ends label" aria-hidden="true"><span>Noise</span><span>50 steps later</span></p>
     <figcaption><span>Drawn by my own diffusion model. Six random points in, one hexagon out.</span><button type="button" class="open" hidden><span>New noise</span></button></figcaption>
@@ -32,8 +33,8 @@
   <section class="me__part" aria-labelledby="into"><h2 class="sr" id="into">Interests</h2>
     <ul class="into">
       {%- for name, line in [
-        ("Diffusion models", "A tiny one for hexagons. Bigger ones for 3D structures."),
-        ("Reinforcement learning", "A chess engine, 500,000 games against itself, up about 600 Elo."),
+        ("AI", "Diffusion models, from tiny hexagons to 3D structures. Reinforcement learning, mostly chess: 500,000 games against itself, up about 600 Elo."),
+        ("Agentic engineering", "Several agents at once. Me steering."),
         ("Search by meaning", "Questions in, the right moment of video out. Also sounds in, pictures out."),
         ("Interfaces", "Type, spacing, color. Then the code."),
       ] %}
@@ -43,7 +44,10 @@
   </section>
 
   <section class="me__part far" aria-labelledby="far">
-    <div class="run">{{ drawn.run() }}</div>
+    <figure class="run" data-silk data-model-code="{{ asset_url('site/research/denoiser.js') }}" data-weights="{{ asset_url('site/research/polydiff.bin') }}">
+      <div class="run__field">{{ drawn.run() }}</div>
+      <figcaption><span>All 50 steps at once.<span class="run__hint"> Pull on it.</span></span><button type="button" class="open" hidden><span>Pause</span></button></figcaption>
+    </figure>
     <div><h2 class="label" id="far">So far</h2>
       <ul>
         {%- for what, when in [

@@ -227,10 +227,12 @@ class HomeTests(unittest.TestCase):
         for sheet in (wide, phone):   # each starts at the noise and ends at the last step
             steps = [int(n) for n in re.findall(r'data-step="(\d+)"', sheet)]
             self.assertEqual((steps[0], steps[-1]), (0, 50))
-        for url in re.findall(r'(?:data-model-code|data-weights)="([^"]+)"', html) + re.findall(r'(/static/img/me-\d+\.webp\?v=\w+)', html):
+        for url in re.findall(r'(?:data-model-code|data-weights|src)="(/static/[^"]+)"', html) + re.findall(r'(/static/img/me-\d+\.webp\?v=\w+)', html):
             with self.client.get(url) as response:
                 self.assertEqual(response.status_code, 200, url)
-        for fact in ("Five apps on the App Store", "Triple major", "Honors senior thesis"):
+        still = re.search(r'<div class="run__field">(.*?)</div>', html, re.S)[1]   # silk.js starts from it
+        self.assertEqual(still.count("<polygon"), 51)
+        for fact in ("Agentic engineering", "Five apps on the App Store", "Triple major", "Honors senior thesis"):
             self.assertIn(fact, html)
 
     def test_me_story_shows_its_photos(self):
@@ -262,7 +264,7 @@ class HomeTests(unittest.TestCase):
     def test_the_list_can_be_chosen_and_is_kept(self):
         """The switch between the scene and the list: ?view= asks for one and a cookie keeps it."""
         def pressed(html):
-            return dict(re.findall(r'<button type="button" data-view="(3d|list)" aria-pressed="(true|false)">', html))
+            return dict(re.findall(r'<button type="button" data-view="(3d|list)" aria-pressed="(true|false)"[ >]', html))
 
         first = self.client.get("/")
         self.assertEqual(pressed(first.text), {"3d": "true", "list": "false"})
