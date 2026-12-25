@@ -1,53 +1,65 @@
-/* /me, and the story behind it (/me/story). /me is one flat print and a few short lists: the print is drawn by his own
-   diffusion model (partials/_me_print.html), in the page's ink, and me.js draws a new one on request.
-   The type is Archivo (SIL Open Font License, fonts/). */
+/* /me, and the story behind it (/me/story).
+   /me goes from noise to a shape twice: a print by his own diffusion model crosses the window (me.js), and one run of it
+   stands beside his years and is finished when they are (silk.js). Everything else is the site's own head, type and
+   rules. Both drawings are in the page's ink, still, without a script (partials/_me_print.html). */
+.me { overflow-x: clip; --out: calc(-1 * var(--margin)); }
+
+/* The name, and him: the photograph runs to the window's edge, and the print's hexagons end under it. */
+.opening { display: grid; grid-template-columns: 1fr 1fr; align-items: end; column-gap: var(--s3); width: calc(100vw - var(--margin)); margin-top: var(--s5); }
+.opening .head { margin: 0; padding-bottom: var(--s1); }
+.opening .head__line { max-width: 24em; text-wrap: pretty; }
+.opening__photo { margin: 0; }
+.opening__photo img { display: block; width: 100%; height: auto; }
+
+/* The print: a column for each step, a row for each run, from edge to edge. */
+.print { margin: var(--s5) 0 0; }
+.print__sheet { position: relative; width: 100vw; margin-left: var(--out); touch-action: pan-y; }
+.print svg, .run svg { display: block; width: 100%; height: auto; overflow: visible; }
+.print polygon, .run polygon { fill: none; stroke: var(--ink); stroke-width: 0.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.print [data-step="50"] polygon, .run polygon:last-child { stroke: var(--accent); stroke-width: 1.6; }
+.print canvas { position: absolute; left: 0; top: -8%; width: 100%; height: 116%; pointer-events: none; animation: come 0.9s var(--ease) both; }
+.print svg { transition: opacity 0.7s var(--ease); }
+.print.is-live canvas ~ svg, .print.is-live svg:has(~ canvas) { opacity: 0; }
+@keyframes come { from { opacity: 0; } }
+.print__phone { display: none; }
+.print figcaption, .run figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); margin-top: var(--s2); color: var(--ink-2); font-size: var(--text-size); line-height: var(--text-lead); letter-spacing: 0; text-transform: none; }
+.print .open, .run .open { flex: none; background: none; border: 0; cursor: pointer; }
+.print .open[hidden], .run .open[hidden] { display: none; }
+.print:not(.is-live) canvas, .run:not(.is-live) canvas { display: none; }
+
+/* His years. The run stands still while they pass, and the one being read is in full ink. */
+.me .sect { margin-top: clamp(112px, 13vw, 184px); }
+.me h2, .me h3, .me ol, .me ul { margin: 0; padding: 0; list-style: none; font-weight: 400; }
+.years { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--s6); }
+.years .sect__name, .know .sect__name { grid-column: 1 / -1; }
+.run { position: sticky; top: 0; align-self: start; height: 100svh; margin: 0; display: flex; flex-direction: column; justify-content: center; }
+.run__field { position: relative; width: min(100%, 92svh); margin-inline: auto; touch-action: pan-y; }
+.run svg { transform: scale(1.22); }
+.run canvas { position: absolute; top: -25%; left: -25%; width: 150%; height: 150%; pointer-events: none; }
+.run.is-live svg { visibility: hidden; }
+.run polygon { stroke-width: 0.6; opacity: 0.6; }
+.run polygon:last-child { stroke-width: 2.4; opacity: 1; }
+.run figcaption { position: absolute; left: 0; bottom: var(--s4); }
+.years__list { padding: 14svh 0 22svh !important; }
+.years__one { min-height: 40svh; display: flex; flex-direction: column; justify-content: center; }
+.years__one > * { margin: 0; transition: color var(--t-mid) var(--ease); }
+.years__one .label { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }
+.years__one h3 { margin-top: var(--s2); color: var(--ink); font-size: clamp(32px, 3.4vw, 50px); line-height: 1.1; font-weight: var(--title-weight, 200); letter-spacing: -0.02em; text-wrap: balance; }
+.years__one h3 + p { margin-top: var(--s2); color: var(--ink-2); font-size: var(--lede-size); line-height: var(--lede-lead); text-wrap: pretty; }
+.years__one .here { opacity: 0; transition: opacity var(--t-mid) var(--ease); }
+.years__one.is-now .here { opacity: 1; }
+.is-read .years__one:not(.is-now) > * { color: var(--ink-3); }
+
+.know__all { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s6) var(--s3); margin-top: var(--s5); }
+.know__all .label { margin-bottom: var(--s2); }
+.know__all li { color: var(--ink); font-size: var(--lede-size); line-height: 34px; }
+.me__out { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s4); margin-top: var(--s12); }
+
+/* ---------------------------------------------------------------- his own words (/me/story), in Archivo (SIL Open Font License, fonts/) */
 @font-face {
   font-family: "Archivo"; src: url("fonts/archivo.woff2") format("woff2");
   font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
 }
-
-.me { --font: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif; font-family: var(--font); }
-.me h1, .me h2, .me h3, .me p, .me ul { margin: 0; }
-.me ul { padding: 0; list-style: none; }
-.me__name, .me__intro, .into h3, .far li, .know p { color: var(--ink); }
-
-.me__top { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; column-gap: var(--s3); margin-top: var(--s6); }
-.me__name { font-weight: 300; font-size: clamp(56px, 6.6vw, 88px); line-height: 0.95; letter-spacing: -0.035em; margin-left: -0.05em !important; }
-.me__name span { display: block; }
-.me__photo { grid-column: 2; grid-row: 1 / 3; margin: 0; }
-.me__photo img { width: 100%; height: auto; }
-.me__intro { align-self: end; max-width: 26em; padding-right: var(--s5); font-weight: 300; font-size: clamp(19px, 1.7vw, 23px); line-height: 1.45; text-wrap: pretty; }
-
-/* The print: a column for each step, a row for each run. */
-.print { margin: var(--s8) 0 0; }
-.print svg, .run svg { display: block; width: 100%; height: auto; overflow: visible; }
-.print polygon, .run polygon { fill: none; stroke: var(--ink); stroke-width: 0.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.print g:last-child polygon, .run polygon:last-child { stroke: var(--accent); stroke-width: 1.6; }
-.print__phone { display: none !important; }
-.print__ends { display: flex; justify-content: space-between; margin-top: var(--s3) !important; }
-.print figcaption, .run figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); margin-top: var(--s2); color: var(--ink-2); font-size: var(--text-size); line-height: var(--text-lead); letter-spacing: 0; text-transform: none; }
-.print .open, .run .open { flex: none; background: none; border: 0; cursor: pointer; }
-
-.me__part { margin-top: clamp(96px, 12vw, 160px); }
-.into { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5) var(--s3); }
-.into h3 { font-weight: 300; font-size: 34px; line-height: 40px; letter-spacing: -0.022em; }
-.far { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: center; }
-.run { margin: 0; padding-right: var(--s5); }
-.run__field { position: relative; touch-action: pan-y; }
-.run canvas { position: absolute; top: -18%; left: calc(-1 * var(--margin)); width: calc(100% + 2 * var(--margin)); height: 136%; pointer-events: none; }
-.run.is-live svg { visibility: hidden; }
-.run:not(.is-live) .run__hint { display: none; }
-.run figcaption { margin-top: var(--s5); }
-.run polygon { stroke-width: 0.6; opacity: 0.6; }
-.run polygon:last-child { stroke-width: 2.4; opacity: 1; }
-.me h2.label, .know h3 { margin-bottom: var(--s2); font-weight: 400; }
-.far li { display: flex; justify-content: space-between; gap: var(--s4); padding: 15px 0; border-top: 1px solid var(--rule); line-height: 26px; }
-.far li .label { flex: none; padding-top: 5px; }
-.know { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
-.know p { font-size: 19px; line-height: 30px; text-wrap: pretty; }
-.me__part.actions { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s4); }
-
-/* ---------------------------------------------------------------- his own words (/me/story) */
 .story .head__title { font-family: var(--display); font-weight: 800; font-stretch: 125%; letter-spacing: -0.035em; line-height: 0.9; font-size: min(calc((100vw - 2 * var(--margin) - 16px) / 9.1), 30svh); text-transform: uppercase; }
 .story .head { max-width: none; }
 .story .prose .lede { font-size: clamp(22px, 2.5vw, 34px); line-height: 1.36; letter-spacing: -0.015em; font-weight: 300; }
@@ -57,27 +69,22 @@
 .story .figure--video iframe { width: 100%; }
 .story .sect__body > * + * { margin-top: var(--s12); }
 
-/* ---------------------------------------------------------------- narrower */
-@media (max-width: 960px) {
-  .far li, .far li span { display: block; }
-  .me__intro { padding: var(--s3) 0 0; }
-}
-/* ---------------------------------------------------------------- a phone */
-@media (max-width: 640px) {
-  .me__top { display: block; margin-top: var(--s5); }
-  .me__photo { margin: var(--s3) 0; }
-  .me__intro { padding: 0; }
-  .print { margin-top: var(--s6); }
-  .print__wide { display: none !important; }
-  .print__phone { display: block !important; }
-  .print figcaption { display: block; }
-  .print .open { display: block; width: fit-content; margin-top: var(--s1); }
-  .print .open[hidden] { display: none; }
-  .into, .far, .know { display: block; }
-  .into li + li { margin-top: var(--s3); }
-  .know div + div { margin-top: var(--s5); }
-  .into h3 { font-size: 28px; line-height: 34px; }
-  .run { padding: 0; margin-bottom: var(--s8); }
+/* ---------------------------------------------------------------- a tablet, a phone */
+@media (max-width: 960px) { .know__all { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 760px) {
+  .opening { display: flex; flex-direction: column; align-items: stretch; width: auto; margin-top: var(--s4); }
+  .opening__photo { margin: var(--s4) var(--out) 0; }
+  .print { margin-top: var(--s4); }
+  .print__wide { display: none; }
+  .print__phone { display: block; }
+  .print figcaption { flex-direction: column; gap: var(--s1); }
+  .years { display: block; }
+  .run { height: 50svh; z-index: 1; margin-inline: var(--out); padding-inline: var(--margin); background: var(--bg); }
+  .run__field { width: min(78%, 46svh); }
+  .run canvas { top: -12%; left: -20%; width: 140%; height: 124%; }
+  .run figcaption { left: auto; right: var(--margin); bottom: 0; }
+  .years__list { padding: 0 0 12svh !important; }
+  .years__one { min-height: 40svh; }
   .story .sect__body > * + * { margin-top: var(--s6); }
   .story .head { margin-top: var(--s6); }
   .story .head + .sect { margin-top: var(--s6); }

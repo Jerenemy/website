@@ -140,19 +140,20 @@ function each: board, sonar, asteroids, qr), `field.js` moves the points between
 library), and `figure.js` puts one beside a page's title: `ui.head("Title", form="board")`. To draw a new
 work, add a function to `FORMS`, and its `REACH` if it is wider than it is tall.
 
-## /me: a print by his own model
+## /me: from noise to a shape
 
-/me (`me.css`, `me.js`, `templates/me.html`) says who he is, not what he made: that is the homepage's. It is flat and
-quiet: his name, one photograph, one large print, and short lists. His words for it: intentional, not trying too hard.
+/me (`me.css`, `templates/me.html`) says who he is, not what he made: that is the homepage's. It is one story told
+twice with his own diffusion model (`research/denoiser.js`), flat, in the page's ink. His words for it: intentional, not
+trying too hard, and up to the standard of the site's other pages.
 
-* The print is real: runs of Polydiff, the model on /research. A row is a run, a column a step of its 50, the finished
-  hexagon in the accent. It is saved as drawings in `partials/_me_print.html`, a wide sheet and a phone's, so the page
-  needs no script; `me.js` runs the model in the browser when "New noise" is pressed.
-* The overlaid run beside "So far" is live (`silk.js`): all 50 steps at once, as cloth. The noise drifts, the pointer
-  pulls on it, and every new start is a new run of the model in a worker (`research/denoiser.js`, which has no imports so
-  that it can be one). It stops when it is out of view or paused; reduced motion and no script get the still drawing.
-* Short phrases, not sentences. No molecules. Nothing that /me/story already says.
-* The type is Archivo, light (SIL Open Font License, `fonts/`).
+* The print (`me.js`) runs from edge to edge under his name and photograph. Shapes come in as noise on the left and leave
+  as hexagons on the right, without end; the pointer turns what it passes back towards noise.
+* His years (`silk.js`) scroll past one run of the model, all its steps laid over each other like cloth. It has got as far
+  as the reader has: noise at the first year, the finished hexagon at the last.
+* `field/polydiff.js` is what the two share: the model in a worker, the walk through the noise, and when they run. They
+  stop out of view and when paused. With reduced motion, or no script, both are the still drawings of
+  `partials/_me_print.html`.
+* Plain names, not sentences or taglines. No molecules. Nothing that /me/story already says.
 
 ## Motion
 

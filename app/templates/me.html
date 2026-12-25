@@ -1,16 +1,16 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {% import "partials/_me_print.html" as drawn %}
-{#- The page about the person: the homepage's first block (the portfolio item "me", kind "about"). Who he is
-    now, in short: what he is into, has done and works with. The projects are the homepage's, and the personal
-    story is its own page (me_story.html), linked at the foot. Look: static/site/me.css. The facts are the
-    résumé's (static/files/resume.pdf) and his own word: change them there and here together. Plain names, not
-    sentences or a résumé's bullets, are how he wants it. #}
+{#- The page about the person: the homepage's first block (the portfolio item "me", kind "about"). It is one story,
+    from noise to a shape: a print his own diffusion model draws across the window, then his years, with one run of
+    the model beside them that is finished when they are. The projects are the homepage's, and the personal story is
+    its own page (me_story.html), linked at the foot. Look: static/site/me.css. The facts are the résumé's
+    (static/files/resume.pdf) and his own word: change them there and here together. Plain names, not sentences or a
+    résumé's bullets, are how he wants it. #}
 {% block title %}{{ frame.name }} · Software engineer and machine learning researcher{% endblock %}
 {% block description %}Jeremy Zay, software engineer and machine learning researcher at Wesleyan University. Diffusion models, reinforcement learning and five apps on the App Store.{% endblock %}
 {% block body_class %}me{% endblock %}
 {% block head %}
-  <link rel="preload" href="{{ url_for('static', filename='site/fonts/archivo.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{{ asset_url('site/me.css') }}">
 {% endblock %}
 {% block scripts %}
@@ -18,58 +18,54 @@
   <script type="module" src="{{ asset_url('site/silk.js') }}"></script>
 {% endblock %}
 {% block content %}
-  <div class="me__top">
-    <h1 class="me__name"><span>Jeremy </span><span>Zay</span></h1>
-    <figure class="me__photo"><img src="{{ asset_url('img/me-960.webp') }}" srcset="{{ asset_url('img/me-960.webp') }} 960w, {{ asset_url('img/me-1440.webp') }} 1440w" sizes="(max-width: 640px) 100vw, 610px" alt="Jeremy Zay at his Wesleyan graduation in a red cap, looking down" width="1440" height="960" fetchpriority="high" decoding="async"></figure>
-    <p class="me__intro">Software engineer and machine learning researcher. Diffusion models, reinforcement learning, and five apps on the App Store.</p>
+  <div class="opening">
+    {% call ui.head("Jeremy Zay", "Software engineer and machine learning researcher. Diffusion models, reinforcement learning, and five apps on the App Store.") %}{% endcall %}
+    <figure class="opening__photo"><img src="{{ asset_url('img/me-960.webp') }}" srcset="{{ asset_url('img/me-960.webp') }} 960w, {{ asset_url('img/me-1440.webp') }} 1440w" sizes="(max-width: 760px) 100vw, 50vw" alt="Jeremy Zay at his Wesleyan graduation in a red cap, looking down" width="1440" height="960" fetchpriority="high" decoding="async"></figure>
   </div>
 
   <figure class="print" data-print data-model-code="{{ asset_url('site/research/denoiser.js') }}" data-weights="{{ asset_url('site/research/polydiff.bin') }}">
     {{ drawn.sheets() }}
-    <p class="print__ends label" aria-hidden="true"><span>Noise</span><span>50 steps later</span></p>
-    <figcaption><span>Drawn by my own diffusion model. Six random points in, one hexagon out.</span><button type="button" class="open" hidden><span>New noise</span></button></figcaption>
+    <figcaption><span>Drawn by my own diffusion model. Six random points in, one hexagon out.</span><button type="button" class="open" hidden><span>Pause</span></button></figcaption>
   </figure>
 
-  <section class="me__part" aria-labelledby="into"><h2 class="sr" id="into">Interests</h2>
-    <ul class="into">
-      {%- for name in ("AI: diffusion, RL", "Agentic engineering", "Semantic search", "Interfaces") %}
-      <li><h3>{{ name }}</h3></li>
-      {%- endfor %}
-    </ul>
-  </section>
-
-  <section class="me__part far" aria-labelledby="far">
+  <section class="sect years" aria-labelledby="years">
+    <h2 class="sect__name label" id="years"><span class="no" aria-hidden="true">01</span><span class="t">So far</span></h2>
     <figure class="run" data-silk data-model-code="{{ asset_url('site/research/denoiser.js') }}" data-weights="{{ asset_url('site/research/polydiff.bin') }}">
       <div class="run__field">{{ drawn.run() }}</div>
-      <figcaption><span>All 50 steps at once.<span class="run__hint"> Pull on it.</span></span><button type="button" class="open" hidden><span>Pause</span></button></figcaption>
+      <figcaption><button type="button" class="open" hidden><span>Pause</span></button></figcaption>
     </figure>
-    <div><h2 class="label" id="far">So far</h2>
-      <ul>
-        {%- for what, when in [
-          ("Five apps on the App Store", ""),
-          ("Triple major in computer science, mathematics and integrative sciences", "Wesleyan University, 2026"),
-          ("Honors in computer science and the College of Integrative Sciences", "2026"),
-          ("Honors senior thesis", "2026"),
-          ("Master’s in computer science", "Expected 2027"),
-          ("Study abroad, University of Hamburg (UHH)", "Germany"),
-          ("Machine learning research", "Thayer Lab"),
-          ("Software engineering intern, Chatham Financial", "Denver, 2026"),
-          ("SCIC tutor", "Wesleyan"),
-          ("TA for AI, Computer Networks, Program Analysis, CS1, CS2 and Intro to Programming", "Wesleyan"),
-        ] %}
-        <li><span>{{ what }}</span>{% if when %} <span class="label">{{ when }}</span>{% endif %}</li>
-        {%- endfor %}
-      </ul>
+    <ol class="years__list">
+      {%- for when, what, more in [
+        ("Since 2024", "Machine learning research", "Thayer Lab, Wesleyan University"),
+        ("Spring and summer 2025", "Study abroad in Germany", "University of Hamburg (UHH)"),
+        ("Since 2025", "SCIC tutor", "Scientific Computing and Informatics Center, Wesleyan"),
+        ("Wesleyan", "TA", "AI, Computer Networks, Program Analysis, CS1, CS2, Intro to Programming"),
+        ("2026", "Triple major", "Computer science, mathematics, integrative sciences"),
+        ("2026", "Honors", "Computer science and the College of Integrative Sciences, with an honors senior thesis"),
+        ("Summer 2026", "Chatham Financial", "Software engineering intern, Denver"),
+        ("Now", "Five apps on the App Store", ""),
+        ("2027", "Master’s in computer science", "Wesleyan, expected"),
+      ] %}
+      <li class="years__one"><p class="label"><span class="here" aria-hidden="true"></span>{{ when }}</p><h3>{{ what }}</h3>{% if more %}<p>{{ more }}</p>{% endif %}</li>
+      {%- endfor %}
+    </ol>
+  </section>
+
+  <section class="sect know" aria-labelledby="know">
+    <h2 class="sect__name label" id="know"><span class="no" aria-hidden="true">02</span><span class="t">Skills and interests</span></h2>
+    <div class="know__all">
+      {%- for name, things in [
+        ("Interests", ["AI: diffusion, RL", "Agentic engineering", "Semantic search", "Interfaces"]),
+        ("Languages", ["Python", "TypeScript", "Swift", "Java", "C#", "C", "SQL", "Bash"]),
+        ("Models", ["PyTorch", "scikit-learn", "NumPy", "pandas", "HPC clusters"]),
+        ("Apps", ["React", "FastAPI", "Flask", ".NET", "Docker", "GitHub Actions"]),
+      ] %}
+      <div data-reveal><h3 class="label">{{ name }}</h3><ul>{% for thing in things %}<li>{{ thing }}</li>{% endfor %}</ul></div>
+      {%- endfor %}
     </div>
   </section>
 
-  <section class="me__part know" aria-labelledby="know"><h2 class="sr" id="know">Skills</h2>
-    <div><h3 class="label">Languages</h3><p>Python, TypeScript, Swift, Java, C#, C, SQL, Bash</p></div>
-    <div><h3 class="label">Models</h3><p>PyTorch, scikit-learn, NumPy, pandas, HPC clusters</p></div>
-    <div><h3 class="label">Apps</h3><p>React, FastAPI, Flask, .NET, Docker, GitHub Actions</p></div>
-  </section>
-
-  <div class="me__part actions">
+  <div class="me__out">
     {{ ui.open(url_for('public.resume'), "Résumé", external=True) }}
     {{ ui.open(url_for('public.contact'), "Contact") }}
     {{ ui.open(url_for('public.me_story'), "Background") }}
