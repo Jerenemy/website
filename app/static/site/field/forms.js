@@ -95,6 +95,19 @@ const FORMS = {
     const n = QR.length, s = 1.7 / n;
     QR.forEach((row, j) => [...row].forEach((c, i) => { if (c === '1') b.add(1, () => [(i + rnd() * 0.97 - n / 2) * s, (n / 2 - j - rnd() * 0.97) * s, 0, 1]); }));
   },
+  /** A reel of tape, run off to the moment that was asked for. */
+  reel(b, rnd) {
+    const turns = 9, at = (u) => { const r = 0.27 + 0.55 * u, a = -Math.PI / 2 - (1 - u) * turns * TAU; return [r * Math.cos(a), r * Math.sin(a)]; };
+    const tape = (from, to, tone, k) => b.add(k, () => { const u = Math.sqrt(from * from + (to * to - from * from) * rnd()), [x, y] = at(u); return [x, y, (rnd() - 0.5) * 0.2, tone * (0.35 + 0.65 * rnd())]; });
+    tape(0, 1, 0.85, 20);
+    b.add(3, () => [1.25 * rnd(), -0.82, (rnd() - 0.5) * 0.2, 0.85 * (0.35 + 0.65 * rnd())]);           // the end, run off
+    b.add(1.5, () => [0.78 + 0.13 * rnd(), -0.82 + (rnd() - 0.5) * 0.02, (rnd() - 0.5) * 0.2, 2]);        // the moment
+    for (const z of [-0.12, 0.12]) {
+      b.add(2.2, () => { const a = rnd() * TAU, r = 0.9 + (rnd() - 0.5) * 0.012; return [r * Math.cos(a), r * Math.sin(a), z, 1]; });
+      b.add(1, () => { const a = rnd() * TAU, r = 0.2 + (rnd() - 0.5) * 0.012; return [r * Math.cos(a), r * Math.sin(a), z, 1]; });
+      for (let k = 0; k < 3; k++) { const a = k * TAU / 3 + 0.4; b.line([0.2 * Math.cos(a), 0.2 * Math.sin(a), z], [0.9 * Math.cos(a), 0.9 * Math.sin(a), z], 0.9, 0.02, 1.1); }
+    }
+  },
   /** An ear, a sound on its way in, and an eye where the drum would be. */
   ear(b, rnd) {
     const bow = (P, tone, w, k = 1) => {   // a cubic, as thick as `w` in the middle and thinner at its ends
@@ -116,7 +129,7 @@ export const POSE = {
   sonar: { turn: [-0.75, 0.25], pulse: 1 }, board: { turn: [0.5, 0.5], spin: 0.07 }, qr: { flat: true, grain: 2.3 },
 };
 /** How far a form reaches to each side as it is held, in its own units (one that is not here: 1). */
-export const REACH = { asteroids: 1.45, board: 1.25, sonar: 1.15 };
+export const REACH = { asteroids: 1.45, reel: 1.2, board: 1.25, sonar: 1.15 };
 export function form(name, n) {
   const rnd = seeded([...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)), b = builder(rnd);
   FORMS[name](b, rnd);

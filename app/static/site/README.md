@@ -136,7 +136,7 @@ Mark anything that should rise into place with `data-reveal` (the macros already
 ## Things drawn in points
 
 `field/` draws anything as a cloud of points that condenses out of noise. `forms.js` holds the shapes (a
-function each: board, sonar, asteroids, qr), `field.js` moves the points between them (WebGL 2, no
+function each: board, sonar, asteroids, qr, ear, reel), `field.js` moves the points between them (WebGL 2, no
 library), and `figure.js` puts one beside a page's title: `ui.head("Title", form="board")`. To draw a new
 work, add a function to `FORMS`, and its `REACH` if it is wider than it is tall.
 
