@@ -1,5 +1,5 @@
-"""The apps on /apps, in the order they hang there. Each one's picture is static/site/apps/<id>.webp and its
-icon <id>-icon.webp. An app moves from "TestFlight" to "App Store" by itself when its page's blueprint gets a
+"""The apps on /apps, in the order they hang there. Each one's cube is static/site/apps/<id>-cube.webp (the icon)
+and <id>-relief.webp (its slopes). An app moves from "TestFlight" to "App Store" by itself when its page's blueprint gets a
 STORE_URL; one without a page here (Sonar, Blink, Thaw) or already out says so with True."""
 from .. import blau, dew, feint, thefates
 

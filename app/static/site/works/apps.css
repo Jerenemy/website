@@ -1,33 +1,20 @@
-/* /apps: a wall of pictures. Each is the app in its own colours (rule 1's exception); the rest is the theme's. */
+/* /apps: a cube for each app, hanging over its name. The cubes are apps.js's, in the apps' own colours (rule 1's
+   exception); the icons here stand in for them until they are ready. */
 .apps .head { margin-bottom: 0; }
-.wall__name { margin: var(--s8) 0 var(--s3); color: var(--ink); font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--heading-weight); letter-spacing: normal; }
-.apps section + section { margin-top: var(--s16); }
-.wall { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s8) var(--s3); margin: 0; padding: 0; list-style: none; }
-.app { grid-column: span 2; }
-.app--sonar, .app--thaw { grid-column: span 3; }
-.app--feint { grid-column: 1 / -1; }
-.app a { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; column-gap: var(--s2); color: var(--ink); text-decoration: none; }
-.app__picture { grid-column: 1 / -1; display: block; overflow: hidden; margin-bottom: var(--s2); border-radius: 14px; aspect-ratio: 4 / 5; background: var(--surface-2); }
-.app--sonar .app__picture, .app--thaw .app__picture { aspect-ratio: 4 / 3; }
-.app--feint .app__picture { aspect-ratio: 3 / 1; }
-.app__picture img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s var(--ease); }
-.app__icon { grid-row: 2 / span 2; width: 48px; height: 48px; border-radius: 11px; }
-.app__name { grid-column: 2; font-size: var(--lede-size); line-height: 26px; }
-.app__line { grid-column: 2 / -1; color: var(--ink-2); font-size: var(--small-size); line-height: var(--small-lead); text-wrap: pretty; }
-.app__on { grid-column: 3; grid-row: 2; align-self: center; color: var(--ink-3); text-align: right; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .app a:hover .app__picture img { transform: scale(1.025); }
-}
-@media (max-width: 1000px) {
-  .app { grid-column: span 3; }
-  .app__on { grid-column: 2 / -1; grid-row: 4; margin-top: 4px; text-align: left; }
-  .app--zaychess, .app--thefates { grid-column: 1 / -1; }
-  .app--zaychess .app__picture, .app--thefates .app__picture { aspect-ratio: 3 / 2; }
-}
+.hang { position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
+.hang.is-held, .hang.is-held a { cursor: grabbing !important; }
+.cubes { position: absolute; z-index: 1; max-width: none; pointer-events: none; }
+.wall__name { margin: var(--s5) 0 0; color: var(--ink); font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--heading-weight); letter-spacing: normal; }
+.hang section + section { margin-top: var(--s12); }
+.wall { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s6) var(--s3); margin: 0; padding: 0; list-style: none; }
+.app a { display: flex; flex-direction: column; align-items: center; color: var(--ink); text-align: center; text-decoration: none; touch-action: pan-y; }
+.app__stage { display: grid; place-items: center; width: min(100%, 340px); aspect-ratio: 1; }
+.app__stage img { width: 56%; height: auto; border-radius: 22.5%; transition: opacity 0.2s var(--ease); }
+.is-live .app__stage img { opacity: 0; }
+.app__name { font-size: var(--lede-size); line-height: 26px; }
+.app__line { margin-top: 2px; color: var(--ink-2); font-size: var(--small-size); line-height: var(--small-lead); text-wrap: balance; }
+.app__on { margin-top: var(--s1); color: var(--ink-3); }
 @media (max-width: 700px) {
-  .wall { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
-  .wall .app { grid-column: 1; }
-  .app--feint .app__picture, .app--zaychess .app__picture, .app--thefates .app__picture { aspect-ratio: 4 / 5; }
-  .wall__name { margin-top: var(--s5); }
-  .apps section + section { margin-top: var(--s12); }
+  .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5) var(--s2); }
+  .hang section + section { margin-top: var(--s8); }
 }

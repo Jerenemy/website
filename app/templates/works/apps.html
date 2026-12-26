@@ -4,19 +4,14 @@
 {% block description %}Every app by Jeremy Zay for iPhone, iPad and Mac: {{ (on_store + in_testing) | map(attribute="name") | join(", ") }}.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ asset_url('site/works/apps.css') }}">{% endblock %}
 {% block body_class %}apps{% endblock %}
-{#- A wall of pictures, one an app, each in the app's own colours (app/blueprints/public/apps.py). #}
-{%- macro wall(apps, first=0) %}
+{#- Each app is a cube of its icon hanging over its name (site/works/apps.js, the list is app/blueprints/public/apps.py).
+    The icon in the page is what shows until the cubes are ready, and where they cannot be drawn. #}
+{%- macro row(apps) %}
 <ul class="wall">
   {%- for app in apps %}
-  <li class="app app--{{ app.id }}" data-reveal>
-    <a href="{{ app.href }}">
-      <span class="app__picture">
-        <picture>
-          {%- if app.id == "feint" %}<source media="(max-width: 700px)" srcset="{{ asset_url('site/apps/feint-tall.webp') }}" width="900" height="1125">{% endif %}
-          <img src="{{ asset_url('site/apps/' ~ app.id ~ '.webp') }}" alt="" loading="{{ 'eager' if loop.index <= first else 'lazy' }}" decoding="async">
-        </picture>
-      </span>
-      <img class="app__icon" src="{{ asset_url('site/apps/' ~ app.id ~ '-icon.webp') }}" alt="" width="48" height="48" loading="lazy" decoding="async">
+  <li class="app" data-id="{{ app.id }}" data-icon="{{ asset_url('site/apps/' ~ app.id ~ '-cube.webp') }}" data-relief="{{ asset_url('site/apps/' ~ app.id ~ '-relief.webp') }}">
+    <a href="{{ app.href }}" draggable="false">
+      <span class="app__stage"><img src="{{ asset_url('site/apps/' ~ app.id ~ '-cube.webp') }}" alt="" width="512" height="512" draggable="false"></span>
       <span class="app__name">{{ app.name }}</span>
       <span class="app__line">{{ app.line }}</span>
       <span class="app__on label">{{ app.on }}</span>
@@ -27,14 +22,17 @@
 {%- endmacro %}
 {% block content %}
   {% call ui.head("Apps", where="Apps") %}{% endcall %}
-  <section aria-labelledby="store">
-    <h2 class="wall__name" id="store" data-reveal>App Store</h2>
-    {{- wall(on_store, 2) }}
-  </section>
-  {%- if in_testing %}
-  <section aria-labelledby="testing">
-    <h2 class="wall__name" id="testing" data-reveal>TestFlight</h2>
-    {{- wall(in_testing) }}
-  </section>
-  {%- endif %}
+  <div class="hang" data-cubes data-three="{{ asset_url('home/vendor/three-r186/three.module.min.js') }}">
+    <section aria-labelledby="store">
+      <h2 class="wall__name" id="store">App Store</h2>
+      {{- row(on_store) }}
+    </section>
+    {%- if in_testing %}
+    <section aria-labelledby="testing">
+      <h2 class="wall__name" id="testing">TestFlight</h2>
+      {{- row(in_testing) }}
+    </section>
+    {%- endif %}
+  </div>
 {% endblock %}
+{% block scripts %}<script type="module" src="{{ asset_url('site/works/apps.js') }}"></script>{% endblock %}

@@ -401,7 +401,7 @@ class HomeTests(unittest.TestCase):
         for name in ("Sonar", "Blink", "Thaw", "Dew"):
             self.assertIn(f'app__name">{name}<', html)
         self.assertLess(html.index('id="store"'), html.index('id="testing"'))
-        self.assertGreater(html.index("app--dew"), html.index('id="testing"'))   # Dew is on TestFlight
+        self.assertGreater(html.index('data-id="dew"'), html.index('id="testing"'))   # Dew is on TestFlight
         self.assertEqual(len(on_store()) + len(in_testing()), len(APPS))
         words = {6: "Six", 7: "Seven", 8: "Eight", 9: "Nine"}[len(on_store())]
         self.assertIn(f"{words} apps on the App Store", self.client.get("/me").text)
@@ -409,7 +409,7 @@ class HomeTests(unittest.TestCase):
             self.assertIn(f'href="{app["href"]}"', html)
             if app["href"].startswith("/"):
                 self.assertEqual(self.client.get(app["href"]).status_code, 200, app["href"])
-        for src in re.findall(r'(?:src|srcset)="(/static/site/apps/[^"]+)"', html):
+        for src in re.findall(r'(?:src|data-icon|data-relief|data-three)="(/static/[^"]+)"', html):
             with self.client.get(src) as response:
                 self.assertEqual(response.status_code, 200, src)
 
