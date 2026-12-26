@@ -1,9 +1,12 @@
-/* /side-projects: the words on the left, and on the right one drawing that becomes each project in turn. */
+/* /side-projects: the words on the left, and on the right one drawing that becomes each project in turn. The stage says
+   where the drawing stands and keeps it there; its canvas is laid across the whole window, behind the words. */
+.sides .page { overflow: clip; }   /* the canvas may reach past the foot */
+.sides__grid > .head, .side { position: relative; z-index: 1; }
 .sides__grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--s8); }
 .sides__grid > * { grid-column: 1; }
 .sides__stage { display: none; }
 .is-live .sides__stage { display: block; grid-column: 2; grid-row: 1 / span 5; position: sticky; top: 0; height: calc(100 * var(--vh, 1vh)); margin-right: calc(-1 * var(--s5)); }
-.sides__stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.sides__stage canvas { position: absolute; top: -12%; left: 0; width: 100%; max-width: none; height: 124%; pointer-events: none; }
 .side { padding: var(--s6) 0; }
 .is-live .side { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: calc(82 * var(--vh, 1vh)); padding: 0; }
 .is-live .side:first-of-type { min-height: calc(48 * var(--vh, 1vh)); justify-content: flex-start; padding-top: var(--s6); }
@@ -14,7 +17,8 @@
 
 @media (max-width: 900px) {
   .sides__grid { grid-template-columns: minmax(0, 1fr); }
-  .is-live .sides__stage { grid-column: 1; grid-row: auto; z-index: 1; height: calc(46 * var(--vh, 1vh)); margin: 0 calc(-1 * var(--margin-phone)); background: linear-gradient(var(--bg) 92%, transparent); }
+  .is-live .sides__stage { grid-column: 1; grid-row: auto; height: calc(46 * var(--vh, 1vh)); margin: 0 calc(-1 * var(--margin-phone)); }
+  .sides__stage canvas { top: calc(-20 * var(--vh, 1vh)); height: calc(100 * var(--vh, 1vh)); }
   .is-live .side, .is-live .side:first-of-type { min-height: calc(54 * var(--vh, 1vh)); justify-content: flex-start; padding-top: var(--s4); }
   .is-live .side:last-child { min-height: 0; padding-bottom: var(--s5); }   /* the drawing leaves with the last words */
 }

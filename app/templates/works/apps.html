@@ -1,8 +1,14 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
+{% set modules = "site/works" %}
 {% block title %}Apps for iPhone, iPad and Mac · {{ frame.name }}{% endblock %}
 {% block description %}Every app by Jeremy Zay for iPhone, iPad and Mac: {{ (on_store + in_testing) | map(attribute="name") | join(", ") }}.{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ asset_url('site/works/apps.css') }}">{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ asset_url('site/works/apps.css') }}">
+  {%- for part in ("apps", "cubes", "turn") %}
+  <link rel="modulepreload" href="{{ asset_url('site/works/' ~ part ~ '.js') }}">
+  {%- endfor %}
+{% endblock %}
 {% block body_class %}apps{% endblock %}
 {#- Each app is a cube of its icon hanging over its name (site/works/apps.js, the list is app/blueprints/public/apps.py).
     The icon in the page is what shows until the cubes are ready, and where they cannot be drawn. #}
@@ -22,7 +28,7 @@
 {%- endmacro %}
 {% block content %}
   {% call ui.head("Apps", where="Apps") %}{% endcall %}
-  <div class="hang" data-cubes data-three="{{ asset_url('home/vendor/three-r186/three.module.min.js') }}">
+  <div class="hang" data-cubes>
     <section aria-labelledby="store">
       <h2 class="wall__name" id="store">App Store</h2>
       {{- row(on_store) }}

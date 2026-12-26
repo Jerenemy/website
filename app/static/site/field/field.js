@@ -6,7 +6,8 @@ import { form, POSE, seeded } from './forms.js';
 
 const VERT = `#version 300 es
 in vec4 aFrom, aTo, aRnd;
-uniform vec2 uHalf;               // the box, in units of half its shorter side
+uniform vec2 uHalf, uMid;         // the canvas, and the middle of the box in it, in units of half the box's shorter side
+uniform float uSoft;              // how far from its top and bottom edge the canvas fades
 uniform float uT, uTime, uNoise, uHold, uPx;
 uniform vec2 uGrain;              // how much larger each form's points are drawn
 uniform mat3 uTurnA, uTurnB; uniform vec4 uAtA, uAtB;   // xy, scale, depth of each form
@@ -31,12 +32,14 @@ void main() {
   vec2 away = p.xy - uPointer.xy; float d = length(away);
   p.xy += away / max(d, 1e-3) * uPointer.w * exp(-d * d / (uPointer.z * uPointer.z));
   float persp = 4.0 / max(0.6, 4.0 - p.z);
-  gl_Position = vec4(p.xy * persp / uHalf, 0.0, 1.0);
+  vec2 at = p.xy * persp + uMid;
+  gl_Position = vec4(at / uHalf, 0.0, 1.0);
   float tone = mix(aFrom.w, aTo.w, e), accent = clamp(tone - 1.0, 0.0, 1.0), ink = min(tone, 1.0);
   float ring = uPulse * smoothstep(0.16, 0.0, abs(length(b.xy) - mod(uTime * 0.34, 1.6))) * e;
   float size = (0.75 + 0.75 * aRnd.x) * uPx * mix(uGrain.x, uGrain.y, e) * persp * mix(1.0, 1.25, accent) * (1.0 + 0.8 * ring);
   gl_PointSize = max(size, 1.0);
   float alpha = clamp((0.16 + 0.84 * ink) * min(1.0, size) * (1.0 + ring), 0.0, 1.0) * mix(1.0, 0.5, min(1.0, sigma * 1.2));
+  if (uSoft > 0.0) alpha *= smoothstep(0.0, uSoft, uHalf.y - abs(at.y));
   vec3 c = mix(uInk, uAccent, accent);
   vInk = vec4(c, alpha);
 }`;
@@ -57,9 +60,11 @@ export const coarse = () => matchMedia('(pointer: coarse)').matches || Math.min(
 /**
  * @param canvas  drawn at its own CSS size, transparent
  * @param opts    count: points; calm: no motion (each form simply stands there); ink / accent: CSS colours
- * @returns null without WebGL 2, else { to, hold, pointer, resize, start, stop }
+ *                box: () => {x, y, w, h}, where on the canvas a form stands (CSS px), if it is not all of it: the points
+ *                may then leave the box, and fade before the canvas ends; each(dt): called before each frame
+ * @returns null without WebGL 2, else { to, between, ready, hold, pointer, resize, start, stop }
  */
-export function createField(canvas, { count = coarse() ? 26000 : 64000, calm = false, ink = '#ddd', accent = '#f40' } = {}) {
+export function createField(canvas, { count = coarse() ? 26000 : 64000, calm = false, ink = '#ddd', accent = '#f40', box = null, each = null } = {}) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
   if (!gl) return null;
   let program, U, lost = false;
@@ -83,7 +88,7 @@ export function createField(canvas, { count = coarse() ? 26000 : 64000, calm = f
 
   const still = () => ({ x: 0, y: 0, scale: 1 });
   let from = { key: 'noise', at: still }, to = from, queued = null, t = 1, span = 1.1, noise = 0.5;
-  let clock = 0, last = 0, raf = 0, W = 1, H = 1, half = [1, 1], unit = 1, dpr = 1;
+  let clock = 0, last = 0, raf = 0, W = 1, H = 1, half = [1, 1], mid = [0, 0], unit = 1, dpr = 1;
   const tint = rgb(ink), hue = rgb(accent); let holding = 0, held = 0;
   const hand = { x: 0, y: 0, vx: 0, on: 0, tx: 0, ty: 0, leanX: 0, leanY: 0, sway: 0, swayY: 0 };
 
@@ -92,7 +97,8 @@ export function createField(canvas, { count = coarse() ? 26000 : 64000, calm = f
     W = Math.max(1, r.width); H = Math.max(1, r.height); dpr = Math.min(devicePixelRatio || 1, 2);
     const w = Math.round(W * dpr), h = Math.round(H * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-    unit = Math.min(W, H) / 2; half = [W / 2 / unit, H / 2 / unit];
+    const b = box ? box() : { x: 0, y: 0, w: W, h: H };
+    unit = Math.max(1, Math.min(b.w, b.h) / 2); half = [W / 2 / unit, H / 2 / unit]; mid = [(b.x + b.w / 2 - W / 2) / unit, (H / 2 - b.y - b.h / 2) / unit];
     draw();   // at once: a canvas is emptied by its new size
   }
   const pose = (f) => { const p = POSE[f.key] || {}; if (p.flat) return turning(0, 0); const [pitch, yaw] = p.turn || [0, 0]; return turning(pitch + hand.swayY * 0.18 + 0.03 * Math.sin(clock * 0.5), yaw + hand.sway * 0.35 + (p.spin && !calm ? clock * p.spin : 0.09 * Math.sin(clock * 0.33))); };
@@ -103,7 +109,7 @@ export function createField(canvas, { count = coarse() ? 26000 : 64000, calm = f
     gl.useProgram(program);
     for (const [i, key] of [[0, from.key], [1, to.key], [2, '#rnd']]) { gl.bindBuffer(gl.ARRAY_BUFFER, i === 2 ? buffers.get(key) : ready(key)); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 0, 0); }
     const A = from.at(), B = to.at();
-    gl.uniform2fv(U.uHalf, half); gl.uniform1f(U.uT, t); gl.uniform1f(U.uTime, calm ? 0 : clock); gl.uniform1f(U.uNoise, noise); gl.uniform1f(U.uHold, held * 0.9);
+    gl.uniform2fv(U.uHalf, half); gl.uniform2fv(U.uMid, mid); gl.uniform1f(U.uSoft, box ? 0.3 : 0); gl.uniform1f(U.uT, t); gl.uniform1f(U.uTime, calm ? 0 : clock); gl.uniform1f(U.uNoise, noise); gl.uniform1f(U.uHold, held * 0.9);
     // A bigger box spreads the same points further: each is drawn a little larger.
     gl.uniform1f(U.uPx, dpr * Math.min(2.6, Math.max(1.25, 1.55 * Math.sqrt((unit * unit * 0.32) / count))));
     gl.uniformMatrix3fv(U.uTurnA, false, pose(from)); gl.uniformMatrix3fv(U.uTurnB, false, pose(to));
@@ -117,7 +123,8 @@ export function createField(canvas, { count = coarse() ? 26000 : 64000, calm = f
     raf = requestAnimationFrame(tick);
     const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
     clock += dt;
-    if (t < 1) { t = Math.min(1, t + (dt / span) * (queued ? 3 : 1)); if (t === 1) settle(); }
+    if (each) each(dt);
+    else if (t < 1) { t = Math.min(1, t + (dt / span) * (queued ? 3 : 1)); if (t === 1) settle(); }
     const k = 1 - Math.exp(-dt * 9);
     hand.x += (hand.tx - hand.x) * k; hand.y += (hand.ty - hand.y) * k; hand.on *= Math.exp(-dt * 1.6);
     hand.sway += (hand.leanX - hand.sway) * k * 0.35; hand.swayY += (hand.leanY - hand.swayY) * k * 0.35;
@@ -141,9 +148,13 @@ export function createField(canvas, { count = coarse() ? 26000 : 64000, calm = f
   return {
     /** Go to a form. o: at() its place ({x, y, scale}, asked every frame, in units), span (s), noise. Resolves when it stands. */
     to(key, o) { return new Promise((resolve) => { if (t < 1) { if (queued) queued[2]?.(); queued = [key, o, resolve]; } else go(key, o, resolve); }); },
+    /** Stands `u` of the way from one form to another, for a page that keeps the time itself. */
+    between(a, b, u, o = {}) { if (from.key !== a) from = wear(a, { at: o.from }); if (to.key !== b) to = wear(b, { at: o.to }); t = u; noise = o.noise ?? 0.55; if (!raf) draw(); },
+    /** Makes a form's points ahead of time. */
+    ready,
     /** While held, everything goes back toward noise. */
     hold(on) { holding = on && !calm ? 1 : 0; },
-    pointer(clientX, clientY) { const r = canvas.getBoundingClientRect(), x = (clientX - r.left - W / 2) / unit, y = (H / 2 - clientY + r.top) / unit; hand.on = Math.min(1, hand.on + Math.hypot(x - hand.tx, y - hand.ty) * 1.5); hand.tx = x; hand.ty = y;
+    pointer(clientX, clientY) { const r = canvas.getBoundingClientRect(), x = (clientX - r.left - W / 2) / unit - mid[0], y = (H / 2 - clientY + r.top) / unit - mid[1]; hand.on = Math.min(1, hand.on + Math.hypot(x - hand.tx, y - hand.ty) * 1.5); hand.tx = x; hand.ty = y;
       hand.leanX = x / half[0]; hand.leanY = -y / half[1]; },
     resize,
     start() { if (!raf && !calm) { last = performance.now(); raf = requestAnimationFrame(tick); } else draw(); },
