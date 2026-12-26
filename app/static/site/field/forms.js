@@ -3,7 +3,8 @@
 // the shorter side of the box it is shown in; x right, y up, z toward the viewer.
 //   tone   0..1 is how much ink a point carries; 2 is the site's one hue (the light), used once a form,
 //          on the part that matters: the piece just played, the thing the sonar found.
-// The points of a form are shuffled, so any prefix of it is the whole form, thinner.
+// The points of every form are in one order, along a curve that fills the plane: the same number is much the same place
+// in each, so that when one form becomes another, neighbours set off together and arrive together.
 
 export function seeded(seed) {
   let a = seed >>> 0;
@@ -130,8 +131,24 @@ export const POSE = {
 };
 /** How far a form reaches to each side as it is held, in its own units (one that is not here: 1). */
 export const REACH = { asteroids: 1.45, reel: 1.2, board: 1.25, sonar: 1.15 };
+/** How far along a Hilbert curve over the square from -2 to 2 a place is. */
+function along(x, y) {
+  let i = Math.max(0, Math.min(1023, Math.floor((x + 2) * 256))), j = Math.max(0, Math.min(1023, Math.floor((y + 2) * 256))), d = 0;
+  for (let s = 512; s > 0; s >>= 1) {
+    const a = (i & s) > 0 ? 1 : 0, b = (j & s) > 0 ? 1 : 0; d += s * s * ((3 * a) ^ b);
+    if (!b) { if (a) { i = 1023 - i; j = 1023 - j; } [i, j] = [j, i]; }
+  }
+  return d;
+}
+function ordered(points) {
+  const n = points.length / 4, keys = new Float64Array(n), out = new Float32Array(points.length);
+  for (let i = 0; i < n; i++) keys[i] = along(points[i * 4], points[i * 4 + 1]) * 131072 + i;
+  keys.sort();
+  for (let i = 0; i < n; i++) { const from = (keys[i] % 131072) * 4; for (let k = 0; k < 4; k++) out[i * 4 + k] = points[from + k]; }
+  return out;
+}
 export function form(name, n) {
   const rnd = seeded([...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)), b = builder(rnd);
   FORMS[name](b, rnd);
-  return b.sample(n);
+  return ordered(b.sample(n));
 }

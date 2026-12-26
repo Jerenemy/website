@@ -10,7 +10,7 @@ if (field) {
   addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') field.pointer(e.clientX, e.clientY); }, { passive: true });
   canvas.addEventListener('pointerdown', () => field.hold(true));
   ['pointerup', 'pointercancel', 'blur'].forEach((e) => addEventListener(e, () => field.hold(false)));
-  addEventListener('resize', field.resize);
+  new ResizeObserver(field.resize).observe(canvas);   // its own size, not the window's: that changes as a phone scrolls
   new IntersectionObserver(([v]) => (v.isIntersecting ? field.start() : field.stop())).observe(canvas);
   document.addEventListener('visibilitychange', () => (document.hidden ? field.stop() : field.start()));
 }

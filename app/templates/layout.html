@@ -19,8 +19,9 @@
   <link rel="stylesheet" href="{{ asset_url('site/site.css') if asset_url is defined else url_for('static', filename='site/site.css') }}">
   {#- From app/design.py; EAR (projects/ear/service.py) renders this page without them. #}
   {%- if module_map is defined %}
-  {#- The point-drawn figures' modules import each other by plain name; the map gives each its version. #}
-  <script type="importmap">{{ {"imports": module_map("site/field")} | tojson }}</script>
+  {#- The point-drawn figures' modules import each other by plain name; the map gives each its version. A page whose own
+      modules do the same names their folder in `modules`: there may be only one map. #}
+  <script type="importmap">{{ {"imports": dict(module_map("site/field"), **(module_map(modules) if modules else {}))} | tojson }}</script>
   {%- include "partials/_prefetch.html" %}
   {%- endif %}
   {%- block head %}{% endblock %}

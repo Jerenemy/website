@@ -8,7 +8,7 @@ import { linePen } from './field/lines.js';
 const root = document.querySelector('[data-silk]'), still = root.querySelector('svg'), field = root.querySelector('.run__field'), button = root.querySelector('button');
 const years = [...document.querySelectorAll('.years__one')];
 const UNIT = 105, WIDTH = 450, LEFT = 225, TOP = 195;   // the still drawing's: its viewBox, and one unit of the model in it
-const REACH = 1.5, EVERY = 45;                          // the pull's reach, in units; ms between runs
+const REACH = 1.5, EVERY = matchMedia('(pointer: coarse)').matches ? 100 : 45;   // the pull's reach, in units; ms between runs, which a phone needs fewer of
 
 // What is drawn: 51 states of 12 numbers, each on its way to the newest run's.
 const shown = Float32Array.from([...still.querySelectorAll('polygon')].flatMap((p) => p.getAttribute('points').split(/[ ,]/).map((v, i) => (i % 2 ? -v : +v) / UNIT)));

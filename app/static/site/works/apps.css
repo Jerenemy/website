@@ -10,7 +10,7 @@
 .app a { display: flex; flex-direction: column; align-items: center; color: var(--ink); text-align: center; text-decoration: none; touch-action: pan-y; }
 .app__stage { display: grid; place-items: center; width: min(100%, 340px); aspect-ratio: 1; }
 .app__stage img { width: 56%; height: auto; border-radius: 22.5%; transition: opacity 0.2s var(--ease); }
-.is-live .app__stage img { opacity: 0; }
+.is-out .app__stage img { opacity: 0; }
 .app__name { font-size: var(--lede-size); line-height: 26px; }
 .app__line { margin-top: 2px; color: var(--ink-2); font-size: var(--small-size); line-height: var(--small-lead); text-wrap: balance; }
 .app__on { margin-top: var(--s1); color: var(--ink-3); }
