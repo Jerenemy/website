@@ -262,6 +262,7 @@ app/blog/*.pyc
 !tests/data/
 !tests/data/tiles.heic
 !tests/test_seo.py
+!tests/test_steady.py
 
 # macOS folder metadata, wherever an allowlist above reaches
 .DS_Store
