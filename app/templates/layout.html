@@ -14,6 +14,7 @@
   <meta name="description" content="{% block description %}Personal website and portfolio of Jeremy Zay.{% endblock %}">
   {%- block preview %}{% endblock %}
   {%- with page_title = self.title(), page_description = self.description(), page_preview = self.preview() %}{% include "partials/_seo.html" %}{% endwith %}
+  {%- include "partials/_steady.html" %}
   {%- include "partials/_theme.html" %}
   <link rel="stylesheet" href="{{ asset_url('site/site.css') if asset_url is defined else url_for('static', filename='site/site.css') }}">
   {#- From app/design.py; EAR (projects/ear/service.py) renders this page without them. #}

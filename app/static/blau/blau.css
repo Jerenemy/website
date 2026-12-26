@@ -26,9 +26,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .skip:focus { top: 12px; }
 
 /* The window: fixed, and as tall as the screen ever gets, so a phone's address bar never resizes it. */
-.window { position: fixed; inset: 0 0 auto; height: 100vh; height: 100lvh; z-index: -1; overflow: hidden; background: var(--night); }
+.window { position: fixed; inset: 0 0 auto; height: calc(100 * var(--cover, 1vh)); z-index: -1; overflow: hidden; background: var(--night); }
 .window__star { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; }
-.window__still { position: absolute; width: min(100vh, 58vw); max-width: none; top: 50%; right: 0; translate: 0 -50%; -webkit-mask: radial-gradient(closest-side, #000 82%, transparent); mask: radial-gradient(closest-side, #000 82%, transparent); transition: opacity .6s; }
+.window__still { position: absolute; width: min(calc(100 * var(--cover, 1vh)), 58vw); max-width: none; top: 50%; right: 0; translate: 0 -50%; -webkit-mask: radial-gradient(closest-side, #000 82%, transparent); mask: radial-gradient(closest-side, #000 82%, transparent); transition: opacity .6s; }
 /* A still star belongs to the first screen and scrolls away with it. */
 html:not(.is-live) .window { position: absolute; }
 .is-live .window__star { opacity: 1; }
@@ -48,19 +48,19 @@ html:not(.is-live) .live, .is-live .still-only { display: none !important; }
 .lit:hover { background: #c6ddff; } .glass:hover { background: rgb(66 66 84 / .7); }
 .lit:active, .glass:active { scale: .96; }
 
-.hero { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 96px var(--gutter) 48px; }
+.hero { min-height: calc(100 * var(--vh, 1vh)); display: flex; align-items: center; padding: 96px var(--gutter) 48px; }
 .hero__copy { width: min(100%, 500px); display: grid; gap: 26px; }
 .lead { font-size: clamp(19px, 1.7vw, 23px); line-height: 1.45; text-wrap: pretty; }
 .quiet { color: var(--soft); font-size: 15px; }
 
-.step { min-height: 110vh; min-height: 110svh; display: flex; align-items: center; padding: 0 var(--gutter); }
+.step { min-height: calc(110 * var(--vh, 1vh)); display: flex; align-items: center; padding: 0 var(--gutter); }
 .step > div { width: min(100%, 420px); display: grid; gap: 14px; }
 .step p, .panel__text, .last p, .app__copy > p { color: #d6d1dc; font-size: 19px; line-height: 1.5; text-wrap: pretty; }
 
 /* The star on the left, what changes it on the right. */
-.split { min-height: 125vh; min-height: 125svh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 72px var(--gutter); }
+.split { min-height: calc(125 * var(--vh, 1vh)); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 72px var(--gutter); }
 .hang { display: contents; }
-.label { position: sticky; top: calc(100vh - 118px); top: calc(100svh - 118px); height: 78px; align-self: start; text-align: center; display: grid; align-content: center; justify-items: center; }
+.label { position: sticky; top: calc(100 * var(--vh, 1vh) - 118px); height: 78px; align-self: start; text-align: center; display: grid; align-content: center; justify-items: center; }
 .label b { font: 500 28px/1.2 var(--serif); }
 .label span { color: var(--soft); font-size: 15px; }
 html:not(.is-live) .label { visibility: hidden; }
@@ -129,7 +129,7 @@ input[type=range] { width: 100%; height: 32px; margin: 0; accent-color: var(--la
 .phones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 22px); }
 .phones li:nth-child(2) { margin-top: 56px; margin-bottom: -56px; }
 
-.last { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 72px var(--gutter); }
+.last { min-height: calc(100 * var(--vh, 1vh)); display: flex; align-items: center; padding: 72px var(--gutter); }
 .last > div { width: min(100%, 440px); display: grid; gap: 20px; }
 .foot { display: flex; flex-wrap: wrap; gap: 6px 28px; padding: 26px var(--gutter) max(26px, env(safe-area-inset-bottom)); font-size: 14px; color: var(--soft); }
 .foot p:last-child { margin-left: auto; }
@@ -140,12 +140,12 @@ input[type=range] { width: 100%; height: 32px; margin: 0; accent-color: var(--la
   .bar { padding-block: 12px; } .bar nav a[href="#fold"], .bar nav a[href="#screens"] { display: none; }
   .hero { align-items: flex-end; padding-bottom: 34px; }
   .hero__copy { gap: 16px; } h1 { font-size: 104px; }
-  .step { align-items: flex-end; padding-bottom: 9vh; }
+  .step { align-items: flex-end; padding-bottom: calc(9 * var(--lvh, 1vh)); }
   .step > div, .last > div { width: 100%; }
   .step p, .panel__text, .last p, .app__copy > p { font-size: 18px; }
-  .split { display: block; min-height: 150vh; min-height: 150svh; padding: 0; }
-  .is-live .hang { display: block; position: sticky; top: 44vh; top: 44svh; }
-  .is-live .split--make .hang { top: 37vh; top: 37svh; }
+  .split { display: block; min-height: calc(150 * var(--vh, 1vh)); padding: 0; }
+  .is-live .hang { display: block; position: sticky; top: calc(44 * var(--vh, 1vh)); }
+  .is-live .split--make .hang { top: calc(37 * var(--vh, 1vh)); }
   .label { position: static; height: 58px; margin-bottom: 10px; }
   html:not(.is-live) .label { display: none; }
   .label b { font-size: 22px; } .label span { font-size: 14px; }

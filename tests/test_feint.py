@@ -53,9 +53,11 @@ class FeintPagesTests(unittest.TestCase):
             # No third-party scripts, fonts or trackers: the only absolute URLs are our own and Apple's.
             for url in re.findall(r'(?:src|href)="(https?://[^"]+)"', html):
                 self.assertTrue(url.startswith(("https://jeremyzay.com", "https://apps.apple.com", "https://reportaproblem.apple.com")), url)
-            # The one script is the clip player on /feint, our own file; nothing inline.
+            # The scripts are ours: the clip player on /feint, and the few lines that hold the window's height
+            # still on a phone (partials/_steady.html), which ask for nothing.
+            self.assertEqual(html.count("steadyHeight"), 1, path)
             self.assertEqual(re.findall(r"<script[^>]*>", html),
-                             ['<script src="/static/feint/duels.js" defer>'] if path == "/feint" else [], path)
+                             (['<script src="/static/feint/duels.js" defer>'] if path == "/feint" else []) + ["<script>"], path)
 
     def test_every_fight_has_its_clip_and_a_link_to_it(self):
         html = self.client.get("/feint").get_data(as_text=True)

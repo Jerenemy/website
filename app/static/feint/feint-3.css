@@ -101,14 +101,14 @@ a:hover { color: #fff; }
 .wrap { max-width: 88rem; margin: 0 auto; padding-inline: var(--gutter); }
 
 .hero, .ride, .close { position: relative; isolation: isolate; overflow: hidden; display: grid; align-items: end; background: var(--night); }
-.hero { min-height: 100vh; min-height: 100svh; }
+.hero { min-height: calc(100 * var(--vh, 1vh)); }
 /* The fighters stand in the middle of the clip: hanging it off the right edge puts them beside the title. */
 .hero video { position: absolute; z-index: -1; top: 0; left: 17vw; width: 100vw; height: 100%; object-fit: cover;
   -webkit-mask: linear-gradient(90deg, transparent 0, #000 24%); mask: linear-gradient(90deg, transparent 0, #000 24%); }
 .hero::after { content: ""; position: absolute; inset: auto 0 0; height: 26%; z-index: -1; background: linear-gradient(180deg, transparent, var(--night)); }
-.hero__copy { width: 100%; max-width: 88rem; margin: 0 auto; padding: 96px var(--gutter) clamp(32px, 9vh, 96px); }
+.hero__copy { width: 100%; max-width: 88rem; margin: 0 auto; padding: 96px var(--gutter) clamp(32px, calc(9 * var(--lvh, 1vh)), 96px); }
 .hero__title { margin: 0 0 0 -.035em; font: 800 clamp(8rem, 21vw, 21rem)/.74 var(--display); letter-spacing: -.025em; }
-.hero__line { margin: clamp(26px, 4vh, 44px) 0 0; max-width: 25rem; font-size: clamp(1.2rem, 1.7vw, 1.5rem); line-height: 1.4; }
+.hero__line { margin: clamp(26px, calc(4 * var(--lvh, 1vh)), 44px) 0 0; max-width: 25rem; font-size: clamp(1.2rem, 1.7vw, 1.5rem); line-height: 1.4; }
 .hero__act { align-items: center; gap: 14px 24px; }
 .hero__note { margin: 0; color: var(--bone); }
 
@@ -129,7 +129,7 @@ a:hover { color: #fff; }
 .stage video { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; object-position: 50% 32%; }
 
 /* The ride camera */
-.ride { min-height: clamp(460px, 56vw, 100vh); }
+.ride { min-height: clamp(460px, 56vw, calc(100 * var(--lvh, 1vh))); }
 .ride video, .close video { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
 .ride::before, .close::before { content: ""; position: absolute; inset: 45% 0 0; z-index: -1; background: linear-gradient(180deg, transparent, rgba(6, 6, 11, .9)); }
 .ride .wrap { width: 100%; padding-bottom: clamp(32px, 5vw, 72px); }
@@ -168,20 +168,20 @@ a:hover { color: #fff; }
 .boards .terms p { margin: 0; font-size: 1.15rem; }
 
 /* Close */
-.close { min-height: clamp(520px, 52vw, 100vh); justify-items: center; text-align: center; }
+.close { min-height: clamp(520px, 52vw, calc(100 * var(--lvh, 1vh))); justify-items: center; text-align: center; }
 .close__copy { padding: 0 var(--gutter) clamp(44px, 6vw, 88px); }
 .is-home .close h2 { font-size: clamp(3.4rem, 8vw, 7rem); }
 .close .hero__act { justify-content: center; }
 
 @media (min-width: 860px) {
-  .duels .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, min(44vw, 53vh)); grid-template-rows: auto 1fr; }
+  .duels .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, min(44vw, calc(53 * var(--lvh, 1vh)))); grid-template-rows: auto 1fr; }
   .stage { grid-column: 2; grid-row: 1 / span 2; }
   .stage video { position: sticky; top: 24px; }
   .fight__out { padding: 0 0 18px 3.1rem; margin-top: -4px; }
   .js .fight__out { display: none; }
   .js .fight.is-on .fight__out { display: block; visibility: hidden; }
   .js .fight.is-on.is-over .fight__out { visibility: visible; }
-  .cache .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, min(50vw, 74vh)); }
+  .cache .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, min(50vw, calc(74 * var(--lvh, 1vh)))); }
   .ranks ol { columns: 2; }
   .boards .terms { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -190,7 +190,7 @@ a:hover { color: #fff; }
   .duels { padding-top: 40px; }
   .duels .wrap { gap: 18px; }
   .duels__top p { margin-top: 10px; font-size: 1.1rem; line-height: 1.4; }
-  .stage video { aspect-ratio: 4 / 5; max-height: 62vh; }
+  .stage video { aspect-ratio: 4 / 5; max-height: calc(62 * var(--lvh, 1vh)); }
   .stage { margin-inline: calc(-1 * var(--gutter)); }
   .js .duels ol { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); border-block: 2px solid #17100f; padding-bottom: 0; margin-bottom: 7.4rem; }
   .js .fight { border: 0; }
@@ -220,7 +220,7 @@ a:hover { color: #fff; }
   .board { --cell: min(8.6vw, 40px); }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .hero__title { font-size: 42vh; }
+  .hero__title { font-size: calc(42 * var(--lvh, 1vh)); }
   .hero__copy { padding-top: 60px; }
 }
 

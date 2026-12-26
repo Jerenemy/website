@@ -148,7 +148,7 @@
 .ear-dialog { width: min(560px, calc(100vw - 2 * var(--margin-phone))); padding: var(--s3); border: 0; border-radius: calc(var(--ear-round) * 2.5); background: var(--bg); color: var(--ink-2); box-shadow: var(--shadow-device); }
 .ear-dialog .ear-row { margin-top: var(--s3); }
 .ear-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
-.ear-dialog video { display: block; width: 100%; max-height: 56svh; margin-top: var(--s2); aspect-ratio: 4 / 3; border-radius: var(--ear-round); object-fit: contain; background: #000; }
+.ear-dialog video { display: block; width: 100%; max-height: calc(56 * var(--vh, 1vh)); margin-top: var(--s2); aspect-ratio: 4 / 3; border-radius: var(--ear-round); object-fit: contain; background: #000; }
 .ear-dialog canvas { display: block; width: 100%; margin: var(--s2) auto 0; padding: 16px 28px; border-radius: 999px; background: var(--ear-clay); }
 .ear-dialog__msg { display: flex; justify-content: space-between; gap: var(--s2); margin-top: var(--s2); min-height: var(--small-lead); font-size: var(--small-size); line-height: var(--small-lead); }
 .ear-dialog.is-blocked :is(video, canvas, .ear-btn--main, #mic-time) { display: none; }
@@ -167,7 +167,7 @@
   .ear-stage:has(#fileInput:focus-visible) .ear-middle { outline: 2px solid var(--ink); outline-offset: 3px; }
   .ear-pool--found { aspect-ratio: auto; min-height: 320px; padding-top: var(--s3); }
   .ear-query, .ear-match, .ear-side { position: relative; left: auto; top: auto; }
-  .is-loading .ear-pool--found { min-height: 70svh; }   /* the matches arrive without a jump */
+  .is-loading .ear-pool--found { min-height: calc(70 * var(--vh, 1vh)); }   /* the matches arrive without a jump */
   .ear-match { --ratio: 1.778; }                          /* most frames, until theirs is known */
   .ear-query { width: 136px; margin-inline: auto; transform: none; }
   .ear-side { margin-top: var(--s5); }
@@ -205,7 +205,7 @@
   .ear-stage .head__line { margin-top: var(--s1); font-size: 18px; line-height: 26px; }
   /* The pool takes the height the words and the two buttons leave it, so all of it is on the first screen. */
   .ear-stage { margin-top: var(--s2); }
-  .ear-pool--start { width: min(100%, max(256px, (100svh - 322px) / 1.1)); margin-top: var(--s2); padding-top: 0; aspect-ratio: 100 / 110; }
+  .ear-pool--start { width: min(100%, max(256px, (calc(100 * var(--vh, 1vh)) - 322px) / 1.1)); margin-top: var(--s2); padding-top: 0; aspect-ratio: 100 / 110; }
   .ear-pool--start li { width: 29%; margin: -14.5% 0 0 -14.5%; }
   .ear-pool--start li:nth-child(4) { --y: 82%; }
   .ear-pool--start > .ear-h { left: calc(50% - 50vw + var(--margin)); font-size: var(--small-size); }
@@ -245,8 +245,8 @@
 .ear--shared .ear-stage { display: none; }
 @media (max-width: 640px) {
   .ear-dialog.ear-share { width: 100%; }
-  .ear-share[open] { display: block; max-height: calc(100svh - 12px); overflow-y: auto; }
-  .ear-dialog.ear-share canvas { width: auto; max-width: 100%; height: min(46svh, 400px); margin: 0 auto; aspect-ratio: 3 / 4; }
+  .ear-share[open] { display: block; max-height: calc(100 * var(--vh, 1vh) - 12px); overflow-y: auto; }
+  .ear-dialog.ear-share canvas { width: auto; max-width: 100%; height: min(calc(46 * var(--vh, 1vh)), 400px); margin: 0 auto; aspect-ratio: 3 / 4; }
   .ear-share__side { margin-top: var(--s2); }
   .ear-share__acts { grid-template-columns: 1fr 1fr; }
   .ear-share__acts .ear-btn--main { grid-column: 1 / -1; }
@@ -277,6 +277,6 @@
   .ear-loss .head__actions { margin-top: var(--s1); }
   .ear-loss .sect { margin-top: var(--s1); padding-top: 0; border-top: 0; }
   .ear-loss .sect__name { display: none; }   /* the only section, under a title that says it */
-  .chart-container { height: clamp(180px, 100svh - 480px, 360px); margin-top: var(--s2); }
+  .chart-container { height: clamp(180px, calc(100 * var(--vh, 1vh)) - 480px, 360px); margin-top: var(--s2); }
   .ear-loss .ear-range { margin-top: var(--s2); }
 }

@@ -77,8 +77,8 @@
   }
 
   function drawLesson() {
-    const box = learn.getBoundingClientRect(), room = box.height - innerHeight;
-    if (box.top > innerHeight * 2.5 || box.bottom < -innerHeight) return;
+    const box = learn.getBoundingClientRect(), room = box.height - steadyHeight();
+    if (box.top > steadyHeight() * 2.5 || box.bottom < -steadyHeight()) return;
     loadFrames();
     // Each step moves for the first two thirds of its share of the scroll, then holds while it's read.
     const at = clamp(-box.top / room, 0, 1) * (beats.length - .35), step = Math.min(beats.length - 1, Math.floor(at));
@@ -110,7 +110,7 @@
       wind.setAttribute('transform', `translate(0 ${turned})`);
       swing.setAttribute('transform', `translate(0 ${-900 * drop}) rotate(${Math.sin(age * 1.05) * .15} 512 -1400)`);
     }
-    const goal = threadAt(scrollY + innerHeight * .68);
+    const goal = threadAt(scrollY + steadyHeight() * .68);
     drawn += (goal - drawn) * (1 - Math.pow(.86, dt / 16));
     if (Math.abs(goal - drawn) < .5) drawn = goal;
     drawThread(drawn);

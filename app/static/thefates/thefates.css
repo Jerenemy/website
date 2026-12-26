@@ -40,10 +40,10 @@ main > *, .end { position: relative; }
 main > * > *, .end > * { position: relative; z-index: 2; }
 
 /* The icon, with room around it. */
-.hero { height: 100vh; height: 100svh; min-height: 360px; background: var(--cobalt); color: var(--paper); overflow: hidden; }
-.spindle { position: absolute; right: 4vw; bottom: 15svh; height: min(172svh, 107vw); aspect-ratio: 600 / 2360; overflow: visible; }
+.hero { height: calc(100 * var(--vh, 1vh)); min-height: 360px; background: var(--cobalt); color: var(--paper); overflow: hidden; }
+.spindle { position: absolute; right: 4vw; bottom: calc(15 * var(--vh, 1vh)); height: min(calc(172 * var(--vh, 1vh)), 107vw); aspect-ratio: 600 / 2360; overflow: visible; }
 .spindle__swing { transform-origin: 512px -1400px; }
-.hero__words { position: absolute; left: var(--gutter); right: var(--gutter); bottom: max(7svh, 40px); }
+.hero__words { position: absolute; left: var(--gutter); right: var(--gutter); bottom: max(calc(7 * var(--vh, 1vh)), 40px); }
 .hero h1 { margin-left: -.045em; font: 300 clamp(88px, 16.2vw, 330px)/.86 var(--display); letter-spacing: -.05em; }
 .hero p { max-width: 32em; margin-top: 1.1em; font: 400 clamp(20px, 1.7vw, 26px)/1.4 var(--text); }
 .hero p.quiet { margin-top: .7em; font: 400 15px/1.5 var(--ui); color: #cfdcff; }
@@ -66,19 +66,19 @@ main > * > *, .end > * { position: relative; z-index: 2; }
 
 /* The lesson fills the window and is worked by scrolling. Without the script it's one still. */
 .learn { margin-top: var(--gap); background: #eeedeb; z-index: 2; }
-.learn__stage { height: 100vh; height: 100svh; min-height: 360px; overflow: hidden; }
+.learn__stage { height: calc(100 * var(--vh, 1vh)); min-height: 360px; overflow: hidden; }
 .learn__still, .learn canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; }
 .learn canvas { opacity: 0; }
 @media (min-width: 761px) and (min-aspect-ratio: 1001/1000) {
   /* The hands sit to the right, clear of the words. */
   .learn__still, .learn canvas { left: 19vw; -webkit-mask-image: linear-gradient(90deg, transparent, #000 24%); mask-image: linear-gradient(90deg, transparent, #000 24%); }
 }
-.is-moving .learn { height: 420vh; }
+.is-moving .learn { height: calc(420 * var(--lvh, 1vh)); }
 .is-moving .learn__stage { position: sticky; top: 0; }
 .is-ready .learn canvas { opacity: 1; }
 .is-ready .learn__still { visibility: hidden; }
 .learn__stage::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; height: 14%; pointer-events: none; top: 0; background: linear-gradient(var(--paper), transparent); }
-.learn__words { position: absolute; z-index: 2; left: var(--gutter); bottom: max(8svh, 40px); width: min(31vw, 480px); }
+.learn__words { position: absolute; z-index: 2; left: var(--gutter); bottom: max(calc(8 * var(--vh, 1vh)), 40px); width: min(31vw, 480px); }
 .learn__words h2 { font-size: clamp(38px, 4.6vw, 76px); }
 .learn__about { max-width: 27em; margin-top: 1em; color: var(--soft); }
 .learn ol { display: grid; margin-top: 1.4em; font: 400 clamp(19px, 1.6vw, 24px)/1.4 var(--text); }
@@ -129,7 +129,7 @@ main > * > *, .end > * { position: relative; z-index: 2; }
 .promise { padding: var(--gap) var(--gutter); }
 .promise p { max-width: 19em; margin-inline: auto; font: 300 clamp(32px, 4.4vw, 70px)/1.16 var(--display); letter-spacing: -.022em; text-wrap: pretty; }
 
-.end { display: grid; place-items: center; min-height: 100vh; min-height: 100svh; padding: 80px 24px; background: var(--cobalt); overflow: hidden; }
+.end { display: grid; place-items: center; min-height: calc(100 * var(--vh, 1vh)); padding: 80px 24px; background: var(--cobalt); overflow: hidden; }
 .end .end__cloth { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .end__card { width: min(100%, 460px); padding: 48px 36px 32px; text-align: center; background: var(--paper); border-radius: 4px; box-shadow: 0 40px 90px -20px rgb(5 10 28 / .7); }
 .end__card img { width: 112px; margin: 0 auto; border-radius: 22.5%; }
@@ -139,11 +139,11 @@ main > * > *, .end > * { position: relative; z-index: 2; }
 
 /* Phones, and tablets held upright. */
 @media (max-width: 760px), (max-aspect-ratio: 1/1) {
-  .spindle { right: 50%; translate: 50% 0; bottom: 41svh; height: 144svh; }
+  .spindle { right: 50%; translate: 50% 0; bottom: calc(41 * var(--vh, 1vh)); height: calc(144 * var(--vh, 1vh)); }
   .hero h1 { font-size: 25.5vw; }
   .sisters, .knit, .see { grid-template-columns: minmax(0, 1fr); }
   .sisters img { width: 78%; margin-left: auto; }
-  .racks { height: min(118vw, 78svh); }
+  .racks { height: min(118vw, calc(78 * var(--vh, 1vh))); }
   .rack[aria-pressed="true"] { flex-grow: 7; }
   .rack__name { padding: 80px 14px 14px; font-size: 13px; line-height: 1.35; white-space: normal; }
   .rack__name b { margin-bottom: 4px; }
@@ -151,7 +151,7 @@ main > * > *, .end > * { position: relative; z-index: 2; }
   /* The hands get the top of the screen and the words the foot. */
   .learn__still, .learn canvas { height: 62%; object-position: 52% 50%; }
   .learn__still, .learn canvas { -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
-  .learn__words { right: var(--gutter); width: auto; bottom: max(4svh, 24px); }
+  .learn__words { right: var(--gutter); width: auto; bottom: max(calc(4 * var(--vh, 1vh)), 24px); }
   .learn__words h2 { font-size: 38px; }
   .learn__about { font-size: 15px; }
   .page { margin: 0 -8px; }

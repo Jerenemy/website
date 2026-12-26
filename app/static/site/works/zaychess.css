@@ -49,7 +49,7 @@
 .zc-modes p { margin-top: var(--s1); color: var(--ink-2); font-size: var(--small-size); line-height: var(--small-lead); max-width: 40ch; }
 
 /* ---------------------------------------------------------------- a board */
-.zc-temper, .zc-search { width: min(100%, max(300px, 66svh)); min-width: 0; margin: 0 auto; padding: 0; border: 0; }
+.zc-temper, .zc-search { width: min(100%, max(300px, calc(66 * var(--vh, 1vh)))); min-width: 0; margin: 0 auto; padding: 0; border: 0; }
 .zc-board { position: relative; isolation: isolate; aspect-ratio: 1; box-shadow: var(--shadow-device); }
 .zc-squares { position: absolute; inset: 0; background: conic-gradient(var(--zc-dark) 25%, var(--zc-light) 0 50%, var(--zc-dark) 0 75%, var(--zc-light) 0) 0 0 / 25% 25%; }
 .zc-piece, .zc-lit { position: absolute; left: calc(var(--f) * 12.5%); top: calc(var(--r) * 12.5%); width: 12.5%; height: 12.5%; }
