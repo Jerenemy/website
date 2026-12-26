@@ -4,6 +4,11 @@ One look for every page. The homepage scene is the reference; every other page s
 language: near-black ground, neutral greys, one family in two voices, hairlines instead of
 boxes, numbers for order, and **one point of colour per page that means "you are here"**.
 
+**The window's height.** No stylesheet uses `vh`, `svh` or `dvh`: on some phones they change while the page scrolls, and
+everything sized in them jumps. Write `calc(100 * var(--vh, 1vh))` (the window with the browser's bar showing), and in a
+script `steadyHeight()` in place of `innerHeight`. `templates/partials/_steady.html` sets both and says why; a page with
+a head of its own includes it before its stylesheets.
+
 ## Where everything lives
 
 | File | What it holds | Change it to… |

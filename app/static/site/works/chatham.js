@@ -180,7 +180,7 @@ let tall = false, box = { top: 0, low: 0 };
 const mouse = { x: -999, y: -999, vx: 0, vy: 0, when: 0 };
 
 function measure() {
-  const up = root.getBoundingClientRect().top + scrollY, high = Math.max(innerWidth > 760 ? 620 : 540, innerHeight); wide = innerWidth > 760; W = document.documentElement.clientWidth;
+  const up = root.getBoundingClientRect().top + scrollY, high = Math.max(innerWidth > 760 ? 620 : 540, steadyHeight()); wide = innerWidth > 760; W = document.documentElement.clientWidth;
   root.style.minHeight = `${high - up}px`; table.style.setProperty('--up', `${-up}px`); table.style.setProperty('--table-w', `${W}px`); H = high; tall = W < H * 0.85; paint.size(W, H);
   const head = root.querySelector('.head__line').getBoundingClientRect().bottom + scrollY, ridge = (table.querySelector('.ridge').clientWidth || W) * 300 / 1600; box = { top: head + (wide ? 24 : 12), low: H - (wide ? 76 : 60) };
   // The name stands clear of the mountains, whose peak is just under its F: where there is little room they sink to the

@@ -1,0 +1,30 @@
+{#- THE WINDOW'S HEIGHT, held still. On a phone the browser's bar slides away as the page scrolls. In Firefox on an iPhone
+    and in the browsers inside other apps that makes the window itself taller, so everything sized in vh or svh moves under
+    the reader's thumb, up and down with every change of direction. So no stylesheet of the site uses those units: it
+    writes calc(100 * var(--vh, 1vh)) for the window with its bar showing, and --lvh for the window without it. A touch
+    screen's are measured here once, before anything is laid out, and again only when the window changes width (it was
+    turned). --cover is for a fixed backdrop only: the tallest the window has been, so it may grow once. Scripts ask steadyHeight() instead of innerHeight.
+    Goes before the page's stylesheets. #}
+  <style>:root { --vh: 1vh; --lvh: 1vh; --cover: 1vh } @supports (height: 1svh) { :root { --vh: 1svh; --lvh: 1lvh; --cover: 1lvh } }</style>
+  <script>
+    (function () {
+      var root = document.documentElement, wide = 0, high = 0, most = 0;
+      window.steadyHeight = function () { return high || innerHeight; };
+      if (!matchMedia('(pointer: coarse)').matches) return;
+      function measure(unit) {
+        var e = document.createElement('div');
+        e.style.cssText = 'position:absolute;visibility:hidden;width:0;height:100' + unit;
+        root.appendChild(e); var h = e.getBoundingClientRect().height; e.remove();
+        return h || innerHeight;
+      }
+      function fit() {
+        if (!root.clientWidth || !innerHeight) return;   // not on screen yet
+        if (root.clientWidth !== wide) {
+          wide = root.clientWidth; high = measure('svh'); most = measure('lvh');
+          root.style.setProperty('--vh', high / 100 + 'px'); root.style.setProperty('--lvh', most / 100 + 'px');
+        }
+        most = Math.max(most, innerHeight); root.style.setProperty('--cover', most / 100 + 'px');
+      }
+      fit(); addEventListener('resize', fit);
+    })();
+  </script>

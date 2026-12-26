@@ -29,6 +29,7 @@
   <link rel="preload" href="{{ url_for('static', filename='feint/fonts/BigShoulders-ExtraBold.woff2') }}" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{{ url_for('static', filename='feint/fonts/IBMPlexSansCondensed-Medium.woff2') }}" as="font" type="font/woff2" crossorigin>
   {%- block head %}{% endblock %}
+  {%- include "partials/_steady.html" %}
   <link rel="stylesheet" href="{{ url_for('static', filename='feint/feint-3.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">

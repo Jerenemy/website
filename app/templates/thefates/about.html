@@ -31,6 +31,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="{{ img('icon-32.png') }}">
   <link rel="apple-touch-icon" href="{{ img('icon-180.png') }}">
   <link rel="preload" href="{{ url_for('static', filename='thefates/fonts/NewsreaderDisplay-Light.woff2') }}" as="font" type="font/woff2" crossorigin>
+  {%- include "partials/_steady.html" %}
   <link rel="stylesheet" href="{{ asset_url('thefates/thefates.css') }}">
   <script src="{{ asset_url('thefates/thefates.js') }}" defer></script>
 </head>

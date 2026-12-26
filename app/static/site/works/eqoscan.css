@@ -24,7 +24,7 @@ html:not(.js) .scan__say, html:not(.js) .scan { display: none; }
 /* A phone: the code as wide as the first screen allows, with its first scan in reach under it. */
 @media (max-width: 640px) {
   .frame { position: relative; z-index: 1; }   /* the canvas's empty edge lies under the links */
-  .head { --code: clamp(240px, 100svh - 300px, 100vw); --code-top: calc(var(--code) * -0.1); margin-top: var(--s3); margin-inline: calc(-1 * var(--margin)); padding-inline: var(--margin); }
+  .head { --code: clamp(240px, calc(100 * var(--vh, 1vh)) - 300px, 100vw); --code-top: calc(var(--code) * -0.1); margin-top: var(--s3); margin-inline: calc(-1 * var(--margin)); padding-inline: var(--margin); }
   .head__form { width: calc(100% + 2 * var(--margin)); height: var(--code); margin: var(--code-top) calc(-1 * var(--margin)) calc(var(--code) * -0.1); }
   .head__title { margin-top: var(--s2); }
   .head__line { margin-top: var(--s2); }

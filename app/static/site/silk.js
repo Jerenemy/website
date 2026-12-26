@@ -21,7 +21,7 @@ const pull = { x: 0, y: 0, on: 0, want: 0 };
 // Where the middle of each year is on the page, measured when the page changes shape and not at each scroll.
 let mids = [], eyeline = 0;
 function measure() {
-  eyeline = innerHeight * (matchMedia('(max-width: 760px)').matches ? 0.72 : 0.5);
+  eyeline = steadyHeight() * (matchMedia('(max-width: 760px)').matches ? 0.72 : 0.5);
   mids = years.map((y) => { const r = y.getBoundingClientRect(); return r.top + scrollY + r.height / 2; });
 }
 /** Which year is at the middle of the window, and how far down them that is: 0 at the first, 1 at the last. */

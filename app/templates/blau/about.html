@@ -30,6 +30,7 @@
   <meta name="twitter:image" content="{{ share }}">
   <link rel="icon" type="image/png" href="{{ pic('icon-180.png') }}">
   <link rel="apple-touch-icon" href="{{ pic('icon-180.png') }}">
+  {%- include "partials/_steady.html" %}
   <link rel="stylesheet" href="{{ asset_url('blau/blau.css') }}">
   <script type="importmap">{{ {"imports": module_map('blau')} | tojson }}</script>
   <script type="module" src="{{ asset_url('blau/page.js') }}"></script>

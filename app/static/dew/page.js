@@ -22,7 +22,7 @@ function heroStatus(left) {
 }
 
 function pass() {
-  const room = Math.max(hero.offsetHeight - innerHeight, 1)
+  const room = Math.max(hero.offsetHeight - steadyHeight(), 1)
   const through = Math.min(Math.max(scrollY / room, 0), 1)
   if (through < 0.5) watered = false
   const gone = watered ? 0 : Math.min(through / 0.8, 1)

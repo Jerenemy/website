@@ -4,7 +4,7 @@
    Templates: templates/contact.html, templates/wtt/signup.html. Script: js/contact.js. */
 
 .sheet.form { max-width: var(--measure); }
-.sheet .field textarea { min-height: 26svh; font-size: var(--lede-size); line-height: var(--lede-lead); field-sizing: content; resize: none; }
+.sheet .field textarea { min-height: calc(26 * var(--vh, 1vh)); font-size: var(--lede-size); line-height: var(--lede-lead); field-sizing: content; resize: none; }
 /* Who it is from: the label and the answer share one line, and the whole line answers a thumb. */
 .sheet .field--line { display: flex; align-items: stretch; margin-top: 0; border-bottom: 1px solid var(--hair); transition: border-color var(--t-mid) var(--ease); }
 .sheet .field--line:hover { border-bottom-color: var(--ink-3); }
@@ -29,5 +29,5 @@
 @media (max-width: 640px), (max-height: 500px) {
   .writing .head { margin-top: var(--s5); }
   .writing .head + * { margin-top: var(--s3); }
-  .sheet .field textarea { min-height: 30svh; }
+  .sheet .field textarea { min-height: calc(30 * var(--vh, 1vh)); }
 }

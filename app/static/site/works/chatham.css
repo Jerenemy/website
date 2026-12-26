@@ -29,7 +29,7 @@
 }
 /* Until the papers are ready their room is kept, so nothing below it jumps. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-  .summer:not(.is-live, .is-laid) { min-height: calc(100svh - 120px); }
+  .summer:not(.is-live, .is-laid) { min-height: calc(100 * var(--vh, 1vh) - 120px); }
   .summer:not(.is-live, .is-laid) :is(.table, .head__title) { visibility: hidden; position: absolute; top: 0; height: 1px; overflow: hidden; }
   .summer:not(.is-live, .is-laid) .head { margin-top: var(--s6); } .summer:not(.is-live, .is-laid) .head__line { max-width: none; margin-top: var(--s1); }
 }

@@ -5,7 +5,7 @@
 
 @media (max-width: 640px) {
   .asteroids .head { margin-top: var(--s2); }
-  .asteroids .head__form { width: calc(100% + 2 * var(--margin)); height: min(82vw, 40svh); margin: 0 calc(-1 * var(--margin)) var(--s2); }
+  .asteroids .head__form { width: calc(100% + 2 * var(--margin)); height: min(82vw, calc(40 * var(--vh, 1vh))); margin: 0 calc(-1 * var(--margin)) var(--s2); }
   .asteroids .head__line { margin-top: var(--s2); }
   .asteroids .head__actions { margin-top: var(--s2); }
   .boards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s3); }

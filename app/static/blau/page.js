@@ -120,7 +120,7 @@ function fade(h) {
 function draw(now) {
   if (!running) return;
   requestAnimationFrame(draw);
-  const gone = now - before, h = innerHeight;
+  const gone = now - before, h = steadyHeight();
   before = now;
   const r = solid.getBoundingClientRect();
   if (r.top < -200 && r.bottom > h + 240) return;   // the room covers the window
