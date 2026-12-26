@@ -2,6 +2,7 @@
 // they leave it on the right as hexagons. Along a row the noise changes slowly, so neighbours are near relations. The
 // pointer turns what it passes back towards noise, and it heals. Behind it is the still print of the page.
 import { STEPS, gausses, model, walk, between, colours, player, whenNear } from './field/polydiff.js';
+import { linePen } from './field/lines.js';
 
 const root = document.querySelector('[data-print]'), button = root.querySelector('button');
 const APART = 4;          // the model is run for one shape in four; those between are blends of the two beside them
@@ -10,7 +11,7 @@ const DONE = 0.9;         // how far across the window a shape is finished
 
 function print(sheet, run) {
   const still = sheet.querySelector('svg'), unit = still.dataset.unit / still.dataset.cell;
-  const cols = still.querySelectorAll('g').length, rows = still.querySelector('g').children.length;
+  const cols = +still.dataset.cols, rows = +still.dataset.rows;
   const lanes = Array.from({ length: rows }, (_, r) => ({ at: walk(), noise: gausses(STEPS * 12), runs: new Map(), lead: Math.random(), sway: r * 0.55 }));
   let canvas = null, pen, cell = 1, dpr = 1, clock = 0, ink = {}, due = 0;
   const hand = { x: 0, y: 0, tx: 0, ty: 0, on: 0, want: 0 };
@@ -28,18 +29,11 @@ function print(sheet, run) {
   function size() {
     const box = sheet.getBoundingClientRect();
     dpr = Math.min(devicePixelRatio || 1, 2); cell = box.width / cols;
-    canvas.width = Math.round(box.width * dpr); canvas.height = Math.round(canvas.clientHeight * dpr);
+    pen.size(box.width, canvas.clientHeight, dpr);
     size.y = (canvas.clientHeight - box.height) / 2;
     draw();
   }
-  function shape(x, y, colour, alpha, width) {
-    const k = unit * cell;
-    pen.globalAlpha = alpha; pen.strokeStyle = colour; pen.lineWidth = width; pen.beginPath();
-    for (let i = 0; i < 12; i += 2) pen.lineTo(x + a[i] * k, y - a[i + 1] * k);
-    pen.closePath(); pen.stroke();
-  }
   function draw() {
-    pen.setTransform(dpr, 0, 0, dpr, 0, 0); pen.clearRect(0, 0, canvas.width, canvas.height); pen.lineJoin = 'round';
     lanes.forEach((lane, r) => {
       const head = clock * PACE + lane.lead, y = (r + 0.5) * cell + size.y;
       for (let n = Math.floor(head) + 1; n > head - cols - 1; n--) {
@@ -52,10 +46,11 @@ function print(sheet, run) {
         const mix = n / APART - k;
         for (let i = 0; i < 12; i++) a[i] += (b[i] - a[i]) * mix;
         const done = Math.max(0, Math.min(1, (u - 45) / 5));
-        if (done < 1) shape(x, y, ink.ink, (0.35 + 0.55 * u / STEPS) * (1 - done), 0.8);
-        if (done > 0) shape(x, y, ink.accent, done, 0.8 + 0.8 * done);
+        if (done < 1) pen.outline(a, x, y, unit * cell, 0, (0.35 + 0.55 * u / STEPS) * (1 - done), 0.8);
+        if (done > 0) pen.outline(a, x, y, unit * cell, 1, done, 0.8 + 0.8 * done);
       }
     });
+    pen.show(ink);
   }
   function tick(dt) {
     clock += dt; due -= dt;
@@ -65,8 +60,10 @@ function print(sheet, run) {
     draw();
   }
   supply();
-  Promise.all(lanes.map(async (lane) => { while ([...lane.runs.values()].includes(null)) await new Promise((r) => setTimeout(r, 40)); })).then(() => {
-    canvas = sheet.appendChild(document.createElement('canvas')); pen = canvas.getContext('2d'); ink = colours(root);
+  Promise.all(lanes.map(async (lane) => { while ([...lane.runs.values()].includes(null)) await new Promise((r) => setTimeout(r, 40)); })).then(async () => {
+    canvas = document.createElement('canvas'); pen = await linePen(canvas, () => { canvas.remove(); root.classList.remove('is-live'); });
+    if (!pen) return;   // the still print stays
+    sheet.append(canvas); ink = colours(root);
     new ResizeObserver(size).observe(sheet);
     player(root, sheet, button, tick);
   });

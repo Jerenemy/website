@@ -3,6 +3,7 @@
 // hexagon at the last. The noise drifts, the pointer pulls on it, and each new start is a whole new run of the model.
 // Without a script or with reduced motion it is the still drawing in the page, which is also where this starts from.
 import { STEPS, gausses, model, walk, between, colours, player, whenNear } from './field/polydiff.js';
+import { linePen } from './field/lines.js';
 
 const root = document.querySelector('[data-silk]'), still = root.querySelector('svg'), field = root.querySelector('.run__field'), button = root.querySelector('button');
 const years = [...document.querySelectorAll('.years__one')];
@@ -17,16 +18,21 @@ let canvas, pen, scale = 1, dpr = 1, ink = {}, clock = 0, since = 0, waiting = f
 let lines = 5, pace = 16;   // lines drawn per step, fewer where they cannot be drawn in time; the usual ms between frames
 const pull = { x: 0, y: 0, on: 0, want: 0 };
 
+// Where the middle of each year is on the page, measured when the page changes shape and not at each scroll.
+let mids = [], eyeline = 0;
+function measure() {
+  eyeline = innerHeight * (matchMedia('(max-width: 760px)').matches ? 0.72 : 0.5);
+  mids = years.map((y) => { const r = y.getBoundingClientRect(); return r.top + scrollY + r.height / 2; });
+}
 /** Which year is at the middle of the window, and how far down them that is: 0 at the first, 1 at the last. */
 function reading() {
-  const line = innerHeight * (matchMedia('(max-width: 760px)').matches ? 0.72 : 0.5), mids = years.map((y) => { const r = y.getBoundingClientRect(); return r.top + r.height / 2; });
-  let i = mids.findLastIndex ? mids.findLastIndex((m) => m <= line) : mids.filter((m) => m <= line).length - 1;
-  const far = i < 0 ? 0 : i >= mids.length - 1 ? mids.length - 1 : i + (line - mids[i]) / (mids[i + 1] - mids[i]);
-  return far;
+  const eye = eyeline + scrollY, i = mids.filter((m) => m <= eye).length - 1;
+  return i < 0 ? 0 : i >= mids.length - 1 ? mids.length - 1 : i + (eye - mids[i]) / (mids[i + 1] - mids[i]);
 }
+let now = -1;
 function mark() {
-  const now = Math.round(reading());
-  years.forEach((y, i) => { y.classList.toggle('is-now', i === now); });
+  const next = Math.round(reading());
+  if (next !== now) { years[now]?.classList.remove('is-now'); years[now = next].classList.add('is-now'); }
 }
 const goal = () => 0.07 + 0.93 * Math.min(1, reading() / (years.length - 1) * 1.02);
 
@@ -41,23 +47,21 @@ function start() {
 function size() {
   const box = canvas.getBoundingClientRect(), art = still.getBoundingClientRect();
   dpr = Math.min(devicePixelRatio || 1, lines < 5 ? 1.5 : 2);
-  canvas.width = Math.round(box.width * dpr); canvas.height = Math.round(box.height * dpr);
+  pen.size(box.width, box.height, dpr);
   scale = art.width / WIDTH * UNIT;
   size.x = art.left - box.left + LEFT * art.width / WIDTH; size.y = art.top - box.top + TOP * art.width / WIDTH;
   draw();
 }
 function line(u, colour, alpha, width) {
   between(shown, u, one);
-  pen.globalAlpha = alpha; pen.strokeStyle = colour; pen.lineWidth = width; pen.beginPath();
-  for (let i = 0; i < 12; i += 2) pen.lineTo(size.x + one[i] * scale, size.y - one[i + 1] * scale);
-  pen.closePath(); pen.stroke();
+  pen.outline(one, size.x, size.y, scale, colour, alpha, width);
 }
 function draw() {
-  pen.setTransform(dpr, 0, 0, dpr, 0, 0); pen.clearRect(0, 0, canvas.width, canvas.height); pen.lineJoin = 'round';
   const end = got * STEPS;
-  for (let n = 0; n <= end * lines; n++) line(n / lines, ink.ink, (0.1 + 0.22 * n / (STEPS * lines) + 0.25 * (1 - got) ** 2) * (lines < 5 ? 1.6 : 1), 0.7);
-  for (let k = 9; k > 0; k--) if (end - k * 0.4 > 0) line(end - k * 0.4, ink.accent, 0.4 * (1 - k / 10) ** 2 * Math.min(1, (1 - got) * 8), 1.4);
-  line(end, ink.accent, 1, 2.4);
+  for (let n = 0; n <= end * lines; n++) line(n / lines, 0, (0.1 + 0.22 * n / (STEPS * lines) + 0.25 * (1 - got) ** 2) * (lines < 5 ? 1.6 : 1), 0.7);
+  for (let k = 9; k > 0; k--) if (end - k * 0.4 > 0) line(end - k * 0.4, 1, 0.4 * (1 - k / 10) ** 2 * Math.min(1, (1 - got) * 8), 1.4);
+  line(end, 1, 1, 2.4);
+  pen.show(ink);
 }
 function tick(dt, ms) {
   clock += dt; since += ms; due -= dt; pace += (Math.min(100, ms) - pace) * 0.04;
@@ -73,12 +77,16 @@ function tick(dt, ms) {
   draw();
 }
 
-root.closest('.years').classList.add('is-read'); mark();
-addEventListener('scroll', mark, { passive: true }); addEventListener('resize', mark);
+root.closest('.years').classList.add('is-read');
+const again = () => { measure(); mark(); };
+new ResizeObserver(again).observe(document.body); addEventListener('resize', again);   // the first call comes by itself
+addEventListener('scroll', mark, { passive: true });
 let run;
-whenNear(field, () => model(root.dataset).then((ready) => {
+whenNear(field, () => model(root.dataset).then(async (ready) => {
   run = ready; got = goal();
-  canvas = field.appendChild(document.createElement('canvas')); pen = canvas.getContext('2d'); ink = colours(root);
+  canvas = document.createElement('canvas'); pen = await linePen(canvas, () => { canvas.remove(); root.classList.remove('is-live'); });
+  if (!pen) return;   // the still drawing stays
+  field.append(canvas); ink = colours(root);
   new ResizeObserver(size).observe(field);
   player(root, field, button, tick);
 }, () => {}));

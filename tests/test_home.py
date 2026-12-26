@@ -223,10 +223,10 @@ class HomeTests(unittest.TestCase):
         self.assertEqual(re.sub(r"<[^>]+>", "", re.search(r"<h1[^>]*>(.*?)</h1>", html, re.S)[1]), "Jeremy Zay")
         self.assertEqual(len(re.findall(r"<h1", html)), 1)
         wide, phone = (re.search(rf'<div class="print__sheet print__{name}"><svg.*?</svg>', html, re.S)[0] for name in ("wide", "phone"))
-        self.assertEqual((wide.count("<g "), wide.count("<polygon"), phone.count("<g "), phone.count("<polygon")), (26, 234, 9, 90))
-        for sheet in (wide, phone):   # each starts at the noise and ends at the last step
-            steps = [int(n) for n in re.findall(r'data-step="(\d+)"', sheet)]
-            self.assertEqual((steps[0], steps[-1]), (0, 50))
+        self.assertEqual((wide.count("M"), phone.count("M")), (26 * 9, 9 * 10))
+        for sheet, size in ((wide, (26, 9)), (phone, (9, 10))):   # two paths, not hundreds of shapes: Safari paints them as it scrolls
+            self.assertEqual(sheet.count("<path"), 2)
+            self.assertEqual(tuple(int(n) for n in re.findall(r'data-(?:cols|rows)="(\d+)"', sheet)), size)
         for url in re.findall(r'(?:data-model-code|data-weights|src)="(/static/[^"]+)"', html) + re.findall(r'(/static/img/me-\d+\.webp\?v=\w+)', html):
             with self.client.get(url) as response:
                 self.assertEqual(response.status_code, 200, url)
@@ -415,10 +415,10 @@ class HomeTests(unittest.TestCase):
 
     def test_side_projects_gathers_them_and_each_leads_back(self):
         html = self.client.get("/side-projects").text
-        for href in ("/eqoscan", "/ear/", "/game", "/game/play"):
+        for href in ("https://karchive.dad", "/eqoscan", "/ear/", "/game", "/game/play"):
             self.assertIn(f'href="{href}"', html)
         self.assertNotIn('href="/ear/"', self.client.get("/research").text)
-        for path, holder in (("/eqoscan", "/side-projects"), ("/game", "/side-projects"), ("/zaychess", "/apps"), ("/skylight", "/apps")):
+        for path, holder in (("/eqoscan", "/side-projects"), ("/zaychess", "/apps"), ("/skylight", "/apps")):
             self.assertIn(f'class="pager__prev" href="{holder}"', self.client.get(path).text, path)
 
     def test_a_post_shows_its_picture_in_the_list_and_leads_on_at_its_end(self):

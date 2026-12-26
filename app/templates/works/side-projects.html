@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% import "partials/_ui.html" as ui with context %}
 {% block title %}Side projects · {{ frame.name }}{% endblock %}
-{% block description %}Side projects by Jeremy Zay: eQoScan, reusable food containers tracked by QR code; EAR, a search that finds a picture by its sound; and Asteroids in Python.{% endblock %}
+{% block description %}Side projects by Jeremy Zay: KArchive, a searchable video archive; eQoScan, reusable food containers tracked by QR code; EAR, a search that finds a picture by its sound; and Asteroids in Python.{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ asset_url('site/works/side-projects.css') }}">{% endblock %}
 {% block body_class %}sides{% endblock %}
 {% block content %}
@@ -10,6 +10,11 @@
   <div class="sides__grid">
     {% call ui.head("Side projects", where="Side projects") %}{% endcall %}
     <div class="sides__stage" aria-hidden="true"><canvas></canvas></div>
+    <article class="side" data-form="reel" data-reveal>
+      <h2>KArchive</h2>
+      <p>Search a library of YouTube videos by what was said in them. Ask a question and the answer links to the moment it came from.</p>
+      {{ ui.open("https://karchive.dad", "Open KArchive", external=True) }}
+    </article>
     <article class="side" data-form="qr" data-reveal>
       <h2>eQoScan</h2>
       <p>Reusable food containers for campuses, tracked by QR code. Built in a weekend at WesHack, where it won the Internship Prize.</p>
