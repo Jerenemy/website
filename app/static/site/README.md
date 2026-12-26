@@ -148,13 +148,17 @@ work, add a function to `FORMS`, and its `REACH` if it is wider than it is tall.
 ## /apps and /side-projects
 
 Works that share one place on the homepage. /apps is a cube for each app
-(`works/apps.js`, three.js): bodies that hang, spin when brushed, can be thrown, and open their app when pressed. The list is
+(`works/apps.js` moves them, `works/cubes.js` draws them in plain WebGL 2 with no library, which is what makes the page quick on
+a phone): bodies that hang, spin when brushed, can be thrown, and open their app when pressed. Each starts as the flat icon of
+the page and swells into a cube in its place. The list is
 `app/blueprints/public/apps.py`, and an app moves from TestFlight to App Store by itself when its page's
 blueprint gets a `STORE_URL` (then change the count on /me; a test checks it). Each has two pictures here:
 `apps/<id>-cube.webp`, its icon at 512 px carried out to square corners, and `apps/<id>-relief.webp`, 256 px and
 lossless, how steeply the icon's drawing rises to the right (red) and upwards (green), as
-0.5 + 0.5 * sign * sqrt(slope / 26). `LOOK` in `apps.js` says how far each is raised and how it shines. /side-projects is one drawing in points (`field/`) that becomes whichever project
-is being read. `PARTS` in `app/design.py` says which pages belong to which, for the link back and the sitemap.
+0.5 + 0.5 * sign * sqrt(slope / 26). `LOOK` in `apps.js` says how far each is raised and how it shines.
+
+/side-projects is one drawing in points (`field/`) that becomes whichever project is being read. Its canvas is the whole window
+wide and behind the words, so no edge cuts the points off, and it can turn back at any moment of a change. `PARTS` in `app/design.py` says which pages belong to which, for the link back and the sitemap.
 
 ## /me: from noise to a shape
 
