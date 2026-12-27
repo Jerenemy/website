@@ -3,13 +3,19 @@
 The page wears the app's look (docs/DESIGN.md in the private Jerenemy/the-fates repo): Newsreader, plaster and one
 blue. Everything on it comes from the app. static/thefates/knit/ is the knit lesson drawn by Tools/StitchPreview, every
 second frame; img/knitted-*.webp is Tools/FinishedPiece's old-harbour.txt, whose first rows are ROWS below; the phones
-are screenshots of the app on its sample patterns."""
+are screenshots of the app on its sample patterns.
+
+App Store Connect points at /thefates/support (support URL) and /thefates/privacy (privacy policy), and the app links to
+the policy, so both must keep answering."""
 from flask import Blueprint, render_template
 
 bp = Blueprint('thefates', __name__)
 
 # The store link. None until there is one: the page then says the app is on its way instead of linking.
 STORE_URL = None
+
+# When the privacy policy last changed.
+UPDATED = 'December 27, 2026'
 
 # What the visitor can choose to knit: (image, what the sentence says, pattern, details, alt text).
 PATTERNS = [
@@ -54,3 +60,13 @@ YARNS = [
 @bp.get('/thefates', strict_slashes=False)
 def about():
     return render_template('thefates/about.html', store_url=STORE_URL, patterns=PATTERNS, steps=STEPS, rows=ROWS, yarns=YARNS)
+
+
+@bp.get('/thefates/support', strict_slashes=False)
+def support():
+    return render_template('thefates/support.html')
+
+
+@bp.get('/thefates/privacy', strict_slashes=False)
+def privacy():
+    return render_template('thefates/privacy.html', updated=UPDATED)

@@ -1,0 +1,40 @@
+{% extends "thefates/_doc.html" %}
+{#- Written against what the app stores and sends (Jerenemy/the-fates: Services/Supabase, Services/Ravelry,
+    supabase/migrations). Change it when they change, and move UPDATED in the blueprint. -#}
+{% block title %}The Fates privacy policy{% endblock %}
+{% block description %}What The Fates keeps on your device, what is stored if you sign in, and how to delete it.{% endblock %}
+{% block content %}
+    <h1>Privacy policy</h1>
+    <p class="quiet">Updated {{ updated }}</p>
+    <p class="lede">The Fates has no ads, analytics or tracking, and I don't sell your data. You can use the app without an account, and your knitting then stays on your device.</p>
+
+    <h2>On your device</h2>
+    <p>The app saves your projects, notes, highlights, corrections, photos, pattern PDFs, saved patterns and the patterns you've looked at. If you don't sign in, I never receive any of it. Your own device backups may include it.</p>
+    <p>The camera is used only when you take a photo of your knitting or scan a printed pattern.</p>
+
+    <h2>If you sign in</h2>
+    <p>Signing in with Apple is optional. It keeps your projects together across your devices. Your account then stores:</p>
+    <ul>
+      <li>the name and email address Apple shares, which can be a private relay address if you choose to hide yours</li>
+      <li>an account ID</li>
+      <li>your projects, with their notes, highlights, corrections, row counts, yarn and needle details, photos and pattern PDFs</li>
+      <li>your saved and recently viewed patterns</li>
+    </ul>
+    <p>This is used only to sign you in and sync your devices. It's stored with Supabase, the company that hosts the app's database and files, and each account can read only its own data. As the developer I can reach the database to run it, and I don't look at your projects unless you ask me for help with them.</p>
+
+    <h2>Ravelry</h2>
+    <p>Pattern searches and pattern pages come from Ravelry, so Ravelry receives your searches, the patterns you open and your IP address. If you connect your Ravelry account, the app can also see your username and your pattern library. The sign-in keys are kept in your device's Keychain. They pass through a small service of mine on Supabase when you connect and when they're renewed, and that service doesn't store or log them. You can disconnect Ravelry in the app at any time.</p>
+
+    <h2>Designers' sites and shops</h2>
+    <p>Some patterns open on a designer's website, a shop or Ravelry's checkout, inside the app. Those sites handle anything you type there, including payment details, under their own privacy policies. The app doesn't read or store what you type.</p>
+
+    <h2>Keeping and deleting your data</h2>
+    <p>Deleting the app removes what it kept on that device. If you're signed in, a project you delete is marked as deleted so your other devices remove it too, and its record can stay in your account until you delete the account.</p>
+    <p>To delete your account, open your profile in the app and choose "Delete account". This removes the account and everything stored with it. The copy on your device stays until you delete the app. You can also email me to have your account deleted.</p>
+
+    <h2>Children</h2>
+    <p>The Fates isn't directed at children under 13, and I don't knowingly collect their information.</p>
+
+    <h2>Changes and contact</h2>
+    <p>If this policy changes, the date at the top will change too. For questions, or for a copy of your data, write to <a href="mailto:jzay@wesleyan.edu">jzay@wesleyan.edu</a>.</p>
+{% endblock %}

@@ -1,0 +1,45 @@
+{#- The frame of The Fates' support page and privacy policy: the app's type and colors, all words. -#}
+{%- macro img(name) %}{{ url_for('static', filename='thefates/img/' ~ name) }}{% endmacro -%}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#efeeec">
+  <title>{% block title %}{% endblock %}</title>
+  <meta name="description" content="{% block description %}{% endblock %}">
+  <link rel="canonical" href="https://jeremyzay.com{{ request.path.rstrip('/') }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="The Fates">
+  <meta property="og:title" content="{{ self.title() }}">
+  <meta property="og:description" content="{{ self.description() }}">
+  <meta property="og:url" content="https://jeremyzay.com{{ request.path.rstrip('/') }}">
+  <meta property="og:image" content="https://jeremyzay.com{{ img('og.jpg') }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Fates, beside a drop spindle wound with cream yarn on cobalt blue.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ self.title() }}">
+  <meta name="twitter:description" content="{{ self.description() }}">
+  <meta name="twitter:image" content="https://jeremyzay.com{{ img('og.jpg') }}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{{ img('icon-32.png') }}">
+  <link rel="apple-touch-icon" href="{{ img('icon-180.png') }}">
+  {%- include "partials/_steady.html" %}
+  <link rel="stylesheet" href="{{ asset_url('thefates/thefates.css') }}">
+</head>
+<body class="doc-page">
+  <a class="skip" href="#main">Skip to content</a>
+  <nav class="doc-nav" aria-label="The Fates pages">
+    <a class="doc-nav__home" href="{{ url_for('thefates.about') }}">The Fates</a>
+    <a href="{{ url_for('thefates.support') }}"{% if request.endpoint == 'thefates.support' %} aria-current="page"{% endif %}>Support</a>
+    <a href="{{ url_for('thefates.privacy') }}"{% if request.endpoint == 'thefates.privacy' %} aria-current="page"{% endif %}>Privacy</a>
+  </nav>
+  <main id="main" class="doc">
+    {%- block content %}{% endblock %}
+  </main>
+  <footer class="doc-foot">
+    <p>Made by <a href="{{ url_for('public.index') }}">Jeremy Zay</a>. Ravelry is a separate service. Apple, iPhone, iPad and App Store are trademarks of Apple Inc.</p>
+  </footer>
+</body>
+</html>

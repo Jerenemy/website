@@ -34,7 +34,7 @@ PAGES = (
     "public.apps", "public.side_projects", "public.eqoscan", "public.chatham", "public.game", "public.research",
     "skylight.about", "skylight.support", "skylight.privacy",
     "feint.about", "feint.support", "feint.privacy",
-    "thefates.about",
+    "thefates.about", "thefates.support", "thefates.privacy",
     "blau.about",
     "dew.about",
     "blink.support", "blink.privacy",
