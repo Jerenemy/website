@@ -26,6 +26,16 @@ class DewPageTests(unittest.TestCase):
             with self.client.get(path) as response:
                 self.assertEqual(response.status_code, 200, path)
 
+    def test_privacy_and_support_answer(self):
+        """App Store Connect links here, so the address and #support must keep working."""
+        for path in ("/dew/privacy", "/dew/privacy/"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            self.assertIn("<h1>Privacy</h1>", response.text)
+            self.assertIn('id="support"', response.text)
+            self.assertIn("mailto:", response.text)
+        self.assertIn('href="/dew/privacy"', self.client.get("/dew").text)
+
     def test_the_shelf_opens_with_nobody_thirsty(self):
         """The sentence above it says so before the script has run."""
         self.assertTrue(all(ago < days for _, _, days, ago, _ in PLANTS))
