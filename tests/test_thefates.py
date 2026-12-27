@@ -43,6 +43,18 @@ class TheFatesPageTests(unittest.TestCase):
         self.assertEqual(self.html.count('aria-pressed="true"'), 3)
         self.assertEqual(self.html.count('aria-pressed="false"'), choices - 3)
 
+    def test_support_and_privacy_answer(self):
+        """App Store Connect and the app link to these, so they must keep answering."""
+        for path, heading in (("/thefates/support", "Support"), ("/thefates/privacy", "Privacy policy")):
+            for address in (path, path + "/"):
+                response = self.client.get(address)
+                self.assertEqual(response.status_code, 200, address)
+                html = response.get_data(as_text=True)
+                self.assertIn(f"<h1>{heading}</h1>", html)
+                self.assertIn("mailto:jzay@wesleyan.edu", html)
+                self.assertIn(f'rel="canonical" href="https://jeremyzay.com{path}"', html)
+            self.assertIn(f'href="{path}"', self.html)
+
 
 if __name__ == "__main__":
     unittest.main()

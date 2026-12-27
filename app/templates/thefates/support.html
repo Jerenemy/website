@@ -1,0 +1,22 @@
+{% extends "thefates/_doc.html" %}
+{% block title %}The Fates support{% endblock %}
+{% block description %}Answers to common questions about The Fates, and how to get help with the app.{% endblock %}
+{% block content %}
+    <h1>Support</h1>
+    <p class="lede">Something not working, or a pattern that won't open? Write to <a href="mailto:jzay@wesleyan.edu?subject=The%20Fates">jzay@wesleyan.edu</a> and tell me which device you're on and what happened.</p>
+
+    <h2>Do I need an account?</h2>
+    <p>No. Sign in with Apple only if you want your projects on more than one device.</p>
+
+    <h2>How do I add a pattern I already have?</h2>
+    <p>Share the PDF to The Fates from Files, Mail or another app, or import it from inside the app. You can also photograph a printed pattern.</p>
+
+    <h2>Where are the patterns I bought on Ravelry?</h2>
+    <p>Open your profile and connect Ravelry. The patterns in your Ravelry library then appear on your Shelf.</p>
+
+    <h2>I bought a pattern and need a refund.</h2>
+    <p>Patterns are sold by Ravelry, the designer or their shop, and the payment goes to them. Contact the place where you bought it.</p>
+
+    <h2>How do I delete my account?</h2>
+    <p>Open your profile and choose "Delete account". Your synced projects, notes, photos and PDFs are removed from the server, and the copy on your device stays. The <a href="{{ url_for('thefates.privacy') }}">privacy policy</a> has the details.</p>
+{% endblock %}

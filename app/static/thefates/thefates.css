@@ -135,6 +135,7 @@ main > * > *, .end > * { position: relative; z-index: 2; }
 .end__card img { width: 112px; margin: 0 auto; border-radius: 22.5%; }
 .end__name { margin: 20px 0 10px; font: 300 60px/1 var(--display); letter-spacing: -.035em; }
 .end__made { margin-top: 30px; }
+.end__links { display: flex; gap: 24px; justify-content: center; margin-top: 10px; }
 .end__fine { margin-top: 20px; font-size: 12px; line-height: 1.5; color: var(--soft); }
 
 /* Phones, and tablets held upright. */
@@ -175,3 +176,17 @@ main > * > *, .end > * { position: relative; z-index: 2; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; transition-delay: 0s !important; }
 }
+
+/* Support and the privacy policy: words on paper. */
+html:has(.doc-page) { background: var(--paper); }
+.doc-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 26px; padding: 26px var(--gutter); }
+.doc-nav a { padding: 8px 0; text-decoration: none; }
+.doc-nav a[aria-current] { color: var(--ink); }
+.doc-nav__home { margin-right: auto; font: 300 28px/1 var(--display); letter-spacing: -.02em; }
+.doc { max-width: calc(42em + 2 * var(--gutter)); padding: clamp(36px, 6vw, 88px) var(--gutter) 0; }
+.doc h1 { margin-bottom: .25em; font: 300 clamp(52px, 7vw, 92px)/1 var(--display); letter-spacing: -.035em; }
+.doc h2 { margin-top: 1.7em; font-size: clamp(28px, 2.6vw, 36px); line-height: 1.15; letter-spacing: -.02em; }
+.doc p:not(.lede, .quiet), .doc ul { margin-top: .8em; text-wrap: pretty; }
+.doc ul { margin-bottom: 0; padding-left: 1.2em; }
+.doc li + li { margin-top: .35em; }
+.doc-foot { max-width: calc(42em + 2 * var(--gutter)); padding: 80px var(--gutter) 60px; font-size: 13px; color: var(--soft); }
