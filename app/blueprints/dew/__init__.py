@@ -13,6 +13,10 @@ bp = Blueprint('dew', __name__)
 # The App Store link. None until there is one: the page then says the app is on its way.
 STORE_URL = None
 
+# Who to write to about the app, and when the privacy policy last changed.
+CONTACT = 'jzay@wesleyan.edu'
+UPDATED = '27 December 2026'
+
 # The shelf: (picture, name, days between waterings, days since the last one, alt text). The days are the app's own.
 PLANTS = [
     ('monstera', 'Monstera', 9, 7, 'A monstera with big split leaves in a pale stone pot.'),
@@ -27,3 +31,9 @@ PLANTS = [
 @bp.get('/dew', strict_slashes=False)
 def about():
     return render_template('dew/about.html', plants=PLANTS, store_url=STORE_URL, year=date.today().year)
+
+
+@bp.get('/dew/privacy', strict_slashes=False)
+def privacy():
+    """App Store Connect links here for the privacy policy and, at #support, for support, so it must keep answering."""
+    return render_template('dew/privacy.html', contact=CONTACT, updated=UPDATED)

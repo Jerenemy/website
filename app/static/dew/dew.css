@@ -91,6 +91,16 @@ dt { color: var(--ink); font-weight: 500; font-size: 1.1875rem; }
 .end__line { color: var(--ink); font-size: clamp(1.75rem, 3.2vw, 2.75rem); letter-spacing: -.025em; line-height: 1.15; margin-top: 10px; }
 .end__fine { font-size: .8125rem; max-width: 46em; margin-top: clamp(48px, 7vw, 96px); }
 
+/* Privacy and support: words only */
+.doc { max-width: 44rem; margin: 0 auto; padding: clamp(32px, 6vw, 72px) var(--gutter) clamp(80px, 10vw, 140px); }
+.doc__home { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); font-weight: 500; text-decoration: none; }
+.doc__home img { width: 40px; border-radius: 10px; }
+.doc h1 { font-size: clamp(2.75rem, 7vw, 4.5rem); margin-top: clamp(36px, 6vw, 72px); }
+.doc h2 { margin-top: clamp(48px, 7vw, 80px); scroll-margin-top: 24px; }
+.doc .lede { color: var(--ink); }
+.doc ul { margin-top: 1.75rem; padding-left: 1.2em; display: grid; gap: .9rem; }
+.doc p:not(.lede) { margin-top: 1rem; }
+
 @media (max-width: 1080px) { .plants { grid-template-columns: repeat(3, 1fr); } }
 
 /* On a phone the window is a plant's page in the app: the photo, then the words on mist. */
