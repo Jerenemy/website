@@ -132,12 +132,13 @@ function createKit(out, index) {
         }
       }
     },
-    /** A cylinder standing up from `at` (the centre of its foot), its top edge rounded by r. */
-    stud({ at, radius, height, r = 0.02, seg = 40, round = 4, ...o }) {
+    /** A cylinder standing up from `at` (the centre of its foot), its top edge rounded by r; `tip`: its radius at the top, when it narrows. */
+    stud({ at, radius, height, r = 0.02, seg = 40, round = 4, tip = radius, ...o }) {
       use(o);
+      const lean = Math.atan2(radius - tip, height);   // how far its side leans back
       // The profile, foot to centre of the top: [distance from the axis, height, normal out, normal up].
-      const profile = [[radius, 0, 1, 0]];
-      for (let i = 0; i <= round; i++) { const q = (i / round) * Math.PI / 2; profile.push([radius - r + r * Math.cos(q), height - r + r * Math.sin(q), Math.cos(q), Math.sin(q)]); }
+      const profile = [[radius, 0, Math.cos(lean), Math.sin(lean)]];
+      for (let i = 0; i <= round; i++) { const q = lean + (i / round) * (Math.PI / 2 - lean); profile.push([tip - r + r * Math.cos(q), height - r + r * Math.sin(q), Math.cos(q), Math.sin(q)]); }
       profile.push([0, height, 0, 1]);
       const at0 = out.block.length;
       for (let i = 0; i <= seg; i++) {

@@ -1,0 +1,46 @@
+/* THEME: lantern. Paper lanterns over a river at nightfall. Loaded after static/site/tokens.css, it overrides only
+   what it changes; see that file for the contract. The world (the lanterns, the river, the firefly) is scene.js
+   beside this file. The pages are the same night: deep indigo, and ink the colour of lit paper.
+
+   Titles: Shippori Mincho (FONTDASU, SIL OFL 1.1, LICENSE-shippori-mincho.txt), Latin only. */
+@font-face {
+  font-family: "Shippori Mincho";
+  src: url("shippori-mincho.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+
+  --bg: #0b1026;
+  --surface: #131a36;
+  --surface-2: #1d2547;
+
+  --ink: #ffe9c9;
+  --ink-2: #c6b8ae;
+  --ink-3: #948d9c;
+  --tick: #615f7c;
+
+  --hair: rgba(255, 233, 201, 0.32);
+  --rule: rgba(255, 233, 201, 0.13);
+
+  /* The firefly. */
+  --accent: #c6f24e;
+
+  --world-bg: #12132e;
+  --world-ink: #fff0d8;
+  --world-ink-2: #e0d0c2;
+  --world-ink-3: #c0b1b5;
+  --world-tick: #928a9f;
+  --world-hair: rgba(255, 233, 201, 0.40);
+  --world-rule: rgba(255, 233, 201, 0.16);
+
+  --font-title: "Shippori Mincho", "Hiragino Mincho ProN", "Iowan Old Style", Palatino, Georgia, serif;
+  --title-size: clamp(40px, 6.4vw, 86px);
+  --title-lead: 1.06;
+  --title-weight: 400;
+  --title-track: -0.035em;
+
+  --shadow-device: 0 40px 120px -40px rgba(255, 130, 50, 0.28), 0 0 0 1px var(--rule);
+}
