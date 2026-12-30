@@ -40,6 +40,8 @@ a head of its own includes it before its stylesheets.
   over the scene's air, so a theme whose air is bright sets them dark (`--world-bg` is also what
   the canvas fades from and to, so it should sit near the air's tone), and the light in the scene
   is `--accent`.
+* A theme may set its own titles in `--font-title` (display headings only; running text keeps `--font`): declare the
+  `@font-face` in its `theme.css` and keep the font and its licence in the folder.
 * A theme that changes the **world** (the blocks, the air, the light, the dust) adds a `scene.js`
   beside its `theme.css`: a plain ES module with no imports, exporting `{ config, glsl, body, paint }`.
   `config` lays values over `static/home/src/config.js` by name (the key light, the mist, the halo,
@@ -53,7 +55,7 @@ a head of its own includes it before its stylesheets.
 * A theme whose blocks are **not boxes** exports a `body` as well, and `static/home/src/body.js` draws
   it in place of the stone. `kind: 'soft'` takes a signed distance (`shape`) and melts each block into
   its neighbours: they neck, stretch, let go and ripple as the blocks move (`jelly`). `kind: 'mesh'` takes a
-  function that builds each block from rounded boxes and studs (`lego`). Both light themselves in
+  function that builds each block from rounded boxes, studs and carved solids (`lego`, `worlds`). Both light themselves in
   one chunk, `look`. A theme without a `body` is drawn exactly as before.
 
 ### Glyphs

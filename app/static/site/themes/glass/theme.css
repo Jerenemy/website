@@ -1,0 +1,47 @@
+/* THEME: glass. Stained glass in a dark nave. Loaded after static/site/tokens.css, it overrides only what it changes;
+   see that file for the contract. The world (the leaded blocks, the rose window, the flame) is scene.js beside this
+   file. The pages are the same nave: a blue-black ground, parchment for ink.
+
+   Titles: Grenze Gotisch (Omnibus-Type, SIL OFL 1.1, LICENSE-grenze-gotisch.txt), Latin only. */
+@font-face {
+  font-family: "Grenze Gotisch";
+  src: url("grenze-gotisch.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+
+  --bg: #0b0a14;
+  --surface: #14121f;
+  --surface-2: #1f1b2e;
+
+  --ink: #f3e9d2;
+  --ink-2: #bfb5a6;
+  --ink-3: #8f8684;
+  --tick: #625a63;
+
+  --hair: rgba(243, 233, 210, 0.32);
+  --rule: rgba(243, 233, 210, 0.13);
+
+  /* A candle's flame. */
+  --accent: #ffc04d;
+
+  --world-bg: #0a0913;
+  --world-ink: #f6ecd6;
+  --world-ink-2: #cabfae;
+  --world-ink-3: #a1968f;
+  --world-tick: #756b72;
+  --world-hair: rgba(243, 233, 210, 0.36);
+  --world-rule: rgba(243, 233, 210, 0.15);
+
+  --font-title: "Grenze Gotisch", "Iowan Old Style", Palatino, Georgia, serif;
+  --title-size: clamp(50px, 8vw, 108px);
+  --title-lead: 0.95;
+  --title-weight: 400;
+  --title-track: -0.01em;
+  --h2-size: 31px;      --h2-lead: 34px;
+
+  --shadow-device: 0 40px 120px -40px rgba(60, 20, 120, 0.55), 0 0 0 1px var(--rule);
+}

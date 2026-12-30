@@ -1,0 +1,50 @@
+/* THEME: worlds. Small lands afloat over a sea of cloud at first light. Loaded after static/site/tokens.css, it
+   overrides only what it changes; see that file for the contract. The world (the lands, the clouds, the little sun) is
+   scene.js beside this file. Its sky is bright, so the homepage's interface is a deep violet blue; the pages are the
+   lit side of a cloud.
+
+   Titles: Gloock (Duong Tran, SIL OFL 1.1, LICENSE-gloock.txt), Latin only. */
+@font-face {
+  font-family: "Gloock";
+  src: url("gloock.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  color-scheme: light;
+
+  --bg: #fbeee8;
+  --surface: #f3dfdb;
+  --surface-2: #e7cfd2;
+
+  --ink: #221a47;
+  --ink-2: #4c426f;
+  --ink-3: #6f6389;
+  --tick: #a99bb6;
+
+  --hair: rgba(34, 26, 71, 0.36);
+  --rule: rgba(34, 26, 71, 0.14);
+
+  /* The little sun. */
+  --accent: #ffa51f;
+
+  --select-bg: #221a47;
+  --select-ink: #fbeee8;
+
+  --world-bg: #c9a9c4;
+  --world-ink: #171036;
+  --world-ink-2: #231b48;
+  --world-ink-3: #2f2656;
+  --world-tick: #4a4070;
+  --world-hair: rgba(23, 16, 54, 0.48);
+  --world-rule: rgba(23, 16, 54, 0.18);
+
+  --font-title: "Gloock", "Iowan Old Style", Palatino, Georgia, serif;
+  --title-size: clamp(40px, 6.2vw, 84px);
+  --title-lead: 1.03;
+  --title-weight: 400;
+  --title-track: -0.02em;
+
+  --shadow-device: 0 40px 100px -50px rgba(60, 30, 100, 0.5), 0 0 0 1px var(--rule);
+}

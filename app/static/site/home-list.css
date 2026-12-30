@@ -82,7 +82,7 @@ html:not(.gl) .rail .no, html:not(.gl) .rail .k {
   display: block; grid-area: auto; font-size: var(--small-size); line-height: var(--small-lead); letter-spacing: 0.01em; text-transform: none; color: var(--stone-low);
 }
 html:not(.gl) .rail .t {
-  grid-column: 1 / -1; grid-row: auto; margin-top: 2px; font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--title-weight);
+  grid-column: 1 / -1; grid-row: auto; margin-top: 2px; font-family: var(--font-title); font-size: var(--h2-size); line-height: var(--h2-lead); font-weight: var(--title-weight);
   letter-spacing: var(--title-track); text-transform: none; color: var(--stone); overflow-wrap: break-word;
 }
 html:not(.gl) .rail .line { grid-area: auto; margin-top: var(--s1); font-size: var(--text-size); line-height: 1.45; letter-spacing: 0; color: var(--stone-mid); max-width: 34ch; text-wrap: pretty; }

@@ -54,6 +54,7 @@
      case, to be read). Titles are the text voice, large and light. */
   --font: ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --font-title: var(--font);     /* the titles' own face, for a theme that has one: large sizes only */
   --track: 0.16em;               /* the label's tracking */
 
   --label-size: 11px;   --label-lead: 16px;

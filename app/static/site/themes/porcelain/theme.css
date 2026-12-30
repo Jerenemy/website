@@ -1,0 +1,51 @@
+/* THEME: porcelain. Blue and white, mended with gold, before a wall of red lacquer. Loaded after
+   static/site/tokens.css, it overrides only what it changes; see that file for the contract. The world (the painted
+   pieces, the lacquer, the drop of gold) is scene.js beside this file. The homepage's interface is cream on the red;
+   the pages are the porcelain itself: a white with a little blue in it, and cobalt for ink.
+
+   Titles: Cormorant Garamond (Christian Thalmann, SIL OFL 1.1, LICENSE-cormorant-garamond.txt), Latin only. */
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("cormorant-garamond.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  color-scheme: light;
+
+  --bg: #f3f5f4;
+  --surface: #e6ebef;
+  --surface-2: #d8e0ea;
+
+  --ink: #14286f;
+  --ink-2: #3b4c86;
+  --ink-3: #5b6a9c;
+  --tick: #96a3c6;
+
+  --hair: rgba(20, 40, 111, 0.36);
+  --rule: rgba(20, 40, 111, 0.15);
+
+  /* The gold of the mends. */
+  --accent: #ffb52e;
+
+  --select-bg: #14286f;
+  --select-ink: #f3f5f4;
+
+  --world-bg: #64120c;
+  --world-ink: #fff3e2;
+  --world-ink-2: #f3d3bd;
+  --world-ink-3: #e6b49c;
+  --world-tick: #cf8d74;
+  --world-hair: rgba(255, 236, 214, 0.42);
+  --world-rule: rgba(255, 236, 214, 0.18);
+
+  --font-title: "Cormorant Garamond", "Iowan Old Style", Palatino, Georgia, serif;
+  --title-size: clamp(46px, 7.4vw, 100px);
+  --title-lead: 0.98;
+  --title-weight: 400;
+  --title-track: -0.02em;
+  --h2-size: 29px;      --h2-lead: 34px;
+
+  --shadow-device: 0 40px 100px -50px rgba(20, 40, 111, 0.45), 0 0 0 1px var(--rule);
+}

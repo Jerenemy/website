@@ -4,7 +4,7 @@
 .research {
   --clay: #d58f68; --clay-2: #c67c56; --clay-3: #e2a680; --clay-edge: #93502f; --glaze: #1f8a66; --print: #f1e7d8;
 }
-.research h2 { color: var(--ink); font-size: clamp(30px, 3.6vw, 48px); line-height: 1.1; font-weight: var(--title-weight); letter-spacing: var(--title-track); text-wrap: balance; }
+.research h2 { color: var(--ink); font-family: var(--font-title); font-size: clamp(30px, 3.6vw, 48px); line-height: 1.1; font-weight: var(--title-weight); letter-spacing: var(--title-track); text-wrap: balance; }
 .research h3, .research .state { color: var(--ink); font-size: var(--lede-size); line-height: var(--lede-lead); font-weight: var(--heading-weight); letter-spacing: normal; }
 .research section { margin-top: var(--s16); }
 .research section p { max-width: 46ch; text-wrap: pretty; }
