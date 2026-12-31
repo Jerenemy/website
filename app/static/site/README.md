@@ -111,6 +111,19 @@ loop, and across the seam they stand where the picture shows them, so the shadin
 * `kit.tenon({ deep, long, part })` puts a joint between a block and the one before it, so rounded blocks are held
   together and no air shows between them. Wood has a walnut tongue there, porcelain a bead of gold.
 
+### Blocks that are seen through
+
+* **Clear** (`body.clear: true`): the `look` may ask `airBehind(bent)` for the air behind the block, `bent` screens to the side.
+  The air is already painted aside, so refraction costs a read, not a second picture. `cross_` follows the ray in at the skin and out
+  at the far side, and `besideThat` says which neighbour stands there, so the next block shows through too. Water, ice, crystal,
+  glass and jelly are clear.
+* **No body at all** (`body.sheer`): the block is drawn as strands of light, and as a volume the ray is walked through: lightning,
+  fire, air, healing. `sheer.of` says which blocks, so solid and bodiless ones can stand in one triangle. Their marks are drawn
+  in the same way, and must stay readable against both the brightest and the darkest part of the air.
+
+The hooks and what each is given are in the header of `static/home/src/theme.js`. Skip the empty part of a volume before asking the
+noise for anything: `sheer.few` leaves out strands a kind of block does not need, and `sheer.lite` is what a phone gets.
+
 ### Speed
 
 `design/homepage-demo/tools/speed-budget.json` says what a frame of each theme may cost, and `tools/bench.mjs` checks it:

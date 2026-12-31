@@ -82,6 +82,20 @@ const results = await page.evaluate(async () => {
   check('fewer instances, fewer drawn', [at(8, 8)[0], at(40, 8)[0]], [255, 0]);
   bars.instances = 0; gpu.render([shifted]);
   check('no instances, nothing drawn', gpu.stats.calls, 0);
+  bars.instances = 2; bars.ranges = [[0, 3]]; gpu.render([shifted]);
+  check('a run of the index, of every instance', [at(2, 2)[0], at(34, 2)[0], at(28, 60)[0], gpu.stats.calls], [255, 255, 0, 1]);
+  bars.ranges = null;
+
+  // A triangle with its back to the eye, and a cube of numbers.
+  const back = new F.Geometry({ attributes: { position: new F.Buffer(new Float32Array([-1, -1, 0, -1, 3, 0, 3, -1, 0]), 3) } });
+  gpu.render([flat('a back', 0, [1, 0, 0, 1], { geometry: back })]);
+  const hidden = at(10, 10)[0]; gpu.render([flat('a back, two-sided', 0, [1, 0, 0, 1], { geometry: back, twoSided: true })]);
+  check('a back is drawn only when its draw is two-sided', [hidden, at(10, 10)[0]], [0, 255]);
+  gpu.render([flat('a back again', 0, [1, 0, 0, 1], { geometry: back })]);
+  check('and the next draw is one-sided again', at(10, 10)[0], 0);
+  const cube = new F.Texture({ data: new Uint8Array([0, 0, 0, 0, 200, 200, 200, 200]), width: 2, height: 2, depth: 2, format: 'r8', filter: 'nearest', repeat: true });
+  const deep = (name, z) => new F.Draw({ name, vertex: whole, fragment: 'uniform sampler3D uCube; uniform float uZ; void main() { gl_FragColor = vec4(texture(uCube, vec3(0.25, 0.25, uZ)).r, 0.0, 0.0, 1.0); }', uniforms: { uCube: { value: cube }, uZ: { value: z } }, geometry: F.quad(2, 2) });
+  check('a cube of numbers is read in depth, and goes on past its edge', [0.25, 0.75, 1.25, 1.75].map((z) => { gpu.render([deep('deep', z)]); return at(10, 10)[0]; }), [0, 200, 0, 200]);
   const strips = new Float32Array(4 * 4 * 3);   // four quarters, side by side
   for (let k = 0; k < 4; k++) strips.set([-1 + k * 0.5, -1, 0, -0.5 + k * 0.5, -1, 0, -1 + k * 0.5, 1, 0, -0.5 + k * 0.5, 1, 0], k * 12);
   const quarters = new F.Geometry({ attributes: { position: new F.Buffer(strips, 3) }, index: new F.Buffer(new Uint16Array([0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7, 8, 9, 10, 10, 9, 11, 12, 13, 14, 14, 13, 15]), 1, { index: true }), ranges: [[18, 6], [0, 6]] });

@@ -24,8 +24,8 @@ If the markup drifts from the data, interface.js rebuilds the rail and warns in 
 through `static/js/contact.js` to `/api/contact` (form-encoded without JavaScript).
 
 **The renderer.** The scene is drawn by Flint, `app/static/flint/flint.js`: one module on
-WebGL 2, no dependency and no build step, imported by its bare name (`flint`) through the
-page's import map, which gives it its content's version like every other module. It replaced
+WebGL 2 with no dependency, imported by its bare name (`flint`). `tools/build.mjs` bundles it
+with the scene's modules; when the page falls back to the sources, its import map says where it is. It replaced
 three.js r186 with the same pictures (the captures of every theme were compared pixel for
 pixel). Its guide is `app/static/flint/README.md`. Three tools go with it: `tools/check-flint.mjs`
 (its arithmetic and error tracing, in Node), `tools/check-themes.mjs` (every theme's shaders

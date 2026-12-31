@@ -38,10 +38,10 @@ gpu.render([draw], { camera });
 | | |
 | --- | --- |
 | `Buffer(array, size, { instanced, dynamic, index })` | Numbers for the card. Change `array`, set `needsUpdate`. |
-| `Geometry({ attributes, index, mode, instances, ranges })` | Named buffers. `mode` is `'triangles'` or `'points'`. `ranges` draws only some runs of the index, in one call where the browser can. |
-| `Texture({ data, width, height, format, filter })` | `rgba8`, `srgb8`, `r8` or `rgba32f`; `linear` or `nearest`. |
+| `Geometry({ attributes, index, mode, instances, ranges })` | Named buffers. `mode` is `'triangles'` or `'points'`. `ranges` draws only some runs of the index, in one call where the browser can; with `instances`, those runs of each of them. |
+| `Texture({ data, width, height, depth, format, filter, repeat })` | `rgba8`, `srgb8`, `r8` or `rgba32f`; `linear` or `nearest`. With a `depth` it is a cube of numbers, for a `sampler3D`. `repeat` lets it go on past its edges. |
 | `Target({ filter, depth })` | A picture drawn into, then read as `target.texture`. With `depth` it has a depth and a stencil of its own. |
-| `Draw({ name, order, vertex, fragment, uniforms, geometry, model, depth, blend, stencil, coverage, colour, behind, visible })` | One thing drawn. `blend` is `null`, `'add'`, `'screen'` or `'over'`. `behind` is a Target that is handed the picture so far (below). `colour: false` writes depth and stencil only. |
+| `Draw({ name, order, vertex, fragment, uniforms, geometry, model, depth, blend, stencil, coverage, colour, behind, twoSided, visible })` | One thing drawn. `blend` is `null`, `'add'`, `'screen'` or `'over'`. `twoSided` draws triangles whichever way they face, for a ribbon that turns. `behind` is a Target that is handed the picture so far (below). `colour: false` writes depth and stencil only. |
 | `Camera`, `Vec2/3/4`, `Quat`, `Mat3`, `Mat4` | The arithmetic the scene uses, with three.js's method names. |
 | `box()`, `quad(w, h)` | A unit cube's buffers; a rectangle's geometry. |
 | `gpu.render(draws, { camera, target, scissor, clear })` | Draws a list. `clear: false` draws over what is there; `clear: 'depth'` keeps the colour and forgets the depth, so the list lies over it. |

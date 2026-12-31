@@ -29,6 +29,8 @@ async function block(theme) {
   // The list, not the scene: nothing else is drawn meanwhile. Its own air lies behind it, for a block that is seen through.
   const page = await open(theme, '/?view=list&themes=all', { width: 900, height: 700 });
   save(`${theme}.webp`, await page.evaluate(async ([name, size, sharp]) => {
+    // (The sources name what draws them by its bare name; a page that is served built has no import map to say where that is.)
+    if (!document.querySelector('script[type=importmap]')) document.head.append(Object.assign(document.createElement('script'), { type: 'importmap', textContent: '{"imports":{"flint":"/static/flint/flint.js"}}' }));
     const slot = document.querySelector(`#gallery li[data-theme="${name}"]`), { createBlocks, STILL } = await import('/static/home/src/blocks.js');
     const canvas = document.createElement('canvas'), drawn = createBlocks(canvas), n = size * sharp;
     drawn.size(n, n, 1);

@@ -138,7 +138,7 @@ class AssetTests(unittest.TestCase):
 
     def test_a_source_newer_than_the_build_is_served_itself(self):
         with tempfile.TemporaryDirectory() as folder, self.app.test_request_context():
-            for name in ("home/src", "home/vendor", "home/built", "site/themes", "site/works"):
+            for name in ("home/src", "flint", "home/built", "site/themes", "site/works"):
                 shutil.copytree(STATIC / name, Path(folder) / name)
             self.app.static_folder = folder
             self.assertIn("/home/built/main-", assets.address("home/src/main.js"))
