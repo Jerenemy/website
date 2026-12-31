@@ -1,0 +1,50 @@
+/* THEME: spirit. A city of the nineteen twenties at dusk on a bay, bronze, jade and lit glass, with vines of spirit
+   light come up through it. Loaded after static/site/tokens.css, it overrides only what it changes; see that file for
+   the contract. The world is scene.js beside this file. The pages are the lobby after hours: ivory on aubergine, the
+   lines in bronze.
+
+   Titles: Limelight (Sorkin Type Co, SIL OFL 1.1, LICENSE-limelight.txt), Latin only. */
+@font-face {
+  font-family: "Limelight";
+  src: url("limelight.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+
+  --bg: #171226;
+  --surface: #211a35;
+  --surface-2: #302547;
+
+  --ink: #f7e9d2;
+  --ink-2: #d5c2b4;
+  --ink-3: #a9969d;
+  --tick: #6f5f7c;
+
+  --hair: rgba(226, 164, 92, 0.52);
+  --rule: rgba(226, 164, 92, 0.24);
+
+  /* The spirit. */
+  --accent: #a9d4ff;
+
+  --select-bg: #e2a45c;
+  --select-ink: #171226;
+
+  --world-bg: #1c142e;
+  --world-ink: #fff2dc;
+  --world-ink-2: #f0dccb;
+  --world-ink-3: #dac5c0;
+  --world-tick: #a08c9c;
+  --world-hair: rgba(255, 226, 190, 0.50);
+  --world-rule: rgba(255, 226, 190, 0.20);
+
+  --font-title: "Limelight", "Broadway", "Bodoni 72", Didot, Georgia, serif;
+  --title-size: clamp(38px, 5.6vw, 76px);
+  --title-lead: 1.06;
+  --title-weight: 400;
+  --title-track: 0;
+
+  --shadow-device: 0 40px 100px -50px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--rule);
+}
