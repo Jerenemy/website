@@ -73,9 +73,10 @@
 //            asked at the grid's points and nowhere else, and what it answers is smoothed between them, so a shape's
 //            own waves must be broad beside a cell of it (about 5 degrees, seen from the centre).
 //
-//   notes    { count, at(block, k, time) => [x, y, z, w] }: up to `count` things a look must know of each body
+//   notes    { count, at(block, k, time, now) => [x, y, z, w] }: up to `count` things a look must know of each body
 //            and would otherwise work out again at every pixel (where its bubbles are). Asked once a frame, read
-//            back with noteOf(b.block, k). `changed()`, optional: true once when they have changed while time stood still.
+//            back with noteOf(b.block, k). `now`: { lift, emphasis, aloft }, what the body is doing this frame, for a theme whose bodies
+//            remember it. `changed()`, optional: true once when they have changed while time stood still.
 //
 //   kind 'mesh': a rigid body per block, built once.
 //   mesh     (kit, block) => void, called per block with { index, count, side, step (-1: a corner), steps,

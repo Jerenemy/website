@@ -852,10 +852,15 @@ export function createBody(tribar, glyphs, alone = null) {
   // The theme's own notes on each body (src/theme.js `notes`): said once a frame, not worked out at every pixel.
   const notes = body.notes ? new THREE.DataTexture(new Float32Array(count * body.notes.count * 4), body.notes.count, count, THREE.RGBAFormat, THREE.FloatType) : null;
   let noted = NaN;
+  const now = { lift: 0, emphasis: 0, aloft: 0 };
   const note = (time) => {
     if (!notes || time === noted && !body.notes.changed?.()) return;
     noted = time;
-    for (let i = 0; i < count; i++) for (let k = 0; k < body.notes.count; k++) notes.image.data.set(body.notes.at(i, k, time), (i * body.notes.count + k) * 4);
+    for (let i = 0; i < count; i++) {
+      const o = data[(i * ROW + 11) * 4] * ROW * 4;      // the slot the body stands in
+      now.lift = data[o + 3]; now.emphasis = data[o + 19]; now.aloft = data[o + 43];
+      for (let k = 0; k < body.notes.count; k++) notes.image.data.set(body.notes.at(i, k, time, now), (i * body.notes.count + k) * 4);
+    }
     notes.needsUpdate = true;
   };
 
