@@ -111,12 +111,19 @@ What keeps a frame cheap, and what a new theme should not undo:
 
 * The air is painted aside, a band a frame, and shown when a picture is whole (`backdrop.js`). It moves about ten times a
   second, so draw nothing fast in `airAt`.
+* At rest a new picture is drawn 24 times a second, the grain's own rate, and the page sleeps in between (`frame.js`). Any
+  touch wakes it for the next frame. While things settle, a frame that would show nothing new is not drawn (`sight.js`): a new
+  thing that moves on its own has to be named in `differs`, or it moves at 24.
+* A machine that cannot keep up draws motion in fewer pixels and the picture at rest in all of them (`pace.js`).
 * A touch device gets less of everything (`src/lite.js`): it starts at 1.5 pixels to the point and goes up only if its frames
   are quick (`pace.js`), its blocks have fewer triangles, and a look can test `LITE` to leave something out.
 * What is the same for every pixel of a block is worked out once, in script, and read from the state texture.
 * Mesh blocks are drawn nearest first, and while they stand square their backs are not drawn at all.
 * `valueNoise3` gives three noises for little more than the price of one. A `look` with several faces should work out only
   the one it is on.
+
+`tools/feel.mjs` measures the other half, what a hand feels: pictures and pixels a second at rest, in a sweep, a drag and a
+scroll, and the wait from an event to the picture after it.
 
 ### Glyphs
 
