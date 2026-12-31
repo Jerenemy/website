@@ -492,12 +492,13 @@ const STRAND = /* glsl */ `${KINDS}
       float line = step(many - 0.5, n), m = n - many * line, w = (mod(k, PARTS) + u) / PARTS, e = 0.012, go = w + line * 0.035;
       vec3 p = windOf(air, m, go, id, E, t), q0 = windOf(air, m, go - e, id, E, t), q1 = windOf(air, m, go + e, id, E, t), way = normalize(q1 - q0);
       // It lies against the wall it runs along, and turns over slowly on its way: broad here, seen on its edge there, never less than a line.
-      float turn_ = 0.9 * sin(w * 5.0 - t * 0.5 + m * 2.0 + id), taper = air ? smoothstep(0.0, 0.42, w) * smoothstep(1.0, 0.48, w) : smoothstep(0.0, 0.34, w) * (0.10 + 0.90 * pow(1.0 - w, 0.8)) * 1.35;
+      // (The air's is drawn in to a line where it goes round a side, as a brush turns.)
+      float turn_ = 0.9 * sin(w * 5.0 - t * 0.5 + m * 2.0 + id), taper = air ? smoothstep(0.0, 0.42, w) * smoothstep(1.0, 0.48, w) * mix(0.10, 1.0, smoothstep(0.25, 0.90, length(cross(way, s.eye)))) : smoothstep(0.0, 0.34, w) * (0.10 + 0.90 * pow(1.0 - w, 0.8)) * 1.35;
       vec3 out_ = air && m > 2.5 ? vec3(-0.68, 0.68, 0.27) : normalize(vec3(p.x, 0.35 * p.y, p.z) + 1.0e-4), l = normalize(cross(way, out_)); out_ = cross(l, way); vec3 flat_ = l * cos(turn_) + out_ * sin(turn_), side_ = across_(q0, q1, s.eye), face = cross(flat_, way);
       float wide = line > 0.5 ? 0.009 : (air ? 0.118 : 0.125 * (1.0 - 0.30 * m)) * taper;
       vec3 off = flat_ * wide; off += side_ * sign(dot(side_, off) + 1.0e-5) * 0.008; if (line > 0.5) off = side_ * wide * (0.4 + 0.6 * taper), p += flat_ * (air ? 0.16 : 0.19 - 0.04 * m) * taper;
       at = p + off * v; float near_ = 0.5 + 0.5 * dot(p, s.eye) / dot(E, abs(s.eye));
-      one = vec4(full * smoothstep(0.0, air ? 0.26 : 0.14, w) * smoothstep(1.0, 0.55, w) * mix(air ? 0.12 : 0.24, 1.0, smoothstep(0.10, 0.80, near_)), m * 3.1 + id, 2.0 + line, kind); two = vec4(w, abs(dot(face, s.eye)), dot(face * sign(dot(face, s.eye) + 1.0e-5), s.key), near_); return;
+      one = vec4(full * smoothstep(0.0, air ? 0.26 : 0.14, w) * smoothstep(1.0, 0.55, w) * mix(0.24, 1.0, smoothstep(0.10, 0.80, near_)), m * 3.1 + id, 2.0 + line, kind); two = vec4(w, abs(dot(face, s.eye)), dot(face * sign(dot(face, s.eye) + 1.0e-5), s.key), near_); return;
     }
     float c = k - 2.0 * many * PARTS; if (c > (IS(AIR) ? 3.5 : 2.5)) return;
     // Leaves on the wind; and three birds, that need none.
