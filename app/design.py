@@ -52,8 +52,10 @@ def hidden_themes(static_folder: str) -> set[str]:
     return {p.parent.name for p in (Path(static_folder) / "site" / "themes").glob("*/hidden")}
 
 
-def _has_scene(static_folder: str, theme: str) -> bool:
-    return (Path(static_folder) / "site" / "themes" / theme / "scene.js").is_file()
+def theme_scene(static_folder: str, theme: str) -> str | None:
+    """Where the theme's scene.js is, for the homepage; None for one that keeps the void's own."""
+    file = f"site/themes/{theme}/scene.js"
+    return asset_url(file) if theme != DEFAULT_THEME and (Path(static_folder) / file).is_file() else None
 
 
 def theme_names(static_folder: str, order: list[str] | tuple = ()) -> list[str]:
@@ -80,13 +82,15 @@ def theme_choices(static_folder: str, current: str, order: list[str] | tuple = (
 
 
 def theme_gallery(static_folder: str, current: str, settings: dict) -> list[dict]:
-    """Every theme for the homepage's gallery (templates/partials/_gallery.html): the pictures of its blocks and of its
-    air (design/homepage-demo/tools/theme-cubes.mjs makes them; None: its icon stands in), and the ink that air is written on in."""
+    """Every theme for the homepage's gallery (templates/partials/_gallery.html): its scene (None: the void's own stone), a still
+    of its block and one of its air (design/homepage-demo/tools/theme-gallery.mjs makes them; None: its icon stands in), and
+    the ink that air is written on in."""
     def picture(name: str) -> str | None:
         file = f"site/gallery/{name}.webp"
         return asset_url(file) if (Path(static_folder) / file).is_file() else None
 
-    return [{**row, "faces": picture(row["name"]), "sky": picture(f"{row['name']}-sky"), **theme_world(static_folder, row["name"])}
+    return [{**row, "scene": theme_scene(static_folder, row["name"]), "still": picture(row["name"]), "sky": picture(f"{row['name']}-sky"),
+             **theme_world(static_folder, row["name"])}
             for row in theme_choices(static_folder, current, settings.get("theme_order") or ())]
 
 
@@ -281,7 +285,7 @@ def init_app(app: Flask) -> None:
             "site_theme_head": asset_url(f"site/themes/{theme}/head.js") if (Path(static_folder) / "site" / "themes" / theme / "head.js").is_file() else None,
             "site_theme_css": None if theme == DEFAULT_THEME else asset_url(f"site/themes/{theme}/theme.css"),
             # The scene's side of the theme (static/home/src/theme.js loads it); None: the scene's own world.
-            "site_theme_scene": asset_url(f"site/themes/{theme}/scene.js") if theme != DEFAULT_THEME and _has_scene(static_folder, theme) else None,
+            "site_theme_scene": theme_scene(static_folder, theme),
             "site_themes": theme_choices(static_folder, theme, settings.get("theme_order") or (), theme_shelf(static_folder, settings)),
             "theme_gallery": lambda: theme_gallery(static_folder, theme, settings),   # the homepage's alone
             "site_forms": theme_forms(theme),

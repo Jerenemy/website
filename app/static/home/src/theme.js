@@ -529,24 +529,26 @@ export function applyTheme(theme, name = 'theme') {
   return THEME;
 }
 
-// What a page has on: every object of src/config.js, and THEME. `kept` copies the objects and points at what is in them;
-// `putBack` lays a copy over the same objects, which others hold on to.
+// What a page has on: every object of src/config.js, and THEME. `kept` copies the settings; `putBack` lays a copy over the same
+// objects, which others hold on to. What THEME points at (a theme's own body) is never copied, nor written to.
 const kept = (o) => Object.fromEntries(Object.entries(o).map(([key, value]) => [key, isPlain(value) ? kept(value) : value]));
 function putBack(o, was) {
   for (const key of Object.keys(o)) if (!(key in was)) delete o[key];
   for (const [key, value] of Object.entries(was)) if (isPlain(value) && isPlain(o[key])) putBack(o[key], value); else o[key] = isPlain(value) ? kept(value) : value;
 }
 const settings = () => Object.fromEntries(Object.entries(CONFIG).filter(([, value]) => isPlain(value)));
-const BARE = { config: kept(settings()), theme: kept(THEME) };   // before any theme is laid over them
+const worn = () => ({ ...THEME, glsl: { ...THEME.glsl } });
+function wear(it) { for (const key of Object.keys(THEME)) delete THEME[key]; Object.assign(THEME, it, { glsl: { ...it.glsl } }); }
+const BARE = { config: kept(settings()), theme: worn() };   // before any theme is laid over them
 
 /** Calls make() as if the page wore another theme, and puts everything back as it was (src/blocks.js). make() must not wait for anything. */
-export function wearing(theme, name, accent, make) {
-  const config = settings(), was = { config: kept(config), theme: kept(THEME) };
+export function wearing(theme, name, make) {
+  const config = settings(), was = { config: kept(config), theme: worn() };
   try {
-    putBack(config, BARE.config); putBack(THEME, BARE.theme);
-    applyTheme(theme, name); CONFIG.setAccent(accent ?? '');
+    putBack(config, BARE.config); wear(BARE.theme);
+    applyTheme(theme, name);
     return make();
-  } finally { putBack(config, was.config); putBack(THEME, was.theme); }
+  } finally { putBack(config, was.config); wear(was.theme); }
 }
 
 /** Loads the page's theme, if it has a scene module; resolves either way. */

@@ -931,6 +931,8 @@ export function createFrame(parts, hooks) {
       mark();
       return result;
     },
+    /** The air alone, for the gallery (src/probe.js skyPicture; design/homepage-demo/tools/theme-gallery.mjs). */
+    skyLook(options, { skyPicture }) { advance(1 / 60); return skyPicture({ stage, monument, hide: [...lantern.sprites, echo.mesh, dust.points] }, options); },
     /**
      * Test hook: how the door and the step in front of it look, as drawn without the light's sprite
      * (its glare is the lens's, not the stone's). Optionally with the light held at a door-frame point
@@ -939,14 +941,6 @@ export function createFrame(parts, hooks) {
      * at named points: the riser round the opening, the door's tread, the tread in front along the
      * spill's falloff.
      */
-    /** One face of a block, seen square on, for the gallery's cubes (src/probe.js facePicture; design/homepage-demo/tools/theme-cubes.mjs). */
-    faceLook(options, { facePicture, skyPicture }) {
-      advance(1 / 60);
-      if (options.sky) return skyPicture({ stage, monument, hide: [...lantern.sprites, echo.mesh, dust.points] }, options);
-      const picture = facePicture({ stage, monument, tribar, hide: [...lantern.sprites, echo.mesh, dust.points, backdrop.mesh] }, options);
-      resize(); mark();
-      return picture;
-    },
     doorLook({ pin, frames = 1, points = [] } = {}, { roseIn }) {
       if (!(door.block >= 0 && door.open === 1)) return { error: 'no open door: present a work and let the slot open' };
       if (pin !== undefined) pinned = pin ? pin.slice(0, 3) : null;

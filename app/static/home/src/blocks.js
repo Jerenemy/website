@@ -1,6 +1,6 @@
 // One block of each theme, as it is on that theme's own homepage: its geometry, its material, its light, drawn by the same
 // two modules (src/body.js, src/monument.js) and moved by hand. The gallery (src/gallery.js) hangs them side by side, and
-// design/homepage-demo/tools/theme-blocks.mjs takes the stills that stand there until these are ready.
+// design/homepage-demo/tools/theme-gallery.mjs takes the stills that stand there until these are ready.
 //
 // A theme's settings are the whole page's while a scene is built (src/theme.js), so each block is built inside
 // `wearing`, which puts its theme on and takes it off again before anything else runs. What it builds has
@@ -21,10 +21,10 @@ const WORKS = 14;            // the triangle a block is taken from: how long its
 const FAR = 1000;            // beams: where the rest of that triangle stands, out of everything's reach
 const STILL = 2.5;           // beams across a still (styles.css .gallery__block img has it too)
 const EYE = 60;              // beams from the eye to the page
-// Which block of the triangle, and whose mark it has.
-const USUAL = [2, 'sonar'], TAKEN = {
-  void: [2, 'me'], chalk: [3, 'me'],
-};
+// Which block of the triangle: one of its corners, which bear no work's mark. The third is the one lit from above.
+const USUAL = 12, TAKEN = { elements: 0, jelly: 0, lantern: 0, lego: 0, minecraft: 0, ukiyo: 0 };
+// A plain stone is what the light makes of it: these stand in theirs, which is [travel, up, across] from their middle, in beams.
+const LIT = { void: [0.1, -0.42, 0.98], chalk: [0.1, -0.42, 0.98] };
 export { STILL };
 
 /** @param canvas  one that is clear  @returns null where it cannot be drawn on */
@@ -48,13 +48,13 @@ export function createBlocks(canvas) {
   }
 
   return {
-    renderer,
-    /** @param theme { name, url (its scene.js; none: the void's own stone), accent }  @returns the block, once it can be drawn without a wait */
+    /** Whether the card makes its programs without holding the page up. */
+    aside: !!renderer.getContext().getExtension('KHR_parallel_shader_compile'),
+    /** @param theme { name, url (its scene.js; none: the void's own stone), accent (its light's colour, linear) }  @returns the block, once it can be drawn without a wait */
     async add({ name, url, accent }) {
       const module = url ? await import(new URL(`${url}${url.includes('?') ? '&' : '?'}own`, document.baseURI).href) : null, theme = module ? module.default ?? module.theme : {};
-      const [index, id] = TAKEN[name] ?? USUAL, block = tribar.blocks[index];
-      const works = Array.from({ length: WORKS }, (_, i) => ({ id: i === block.station ? id : null }));
-      const made = wearing(theme, name, accent, () => { const glyphs = createGlyphs(tribar, works); return theme.body ? createBody(tribar, glyphs, index) : createMonument(tribar, glyphs, index); });
+      const index = TAKEN[name] ?? USUAL, block = tribar.blocks[index];
+      const made = wearing(theme, name, () => { const glyphs = createGlyphs(tribar, []); return theme.body ? createBody(tribar, glyphs, index) : createMonument(tribar, glyphs, index); });
       const mesh = made.meshes[0], scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2 * EYE), u = made.uniforms;
       camera.position.z = EYE; scene.add(mesh);
       for (const m of [mesh.material].flat()) for (const key in AIR) if (m.uniforms[key]) m.uniforms[key] = air[key];
@@ -63,6 +63,8 @@ export function createBlocks(canvas) {
       const splay = new Float32Array(count * 3).fill(FAR), twist = new Float32Array(count * 4), emphasis = new Float32Array(count);
       for (let i = 0; i < count; i++) twist[i * 4 + 3] = 1;
       const loose = { stretch: none.slice().fill(1), size: none.slice().fill(1), aloft: none.slice().fill(1), stand: none.slice().fill(1), depth: none, heat: none.slice(), skin: [...none.keys()], chain: new Float32Array(count * 3), waves: [] };
+      const lamp = LIT[name] && [block.travel, block.tread, 3 - block.travel - block.tread], light = new Float32Array(count * 3), own = new Float32Array(count * 3);
+      if (lamp) { u.uLantern.value = 1; if (accent) u.uAccent.value.set(...accent); }
       const at = new THREE.Vector3(), q = new THREE.Quaternion();
       const one = {
         name, theme, mesh, index,
@@ -74,16 +76,15 @@ export function createBlocks(canvas) {
           at.set(x / beam, y / beam, z / beam); u.uFocus.value.set(at.x, at.y);
           at.applyQuaternion(back).toArray(splay, index * 3);
           q.set(turn.x, turn.y, turn.z, turn.w).premultiply(back).multiply(forth).toArray(twist, index * 4);
+          if (lamp) { lamp.forEach((axis, k) => { light[index * 3 + axis] = block.center[axis] + splay[index * 3 + axis] + LIT[name][k]; }); made.setLights(light, own); }
           emphasis[index] = lit; u.uTime.value = time;
           made.setDynamics(none, emphasis, seam, splay, null, twist, loose);
           camera.left = -W / 2 / beam; camera.right = W / 2 / beam; camera.top = H / 2 / beam; camera.bottom = -H / 2 / beam; camera.updateProjectionMatrix();
         },
-        /** How it glows, 0..1. */
-        heat(much) { loose.heat[index] = much; },
         draw: () => renderer.render(scene, camera),
         dispose: () => made.dispose(),
       };
-      one.place({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, 100, 0);
+      one.place({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, 100, 0);   // at rest, and small enough to be all there
       await renderer.compileAsync(scene, camera);
       all.push(one);
       return one;
@@ -99,7 +100,8 @@ export function createBlocks(canvas) {
       }
       air.uAir.value.needsUpdate = true;
     },
-    draw(some) { renderer.clear(); for (const one of some) one.draw(); },
+    /** @param some the blocks, the furthest first: each lies over those before it */
+    draw(some) { renderer.clear(); for (const one of some) { renderer.clearDepth(); one.draw(); } },
     dispose() { all.forEach((one) => one.dispose()); air.uAir.value.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
   };
 }

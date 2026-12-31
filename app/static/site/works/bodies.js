@@ -1,6 +1,6 @@
 // How a wall of soft cubes moves: each hangs at its place on a slow spring and turns back to the front, spins when it is
-// brushed, swings from the point it is held by, flies when it is let go, and knocks the others about. apps.js (/apps) and
-// static/home/src/gallery.js (the themes) use it, and draw it with cubes.js. One unit is one CSS pixel; x right, y up, z to
+// brushed, swings from the point it is held by, flies when it is let go, and knocks the others about. apps.js (/apps) draws
+// them with cubes.js, static/home/src/gallery.js (the themes) with blocks.js. One unit is one CSS pixel; x right, y up, z to
 // the reader.
 import { V, Q } from './turn.js';
 
@@ -49,10 +49,16 @@ export function createBodies({ cubes, n, wake, over: hovers = () => {}, held: ho
   // ---------------------------------------------------------------- how they move
   const quarter = new Q(), goal = new Q(), diff = new Q(), spin = new V(), arm = new V(), pull = new V(), front = new V(), gap = new V(), tmp = new V(), UP = new V(0, 1, 0);
 
+  /** The edges of the wall are soft. */
+  function edges(c) {
+    const a = c.half;
+    if (field.walls) for (const [k, edge] of [['x', W / 2 - a * 1.05], ['y', H / 2 - a * 1.05]]) if (Math.abs(c.at[k]) > edge && c.at[k] * c.v[k] > 0 && c !== hand.held) { squash(c, tmp.set(k === 'x' ? 1 : 0, k === 'y' ? 1 : 0, 0), -Math.min(5, Math.abs(c.v[k]) / 260)); c.v[k] *= -0.62; c.at[k] = Math.sign(c.at[k]) * edge; }
+  }
   const field = {
     under, squash, over,
     dragged: false,                       // the last press moved what it held: it opens nothing
     home: HOME, homeDamp: HOME_DAMP, walls: true, knocks: true,
+    sides: true,                          // any side may end up in front; false: it turns back as it was
     get clock() { return clock; }, get held() { return hand.held; }, get hot() { return hot; },
     size(w, h, eye) { W = w; H = h; deep = eye; },
     /** @param p where the pointer is, on the page of the cubes */
@@ -103,19 +109,21 @@ export function createBodies({ cubes, n, wake, over: hovers = () => {}, held: ho
           tmp.set(c.home.x, c.home.y + y, c.home.z + lift).sub(c.at);
           c.v.add(tmp, field.home * dt).times(Math.exp(-dt * field.homeDamp));
         }
+        if (c.flat) { c.w.set(0, 0, 0); c.q.copy(c.rest); c.at.add(c.v, dt); edges(c); continue; }   // a picture: it goes about, but cannot turn
         // Turns back to the front by the nearest quarter, but lets a fast spin run on.
         front.set(0, 0, 1).turn(c.q);
-        quarter.about(UP, Math.round(Math.atan2(front.x, front.z) / (Math.PI / 2)) * Math.PI / 2);
-        if (hand.on && hot === c && !held) goal.euler(clamp((c.at.y - hand.p.y) / a, -1, 1) * 0.32, clamp((hand.p.x - c.at.x) / a, -1, 1) * 0.4, 0);   // looks at the pointer
-        else goal.copy(c.rest);
+        if (!field.sides) quarter.set(0, 0, 0, 1);
+        else quarter.about(UP, Math.round(Math.atan2(front.x, front.z) / (Math.PI / 2)) * Math.PI / 2);
+        const looks = hand.on && hot === c && !held;      // at the pointer
+        if (looks) goal.euler(clamp((c.at.y - hand.p.y) / a, -1, 1) * 0.32, clamp((hand.p.x - c.at.x) / a, -1, 1) * 0.4, 0);
+        if (!looks) goal.copy(c.rest); else if (!field.sides) goal.copy(diff.copy(c.rest).then(goal));
         diff.copy(c.q).back().then(quarter).then(goal); if (diff.w < 0) diff.set(-diff.x, -diff.y, -diff.z, -diff.w);
         const s = Math.hypot(diff.x, diff.y, diff.z), angle = 2 * Math.atan2(s, diff.w), fast = c.w.length, care = (held ? 0.12 : 1) / (1 + (fast / 5) ** 2);
         if (s > 1e-5) c.w.add(spin.set(diff.x, diff.y, diff.z), TURN * born * care * dt * angle / s);
         c.w.times(Math.exp(-dt * (0.75 + TURN_DAMP * care)) * (fast > 30 ? 30 / fast : 1));
         c.at.add(c.v, dt);
         const turn = c.w.length; if (turn * dt > 1e-6) c.q.then(diff.about(tmp.copy(c.w).times(1 / turn), turn * dt)).unit();
-        // The edges of the wall are soft.
-        if (field.walls) for (const [k, edge] of [['x', W / 2 - a * 1.05], ['y', H / 2 - a * 1.05]]) if (Math.abs(c.at[k]) > edge && c.at[k] * c.v[k] > 0 && !held) { squash(c, tmp.set(k === 'x' ? 1 : 0, k === 'y' ? 1 : 0, 0), -Math.min(5, Math.abs(c.v[k]) / 260)); c.v[k] *= -0.62; c.at[k] = Math.sign(c.at[k]) * edge; }
+        edges(c);
         // Jelly: a dent springs back past itself a few times.
         c.dentV += (-c.dent * 420 - c.dentV * 9) * dt; c.dent = clamp(c.dent + c.dentV * dt, -0.3, 0.3);
       }

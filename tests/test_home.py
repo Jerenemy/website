@@ -200,7 +200,7 @@ class HomeTests(unittest.TestCase):
         # Every module is preloaded (the bundle, then main.js first), except the test hook probe.js and
         # gallery.js, which waits for a visitor who goes for the themes;
         # the theme's scene module, when it has one, last.
-        modules = sorted(p.name for p in (HOME_STATIC / "src").glob("*.js") if p.name not in ("probe.js", "gallery.js"))
+        modules = sorted(p.name for p in (HOME_STATIC / "src").glob("*.js") if p.name not in ("probe.js", "gallery.js", "blocks.js"))
         self.assertEqual(page.preloads[:2], ["/static/home/vendor/three-r186/three.module.min.js", versioned("/static/home/src/main.js")])
         own = [plain(href) for href in page.preloads[1:] if href.startswith("/static/home/src/")]
         self.assertEqual(sorted(own), [f"/static/home/src/{m}" for m in modules])
@@ -891,7 +891,7 @@ class ThemeTests(unittest.TestCase):
         self.assertNotIn('id="gallery"', self.client.get("/contact").text)
 
     def test_every_theme_has_its_pictures_for_the_gallery(self):
-        """design/homepage-demo/tools/theme-cubes.mjs makes them; one without them stands there as its icon."""
+        """design/homepage-demo/tools/theme-gallery.mjs makes them; one without them stands there as its icon."""
         for name in ["void", *self.listed()]:
             for file in (f"{name}.webp", f"{name}-sky.webp"):
                 with self.subTest(file=file):
