@@ -46,7 +46,7 @@
       };
       addEventListener('error', function (e) {
         if (window.__demo) return;
-        var own = e.target && e.target !== window ? e.target.id === 'scene' : /\/(static|assets)\/(home|site\/themes)\//.test(e.filename || '');
+        var own = e.target && e.target !== window ? e.target.id === 'scene' : /\/(static|assets)\/(home|flint|site\/themes)\//.test(e.filename || '');
         if (own) window.__retry();
       }, true);
     })();
