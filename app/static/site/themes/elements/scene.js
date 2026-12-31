@@ -45,8 +45,8 @@ function bodiless(i, time) {
 function block_(kit, block) {
   count = block.count;
   const [h, up, across] = block.half, r = 0.09, H = h - 0.006, U = up - 0.004, A = across - 0.004, few = block.count > 30;
-  kit.carve({ half: [H, U, A], r, seg: 3, grid: few ? 8 : 12, part: [0, 0, 0, 0], field: (p) => { const d = [Math.abs(p[0]) - H + r, Math.abs(p[1]) - U + r, Math.abs(p[2]) - A + r]; return Math.hypot(...d.map((v) => Math.max(v, 0))) + Math.min(Math.max(...d), 0) - r; } });
-  for (let k = 0, n = block.lite || few ? 14 : 26; k < n; k++) kit.ball({ seg: 8, round: 6, part: [1, k, 0, 0] });
+  kit.carve({ half: [H, U, A], r, seg: 3, grid: few ? 8 : 10, part: [0, 0, 0, 0], field: (p) => { const d = [Math.abs(p[0]) - H + r, Math.abs(p[1]) - U + r, Math.abs(p[2]) - A + r]; return Math.hypot(...d.map((v) => Math.max(v, 0))) + Math.min(Math.max(...d), 0) - r; } });
+  for (let k = 0, n = block.lite || few ? 14 : 26; k < n; k++) kit.ball({ seg: 7, round: 5, part: [1, k, 0, 0] });
 }
 
 const KINDS = /* glsl */ `
@@ -178,6 +178,12 @@ const LOOK = /* glsl */ `${KINDS}
     }
     return vec4(sqrt(b) - sqrt(a), own_, near_);
   }
+  /** The same, from the four cells nearest and not nine, and more evenly broken: for what is looked into besides. */
+  vec4 facets(vec2 p, float s) {
+    float y = 0.6 + 0.9 * fract(s * 0.618); p = mat2(cos(y), sin(y), -sin(y), cos(y)) * p - 0.5; vec2 c = floor(p), f = p - c, near_ = vec2(0.0); float a = 9.0, b = 9.0, own_ = 0.0;
+    for (int k = 0; k < 4; k++) { vec2 g = vec2(float(k & 1), float(k >> 1)); vec3 h = hash33(vec3(c + g, s)); vec2 r = g + 0.72 * (h.xy - 0.5) - f; float d = dot(r, r); if (d < a) { b = a; a = d; near_ = r; own_ = h.z; } else b = min(b, d); }
+    return vec4(sqrt(b) - sqrt(a), own_, near_ * mat2(cos(y), sin(y), -sin(y), cos(y)));
+  }
   /** The net of light that the top of water throws down into it. */
   float caustic(vec2 at, float t) {
     vec2 p = mod(at * 5.2, 6.28318) - 250.0, i = p; float c = 1.0;
@@ -202,6 +208,13 @@ const LOOK = /* glsl */ `${KINDS}
     float x = p.x * 5.2 + 0.42 * sin(p.y * 5.0 + s) + 0.20 * sin(p.y * 11.0 + s * 3.0), i = floor(x), f = (x - i - 0.5) / (0.27 + 0.17 * hash12(vec2(i, s)));
     return abs(f) < 1.0 ? vec3(sqrt(1.0 - f * f), hash12(vec2(i + 9.0, s)), f) : vec3(0.0);
   }
+  /** What a clear block is dyed by a beam of it: water, ice, crystal. */
+  vec3 dyeOf(float kind) { return IS(WATER) ? vec3(0.90, 0.10, 0.045) : IS(ICE) ? vec3(0.26, 0.06, 0.02) : vec3(3.0, 0.14, 1.05); }
+  bool clear_(float kind) { return IS(WATER) || IS(ICE) || IS(CRYSTAL); }
+  /** A neighbour as it is seen through one: the middle of its colours. */
+  vec3 glimpse(float kind) {
+    return IS(PLANT) ? vec3(0.10, 0.19, 0.035) : IS(BLOOD) ? vec3(0.17, 0.006, 0.012) : IS(EARTH) ? vec3(0.36, 0.25, 0.13) : IS(SAND) ? vec3(0.70, 0.50, 0.26) : IS(METAL) ? vec3(0.36, 0.39, 0.42) : vec3(0.16, 0.045, 0.018);
+  }
   Lit lookAt(BodyIn b) {
     vec3 across = 1.0 - b.travel - b.up;
     #define OWN(v) vec3(dot(v, b.travel), dot(v, b.up), dot(v, across))
@@ -215,7 +228,9 @@ const LOOK = /* glsl */ `${KINDS}
     bool loose = b.part.x > 0.5, lid = wall.y > 0.5 && !loose;
     float ao = 1.0 - 0.85 * neighbourShade(b.box, b.nBox);
     vec3 L = b.toLight / sqrt(d2), n = no, stuff = vec3(0.5), lit = vec3(0.0), tint = vec3(1.0), spot = vec3(0.9, 0.95, 1.0);
-    float gloss = 0.0, tight = 30.0, clear = 0.0, metal = 0.0;
+    float gloss = 0.0, tight = 30.0, clear = 0.0, metal = 0.0, frost = 0.0, ior = 0.0, rim_ = smoothstep(0.075, 0.0, min(min(max(-an.x, -an.y), max(-an.y, -an.z)), max(-an.x, -an.z)));    // rim_: along the edges of the block
+    float cut_ = 1.0;                              // how bright this facet is among its fellows
+    vec4 milk = vec4(0.0);                         // what hangs in a clear one: its colour, and how thick
     // It goes over from one thing to another along a ragged front, bright where it is turning.
     float kind = note.x, turning = 0.0;
     if (note.z > 0.0) { float w = 0.55 * valueNoise(own * 4.6 + id) + 0.45 * (0.5 - 0.5 * high), f = note.z * 1.3 - 0.15; if (w < f) kind = note.y; turning = exp(-abs(w - f) * 26.0) * step(0.001, note.z) * step(note.z, 0.999); }
@@ -230,9 +245,9 @@ const LOOK = /* glsl */ `${KINDS}
     vec3 mark = vec3(0.9), markLit = vec3(0.0); float dull = 0.0;      // dull: how far the stuff round it is quietened
 
     if (loose) {
-      if (IS(WATER)) { stuff = vec3(0.10, 0.50, 0.70); lit = vec3(0.04, 0.16, 0.24); gloss = 1.0; clear = 0.3; }
+      if (IS(WATER)) { stuff = vec3(0.10, 0.50, 0.70); lit = vec3(0.05, 0.34, 0.46); gloss = 1.0; clear = 0.3; }
       else if (IS(BLOOD)) { stuff = vec3(0.16, 0.004, 0.008); gloss = 1.0; }
-      else if (IS(ICE) || IS(CRYSTAL)) { vec3 facet = normalize(cross(dFdx(b.box), dFdy(b.box))); facet *= sign(dot(facet, b.view)); n = OWN(facet); stuff = IS(ICE) ? vec3(0.50, 0.78, 0.92) : vec3(0.03, 0.42, 0.17); lit = (IS(ICE) ? vec3(0.05, 0.13, 0.18) : vec3(0.02, 0.30, 0.11)) * (0.5 + 0.6 * wake); gloss = 1.0; tight = 22.0; }
+      else if (IS(ICE) || IS(CRYSTAL)) { vec3 facet = normalize(cross(dFdx(b.box), dFdy(b.box))); facet *= sign(dot(facet, b.view)); n = OWN(facet); stuff = IS(ICE) ? vec3(0.50, 0.78, 0.92) : vec3(0.03, 0.42, 0.17); lit = (IS(ICE) ? vec3(0.36, 0.60, 0.72) : vec3(0.02, 0.46, 0.17)) * (0.65 + 0.4 * wake) * (0.62 + 0.75 * max(dot(n, V), 0.0)); gloss = 1.0; tight = 22.0; }
       else if (IS(PLANT)) { float m = b.part.w; stuff = m > 0.80 ? vec3(0.78, 0.16, 0.30) : mix(vec3(0.045, 0.20, 0.030), vec3(0.23, 0.42, 0.055), m * 1.2); stuff *= 0.82 + 0.3 * valueNoise(own * 40.0); lit = stuff * 0.10; gloss = 0.25; }
       else if (IS(EARTH)) { vec3 facet = normalize(cross(dFdx(b.box), dFdy(b.box))); n = OWN(facet * sign(dot(facet, b.view))); stuff = mix(vec3(0.34, 0.21, 0.10), vec3(0.56, 0.39, 0.21), b.part.w) * (0.8 + 0.4 * valueNoise(own * 38.0)); }
       else if (IS(SAND)) stuff = vec3(0.78, 0.56, 0.29);
@@ -241,12 +256,11 @@ const LOOK = /* glsl */ `${KINDS}
     }
     if (!loose && kind < 4.5) {
       if (IS(ICE)) {
-        // Ice: pale where it is worn, deep where one looks into it; cracks hang inside, and shift as the block turns.
-        vec4 c = pieces(uv * 2.6 + id, dot(wall, vec3(3.0, 5.0, 7.0)) + id); vec3 deep = own - V * 0.17;
-        float crack_ = strand(valueNoise(deep * vec3(5.0, 3.5, 5.0) + id), 0.030), frost = valueNoise(own * 30.0 + id), worn = valueNoise(own * 6.0 + id);
-        stuff = mix(vec3(0.030, 0.22, 0.44), vec3(0.34, 0.68, 0.86), 0.42 + 0.38 * high + 0.35 * (c.y - 0.5)); stuff = mix(stuff, vec3(0.80, 0.94, 1.0), 0.65 * crack_ + 0.55 * smoothstep(0.055, 0.0, c.x) + 0.50 * smoothstep(0.56, 0.74, worn) * (0.6 + 0.4 * frost));
-        n = normalize(n + vec3(c.zw, c.y - 0.5).xzy * 0.32); lit = vec3(0.012, 0.060, 0.095); gloss = 1.0; tight = 48.0; clear = 0.24 * (1.0 - crack_); tint = vec3(0.62, 0.90, 1.05);
-        mark = vec3(0.010, 0.120, 0.30); markLit = power_ * (0.05 + 0.22 * wake); dull = -0.6;
+        // Ice: one looks into it. Its skin is cut in shallow facets, and frosted but for clear windows; what hangs inside is met on the way across (below).
+        vec4 c = facets(uv * 2.6 + id, dot(wall, vec3(3.0, 5.0, 7.0)) + id); float worn = valueNoise(own * 5.0 + id), rime = valueNoise(own * 21.0 + id);
+        n = normalize(n + vec3(c.zw, c.y - 0.5).xzy * 0.26); frost = clamp(0.20 * smoothstep(0.030, 0.0, c.x) + 0.62 * smoothstep(0.50, 0.78, worn + 0.24 * (rime - 0.5) + 0.42 * rim_), 0.0, 1.0);
+        stuff = vec3(0.70, 0.90, 1.0); lit = vec3(0.006, 0.030, 0.048); gloss = 1.0; tight = 48.0; ior = 1.31; milk = vec4(0.34, 0.68, 0.96, 0.34);
+        mark = vec3(0.004, 0.060, 0.19); markLit = power_ * (0.01 + 0.20 * wake); dull = -0.58;
       } else if (IS(PLANT)) {
         vec3 a = vines(uv + id * 0.37, 0.62, id), c = vines(uv * 1.08 - id * 0.21, -0.75, id + 4.0); bool over_ = sin(uv.x * 15.0 + uv.y * 6.0 + id) > 0.0; vec3 v = a.x > 0.0 && (over_ || c.x == 0.0) ? a : c; float lean = v == a ? 0.62 : -0.75;
         float leaf_ = valueNoise(own * 15.0 + id);
@@ -261,14 +275,11 @@ const LOOK = /* glsl */ `${KINDS}
         n = normalize(n + (valueNoise3(own * 5.0 + vec3(t * 0.12, id, 0.0)) - 0.5) * 0.55); gloss = 0.60; tight = 60.0; spot = vec3(1.0, 0.80, 0.78);
         mark = vec3(0.90, 0.72, 0.66); markLit = vec3(0.30, 0.10, 0.09) + power_ * 0.3 * wake; dull = 0.5;
       } else {
-        // Water: a few flat blues, foam drawn over them in strands, a crest along its head; and through it, bent, the sky.
-        vec3 w = valueNoise3(own * 2.4 + vec3(0.0, t * 0.10, id));
-        float a = valueNoise((own - V * 0.10) * 4.6 + w * 1.7 + vec3(t * 0.16, id, -t * 0.12)), s1 = strand(a, 0.036); vec3 sunk = own - V * 0.07; float net = caustic((abs(wall.x) > 0.5 ? sunk.zy : abs(wall.y) > 0.5 ? sunk.xz : sunk.xy) + 0.10 * (w.xy - 0.5) + id * 0.37, t * 0.45), s2 = smoothstep(0.16, 0.42, net);
-        float level = 0.52 + 0.40 * high + 0.70 * (a - 0.5), tone_ = floor(level * 4.0) / 4.0 + 0.25 * smoothstep(0.80, 1.0, fract(level * 4.0));
-        stuff = mix(vec3(0.003, 0.060, 0.215), vec3(0.018, 0.375, 0.640), tone_); float crest_ = high + 0.30 * (w.x - 0.5) + 0.20 * (a - 0.5), foam = smoothstep(0.80, 0.84, crest_) + 0.6 * strand(crest_ - 0.20, 0.018);
-        clear = 0.26; tint = vec3(0.30, 0.78, 1.05); gloss = 0.8; tight = 70.0; n = normalize(n + (valueNoise3(own * 6.0 + vec3(t * 0.3, id, -t * 0.2)) - 0.5) * 0.50);
-        float white_ = clamp(0.30 * s1 + 0.80 * s2 * smoothstep(-0.9, 0.5, high) + foam, 0.0, 1.0); stuff = mix(stuff, vec3(0.86, 0.96, 1.0), white_); clear *= 1.0 - white_; lit = vec3(0.004, 0.045, 0.060);
-        mark = vec3(0.93, 0.98, 1.0); markLit = vec3(0.10, 0.16, 0.18) + power_ * 0.16 * wake; dull = 0.45;
+        // Water: clear, and dyed by how much of it there is; its skin is never still, and foam lies along its head.
+        vec3 w = valueNoise3(own * 2.4 + vec3(0.0, t * 0.10, id)) - 0.5, r = valueNoise3(own * 5.2 + w * 1.5 + vec3(t * 0.28, id, -t * 0.2)) - 0.5; float crest_ = high + 0.50 * w.x + 0.24 * r.y;
+        n = normalize(n + r * 0.36 + w * 0.22); frost = clamp(smoothstep(0.86, 0.90, crest_) * (0.55 + 0.9 * r.x + 0.2) + 0.75 * strand(crest_ - 0.27, 0.016), 0.0, 1.0);
+        stuff = vec3(0.86, 0.96, 1.0); lit = vec3(0.001, 0.012, 0.020); gloss = 1.0; tight = 90.0; ior = 1.33; milk = vec4(0.045, 0.62, 0.84, 0.32);
+        mark = vec3(0.93, 0.98, 1.0); markLit = vec3(0.34, 0.42, 0.44) + power_ * 0.16 * wake; dull = 0.75;
       }
     } else if (!loose) {
       if (IS(EARTH)) {
@@ -277,9 +288,9 @@ const LOOK = /* glsl */ `${KINDS}
         n = normalize(n + vec3(c.z, c.y - 0.5, c.w) * 0.42 + (valueNoise3(own * 24.0) - 0.5) * 0.45); float moss = smoothstep(0.50, 0.62, valueNoise(own * 5.0 + id * 2.0) + 0.16 * high) * (0.55 + 0.45 * grit); stuff = mix(stuff, vec3(0.135, 0.205, 0.045), 0.80 * moss);
         mark = vec3(0.035, 0.022, 0.012); markLit = vec3(0.12, 0.62, 0.20) * (0.55 + 0.85 * wake) * (0.55 + 0.45 * smoothstep(0.0, -0.035, g)); dull = 0.0; stuff *= 1.0 - 0.4 * by;
       } else if (IS(CRYSTAL)) {
-        vec4 c = pieces(uv * 2.5 + id * 1.3, dot(wall, vec3(3.0, 5.0, 7.0)) + id); vec3 deep = own - V * 0.20; float in2 = valueNoise(deep * 5.0 + id), edge_ = smoothstep(0.040, 0.0, c.x);
-        n = normalize(n + vec3(c.z, (c.y - 0.5) * 1.6, c.w) * 0.85); stuff = mix(vec3(0.004, 0.090, 0.040), vec3(0.045, 0.52, 0.22), 0.6 * c.y + 0.4 * in2); lit = vec3(0.010, 0.26, 0.095) * (0.20 + 1.1 * smoothstep(0.45, 0.85, in2) + 0.9 * edge_) * (0.75 + 0.7 * wake);
-        gloss = 1.3; tight = 26.0; clear = 0.16; tint = vec3(0.25, 1.0, 0.50); mark = vec3(0.92, 1.0, 0.86); markLit = vec3(0.38, 0.52, 0.34) + power_ * 0.2 * wake; dull = 0.5;
+        vec4 c = facets(uv * 2.5 + id * 1.3, dot(wall, vec3(3.0, 5.0, 7.0)) + id); float edge_ = smoothstep(0.032, 0.0, c.x);
+        n = normalize(n + vec3(c.z, (c.y - 0.5) * 1.6, c.w) * 0.44); stuff = vec3(0.10, 0.80, 0.36); frost = 0.30 * edge_; lit = vec3(0.010, 0.26, 0.095) * (0.16 + 0.55 * edge_) * (0.75 + 0.7 * wake);
+        gloss = 1.3; tight = 26.0; ior = 1.58; milk = vec4(0.012, 0.62, 0.24, 0.36); cut_ = 0.62 + 0.95 * c.y * c.y; mark = vec3(0.92, 1.0, 0.86); markLit = vec3(0.48, 0.62, 0.44) + power_ * 0.2 * wake; dull = 0.75;
       } else if (IS(SAND)) {
         // Blown sand: ripples that travel over it, and rivulets running down from its edge.
         float drift_ = valueNoise(own * 3.0 + vec3(t * 0.06, id, 0.0)), wave = own.x * 46.0 + own.z * 27.0 + own.y * 18.0 + drift_ * 15.0 - t * 0.9, s = sin(wave), grain_ = hash13(floor(own * 150.0));
@@ -300,18 +311,69 @@ const LOOK = /* glsl */ `${KINDS}
       }
     }
     // The mark, in what this kind writes with.
-    if (g < 0.4) { float hush = clamp(dull, 0.0, 1.0) * smoothstep(0.16, 0.02, g) * (1.0 - in_); stuff *= 1.0 - 0.6 * hush; lit *= 1.0 - 0.6 * hush; stuff = mix(stuff, vec3(0.9), clamp(-dull, 0.0, 1.0) * 0.35 * smoothstep(0.12, 0.02, g) * (1.0 - in_)); stuff = mix(stuff, mark, in_); lit = mix(lit, markLit, in_); clear *= 1.0 - in_; lit += power_ * by * 0.10 * (0.4 + wake); n = normalize(mix(n, no, in_ * 0.8)); }
+    if (g < 0.4) { float hush = ior > 0.0 ? 0.0 : clamp(dull, 0.0, 1.0) * smoothstep(0.16, 0.02, g) * (1.0 - in_); stuff *= 1.0 - 0.6 * hush; lit *= 1.0 - 0.6 * hush; stuff = mix(stuff, vec3(0.9), clamp(-dull, 0.0, 1.0) * 0.35 * smoothstep(0.12, 0.02, g) * (1.0 - in_)); stuff = mix(stuff, mark, in_); lit = mix(lit, markLit, in_); clear *= 1.0 - in_; lit += power_ * by * 0.10 * (0.4 + wake); n = normalize(mix(n, no, in_ * 0.8)); }
 
     // Dusk: cool out of the sky, a low gold from the moon's side of it.
     vec3 N = turn(q4, OUT(n)); float key = keyTone(N), shade = smoothstep(0.04, 0.82, key), face = 0.62 + 0.46 * shade;
-    vec3 sky = mix(vec3(0.265, 0.250, 0.300), vec3(1.08, 0.94, 0.76), shade) * (0.44 + 0.76 * key), mirror = reflect(-b.view, N), up_ = toScreen(mirror);
-    vec3 tone = stuff * sky * pow(vec3(ao), vec3(1.10, 1.0, 0.92)) * (1.0 - 0.55 * metal);
+    vec3 through = vec3(0.0), sky = mix(vec3(0.265, 0.250, 0.300), vec3(1.08, 0.94, 0.76), shade) * (0.44 + 0.76 * key), mirror = reflect(-b.view, N), up_ = toScreen(mirror);
+    // Seen through: in, across and out (src/body.js, THROUGH A CLEAR BLOCK), to a neighbour or the air; dyed by all that was crossed.
+    vec3 spill = vec3(0.0);
+    if (ior > 0.0 && in_ < 1.0) {
+      Crossing c = cross_(b.box * min(vec3(1.0), b.ext / max(abs(b.box), 1.0e-3)), normalize(unturn(q4, N) + max(0.12 - dot(N, b.view), 0.0) * unturn(q4, b.view)), -unturn(q4, b.view), b.ext, IS(CRYSTAL) ? 0.13 : 0.17, ior);
+      vec3 way = turn(q4, c.way), on_ = toScreen(way), nn; int who; float off;
+      vec3 seen = IS(CRYSTAL) ? airParted(on_, 0.10) : airThatWay(on_), dye = dyeOf(kind);
+      // The key itself, where a way out leads to it: a soft sun in water; crystal splits it.
+      float sun_ = max(dot(c.way, sunOwn.xyz), 0.0); sun_ *= sun_; sun_ *= sun_;
+      seen += IS(CRYSTAL) ? (0.5 + 0.5 * cos(6.2832 * (4.0 * dot(on_, vec3(0.62, 0.47, 0.30)) + vec3(0.0, 0.33, 0.67)))) * sun_ * sun_ * 1.5 : vec3(0.85, 0.92, 0.90) * sun_ * sun_ * sun_ * 0.8;
+      float home = besideThat(c.from, c.way, who, nn, off);
+      if (home > 0.0) {
+        vec4 other = noteOf(skinOf(who), 0); float k2 = floor((other.z < 0.5 ? other.x : other.y) + 0.5), key2 = 0.25 + 0.75 * max(dot(nn, sunOwn.xyz), 0.0);
+        // (Another clear one: what is behind that, through it.)
+        vec3 it = clear_(k2) ? seen * exp(-dyeOf(k2) * 0.85) * (0.75 + 0.35 * key2) : glimpse(k2) * (0.30 + 1.05 * key2);
+        seen = mix(seen, it * mix(0.55, 1.0, smoothstep(0.0, 0.25, off)), home);
+      }
+      // Its own far side is seen too: more light comes in by the walls toward the key, less by one that threw the line back, and the far edges, being round, are a line of dark and light.
+      vec3 aw = abs(c.wall); float bent_ = smoothstep(0.995, 0.72, max(aw.x, max(aw.y, aw.z)));
+      vec3 left = exp(-dye * c.far); seen *= (1.0 + 0.20 * dot(c.wall, sunOwn.xyz)) * (1.0 - 0.12 * c.held) * (1.0 - 0.30 * bent_); float sunny = 0.5 + 0.5 * dot(c.wall, sunOwn.xyz); sunny *= sunny * sunny; seen += vec3(0.41, 0.44, 0.47) * bent_ * sunny * sunny; seen *= left;
+      // The key, drawn together by the skin it came in at, lies on the walls away from it in a net.
+      vec3 floor_ = OWN(c.at), fw = OWN(c.wall); float under = max(dot(c.wall, sunOwn.xyz) * -1.0, 0.0) * sunlit;
+      if (under > 0.0 && IS(WATER)) seen += vec3(0.62, 0.95, 0.96) * left * under * 1.7 * caustic((abs(fw.y) > 0.6 ? floor_.xz : abs(fw.x) > 0.6 ? floor_.zy : floor_.xy) + id * 0.37, t * 0.45);
+      float thick = 1.0 - exp(-milk.w * c.far); seen = mix(seen, milk.rgb * (0.55 + 0.75 * key), thick);
+      if (IS(ICE)) {
+        // On the way across: a fracture, one sheet of it through the block, silver where it takes the light, ragged where it stops; and
+        // air that was caught, in threads of small bubbles, each with the light in its rim.
+        vec3 to_ = OWN(c.at) - own; float most = length(to_); to_ /= max(most, 1.0e-3); vec3 h1 = hash33(vec3(id * 3.1 + 1.0, 2.0, 7.0)), sheet = normalize(vec3(h1.x - 0.5, 0.35, h1.y - 0.5) + 0.02);
+        float lean = dot(sheet, to_), s1 = (0.16 * (h1.z - 0.5) - dot(sheet, own)) / (abs(lean) < 0.04 ? 0.04 : lean); vec3 hit = own + to_ * s1;
+        if (s1 > 0.0 && s1 < most) { float torn = valueNoise(hit * 6.5 + id * 4.0), vein = strand(torn, 0.05); float on2 = smoothstep(0.44, 0.60, torn) * (0.35 + 0.65 * smoothstep(0.75, 0.15, abs(lean))); seen = mix(seen, vec3(0.86, 0.96, 1.04) * (0.62 + 0.55 * key), 0.62 * on2 + 0.40 * vein); }
+        #ifdef LITE
+        const int NETS = 1;
+        #else
+        const int NETS = 2;
+        #endif
+        for (int i = 0; i < NETS; i++) {
+          vec3 at_ = own + to_ * most * (0.32 + 0.36 * float(i)); vec2 p2 = (abs(wall.y) > 0.5 ? at_.xz : abs(wall.x) > 0.5 ? at_.zy : at_.xy) * vec2(11.0, 8.0) + id * 3.7 + float(i) * 5.3, c2 = floor(p2); vec3 h2 = hash33(vec3(c2, id + float(i)));
+          float size2 = 0.05 + 0.17 * h2.z * h2.z, r2 = length((p2 - c2 - 0.25 - 0.5 * h2.xy) * vec2(1.0, 0.8)) / size2; if (hash12(c2.xx + id) > 0.68 && r2 < 1.0) seen += vec3(0.75, 0.88, 0.95) * (0.10 + 0.75 * smoothstep(0.45, 0.95, r2) * smoothstep(1.0, 0.90, r2)) * (0.5 + 0.6 * key);
+        }
+      }
+      // The lamp: where it stands, beyond or aside, a soft spot; and all it sends in is gathered on the wall across from it.
+      vec3 lamp = lampOwn.xyz - c.from; float near_ = max(dot(lamp, c.way), 0.0); vec3 miss = lamp - c.way * near_; float d3 = dot(c.at - lampOwn.xyz, c.at - lampOwn.xyz), gather = max(dot(c.wall, c.at - lampOwn.xyz), 0.0) * inversesqrt(d3);
+      spill = uAccent * b.power * (left * (0.55 * exp(-dot(miss, miss) * 16.0) * step(0.001, near_) + 0.65 * gather * gather * gather / (1.0 + 2.2 * d3)) + milk.rgb * thick * 1.1 / (1.0 + 2.6 * d2));
+      // (A dark mark lies in rime.)
+      frost = max(frost, clamp(-dull, 0.0, 1.0) * smoothstep(0.075, 0.015, g)) * (1.0 - in_); through = mix(seen * cut_ * (0.80 + 0.42 * shade), stuff * mix(vec3(0.44, 0.58, 0.76), vec3(1.06, 1.05, 1.02), shade), frost); spill *= 1.0 - frost;
+      float c1 = max(dot(N, b.view), 0.0), f0 = (ior - 1.0) / (ior + 1.0); f0 *= f0; float g1 = (1.0 - c1) * (1.0 - c1), skin_ = f0 + (1.0 - f0) * g1 * g1 * (1.0 - c1);
+      through = mix(through, airThatWay(up_) * (0.55 + 0.75 * shade) + 0.05, min(skin_ * 1.3, 0.85) * (1.0 - frost));
+    }
+    vec3 tone = stuff * sky * (ao * vec3(0.88 + 0.12 * ao, 1.0, 1.10 - 0.10 * ao)) * (1.0 - 0.55 * metal);
     if (clear > 0.0) { float skim = pow(1.0 - max(dot(N, b.view), 0.0), 3.0); vec2 bend = toScreen(N).xy * -0.035 * (1.0 + metal); tone = mix(tone, airBehind(bend) * tint * (0.66 + 0.46 * shade), clear * (1.0 - 0.7 * skim)); }
+    if (ior > 0.0) tone = mix(through * mix(0.80, 1.0, ao) * (1.0 - 0.62 * max(dull, 0.0) * smoothstep(0.065, 0.0, g)) + vec3(0.62, 0.74, 0.80) * rim_ * (0.12 + 0.42 * shade) * (IS(CRYSTAL) ? 0.45 : 1.0), tone, in_);
     float room = smoothstep(-0.10, 0.22, up_.y), env = 0.10 + 0.85 * room - 0.35 * smoothstep(0.35, 1.0, up_.y);
     tone += mix(spot, stuff * 1.7, metal) * gloss * ao * (0.55 * pow(max(dot(N, normalize(uKeyDir + b.view)), 0.0), tight) + (0.07 * smoothstep(-0.2, 0.9, up_.y) + 0.62 * metal * env) * (0.30 + 0.70 * shade));
+    // Crystal: here and there a facet stands just so, and burns.
+    if (IS(CRYSTAL) && !loose) { float hot_ = max(dot(N, normalize(uKeyDir + b.view)), 0.0), low = max(dot(N, normalize(b.view + fromScreen(vec3(-0.55, 0.30, 0.55)))), 0.0); hot_ *= hot_; hot_ *= hot_; hot_ *= hot_; low *= low; low *= low; low *= low; low *= low; tone += (vec3(1.0, 1.0, 0.92) * hot_ * hot_ * hot_ * hot_ * 1.5 + vec3(0.60, 1.0, 0.72) * low * low * low * low * 0.55) * (1.0 - in_); }
     tone *= 1.0 + 0.14 * b.emphasis + 0.28 * b.crest;
     vec3 glow = stuff * uAccent * b.power * b.seen * 1.7 * clamp(0.18 + 0.82 * dot(N, L), 0.0, 1.0) * mix(1.0, ao, 0.6) / (1.0 + 2.0 * d2);
     glow += mix(uAccent, stuff * uAccent * 1.6, metal) * gloss * b.power * b.seen * pow(max(dot(N, normalize(L + b.view)), 0.0), tight) / (1.0 + 1.2 * d2);
+    if (ior > 0.0) glow = glow * mix(0.25, 1.0, max(frost, in_)) + spill * (1.0 - in_);
     glow += lit * mix(face, 1.0, in_) + power_ * turning * 1.5 + (stuff * 0.6 + 0.10) * power_ * (b.heat * 0.6 + (b.joint.x + b.joint.y) * 0.5 * exp(-5.0 * (ext.x - abs(own.x)))) * (loose ? 0.0 : 1.0);
     if (!loose) doorway(b, stuff * 0.5 + 0.12, key, tone, glow);
     return Lit(tone, glow);
