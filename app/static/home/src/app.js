@@ -106,11 +106,11 @@ function createApp(canvas, context) {
   const stage = createStage(canvas, context, tribar, { onContextLost: () => frame.contextLost(), onContextRestored: () => frame.contextRestored() });
   const glyphs = createGlyphs(tribar, works);
   const monument = THEME.body ? createBody(tribar, glyphs) : createMonument(tribar, glyphs), lantern = createLantern(), dust = createDust(), backdrop = createBackdrop();
-  stage.scene.add(backdrop.mesh, dust.points, ...lantern.sprites);
-  stage.rig.add(...monument.meshes);
+  stage.add(backdrop.draw, dust.draw, ...lantern.draws);
+  stage.addToRig(...monument.draws);
   stage.aside = backdrop;
   const splay = createSplay(tribar), trade = createTrade(tribar, splay), echo = createEcho(tribar, trade);
-  if (monument.echo !== false) stage.rig.add(echo.mesh);
+  if (monument.echo !== false) stage.addToRig(echo.draw);
   stage.flights = trade;
   const voyage = createVoyage(tribar, () => intents.moved(), start);
   const sound = createSound(document.getElementById('sound'));   // off until the visitor turns it on
@@ -202,6 +202,9 @@ window.__demo = {
   bench: (frames) => (app ? app.frame.bench(frames) : 0),
   /** What a frame costs and what it is made of (src/frame.js cost; design/homepage-demo/tools/bench.mjs). */
   cost: (frames, rounds) => (app ? app.frame.cost(frames, rounds) : null),
+  /** What is drawn, in order, and what went wrong: a shader that did not build is named with the theme's hook and
+   *  the line in it (static/flint/flint.js; design/homepage-demo/tools/check-themes.mjs reads this for every theme). */
+  drawn: () => (app ? app.frame.drawn() : null),
   sharpness: (dpr) => (app ? app.frame.sharpness(dpr) : 0),
   /** The door's light transport against an independent line-of-sight test, model and GPU (src/probe.js,
    *  fetched on the first call, so it never loads for a visitor). Resolves to the result. */

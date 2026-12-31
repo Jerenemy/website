@@ -26,11 +26,11 @@
 // the void's is neutral stone. Everything else in the lighting (the three tones, the contact
 // shadows, the lines, the light's hold of a face) is the scene's, and the material only
 // modulates it, so a theme cannot break the paradox by accident.
-import * as THREE from 'three';
+import { Buffer, Draw, Geometry, Mat3, Vec2, Vec3, Vec4, box } from 'flint';
 import { PALETTE, SHADING, MOTION } from './config.js';
 import { GRADE } from './glsl.js';
 import { DOOR_GLSL, LIGHT_RADIUS } from './door.js';
-import { THEME, hook, VOID_SURFACE, VOID_GLYPH } from './theme.js';
+import { THEME, hook, ofTheme, VOID_SURFACE, VOID_GLYPH } from './theme.js';
 import { glyphGLSL } from './glyphTexture.js';
 import { matrixOf } from './splay.js';
 
@@ -197,7 +197,7 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
   ${GRADE}
   ${hook('surface', VOID_SURFACE)}
   ${glyphGLSL(count)}
-  ${THEME.glsl.glyph || VOID_GLYPH()}
+  ${THEME.glsl.glyph ? ofTheme('glsl.glyph', THEME.glsl.glyph) : VOID_GLYPH()}
   ${DOOR_GLSL}
 
   vec3 axisVec(float i) { return vec3(1.0) - min(abs(vec3(i) - vec3(0.0, 1.0, 2.0)), 1.0); }
@@ -485,27 +485,19 @@ export function createMonument(tribar, glyphs) {
   const count = blocks.length;
   const phantoms = phantomSources.length;
   const turn = new Float64Array(9);
-  const cube = new THREE.BoxGeometry(1, 1, 1);
+  const cube = box();
   const seamSet = new Set(seamBlocks);
 
   /** One instanced unit cube per listed block, carrying everything the shader reads about it. */
   function instances(list) {
-    const geometry = new THREE.InstancedBufferGeometry();
-    geometry.index = cube.index;
-    geometry.setAttribute('position', cube.getAttribute('position'));
-    geometry.setAttribute('normal', cube.getAttribute('normal'));
-    geometry.instanceCount = list.length;
-    const attr = (name, size) => {
-      const a = new THREE.InstancedBufferAttribute(new Float32Array(list.length * size), size);
-      geometry.setAttribute(name, a);
-      return a;
-    };
+    const attributes = { position: cube.position, normal: cube.normal };
+    const attr = (name, size, dynamic = false) => (attributes[name] = new Buffer(new Float32Array(list.length * size), size, { instanced: true, dynamic }));
     const aCenter = attr('aCenter', 3), aHalf = attr('aHalf', 3);
     const occ = [[attr('aOccAC', 3), attr('aOccAH', 3)], [attr('aOccBC', 3), attr('aOccBH', 3)]];
     const aJointNeg = attr('aJointNeg', 3), aJointPos = attr('aJointPos', 3);
-    const aMeta = attr('aMeta', 4), aOcc = attr('aOcc', 4), aDyn = attr('aDyn', 4);
-    const aLight = attr('aLight', 3), aOwn = attr('aOwn', 3);
-    aDyn.setUsage(THREE.DynamicDrawUsage); aLight.setUsage(THREE.DynamicDrawUsage); aOwn.setUsage(THREE.DynamicDrawUsage);
+    const aMeta = attr('aMeta', 4), aOcc = attr('aOcc', 4), aDyn = attr('aDyn', 4, true);
+    const aLight = attr('aLight', 3, true), aOwn = attr('aOwn', 3, true);
+    const geometry = new Geometry({ attributes, index: cube.index, instances: list.length });
     list.forEach((i, n) => {
       const blk = blocks[i];
       aCenter.setXYZ(n, ...blk.center);
@@ -530,63 +522,59 @@ export function createMonument(tribar, glyphs) {
 
   const uniforms = {
     ...glyphs.uniforms,
-    uStageRot: { value: new THREE.Matrix3() },
-    uPivot: { value: new THREE.Vector3(...tribar.pivot) },
-    uSideRot: { value: [new THREE.Matrix3(), new THREE.Matrix3(), new THREE.Matrix3()] },
-    uSidePivot: { value: sideCentre.map((c) => new THREE.Vector3(...c)) },
-    uSideOff: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
-    uPhC: { value: phantomSources.map((i) => new THREE.Vector3(...blocks[i].center)) },
-    uPhH: { value: phantomSources.map((i) => new THREE.Vector3(...blocks[i].half)) },
-    uPhR: { value: phantomSources.map(() => new THREE.Matrix3()) },
-    uSplay: { value: blocks.map(() => new THREE.Vector3()) },
-    uTwist: { value: blocks.map(() => new THREE.Vector4(0, 0, 0, 1)) },
+    uStageRot: { value: new Mat3() },
+    uPivot: { value: new Vec3(...tribar.pivot) },
+    uSideRot: { value: [new Mat3(), new Mat3(), new Mat3()] },
+    uSidePivot: { value: sideCentre.map((c) => new Vec3(...c)) },
+    uSideOff: { value: [new Vec3(), new Vec3(), new Vec3()] },
+    uPhC: { value: phantomSources.map((i) => new Vec3(...blocks[i].center)) },
+    uPhH: { value: phantomSources.map((i) => new Vec3(...blocks[i].half)) },
+    uPhR: { value: phantomSources.map(() => new Mat3()) },
+    uSplay: { value: blocks.map(() => new Vec3()) },
+    uTwist: { value: blocks.map(() => new Vec4(0, 0, 0, 1)) },
     uShut: { value: new Float32Array(count).fill(1) },
     uGlow: { value: new Float32Array(count) },
-    uForm: { value: blocks.map((_, i) => new THREE.Vector4(1, 1, 0, i)) },
-    uWave: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
+    uForm: { value: blocks.map((_, i) => new Vec4(1, 1, 0, i)) },
+    uWave: { value: [0, 1, 2, 3].map(() => new Vec3()) },
     uLens: { value: 0 },
-    uLensAt: { value: new THREE.Vector2() },
-    uSeamRot: { value: new THREE.Matrix3() },
-    uSeamOrigin: { value: new THREE.Vector3(-gap[0], -gap[1], -gap[2]) },
-    uSeamDir: { value: new THREE.Vector3(1, 1, 1).normalize() },
-    uSeamCarry: { value: new THREE.Vector3(...gap) },
+    uLensAt: { value: new Vec2() },
+    uSeamRot: { value: new Mat3() },
+    uSeamOrigin: { value: new Vec3(-gap[0], -gap[1], -gap[2]) },
+    uSeamDir: { value: new Vec3(1, 1, 1).normalize() },
+    uSeamCarry: { value: new Vec3(...gap) },
     uSeamDepth: { value: 0 },
-    uKeyDir: { value: new THREE.Vector3(...SHADING.keyDir).normalize() },
-    uFillDir: { value: new THREE.Vector3(...SHADING.fillDir).normalize() },
-    uRigRot: { value: new THREE.Matrix3() },
+    uKeyDir: { value: new Vec3(...SHADING.keyDir).normalize() },
+    uFillDir: { value: new Vec3(...SHADING.fillDir).normalize() },
+    uRigRot: { value: new Mat3() },
     uLantern: { value: 0 },
-    uAccent: { value: new THREE.Vector3(...PALETTE.accentLinear) },
-    uFocus: { value: new THREE.Vector2() },
-    uMist: { value: new THREE.Vector3(1, 2, SHADING.mistFloor) },
+    uAccent: { value: new Vec3(...PALETTE.accentLinear) },
+    uFocus: { value: new Vec2() },
+    uMist: { value: new Vec3(1, 2, SHADING.mistFloor) },
     uTime: { value: 0 },
     uExposure: { value: 1 },
     uDim: { value: 0 },
     uSelected: { value: -1 },
     uAssembled: { value: 1 },
-    uSwell: { value: new THREE.Vector2(0, 0) },
-    uCorner: { value: new THREE.Vector3(1, 1, 1) },
-    uDoor: { value: new THREE.Vector4(-1, 0, -1, SHADING.doorDepth) },
-    uDoorO: { value: new THREE.Vector3() },
-    uDoorAxes: { value: new THREE.Matrix3() },
-    uDoorLight: { value: new THREE.Vector4(0, 10, 0, 0) },
+    uSwell: { value: new Vec2(0, 0) },
+    uCorner: { value: new Vec3(1, 1, 1) },
+    uDoor: { value: new Vec4(-1, 0, -1, SHADING.doorDepth) },
+    uDoorO: { value: new Vec3() },
+    uDoorAxes: { value: new Mat3() },
+    uDoorLight: { value: new Vec4(0, 10, 0, 0) },
     uDoorHold: { value: 0 },
-    uDoorView: { value: new THREE.Vector3(1, 1, 1).normalize() },
-    uDoorShift: { value: new THREE.Vector3() },
+    uDoorView: { value: new Vec3(1, 1, 1).normalize() },
+    uDoorShift: { value: new Vec3() },
     uDoorBounce: { value: 0 },
   };
-  const materials = ['stone', 'behind'].map((pass) => new THREE.ShaderMaterial({
-    uniforms, vertexShader: blockVertexShader(pass, count), fragmentShader: fragmentShader({ phantoms, count, pass }),
-    alphaToCoverage: true,   // a theme's carved outline (surfaceCover) is antialiased by the multisampling
+  const draws = ['stone', 'behind'].map((pass, k) => new Draw({
+    name: pass, order: 0, uniforms, geometry: sets[k].geometry,
+    vertex: blockVertexShader(pass, count), fragment: fragmentShader({ phantoms, count, pass }),
+    coverage: true,   // a theme's carved outline (surfaceCover) is antialiased by the multisampling
   }));
-  const meshes = sets.map((set, k) => {
-    const mesh = new THREE.Mesh(set.geometry, materials[k]);
-    mesh.frustumCulled = false;
-    return mesh;
-  });
 
   return {
     /** The stone pass, then the near end stood behind the far start. */
-    meshes, uniforms, count,
+    draws, uniforms, count,
     /**
      * @param {Float32Array} lift per block  @param {Float32Array} emphasis per block
      * @param seam the seam solved for this frame (src/seam.js), with the same lifts
@@ -666,6 +654,6 @@ export function createMonument(tribar, glyphs) {
         aLight.needsUpdate = true; aOwn.needsUpdate = true;
       }
     },
-    dispose() { sets.forEach((set) => set.geometry.dispose()); materials.forEach((m) => m.dispose()); cube.dispose(); glyphs.dispose(); },
+    dispose() { sets.forEach((set) => set.geometry.dispose()); glyphs.dispose(); },
   };
 }

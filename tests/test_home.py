@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SHIPPED_PORTFOLIO = ROOT / "app" / "data" / "portfolio.seed.json"
 HOME_STATIC = ROOT / "app" / "static" / "home"
 SITE_STATIC = ROOT / "app" / "static" / "site"
+FLINT = ROOT / "app" / "static" / "flint" / "flint.js"   # what draws the scene
 
 
 class Page(HTMLParser):
@@ -195,13 +196,14 @@ class HomeTests(unittest.TestCase):
         for element_id in ("stage", "masthead", "rail", "caption", "head", "cap-a", "cap-b", "detail", "cap-kind",
                            "cap-line", "cap-open", "announce", "cap-hint", "links", "leader", "dock", "tag", "tag-title"):
             self.assertIn(f'id="{element_id}"', html, element_id)
-        self.assertEqual(page.importmap["imports"]["three"], "/static/home/vendor/three-r186/three.module.min.js")
+        self.assertEqual(page.importmap["imports"]["flint"], versioned("/static/flint/flint.js"))
+        self.assertNotIn("three", page.importmap["imports"])
         self.assertIn({"type": "module", "id": "scene", "src": versioned("/static/home/src/main.js")}, page.scripts)
-        # Every module is preloaded (the bundle, then main.js first), except the test hook probe.js and
+        # Every module is preloaded (the renderer, then main.js first), except the test hook probe.js and
         # gallery.js, which waits for a visitor who goes for the themes;
         # the theme's scene module, when it has one, last.
         modules = sorted(p.name for p in (HOME_STATIC / "src").glob("*.js") if p.name not in ("probe.js", "gallery.js"))
-        self.assertEqual(page.preloads[:2], ["/static/home/vendor/three-r186/three.module.min.js", versioned("/static/home/src/main.js")])
+        self.assertEqual(page.preloads[:2], [versioned("/static/flint/flint.js"), versioned("/static/home/src/main.js")])
         own = [plain(href) for href in page.preloads[1:] if href.startswith("/static/home/src/")]
         self.assertEqual(sorted(own), [f"/static/home/src/{m}" for m in modules])
         self.assertTrue(all(href.startswith("/static/site/themes/") for href in page.preloads[1 + len(own):]))
@@ -302,7 +304,7 @@ class HomeTests(unittest.TestCase):
         for module in (HOME_STATIC / "src").glob("*.js"):
             url = f"/static/home/src/{module.name}"
             self.assertEqual(page.importmap["imports"][url], versioned(url))
-        for href in page.preloads[1:]:
+        for href in page.preloads:
             self.assertEqual(href, versioned(plain(href)))
             self.assertEqual(self.client.get(href).status_code, 200)
         url = "/static/site/field/polydiff.js"   # me.js and silk.js import it
@@ -929,7 +931,7 @@ class ShippedAssetsTests(unittest.TestCase):
 
     def needed(self):
         files = [HOME_STATIC / "styles.css", SITE_STATIC / "tokens.css", SITE_STATIC / "site.css", SITE_STATIC / "site.js", SITE_STATIC / "home-list.css",
-                 HOME_STATIC / "vendor" / "three-r186" / "three.module.min.js"]
+                 FLINT, FLINT.with_name("package.json"), FLINT.with_name("README.md")]
         files += sorted((HOME_STATIC / "src").glob("*.js"))
         files += sorted((SITE_STATIC / "themes").glob("*/theme.css")) + sorted((SITE_STATIC / "themes").glob("*/scene.js"))
         files += sorted((SITE_STATIC / "works").glob("*.css"))
@@ -945,9 +947,22 @@ class ShippedAssetsTests(unittest.TestCase):
             for target in re.findall(r"^import [^;]*? from '(\./[^']+)';", source.read_text(), flags=re.M):
                 with self.subTest(module=source.name, target=target):
                     self.assertTrue((source.parent / target).is_file())
-        bundle = (HOME_STATIC / "vendor" / "three-r186" / "three.module.min.js").read_text()
-        self.assertIn("SPDX-License-Identifier: MIT", bundle)
-        self.assertNotIn("three.core.js", bundle)   # one file: the core is inlined
+
+    def test_the_renderer_is_one_file_and_the_only_bare_import(self):
+        """The scene is drawn by static/flint/flint.js: one module with no import of its own, which the scene's
+        modules import by its bare name (the page's import map gives it its version). Nothing else is bare."""
+        self.assertEqual(re.findall(r"^\s*import\b.*$", FLINT.read_text(), flags=re.M), [])
+        bare = set()
+        for source in sorted((HOME_STATIC / "src").glob("*.js")) + sorted((SITE_STATIC / "themes").glob("*/*.js")):
+            bare.update(re.findall(r"^import [^;]*? from '([^./][^']*)';", source.read_text(), flags=re.M))
+        self.assertEqual(bare, {"flint"})
+        self.assertFalse((HOME_STATIC / "vendor").exists())   # the engine it replaced is gone
+
+    @unittest.skipUnless(shutil.which("node"), "node runs the renderer's proofs")
+    def test_the_renderer_passes_its_own_proofs(self):
+        """Its arithmetic, its shapes, and a compiler's complaint traced to the theme's own line."""
+        run = subprocess.run(["node", str(ROOT / "design/homepage-demo/tools/check-flint.mjs")], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
     @unittest.skipUnless(shutil.which("git") and (ROOT / ".git").exists(), "needs a git checkout")
     def test_homepage_files_are_not_git_ignored(self):
@@ -959,7 +974,7 @@ class ShippedAssetsTests(unittest.TestCase):
         # The design record and the proofs that guard the paradox rule (design/homepage-demo).
         demo = "design/homepage-demo/"
         paths += [demo + name for name in ("CONCEPT.md", "INTEGRATION.md", "index.html", "data.js", "package.json",
-                                           "src", "styles.css", "vendor", "site")]
+                                           "src", "styles.css", "flint", "site")]
         paths += [str(p.relative_to(ROOT)) for p in sorted((ROOT / demo / "tools").glob("*"))]
         # -v names the rule that decided each path ("source:line:pattern<TAB>path"); a path whose rule
         # is a "!" exception is kept. (Git before 2.27 lists those as ignored without -v.)

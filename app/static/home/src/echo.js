@@ -3,7 +3,7 @@
 // a third of a second after it. (src/trade.js flies the blocks; this only remembers where they were.)
 //
 // Drawn like the light (src/lantern.js): screened onto a dark world, laid over a bright one.
-import * as THREE from 'three';
+import { Buffer, Draw, Geometry, Mat3, Vec3, box } from 'flint';
 import { LANTERN, PALETTE, TRADE } from './config.js';
 
 const over = LANTERN.blend === 'over';
@@ -11,20 +11,15 @@ const BEHIND = 1.1;   // beams behind its block's own layer (more than a block's
 
 export function createEcho(tribar, trade) {
   const { blocks } = tribar, depths = TRADE.echoes, flying = trade.count, total = depths * flying;
-  const cube = new THREE.BoxGeometry(1, 1, 1);
-  const geometry = new THREE.InstancedBufferGeometry();
-  geometry.index = cube.index;
-  geometry.setAttribute('position', cube.getAttribute('position'));
-  geometry.setAttribute('normal', cube.getAttribute('normal'));
-  const attr = (name, size) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(total * size), size); a.setUsage(THREE.DynamicDrawUsage); geometry.setAttribute(name, a); return a; };
-  const aAt = attr('aAt', 3), aTurn = attr('aTurn', 4), aHalf = attr('aHalf', 3), aFade = attr('aFade', 1);
-  geometry.instanceCount = 0;
-  const uniforms = { uStageRot: { value: new THREE.Matrix3() }, uPivot: { value: new THREE.Vector3(...tribar.pivot) }, uAccent: { value: new THREE.Vector3(...PALETTE.accentDisplay) } };
-  const material = new THREE.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false,
-    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-    blendSrc: over ? THREE.OneFactor : THREE.OneMinusDstColorFactor, blendDst: over ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor,
-    vertexShader: /* glsl */ `
+  const cube = box();
+  const attr = (size) => new Buffer(new Float32Array(total * size), size, { instanced: true, dynamic: true });
+  const aAt = attr(3), aTurn = attr(4), aHalf = attr(3), aFade = attr(1);
+  const geometry = new Geometry({ attributes: { position: cube.position, normal: cube.normal, aAt, aTurn, aHalf, aFade }, index: cube.index, instances: 0 });
+  const uniforms = { uStageRot: { value: new Mat3() }, uPivot: { value: new Vec3(...tribar.pivot) }, uAccent: { value: new Vec3(...PALETTE.accentDisplay) } };
+  const draw = new Draw({
+    name: 'echo', order: 3,   // after the blocks, which hide what of it is behind them
+    uniforms, geometry, depth: { test: true, write: false }, blend: over ? 'over' : 'screen', visible: false,
+    vertex: /* glsl */ `
       uniform mat3 uStageRot;
       uniform vec3 uPivot;
       attribute vec3 aAt;
@@ -41,7 +36,7 @@ export function createEcho(tribar, trade) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(uStageRot * (aAt + turned(aTurn, vBox) - uPivot), 1.0);
       }
     `,
-    fragmentShader: /* glsl */ `
+    fragment: /* glsl */ `
       precision highp float;
       uniform vec3 uAccent;
       varying vec3 vBox;
@@ -57,16 +52,13 @@ export function createEcho(tribar, trade) {
       }
     `,
   });
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false; mesh.visible = false;
-  mesh.renderOrder = 2;   // after the stone
 
   // Each body's last poses, newest first, in structure space (so they turn with the monument).
   const past = trade.bodies.map(() => []);
   let since = 0, resting = true;
 
   return {
-    mesh, uniforms,
+    draw, uniforms,
     get resting() { return resting; },
     /** @param view toward the eye, structure space */
     step(dt, view, stageRot) {
@@ -95,11 +87,11 @@ export function createEcho(tribar, trade) {
           aFade.setX(k++, TRADE.echoGain * p.heat * left * left * Math.min(1, p.moved / 4));
         }
       });
-      geometry.instanceCount = k;
-      mesh.visible = k > 0;
+      geometry.instances = k;
+      draw.visible = k > 0;
       if (k) { for (const a of [aAt, aTurn, aHalf, aFade]) a.needsUpdate = true; uniforms.uStageRot.value.copy(stageRot); }
     },
-    clear() { past.forEach((t) => { t.length = 0; }); geometry.instanceCount = 0; mesh.visible = false; resting = true; },
-    dispose() { cube.dispose(); geometry.dispose(); material.dispose(); },
+    clear() { past.forEach((t) => { t.length = 0; }); geometry.instances = 0; draw.visible = false; resting = true; },
+    dispose() { geometry.dispose(); },
   };
 }

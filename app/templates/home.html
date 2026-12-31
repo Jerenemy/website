@@ -51,12 +51,13 @@
       }, true);
     })();
   </script>
-  {%- set three = url_for('static', filename='home/vendor/three-r186/three.module.min.js') %}
+  {#- What draws the scene (static/flint/flint.js), imported by its bare name. #}
+  {%- set flint = asset_url('flint/flint.js') %}
   {#- The modules import each other by plain name; the map gives each its version (app/design.py). #}
-  <script type="importmap">{{ {"imports": dict({"three": three}, **module_map("home/src", "site/works"))} | tojson }}</script>
+  <script type="importmap">{{ {"imports": dict({"flint": flint}, **module_map("home/src", "site/works"))} | tojson }}</script>
   {#- Every module up front, so the browser fetches them together instead of one import depth at a time. #}
   {%- if home_view != "list" %}
-  <link rel="modulepreload" href="{{ three }}">
+  <link rel="modulepreload" href="{{ flint }}">
   {%- endif %}
   {%- for module in home_modules %}
   <link rel="modulepreload" href="{{ asset_url('home/src/' ~ module) }}">

@@ -49,6 +49,8 @@ a head of its own includes it before its stylesheets.
   `surfaceCover`, which carves the blocks' outline: rounded corners, a lumpy edge), `air`, `light`
   and `mote`, each a function of a documented struct. The contract, the structs and
   the void's own implementations (the reference for each hook) are in `static/home/src/theme.js`.
+  After changing a theme's GLSL, `node design/homepage-demo/tools/check-themes.mjs --themes <name>` builds its shaders in a
+  browser and names a mistake by hook and line (`static/flint/README.md`).
   Fonts and textures a theme needs live in its folder and ship with it (the repository's
   `.gitignore` allowlists `themes/**`). What a theme must keep: the paradox rule (no surface may
   depend on distance along the view), the three face tones, one light.

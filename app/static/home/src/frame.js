@@ -23,7 +23,7 @@
 // allowed the idle life (grain, dust, the breathing light, the drifting air) changes the
 // picture every frame but slowly, so a settled scene is drawn at a fraction of the rAF rate;
 // an intent, a travel or an idle beat (src/idle.js) brings it back to full rate at once.
-import * as THREE from 'three';
+import { Mat3, Quat, Vec3 } from 'flint';
 import { DIM, MOTION, TRADE, INTRO, IMPACT, SHADING, UI, RECOVERY, PALETTE, SOUND } from './config.js';
 import { Spring, easeOutCubic, smoothstep } from './spring.js';
 import { tiltToward } from './tribar.js';
@@ -60,8 +60,8 @@ export function createFrame(parts, hooks) {
     calm: state.calm, hold: true, quiet: true, seated: false, dragging: false, light, clock: 0,
     offerBlock: -1, currentBlock: -1, focusBlock: -1, selectedBlock: -1, heldBlock: -1, settling: null, beatBlock: -1, beatLift: 0,
   };
-  const v3 = new THREE.Vector3(), w3 = new THREE.Vector3(), x3 = new THREE.Vector3(), px = { x: 0, y: 0 };
-  const lightStage = new THREE.Vector3(), lightWorld = new THREE.Vector3(), farWorld = new THREE.Vector3(), drawnWorld = new THREE.Vector3();
+  const v3 = new Vec3(), w3 = new Vec3(), x3 = new Vec3(), px = { x: 0, y: 0 };
+  const lightStage = new Vec3(), lightWorld = new Vec3(), farWorld = new Vec3(), drawnWorld = new Vec3();
   // The door: its frame this frame, the light as it sees it, the way in, the outline on screen.
   const doorAt = newFrame(), doorLight = [0, 0, 0], path = createPath();
   // The light leaning in at the door while the visitor points at the way in (OPEN, or the presented
@@ -69,11 +69,11 @@ export function createFrame(parts, hooks) {
   const lean = new Spring(0, MOTION.lightOmega, 1);
   let slideFrom = 0;   // the share of the way in the slide began from
   const lit = { L: [NaN, 0, 0], ho: -1, depth: -1, mean: 0, share: 0, inside: 0 };   // the last bounce solved
-  const corner3 = [0, 0, 0], cornerW = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const corner3 = [0, 0, 0], cornerW = [new Vec3(), new Vec3(), new Vec3()];
   let pinned = null;   // QA (doorPin): the light held at a door-frame point
   let sliding = false, fadeFrom = -1;   // departure time the fade to the void began
   // The splay (src/splay.js): where the hand is among the blocks, in the world's plane.
-  const hand = { x: 0, y: 0, on: false }, spread3 = [0, 0, 0], backToStruct = new THREE.Matrix3();
+  const hand = { x: 0, y: 0, on: false }, spread3 = [0, 0, 0], backToStruct = new Mat3();
   const fromHand = (i) => {
     const o = splay.offset, c = tribar.blocks[i].center;
     for (let k = 0; k < 3; k++) spread3[k] = c[k] + o[i * 3 + k];
@@ -110,7 +110,7 @@ export function createFrame(parts, hooks) {
       if (bx || by) { for (let k = 0; k < 3; k++) V[k] += right[k] * bx + up[k] * by; sound.contact(0.6); }
     },
   };
-  const eyeO = new THREE.Vector3(), eyeD = new THREE.Vector3();
+  const eyeO = new Vec3(), eyeD = new Vec3();
   /** The structure point under CSS pixel (x, y) at the depth of point p: where a hand holding p is. */
   function handAt(x, y, p) {
     stage.sight(x, y, true, eyeO, eyeD);
@@ -329,7 +329,7 @@ export function createFrame(parts, hooks) {
     x3.set(blockLight[0], blockLight[1], blockLight[2]).applyQuaternion(turnBack);
     seenLight[j] = point3[0] + x3.x; seenLight[j + 1] = point3[1] + x3.y; seenLight[j + 2] = point3[2] + x3.z;
   }
-  const turnBack = new THREE.Quaternion();
+  const turnBack = new Quat();
   /** The opening's outline on screen (world x, y): corner (-y, -z) and its two edges, into cornerW. */
   function outline(ho) {
     for (let k = 0; k < 3; k++) {
@@ -452,7 +452,7 @@ export function createFrame(parts, hooks) {
     dust.uniforms.uParallax.value.set(Math.sin(swing[0] + tilt.yaw.value), -Math.sin(swing[1] + tilt.pitch.value));
     const lightX = drawnWorld.x, lightY = drawnWorld.y;
     u.uStageRot.value.copy(stage.stageRot);
-    u.uRigRot.value.setFromMatrix4(stage.rig.matrixWorld);   // the tilt: a bumped normal into world space
+    u.uRigRot.value.setFromMatrix4(stage.rig.matrix);   // the tilt: a bumped normal into world space
     u.uLantern.value = outside;
     u.uTime.value = clock;
     u.uExposure.value = fade * (1 - TRADE.hush * hush) * (1 + flash * IMPACT.flashExposure);
@@ -802,7 +802,7 @@ export function createFrame(parts, hooks) {
      *  real cost, whatever the display's cadence. A one-pixel readback is the sync; finish()
      *  returns before the queue has drained on some drivers. */
     bench(frames = 90) {
-      const gl = stage.renderer.getContext(), pixel = new Uint8Array(4);
+      const { gl } = stage, pixel = new Uint8Array(4);
       const drain = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       drain();
       const t0 = performance.now();
@@ -813,12 +813,15 @@ export function createFrame(parts, hooks) {
     /** What a frame is made of, ms each: the whole of it, the blocks and the air (what the frame saves without
      *  them), the script's own share; and what it draws. The median of `rounds` runs, taken in turn, so a busy
      *  moment falls on all alike (tools/bench.mjs). */
+    /** The frame as data: every draw in the order it is drawn, its state, whether its shaders built, and every
+     *  problem the renderer has met (static/flint/flint.js describe). */
+    drawn: () => ({ ...stage.gpu.describe(stage.draws), aside: stage.gpu.describe(stage.aside?.painted ?? []).draws }),
     cost(frames = 6, rounds = 5) {
-      const gl = stage.renderer.getContext(), pixel = new Uint8Array(4), { info } = stage.renderer;
+      const { gl, gpu } = stage, pixel = new Uint8Array(4);
       const drain = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       const run = (off) => {
         const shown = off.map((o) => [o, o.visible]), { aside } = stage;
-        if (off.includes(backdrop.mesh)) stage.aside = null;   // (and nothing painted for it)
+        if (off.includes(backdrop.draw)) stage.aside = null;   // (and nothing painted for it)
         let script = 0;
         drain();
         const t0 = performance.now();
@@ -834,15 +837,15 @@ export function createFrame(parts, hooks) {
         stage.aside = aside;
         return [(performance.now() - t0) / frames, script / frames];
       };
-      const others = []; stage.scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine) && !monument.meshes.includes(o) && o !== backdrop.mesh) others.push(o); });
+      const others = stage.draws.filter((o) => !monument.draws.includes(o) && o !== backdrop.draw);
       const all = [], noBlocks = [], noAir = [], bare = [], middle = (a) => a.sort((x, y) => x - y)[a.length >> 1];
       measuring = true;
       run([]);
-      for (let i = 0; i < rounds; i++) { all.push(run([])); noBlocks.push(run(monument.meshes)[0]); noAir.push(run([backdrop.mesh])[0]); bare.push(run([backdrop.mesh, ...monument.meshes, ...others])[0]); }
+      for (let i = 0; i < rounds; i++) { all.push(run([])); noBlocks.push(run(monument.draws)[0]); noAir.push(run([backdrop.draw])[0]); bare.push(run([backdrop.draw, ...monument.draws, ...others])[0]); }
       measuring = false;
       stage.render();
       const ms = middle(all.map((r) => r[0]));
-      return { ms, blocks: ms - middle(noBlocks), air: ms - middle(noAir), bare: middle(bare), script: middle(all.map((r) => r[1])), calls: info.render.calls, triangles: info.render.triangles, programs: info.programs.length, dpr: stage.layout.dpr };
+      return { ms, blocks: ms - middle(noBlocks), air: ms - middle(noAir), bare: middle(bare), script: middle(all.map((r) => r[1])), calls: gpu.stats.calls, triangles: gpu.stats.triangles, programs: gpu.programs, dpr: stage.layout.dpr };
     },
     /** Test hook: draw at so many device pixels to a CSS pixel from now on, whatever the pace would have. */
     sharpness(dpr) { pace.close(); stage.setSharpest(dpr); resize(); return stage.layout.dpr; },
@@ -854,8 +857,8 @@ export function createFrame(parts, hooks) {
      *  test asks: visitors never fetch it. */
     doorProbe(options, { probeDoor }) {
       if (!(door.block >= 0 && door.open === 1) || departure.t >= 0) return { error: 'no open door: present a work and let the slot open' };
-      const gl = stage.renderer.getContext(), { width, height, dpr } = stage.layout;
-      const hidden = [...lantern.sprites, echo.mesh, dust.points].map((o) => [o, o.visible]);
+      const { gl } = stage, { width, height, dpr } = stage.layout;
+      const hidden = [...lantern.draws, echo.draw, dust.draw].map((o) => [o, o.visible]);
       const u = monument.uniforms, outside = u.uLantern.value, ho = SHADING.doorHeight / 2;
       const result = probeDoor({
         depth: doorAt.depth, ho, ...options,
@@ -864,7 +867,7 @@ export function createFrame(parts, hooks) {
         dockError: docked() ? (([x, y, z]) => Math.hypot(x - doorLight[0], y - doorLight[1], z - doorLight[2]))(toDoor(doorAt, tribar.stations[tribar.blocks[door.block].station].anchor, [0, 0, 0])) : NaN,
         // The light as the door sees it, projected, against the light as drawn (CSS px).
         light: doorLight.slice(), drawnPx: stage.worldToPx(drawnWorld, { x: 0, y: 0 }),
-        lightPx: stage.worldToPx(structToWorld(fromDoor(doorAt, doorLight, [0, 0, 0]), new THREE.Vector3()), { x: 0, y: 0 }),
+        lightPx: stage.worldToPx(structToWorld(fromDoor(doorAt, doorLight, [0, 0, 0]), new Vec3()), { x: 0, y: 0 }),
         view: [u.uDoorView.value.x, u.uDoorView.value.y, u.uDoorView.value.z],
         /**
          * Draws the monument alone, lit only by the door's light at L (none from outside, no sprite), and reads
@@ -942,8 +945,8 @@ export function createFrame(parts, hooks) {
     /** One face of a block, seen square on, for the gallery's cubes (src/probe.js facePicture; design/homepage-demo/tools/theme-cubes.mjs). */
     faceLook(options, { facePicture, skyPicture }) {
       advance(1 / 60);
-      if (options.sky) return skyPicture({ stage, monument, hide: [...lantern.sprites, echo.mesh, dust.points] }, options);
-      const picture = facePicture({ stage, monument, tribar, hide: [...lantern.sprites, echo.mesh, dust.points, backdrop.mesh] }, options);
+      if (options.sky) return skyPicture({ stage, monument, hide: [...lantern.draws, echo.draw, dust.draw] }, options);
+      const picture = facePicture({ stage, monument, tribar, hide: [...lantern.draws, echo.draw, dust.draw, backdrop.draw] }, options);
       resize(); mark();
       return picture;
     },
@@ -951,8 +954,8 @@ export function createFrame(parts, hooks) {
       if (!(door.block >= 0 && door.open === 1)) return { error: 'no open door: present a work and let the slot open' };
       if (pin !== undefined) pinned = pin ? pin.slice(0, 3) : null;
       for (let i = 0; i < frames; i++) advance(1 / 60);
-      const gl = stage.renderer.getContext(), { width, height, dpr } = stage.layout;
-      const hidden = [...lantern.sprites, echo.mesh, dust.points].map((o) => [o, o.visible]);
+      const { gl } = stage, { width, height, dpr } = stage.layout;
+      const hidden = [...lantern.draws, echo.draw, dust.draw].map((o) => [o, o.visible]);
       hidden.forEach(([o]) => { o.visible = false; });
       stage.render();
       // Both blocks, lifted, on screen: the readback box. The block in front of the near end's last
@@ -1004,7 +1007,7 @@ export function createFrame(parts, hooks) {
      */
     poolLook({ frames = 0, reach = 280, rays = 120 } = {}, { poolRays }) {
       for (let i = 0; i < frames; i++) advance(1 / 60);
-      const gl = stage.renderer.getContext(), { width, height, dpr, ppu } = stage.layout, u = monument.uniforms;
+      const { gl } = stage, { width, height, dpr, ppu } = stage.layout, u = monument.uniforms;
       const at = stage.worldToPx(drawnWorld, { x: 0, y: 0 });
       const W = Math.round(width * dpr), H = Math.round(height * dpr), R = Math.round(reach * dpr) + 6;
       const bx0 = Math.max(0, Math.round(at.x * dpr) - R), bx1 = Math.min(W, Math.round(at.x * dpr) + R);
@@ -1012,7 +1015,7 @@ export function createFrame(parts, hooks) {
       const w = bx1 - bx0, h = by1 - by0;
       const read = () => { stage.render(); const p = new Uint8Array(w * h * 4); gl.readPixels(bx0, H - by1, w, h, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
       const seen = read();
-      const hidden = [...lantern.sprites, echo.mesh, dust.points].map((o) => [o, o.visible]);
+      const hidden = [...lantern.draws, echo.draw, dust.draw].map((o) => [o, o.visible]);
       hidden.forEach(([o]) => { o.visible = false; });
       const on = read();
       const kept = [u.uLantern.value, u.uDoorLight.value.w, u.uDoorHold.value];
@@ -1024,7 +1027,7 @@ export function createFrame(parts, hooks) {
       hidden.forEach(([o, v]) => { o.visible = v; });
       // Each pixel's face: the block the line of sight meets (as drawn, the seam's rule) and the axis it
       // enters by; the door's opening is a face of its own.
-      const o = new THREE.Vector3(), d = new THREE.Vector3(), ho = easeOutCubic(door.open) * SHADING.doorHeight / 2;
+      const o = new Vec3(), d = new Vec3(), ho = easeOutCubic(door.open) * SHADING.doorHeight / 2;
       const faceAt = (x, y) => {
         const px = (bx0 + x + 0.5) / dpr, py = (by0 + y + 0.5) / dpr;
         const i = stage.pick(px, py, lifts.now, seam, true);

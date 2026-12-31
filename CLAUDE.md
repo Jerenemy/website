@@ -14,6 +14,14 @@ Exceptions:
   wrote it himself: never rewrite or "clean up" its text.
 - Code, commands, file paths, data and link targets inside the text stay as they are.
 
+## The homepage's scene and its themes
+
+The scene is drawn by Flint (`app/static/flint/flint.js`, guide in the README beside it), not three.js.
+After changing a theme's `scene.js` or a shader in `app/static/home/src/`, run
+`node design/homepage-demo/tools/check-themes.mjs` (add `--themes <name>` for one): it builds every
+shader in a headless browser and reports a mistake by theme, hook and line. `window.__demo.drawn()`
+gives the frame as JSON in the browser.
+
 ## Portfolio data
 
 `app/data/portfolio.json` is the server's live file and is not in git; /admin/portfolio writes

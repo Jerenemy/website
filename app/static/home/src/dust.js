@@ -2,7 +2,7 @@
 // the vertex shader (no per-frame CPU work). A second, short-lived population is thrown
 // from a point whenever something heavy locks into place. The counts and the motion are DUST
 // (src/config.js); how a mote looks is the theme's (src/theme.js `mote`).
-import * as THREE from 'three';
+import { Buffer, Draw, Geometry, Vec2, Vec3 } from 'flint';
 import { PALETTE, SHADING, DUST } from './config.js';
 import { GRADE } from './glsl.js';
 import { hook, VOID_MOTE } from './theme.js';
@@ -22,31 +22,27 @@ export function createDust() {
     seed.set([rnd(), rnd(), rnd(), rnd()], i * 4);
     kind[i] = i < AMBIENT_COUNT ? 0 : 1;
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(total * 3), 3));
-  geometry.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
-  geometry.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
+  // (`position` is only how many there are: a mote's place is worked out from its seed.)
+  const geometry = new Geometry({ attributes: { position: new Buffer(new Float32Array(total * 3), 3), aSeed: new Buffer(seed, 4), aKind: new Buffer(kind, 1) }, mode: 'points' });
 
   const uniforms = {
     uTime: { value: 0 },
-    uExtent: { value: new THREE.Vector2(10, 6) },   // half-size of the visible world
+    uExtent: { value: new Vec2(10, 6) },   // half-size of the visible world
     uPixelRatio: { value: 1 },
-    uLight: { value: new THREE.Vector3() },         // world xy, power
-    uAccent: { value: new THREE.Vector3(...PALETTE.accentDisplay) },
-    uBurstAt: { value: new THREE.Vector3() },       // world position
+    uLight: { value: new Vec3() },         // world xy, power
+    uAccent: { value: new Vec3(...PALETTE.accentDisplay) },
+    uBurstAt: { value: new Vec3() },       // world position
     uBurstTime: { value: -100 },
-    uBurstDir: { value: new THREE.Vector2(0, 1) },
+    uBurstDir: { value: new Vec2(0, 1) },
     uBurstGain: { value: 1 },                       // how much dust: a small drop raises less
     uFade: { value: 0 },
-    uParallax: { value: new THREE.Vector2() },
-    uLens: { value: 0 }, uLensAt: { value: new THREE.Vector2() }, uDolly: { value: 0 },
+    uParallax: { value: new Vec2() },
+    uLens: { value: 0 }, uLensAt: { value: new Vec2() }, uDolly: { value: 0 },
   };
-  const material = new THREE.ShaderMaterial({
-    uniforms,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    vertexShader: /* glsl */ `
+  const draw = new Draw({
+    name: 'dust', order: 5,   // over the blocks, which still hide the motes behind them; under the light's core
+    uniforms, geometry, depth: { test: true, write: false }, blend: 'add',
+    vertex: /* glsl */ `
       uniform float uTime;
       uniform vec2 uExtent;
       uniform float uPixelRatio;
@@ -111,7 +107,7 @@ export function createDust() {
         }
       }
     `,
-    fragmentShader: /* glsl */ `
+    fragment: /* glsl */ `
       precision highp float;
       uniform vec3 uAccent;
       uniform float uTime;
@@ -127,11 +123,8 @@ export function createDust() {
       }
     `,
   });
-  const points = new THREE.Points(geometry, material);
-  points.frustumCulled = false;
-  points.renderOrder = 5;
   return {
-    points, uniforms,
+    draw, uniforms,
     /** @param gain 1 for a heavy contact; less for a small step dropping back */
     burst(world, dirX, dirY, time, gain = 1) {
       uniforms.uBurstAt.value.copy(world);
@@ -141,6 +134,6 @@ export function createDust() {
     },
     /** True while a burst is still in the air. */
     bursting: (time) => time - uniforms.uBurstTime.value < BURST_LIFE,
-    dispose() { geometry.dispose(); material.dispose(); },
+    dispose() { geometry.dispose(); },
   };
 }
