@@ -1,0 +1,38 @@
+/* THEME: knit. Cushions knitted from old wool, oat, rust, denim and spruce, sewn into a loop in a warm room. Loaded after
+   static/site/tokens.css, it overrides only what it changes; see that file for the contract. The world (the wool, the
+   wall, the ball of yarn) is scene.js beside this file. The pages are undyed wool, with ink the brown of a black sheep. */
+:root {
+  color-scheme: light;
+
+  --bg: #f4ecdf;
+  --surface: #eae0cf;
+  --surface-2: #dfd2bc;
+
+  --ink: #2b221b;
+  --ink-2: #574a3d;
+  --ink-3: #645748;
+  --tick: #b3a38c;
+
+  --hair: rgba(43, 34, 27, 0.34);
+  --rule: rgba(43, 34, 27, 0.13);
+
+  /* The ball of yarn with a light in it. */
+  --accent: #ffae42;
+
+  --world-bg: #b3a08a;
+  --world-ink: #20170f;
+  --world-ink-2: #2f2419;
+  --world-ink-3: #3a2d20;
+  --world-tick: #5f4f3d;
+  --world-hair: rgba(38, 28, 18, 0.42);
+  --world-rule: rgba(38, 28, 18, 0.17);
+
+  /* A rounder voice, as the wool is round. */
+  --font: ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Quicksand", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --title-weight: 400;
+  --heading-weight: 500;
+  --strong-weight: 600;
+  --title-track: -0.015em;
+
+  --shadow-device: 0 30px 80px -40px rgba(70, 46, 22, 0.5), 0 0 0 1px var(--rule);
+}

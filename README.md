@@ -40,7 +40,7 @@ every page's foot, holds the few themes ticked in `/admin/settings` (`SHELF` in 
 button, All themes, opens every theme over the homepage (`/?themes=all`). `?theme=<name>` on any URL switches too, and a cookie keeps the choice for the visit (choosing the site's own theme clears it). `SITE_THEME=<name>` in the
 environment sets the site's theme (`chalk` when unset). A folder holding a file named `hidden` sits out of both but
 still answers to `?theme=<name>` (`nature` and `ice` are hidden this way). Shipped: `chalk` (the default: the void inverted, a light theme), `void` (tokens.css alone, no folder), `wood`, `nature`,
-`ice`, `minecraft`, `worlds`, `lego`, `jelly`, `glass`, `lantern`, `porcelain`, `ukiyo`, `elements`, `spirit`, `apple`, `anthropic`, `openai`, `polaroid`, `teenage-engineering`. The guide, with the contract and the rules a theme must keep, is
+`ice`, `minecraft`, `worlds`, `lego`, `jelly`, `glass`, `lantern`, `porcelain`, `ukiyo`, `elements`, `spirit`, `apple`, `anthropic`, `openai`, `polaroid`, `teenage-engineering`, `knit`. The guide, with the contract and the rules a theme must keep, is
 `app/static/site/README.md`, "Themes".
 
 ## Homepage (TRIBAR)
