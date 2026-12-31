@@ -85,7 +85,8 @@ function createKit(out, index, { half, step }, lite, moves) {
   const vertex = (p, n, hold) => { out.position.push(p[0], p[1], p[2]); out.normal.push(n[0], n[1], n[2]); out.block.push(index); out.hold.push(hold); out.part.push(part[0], part[1], part[2], part[3]); return out.block.length - 1; };
   // (travel, up, across) is a left-handed triple of structure axes on every side: triangles are turned over.
   const quad = (i, j, k, l) => out.index.push(i, k, j, i, l, k);
-  const use = (o) => { part = [0, 1, 2, 3].map((k) => (o.part && o.part[k]) || 0); };
+  const use = (o) => { part = [0, 1, 2, 3].map((k) => (o.part && o.part[k]) || 0); patch(); };
+  const patch = () => out.patch.push(out.index.length);      // what is drawn in one run (meshGeometry below sets the runs nearest first)
   return {
     /** A box with rounded edges. at: its centre; half: its half extents; r: the edges' radius; seg: segments of the round. */
     box({ at, half, r = 0.02, seg = 3, ...o }) {
@@ -101,6 +102,7 @@ function createKit(out, index, { half, step }, lite, moves) {
       for (let face = 0; face < 6; face++) {
         const x = face >> 1, s = face & 1 ? 1 : -1, y = (x + 1) % 3, z = (x + 2) % 3;
         const at0 = out.block.length, n = stops.length;
+        patch();
         for (const [sv, fv] of stops) for (const [su, fu] of stops) {
           // The face's border runs to the middle of the round (45 degrees), where its neighbour takes over.
           const au = Math.tan((1 - fu) * Math.PI / 4) * su, av = Math.tan((1 - fv) * Math.PI / 4) * sv;
@@ -165,6 +167,7 @@ function createKit(out, index, { half, step }, lite, moves) {
       });
       for (let face = 0; face < 6; face++) {
         const x = face >> 1, us = kept[(x + 1) % 3], vs = kept[(x + 2) % 3], at0 = out.block.length, w = us.length;
+        patch();
         for (const v of vs) for (const u of us) { const [p, normal] = at(face, u, v); vertex(p, normal, p[0]); }   // drawn longer or shorter, it is stretched evenly
         for (let v = 0; v < vs.length - 1; v++) for (let u = 0; u < w - 1; u++) {
           const i = at0 + v * w + u;
@@ -214,7 +217,7 @@ function createKit(out, index, { half, step }, lite, moves) {
 
 /** @param moves the theme moves its vertices: which way they face is not known here  @param only the one block to build, or null */
 function meshGeometry(tribar, build, lite, moves, only) {
-  const out = { position: [], normal: [], block: [], hold: [], part: [], index: [], from: [] };
+  const out = { position: [], normal: [], block: [], hold: [], part: [], index: [], patch: [], from: [] };
   tribar.blocks.forEach((blk, i) => {
     out.from.push(out.index.length);
     if (only !== null && i !== only) return;
@@ -232,14 +235,31 @@ function meshGeometry(tribar, build, lite, moves, only) {
   };
   // Two indexes: every triangle, and those an eye out along (1, 1, 1), or anywhere the tilt takes it from there, could
   // see. Nearly half of them never are while the blocks sit square, and a corner that is not drawn is not worked out.
-  const facing = [], from = [];
+  // Both are laid nearest first, block by block, and in a block face by face: along (1, 1, 1) that order is known once and
+  // for all, so what lies under something (a core under its bricks, an end against the next block) is turned away unlit.
   const seen = (t) => {
-    if (moves) return true; for (let k = 0; k < 3; k++) { const o = out.index[t + k] * 3; if (out.normal[o] + out.normal[o + 1] + out.normal[o + 2] > UNSEEN) return true; } return false; };
-  out.from.forEach((start, i) => {
-    from.push(facing.length);
-    for (let t = start; t < (out.from[i + 1] ?? start); t += 3) if (seen(t)) facing.push(out.index[t], out.index[t + 1], out.index[t + 2]);
-  });
-  const whole = { from: out.from, index: new THREE.Uint32BufferAttribute(out.index, 1) }, front = { from, index: new THREE.Uint32BufferAttribute(facing, 1) };
+    if (moves) return true;
+    for (let k = 0; k < 3; k++) { const o = out.index[t + k] * 3; if (out.normal[o] + out.normal[o + 1] + out.normal[o + 2] > UNSEEN) return true; }
+    return false;
+  };
+  const depth = (c) => c[0] + c[1] + c[2], last = (b) => (b.side === 2 && b.step >= 0 ? 1 : 0), starts = [...new Set(out.patch)];
+  // (the near end's blocks are a draw of their own, so they stand together at the end)
+  const near = tribar.blocks.map((b, i) => [last(b), -depth(b.center), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((k) => k[2]);
+  const rank = []; near.forEach((i, k) => { rank[i] = k; });
+  const every = { from: [], list: [] }, facing = { from: [], list: [] };
+  for (const i of near) {
+    every.from.push(every.list.length); facing.from.push(facing.list.length);
+    const end = out.from[i + 1], runs = starts.filter((t) => t >= out.from[i] && t < end).map((t, k, of) => {
+      const stop = of[k + 1] ?? end; let d = 0;
+      for (let q = t; q < stop; q++) { const o = out.index[q] * 3; d += out.position[o] + out.position[o + 1] + out.position[o + 2]; }
+      return [d / (stop - t), t, stop];
+    }).sort((a, b) => b[0] - a[0]);
+    for (const [, t0, stop] of runs) for (let t = t0; t < stop; t += 3) {
+      const three = [out.index[t], out.index[t + 1], out.index[t + 2]];
+      every.list.push(...three); if (seen(t)) facing.list.push(...three);
+    }
+  }
+  const [whole, front] = [every, facing].map(({ from, list }) => ({ from: [...from, list.length], index: new THREE.Uint32BufferAttribute(list, 1) }));
   return {
     make() {
       const g = new THREE.BufferGeometry();
@@ -252,7 +272,7 @@ function meshGeometry(tribar, build, lite, moves, only) {
       const { from: start, index } = square ? front : whole;
       g.setIndex(index);
       g.clearGroups();
-      const order = bodies.slice().sort((a, b) => a - b);
+      const order = bodies.map((i) => rank[i]).sort((a, b) => a - b);
       for (let i = 0; i < order.length;) {
         let j = i;
         while (j + 1 < order.length && order[j + 1] === order[j] + 1) j++;
