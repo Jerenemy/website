@@ -9,6 +9,10 @@ site's theme is the one chosen in /admin/settings, else the SITE_THEME setting (
 which a cookie keeps for the rest of the visit; choosing the site's own theme clears it. A theme folder holding a
 file named `hidden` is kept out of the switcher but still answers to ?theme=<name>: a look in the
 making, previewable by its URL.
+
+The switcher holds only a few of them, the shelf (chosen in /admin/settings, else SHELF); every one
+stands in the gallery that opens from it on the homepage (/?themes=all). A theme that comes in more
+than one form (FORMS) has a picker of its own on the homepage: ?bending=<name>, and a cookie.
 """
 from __future__ import annotations
 
@@ -22,6 +26,20 @@ from flask import Flask, current_app, g, render_template, request, url_for
 
 THEME_COOKIE = "theme"
 DEFAULT_THEME = "void"   # the look with no folder: tokens.css alone (the site's own is SITE_THEME)
+SHELF = ("chalk", "wood", "porcelain", "ukiyo", "elements")   # the switcher's, until others are ticked in /admin/settings
+
+FORM_COOKIE = "bending"
+ALL_FORMS = "all"        # every form at once, one to a block
+# The forms a theme's blocks can take, gathered by element, the classic one of each first: the names its
+# scene.js knows them by and the words the picker shows (templates/partials/_bending.html).
+FORMS = {
+    "elements": (
+        ("Water", (("water", "Water"), ("ice", "Ice"), ("healing", "Healing"), ("plant", "Plant"), ("blood", "Blood"))),
+        ("Earth", (("earth", "Earth"), ("crystal", "Crystal"), ("sand", "Sand"), ("metal", "Metal"), ("lava", "Lava"))),
+        ("Fire", (("fire", "Fire"), ("blue-fire", "Blue fire"), ("lightning", "Lightning"), ("combustion", "Combustion"))),
+        ("Air", (("air", "Air"), ("flight", "Flight"), ("spirit", "Spirit"))),
+    ),
+}
 
 
 def _themes(static_folder: str) -> set[str]:
@@ -46,12 +64,46 @@ def theme_names(static_folder: str, order: list[str] | tuple = ()) -> list[str]:
     return first + [name for name in known if name not in first]
 
 
-def theme_choices(static_folder: str, current: str, order: list[str] | tuple = ()) -> list[dict]:
-    """The switcher's rows (templates/partials/_themes.html), in the order chosen in /admin/settings,
-    the hidden ones left out (the current theme stays listed even when hidden, so it reads as chosen)."""
-    hidden = hidden_themes(static_folder)
-    names = [name for name in theme_names(static_folder, order) if name == current or name not in hidden]
-    return [{"name": name, "current": name == current} for name in names]
+def theme_shelf(static_folder: str, settings: dict) -> set[str]:
+    """The few themes the switcher holds: those ticked in /admin/settings, else SHELF, never a hidden one."""
+    open_ = set(theme_names(static_folder)) - hidden_themes(static_folder)
+    return set(settings.get("theme_shelf") or ()) & open_ or set(SHELF) & open_
+
+
+def theme_choices(static_folder: str, current: str, order: list[str] | tuple = (), shelf: set[str] | None = None) -> list[dict]:
+    """The themes to choose from, in the order chosen in /admin/settings: those on the shelf, for the
+    switcher (templates/partials/_themes.html), or with none given all but the hidden, for the gallery.
+    The current theme is always among them, so it reads as chosen."""
+    offered = set(theme_names(static_folder)) - hidden_themes(static_folder) if shelf is None else shelf
+    return [{"name": name, "current": name == current} for name in theme_names(static_folder, order)
+            if name == current or name in offered]
+
+
+def theme_gallery(static_folder: str, current: str, settings: dict) -> list[dict]:
+    """Every theme for the homepage's gallery (templates/partials/_gallery.html): the pictures of its blocks and of its
+    air (design/homepage-demo/tools/theme-cubes.mjs makes them; None: its icon stands in), and the ink that air is written on in."""
+    def picture(name: str) -> str | None:
+        file = f"site/gallery/{name}.webp"
+        return asset_url(file) if (Path(static_folder) / file).is_file() else None
+
+    return [{**row, "faces": picture(row["name"]), "sky": picture(f"{row['name']}-sky"), **theme_world(static_folder, row["name"])}
+            for row in theme_choices(static_folder, current, settings.get("theme_order") or ())]
+
+
+def _form_names(theme: str) -> set[str]:
+    return {ALL_FORMS} | {name for _, forms in FORMS[theme] for name, _ in forms} if theme in FORMS else set()
+
+
+def theme_forms(theme: str) -> dict | None:
+    """The picker for a theme that comes in several forms, and the one chosen: ?bending=, else the cookie, else all."""
+    known = _form_names(theme)
+    if not known:
+        return None
+    chosen = next((name for name in (request.args.get("bending"), request.cookies.get(FORM_COOKIE)) if name in known), ALL_FORMS)
+    elements = [{"name": forms[0][0], "label": label, "current": any(name == chosen for name, _ in forms),
+                 "forms": [{"name": name, "label": word, "current": name == chosen} for name, word in forms]}
+                for label, forms in FORMS[theme]]
+    return {"chosen": chosen, "elements": elements}
 
 
 @lru_cache(maxsize=32)
@@ -61,6 +113,28 @@ def _theme_meta(path: str, mtime: float) -> tuple[str | None, str | None]:
     scheme = re.search(r"color-scheme:\s*(light|dark)", css)
     bg = re.search(r"--bg:\s*(#[0-9a-fA-F]{3,8})", css)
     return (scheme.group(1) if scheme else None, bg.group(1) if bg else None)
+
+
+@lru_cache(maxsize=64)
+def _world(path: str, mtime: float) -> tuple[str | None, str | None]:
+    """The colour behind the homepage's scene in a theme file, and the ink on it."""
+    css = Path(path).read_text(encoding="utf-8")
+    return tuple(found.group(1) if (found := re.search(rf"--{name}:\s*(#[0-9a-fA-F]{{3,8}})", css)) else None
+                 for name in ("world-bg", "world-ink"))
+
+
+def theme_world(static_folder: str, theme: str) -> dict:
+    bg, ink = "#050505", "#ffffff"
+    files = [Path(static_folder) / "site" / "tokens.css"]
+    if theme != DEFAULT_THEME:
+        files.append(Path(static_folder) / "site" / "themes" / theme / "theme.css")
+    for file in files:
+        try:
+            own_bg, own_ink = _world(str(file), file.stat().st_mtime)
+        except OSError:
+            continue
+        bg, ink = own_bg or bg, own_ink or ink
+    return {"bg": bg, "ink": ink}
 
 
 def theme_meta(static_folder: str, theme: str) -> dict:
@@ -96,11 +170,11 @@ def asset_url(filename: str) -> str:
         return url_for("static", filename=filename)
 
 
-def module_map(folder: str) -> dict[str, str]:
-    """Import map entries for the modules of a static folder: `import './x.js'` inside them
+def module_map(*folders: str) -> dict[str, str]:
+    """Import map entries for the modules of static folders: `import './x.js'` inside them
     resolves to the plain URL, which the map turns into the versioned one."""
-    names = sorted(p.name for p in (Path(current_app.static_folder) / folder).glob("*.js"))
-    return {url_for("static", filename=f"{folder}/{name}"): asset_url(f"{folder}/{name}") for name in names}
+    names = [f"{folder}/{p.name}" for folder in folders for p in sorted((Path(current_app.static_folder) / folder).glob("*.js"))]
+    return {url_for("static", filename=name): asset_url(name) for name in names}
 
 
 def prefetch_paths(works: list[dict], links: list[dict]) -> list[str]:
@@ -208,7 +282,9 @@ def init_app(app: Flask) -> None:
             "site_theme_css": None if theme == DEFAULT_THEME else asset_url(f"site/themes/{theme}/theme.css"),
             # The scene's side of the theme (static/home/src/theme.js loads it); None: the scene's own world.
             "site_theme_scene": asset_url(f"site/themes/{theme}/scene.js") if theme != DEFAULT_THEME and _has_scene(static_folder, theme) else None,
-            "site_themes": theme_choices(static_folder, theme, settings.get("theme_order") or ()),
+            "site_themes": theme_choices(static_folder, theme, settings.get("theme_order") or (), theme_shelf(static_folder, settings)),
+            "theme_gallery": lambda: theme_gallery(static_folder, theme, settings),   # the homepage's alone
+            "site_forms": theme_forms(theme),
             "site_theme_meta": theme_meta(static_folder, theme),
             "frame": frame,
             "work_nav": _work_nav(works),
@@ -226,6 +302,16 @@ def init_app(app: Flask) -> None:
             return render_template("error.html", code="500", heading="Something broke"), 500
         except Exception:  # the frame itself may be what broke
             return "Something broke.", 500
+
+    @app.after_request
+    def keep_form(response):
+        form = request.args.get("bending")
+        if form == ALL_FORMS:
+            response.delete_cookie(FORM_COOKIE)
+        elif form and any(form in _form_names(theme) for theme in FORMS):
+            # static/home/src/bending.js writes the same cookie, so it is not HttpOnly.
+            response.set_cookie(FORM_COOKIE, form, max_age=60 * 60 * 24 * 30, samesite="Lax")
+        return response
 
     @app.after_request
     def keep_theme_preview(response):

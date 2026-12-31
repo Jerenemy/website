@@ -47,7 +47,8 @@ import * as THREE from 'three';
 import { PALETTE, SHADING, MOTION, DIM } from './config.js';
 import { GRADE } from './glsl.js';
 import { DOOR_GLSL } from './door.js';
-import { THEME, NOISE_GLSL, BODY_GLSL } from './theme.js';
+import { THEME, AIR, NOISE_GLSL, BODY_GLSL } from './theme.js';
+import { lite } from './lite.js';
 import { glyphGLSL } from './glyphTexture.js';
 
 const ROW = 21;                 // texels per block in the state texture (see `write` below)
@@ -60,11 +61,10 @@ const VERTEX_BUDGET = 90000;    // soft grids together: many works get coarser g
 const LENS_APART = 0.02;        // the arrival's lens past which the two ends hang apart and nothing is restated
 const SPRING_STEP = 1 / 240;    // s: the soft bodies' springs are integrated at least this finely
 const NEAR = [-1, 1, 2];        // the loop neighbours a body is shaded by: round a corner, the one beyond the next stands over a side's last step
+const PLAIN = 0.012;            // beams: an edge rounded by no more than this is under two of a phone's pixels
 const UNSEEN = -0.5;            // the sum of a normal's parts under which the eye, (1, 1, 1) give or take the tilt, is behind it (17 degrees behind)
 const f = (v) => Number(v).toFixed(5);
 
-/** A visitor's device that wants the cheaper look: a finger for a pointer is a phone or a tablet. */
-const isLite = () => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } };
 
 // ---------------------------------------------------------------- geometry for hard bodies
 /**
@@ -72,7 +72,9 @@ const isLite = () => { try { return matchMedia('(pointer: coarse)').matches; } c
  * its centre: [along the travel, up the tread normal, across along the wall axis]. Every piece takes
  * `part`, four numbers of the theme's own that its look reads back (BodyIn.part).
  */
-function createKit(out, index, { half, step }) {
+function createKit(out, index, { half, step }, lite) {
+  // On a phone a round has fewer facets, and a carved face fewer cells: at its size on that screen the outline is the same.
+  const less = (n, least, by = 0.6) => (lite ? Math.max(Math.min(n, least), Math.round(n * by)) : n);
   let part = [0, 0, 0, 0];
   // `hold`: the place along the travel this vertex keeps its distance from when the brick is drawn longer or
   // shorter than it was built (a side's steps have their own length): an edge stays round, a stud stays a stud.
@@ -83,11 +85,15 @@ function createKit(out, index, { half, step }) {
   return {
     /** A box with rounded edges. at: its centre; half: its half extents; r: the edges' radius; seg: segments of the round. */
     box({ at, half, r = 0.02, seg = 3, ...o }) {
-      use(o);
+      use(o); seg = less(seg, 2);
       // Each face is a grid whose rows bunch into the rounded border: a rounded cube, one patch per face.
-      const stops = [];
-      for (let i = 0; i <= seg; i++) stops.push([-1, i / seg]);
-      for (let i = seg; i >= 0; i--) stops.push([1, i / seg]);
+      // (On a phone an edge too fine to be seen round is a plain one: a ninth of the triangles.)
+      const plain = lite && r <= PLAIN && Math.max(...half) < 0.4, stops = plain ? [[-1, 1], [1, 1]] : [];
+      if (plain) r = 0;
+      else {
+        for (let i = 0; i <= seg; i++) stops.push([-1, i / seg]);
+        for (let i = seg; i >= 0; i--) stops.push([1, i / seg]);
+      }
       for (let face = 0; face < 6; face++) {
         const x = face >> 1, s = face & 1 ? 1 : -1, y = (x + 1) % 3, z = (x + 2) % 3;
         const at0 = out.block.length, n = stops.length;
@@ -113,7 +119,7 @@ function createKit(out, index, { half, step }) {
      * grid: cells across a face between its rounds, enough for the field's own bends.
      */
     carve({ half, field, r = 0.1, seg = 4, grid = 8, ...o }) {
-      use(o);
+      use(o); seg = less(seg, 2); grid = less(grid, 6);
       const stops = [];
       for (let i = 0; i <= seg; i++) stops.push([-1, i / seg]);
       for (let i = 1; i < grid; i++) stops.push([2 * i / grid - 1, 1]);
@@ -147,9 +153,19 @@ function createKit(out, index, { half, step }) {
       if (corner) this.box({ at: [0, -up, 0], half: [h - deep, long, across - deep], r, seg, ...o });
       else this.box({ at: [-h, drop / 2, 0], half: [Math.min(long, h * 0.6), up - drop / 2 - deep, across - deep], r, seg, ...o });
     },
+    /** A ball of radius 1 about the block's middle, for the theme's `move` to put somewhere and make something of. */
+    ball({ seg = 8, round = 5, ...o }) {
+      use(o); seg = less(seg, 6, 0.7); round = less(round, 4);
+      const at0 = out.block.length;
+      for (let i = 0; i <= round; i++) for (let k = 0; k <= seg; k++) {
+        const a = (i / round) * Math.PI, c = (k / seg) * 2 * Math.PI, p = [Math.sin(a) * Math.cos(c), Math.cos(a), Math.sin(a) * Math.sin(c)];
+        vertex(p, p, 0);
+      }
+      for (let i = 0; i < round; i++) for (let k = 0; k < seg; k++) { const v = at0 + i * (seg + 1) + k; quad(v, v + 1, v + seg + 2, v + seg + 1); }
+    },
     /** A cylinder standing up from `at` (the centre of its foot), its top edge rounded by r; `tip`: its radius at the top, when it narrows. */
     stud({ at, radius, height, r = 0.02, seg = 40, round = 4, tip = radius, ...o }) {
-      use(o);
+      use(o); seg = less(seg, 12); round = less(round, 2);
       const lean = Math.atan2(radius - tip, height);   // how far its side leans back
       // The profile, foot to centre of the top: [distance from the axis, height, normal out, normal up].
       const profile = [[radius, 0, Math.cos(lean), Math.sin(lean)]];
@@ -166,16 +182,17 @@ function createKit(out, index, { half, step }) {
   };
 }
 
-function meshGeometry(tribar, build) {
+/** @param moves the theme moves its vertices: which way they face is not known here */
+function meshGeometry(tribar, build, lite, moves) {
   const out = { position: [], normal: [], block: [], hold: [], part: [], index: [], from: [] };
   tribar.blocks.forEach((blk, i) => {
     out.from.push(out.index.length);
     const wall = 3 - blk.travel - blk.tread;
     const block = {
       index: i, count: tribar.blocks.length, side: blk.side, step: blk.step, steps: tribar.counts[blk.side],
-      half: [blk.half[blk.travel], blk.half[blk.tread], blk.half[wall]],
+      half: [blk.half[blk.travel], blk.half[blk.tread], blk.half[wall]], lite,
     };
-    build(createKit(out, i, block), block);
+    build(createKit(out, i, block, lite), block);
   });
   out.from.push(out.index.length);
   const attributes = {
@@ -185,7 +202,8 @@ function meshGeometry(tribar, build) {
   // Two indexes: every triangle, and those an eye out along (1, 1, 1), or anywhere the tilt takes it from there, could
   // see. Nearly half of them never are while the blocks sit square, and a corner that is not drawn is not worked out.
   const facing = [], from = [];
-  const seen = (t) => { for (let k = 0; k < 3; k++) { const o = out.index[t + k] * 3; if (out.normal[o] + out.normal[o + 1] + out.normal[o + 2] > UNSEEN) return true; } return false; };
+  const seen = (t) => {
+    if (moves) return true; for (let k = 0; k < 3; k++) { const o = out.index[t + k] * 3; if (out.normal[o] + out.normal[o + 1] + out.normal[o + 2] > UNSEEN) return true; } return false; };
   out.from.forEach((start, i) => {
     from.push(facing.length);
     for (let t = start; t < (out.from[i + 1] ?? start); t += 3) if (seen(t)) facing.push(out.index[t], out.index[t + 1], out.index[t + 2]);
@@ -385,7 +403,7 @@ const softVaryings = /* glsl */ `
 `;
 
 /** From the point of a body to the picture: the lens, and the far start restated (both kinds; needs own, vP, i). */
-const projectChunk = (restated) => /* glsl */ `
+const projectChunk = () => /* glsl */ `
     vec4 W = modelMatrix * vec4(uStageRot * (own.xyz + vP - uPivot), 1.0);
     vWorld = W.xyz;
     // The arrival's lens: a perspective whose centre lies on +z, 1/uLens beams from the plane of the picture;
@@ -396,7 +414,9 @@ const projectChunk = (restated) => /* glsl */ `
     gl_Position = vec4(p.xy * w + (c.xy - p.xy), c.z - p.z * (1.0 - w), w);
     // Restated: nearer by the seam's offset, in depth alone (a block in flight, by what its own depth leaves of it). Under a strong lens the two ends hang apart, each
     // where it really is, and nothing is restated.
-    ${restated ? 'gl_Position.z += projectionMatrix[2][2] * max(uSeamNear - texel(i, 10).z, 0.0) * w;\n    if (uLens > ' + LENS_APART + ') gl_Position = vec4(2.0, 2.0, 2.0, 1.0);' : ''}
+    // (One program for all three draws, asked by a number: a phone spends longest on building it.)
+    gl_Position.z += uRestated * projectionMatrix[2][2] * max(uSeamNear - texel(i, 10).z, 0.0) * w;
+    if (uRestated > 0.5 && uLens > ${LENS_APART}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 `;
 
 /** What passes round the loop, and the turn from the screen's axes to the structure's. */
@@ -421,14 +441,22 @@ const passingChunk = (count) => /* glsl */ `
   }
 `;
 
-const meshVertexShader = (body, count, restated) => /* glsl */ `
+/** What the theme's notes say of a body (src/theme.js `notes`). */
+const noteChunk = (body) => (body.notes ? `uniform sampler2D uNotes;    // a row a body
+  vec4 noteOf(float body, int k) { return texelFetch(uNotes, ivec2(k, int(body + 0.5)), 0); }` : '');
+
+const meshVertexShader = (body, count) => /* glsl */ `
   ${stateChunk(false, body, count)}
   uniform vec3 uPivot;
   uniform float uSeamNear;     // beams: how far nearer the restated far start stands
+  uniform float uRestated;     // 1 while it is drawn
   attribute float aBlock;
   attribute vec4 aPart;
   attribute float aHold;
   ${varyings}
+  ${body.move ? `${noteChunk(body)}
+  struct MoveIn { vec3 ext; vec3 rise; float block; float time; };
+  ${body.move}` : ''}
   void main() {
     vec4 stands = texel(int(aBlock + 0.5), 11);   // a body, and where it stands
     int i = int(stands.x + 0.5);
@@ -439,18 +467,22 @@ const meshVertexShader = (body, count, restated) => /* glsl */ `
     float size = texel(i, 11).z;
     vec3 at = position;
     at.x += aHold * (dot(ext.xyz, A) / (size * stands.y) - 1.0);
-    vP = turn(q, (A * at.x + U * at.y + W_ * at.z) * size);
-    vN = turn(q, A * normal.x + U * normal.y + W_ * normal.z);
+    vec3 out_ = normal;
     vPart = aPart;
+    ${body.move ? `vec3 lift = unturn(q, (vec3(0.0, 1.0, 0.0) * uRigRot) * uStageRot);    // the way up on the screen
+    moveAt(at, out_, vPart, MoveIn(vec3(dot(ext.xyz, A), dot(ext.xyz, U), dot(ext.xyz, W_)) / size, vec3(dot(lift, A), dot(lift, U), dot(lift, W_)), aBlock, uTime));` : ''}
+    vP = turn(q, (A * at.x + U * at.y + W_ * at.z) * size);
+    vN = turn(q, A * out_.x + U * out_.y + W_ * out_.z);
     vBox = unturn(q, vP);
-    ${projectChunk(restated)}
+    ${projectChunk()}
   }
 `;
 
-const softVertexShader = (body, count, restated) => /* glsl */ `
+const softVertexShader = (body, count) => /* glsl */ `
   ${stateChunk(true, body, count)}
   uniform vec3 uPivot;
   uniform float uSeamNear;     // beams: how far nearer the restated far start stands
+  uniform float uRestated;     // 1 while it is drawn
   uniform vec2 uFocus;
   uniform float uSelected;
   ${passingChunk(count)}
@@ -512,7 +544,7 @@ const softVertexShader = (body, count, restated) => /* glsl */ `
     vMelt = vec4(next ? blend : -blend, mix(texel(i, 4).w, texel(j, 4).w, blend),
       mix(1.0 - min(abs(float(i) - uSelected), 1.0), 1.0 - min(abs(float(j) - uSelected), 1.0), blend), open);
     vForm = vec4(drops[2].s.ext / drops[2].grow, float(i));
-    ${projectChunk(restated)}
+    ${projectChunk()}
     vPlace = vec4(vWorld.xy - uFocus, mix(trade.y, theirs.y, blend) + 0.85 * waveAt(along), crestAt(along));
     vView = fromScreen(vec3((uLensAt - vWorld.xy) * uLens, 1.0 - uLens * vWorld.z));
   }
@@ -644,8 +676,11 @@ const fragmentShader = (soft, body, count, lite) => /* glsl */ `
   }
   /** How much of the room a mirror here would show, by its normal (structure space): 1 all, 0 where a neighbour is in the way. */
   float mirrorOpen(BodyIn b, vec3 n) { return openTo(b.box + b.nBox * 0.012, unturn(texel(SLOT, 1), reflect(-b.view, n)), 1.0e3); }
-  ${body.notes ? `uniform sampler2D uNotes;    // what the theme's notes say of each body, a row a body
-  vec4 noteOf(float body, int k) { return texelFetch(uNotes, ivec2(k, int(body + 0.5)), 0); }` : ''}
+  ${noteChunk(body)}
+  ${body.clear ? `uniform sampler2D uAir;      // the air as last painted (src/backdrop.js), and the frame it fills
+  uniform vec2 uAirFrame;
+  /** What of the air is behind this pixel, linear light, looked for aside by so many heights of the frame. */
+  vec3 airBehind(vec2 bent) { return pow(textureLod(uAir, gl_FragCoord.xy / uAirFrame + bent * vec2(uAirFrame.y / uAirFrame.x, 1.0), 0.0).rgb, vec3(2.2)); }` : ''}
   ${glyphGLSL(count)}
   ${body.look}
   ${soft ? SOFT_POINT : MESH_POINT}
@@ -747,7 +782,7 @@ function createSprings(count, motion) {
 // ---------------------------------------------------------------- the renderer
 /** @param glyphs the works' marks, by body (src/glyphTexture.js createGlyphs) */
 export function createBody(tribar, glyphs) {
-  const body = THEME.body, soft = body.kind === 'soft', lite = isLite();
+  const body = THEME.body, soft = body.kind === 'soft';
   const { blocks, gap, pivot, sideCentre } = tribar, count = blocks.length;
 
   // The state texture, one row a block: what the shaders know of it, and of its neighbours.
@@ -817,7 +852,7 @@ export function createBody(tribar, glyphs) {
   const notes = body.notes ? new THREE.DataTexture(new Float32Array(count * body.notes.count * 4), body.notes.count, count, THREE.RGBAFormat, THREE.FloatType) : null;
   let noted = NaN;
   const note = (time) => {
-    if (!notes || time === noted) return;
+    if (!notes || time === noted && !body.notes.changed?.()) return;
     noted = time;
     for (let i = 0; i < count; i++) for (let k = 0; k < body.notes.count; k++) notes.image.data.set(body.notes.at(i, k, time), (i * body.notes.count + k) * 4);
     notes.needsUpdate = true;
@@ -825,7 +860,7 @@ export function createBody(tribar, glyphs) {
 
   const uniforms = {
     ...glyphs.uniforms,
-    uBlocks: { value: texture }, uNotes: { value: notes },
+    ...AIR, uBlocks: { value: texture }, uNotes: { value: notes },
     uStageRot: { value: new THREE.Matrix3() }, uRigRot: { value: new THREE.Matrix3() }, uPivot: { value: new THREE.Vector3(...pivot) },
     uSeamShift: { value: new THREE.Vector3(...gap) }, uSeamNear: { value: Math.hypot(...gap) },
     uLens: { value: 0 }, uLensAt: { value: new THREE.Vector2() },
@@ -858,9 +893,9 @@ export function createBody(tribar, glyphs) {
     // hidden by the next block is turned away before it is lit.
     const depth = (i) => blocks[i].center[0] + blocks[i].center[1] + blocks[i].center[2];
     for (const list of [rest, near, far]) list.sort((a, b) => depth(b) - depth(a));
-    bricks = meshGeometry(tribar, body.mesh); geometryOf = (list) => { const g = bricks.make(); bricks.list(g, list); return g; }; }
+    bricks = meshGeometry(tribar, body.mesh, lite, !!body.move); geometryOf = (list) => { const g = bricks.make(); bricks.list(g, list); return g; }; }
   const fragment = fragmentShader(soft, body, count, lite);
-  const material = (restated, stencil) => new THREE.ShaderMaterial({ uniforms, vertexShader: (soft ? softVertexShader : meshVertexShader)(body, count, restated), fragmentShader: fragment, ...stencil });
+  const material = (restated, stencil) => new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRestated: { value: restated ? 1 : 0 } }, vertexShader: (soft ? softVertexShader : meshVertexShader)(body, count), fragmentShader: fragment, ...stencil });
   const mark = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
   const only = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.KeepStencilOp, ...(soft ? { stencilWriteMask: 0 } : {}) };
   const lists = [rest, near, far];   // slots

@@ -14,7 +14,7 @@ from werkzeug.utils import secure_filename
 from . import bp
 from ...portfolio import get_portfolio_store
 from ...portfolio.store import KINDS
-from ...design import hidden_themes, site_theme, theme_names
+from ...design import hidden_themes, site_theme, theme_names, theme_shelf
 from ...site_settings import get_site_settings_store
 
 LINE_MAX = 72   # characters: the homepage caption wraps it over two or three short lines
@@ -120,6 +120,8 @@ def site_settings():
 
         if any(f"theme_order_{name}" in request.form for name in names):
             updates["theme_order"] = [name for _, name in sorted(enumerate(names), key=position)]
+            ticked = set(request.form.getlist("theme_shelf"))
+            updates["theme_shelf"] = [name for name in updates["theme_order"] if name in ticked]
 
         resume_upload = request.files.get("resume_file")
         if resume_upload and resume_upload.filename:
@@ -159,8 +161,8 @@ def _theme_rows(settings: dict) -> list[dict]:
     """The settings page's theme table: every theme in the switcher's order, the default marked."""
     static_folder = current_app.static_folder
     default = site_theme(static_folder, settings)
-    hidden = hidden_themes(static_folder)
-    return [{"name": name, "default": name == default, "hidden": name in hidden}
+    hidden, shelf = hidden_themes(static_folder), theme_shelf(static_folder, settings)
+    return [{"name": name, "default": name == default, "hidden": name in hidden, "shelf": name in shelf}
             for name in theme_names(static_folder, settings.get("theme_order") or ())]
 
 

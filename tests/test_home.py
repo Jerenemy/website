@@ -197,9 +197,10 @@ class HomeTests(unittest.TestCase):
             self.assertIn(f'id="{element_id}"', html, element_id)
         self.assertEqual(page.importmap["imports"]["three"], "/static/home/vendor/three-r186/three.module.min.js")
         self.assertIn({"type": "module", "id": "scene", "src": versioned("/static/home/src/main.js")}, page.scripts)
-        # Every module is preloaded (the bundle, then main.js first), except the test hook probe.js;
+        # Every module is preloaded (the bundle, then main.js first), except the test hook probe.js and
+        # gallery.js, which waits for a visitor who goes for the themes;
         # the theme's scene module, when it has one, last.
-        modules = sorted(p.name for p in (HOME_STATIC / "src").glob("*.js") if p.name != "probe.js")
+        modules = sorted(p.name for p in (HOME_STATIC / "src").glob("*.js") if p.name not in ("probe.js", "gallery.js"))
         self.assertEqual(page.preloads[:2], ["/static/home/vendor/three-r186/three.module.min.js", versioned("/static/home/src/main.js")])
         own = [plain(href) for href in page.preloads[1:] if href.startswith("/static/home/src/")]
         self.assertEqual(sorted(own), [f"/static/home/src/{m}" for m in modules])
@@ -651,6 +652,13 @@ class AdminTests(unittest.TestCase):
         saved = json.loads(Path(self.app.config["SITE_SETTINGS_PATH"]).read_text())
         self.assertEqual(saved["theme_default"], "wood")
         self.assertEqual(saved["theme_order"][:3], ["wood", "chalk", "void"])
+        self.assertEqual(saved["theme_shelf"], [])            # none ticked: the site's own few
+        form["theme_shelf"] = ["void", "chalk", "../tokens"]
+        self.client.post("/admin/settings", data=form)
+        self.assertEqual(json.loads(Path(self.app.config["SITE_SETTINGS_PATH"]).read_text())["theme_shelf"], ["chalk", "void"])
+        html = self.client.get("/admin/settings").text
+        self.assertIn('name="theme_shelf" value="chalk" checked', html)
+        self.assertNotIn('name="theme_shelf" value="wood" checked', html)
         self.assertIn('data-theme="wood"', self.client.get("/").text)
         form["theme_default"] = "../tokens"
         self.client.post("/admin/settings", data=form)
@@ -770,6 +778,13 @@ class ThemeTests(unittest.TestCase):
     def listed(self):
         return [name for name in self.themes() if not (SITE_STATIC / "themes" / name / "hidden").exists()]
 
+    def shelf(self, html):
+        """The themes the switcher holds."""
+        return re.findall(r'<a href="\?theme=([a-z0-9-]+)"', html.split('id="themes-list"')[1].split("</ul>")[0])
+
+    def gallery(self, html):
+        return re.findall(r'<a href="\?theme=([a-z0-9-]+)"', html.split('id="gallery"')[1].split("</section>")[0])
+
     def test_every_theme_folder_is_complete(self):
         names = self.themes()
         self.assertIn("wood", names)
@@ -811,10 +826,11 @@ class ThemeTests(unittest.TestCase):
         self.assertIn('data-theme="chalk"', self.client.get("/").text)
 
     def test_admin_settings_order_the_switcher(self):
-        self.save_settings(theme_order=["wood", "nope", "void"])
-        names = re.findall(r'<a href="\?theme=([a-z0-9-]+)"', self.client.get("/").text)
+        self.save_settings(theme_order=["wood", "nope", "void"], theme_shelf=["chalk", "void", "wood", "nope", "nature"])
+        html = self.client.get("/").text
+        self.assertEqual(self.shelf(html), ["wood", "void", "chalk"])   # neither the unknown one nor the hidden one
         rest = [name for name in self.listed() if name != "wood"]
-        self.assertEqual(names, ["wood", "void"] + rest)
+        self.assertEqual(self.gallery(html), ["wood", "void"] + rest)
 
     def test_query_switches_the_theme_and_the_cookie_keeps_it(self):
         response = self.client.get("/?theme=wood")
@@ -853,19 +869,51 @@ class ThemeTests(unittest.TestCase):
             with self.subTest(theme=name):
                 html = self.client.get(f"/?theme={name}").text
                 self.assertIn(f'data-theme="{name}"', html)
+                self.assertIn(name, self.shelf(html))
                 self.assertIn(f'<a href="?theme={name}" aria-current="true"', html)   # chosen: it reads as such
                 html = self.client.get("/?theme=void").text
                 self.assertNotIn(f'?theme={name}"', html)
 
-    def test_switcher_lists_every_theme_on_every_page(self):
-        expected = ["void"] + self.listed()
-        for path in ("/", "/contact", "/?theme=wood"):
+    def test_switcher_holds_a_few_themes_and_the_way_to_the_rest_on_every_page(self):
+        for path, more, current in (("/", [], "chalk"), ("/contact", [], "chalk"), ("/?theme=wood", [], "wood"), ("/?theme=lego", ["lego"], "lego")):
             html = self.client.get(path).text
-            names = re.findall(r'<a href="\?theme=([a-z0-9-]+)"', html)
+            self.client.delete_cookie("theme")
             with self.subTest(path=path):
-                self.assertEqual(names, expected)
-                current = re.findall(r'<a href="\?theme=([a-z0-9-]+)" aria-current="true"', html)
-                self.assertEqual(current, ["wood" if "theme=wood" in path else "chalk"])
+                self.assertEqual(self.shelf(html), sorted([*design.SHELF, *more]))   # the one worn stands among them
+                self.assertIn(f'<a href="?theme={current}" aria-current="true"', html.split('id="themes-list"')[1])
+                self.assertIn('id="themes-all" href="/?themes=all"', html)
+
+    def test_gallery_holds_every_theme_and_opens_by_address(self):
+        html = self.client.get("/").text
+        self.assertEqual(self.gallery(html), ["void"] + self.listed())
+        self.assertRegex(html, r'<section class="gallery"[^>]* hidden>')
+        self.assertNotRegex(self.client.get("/?themes=all").text, r'<section class="gallery"[^>]* hidden>')
+        self.assertNotIn('id="gallery"', self.client.get("/contact").text)
+
+    def test_every_theme_has_its_pictures_for_the_gallery(self):
+        """design/homepage-demo/tools/theme-cubes.mjs makes them; one without them stands there as its icon."""
+        for name in ["void", *self.listed()]:
+            for file in (f"{name}.webp", f"{name}-sky.webp"):
+                with self.subTest(file=file):
+                    self.assertTrue((SITE_STATIC / "gallery" / file).is_file())
+
+    def test_a_theme_of_several_forms_has_a_picker_and_keeps_the_choice(self):
+        self.assertNotIn('id="bending"', self.client.get("/").text)
+        html = self.client.get("/?theme=elements").text
+        self.assertIn('data-bending="all"', html)
+        offered = re.findall(r'<a href="\?bending=([a-z-]+)" data-form="\1"', html)
+        source = (SITE_STATIC / "themes" / "elements" / "scene.js").read_text()
+        known = re.findall(r"'([a-z-]+)'", re.search(r"const FORMS = \[(.*?)\]", source).group(1))
+        self.assertEqual([name for _, forms in design.FORMS["elements"] for name, _ in forms], known)   # the scene's own names, in its order
+        self.assertEqual(set(offered), {"all", *known})
+        response = self.client.get("/?bending=blue-fire")
+        self.assertIn('data-bending="blue-fire"', response.text)
+        self.assertIn("bending=blue-fire", response.headers.get("Set-Cookie", ""))
+        html = self.client.get("/").text
+        self.assertIn('data-bending="blue-fire"', html)
+        self.assertRegex(html, r'data-element="fire" aria-current="true"')
+        self.assertIn("bending=;", self.client.get("/?bending=all").headers.get("Set-Cookie", ""))
+        self.assertIn('data-bending="all"', self.client.get("/?bending=nope").text)
 
     def test_every_theme_renders_its_pages(self):
         for name in self.themes():

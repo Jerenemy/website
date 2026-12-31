@@ -1,0 +1,33 @@
+{#- What the blocks are made of, on the homepage of a theme that comes in several forms (app/design.py FORMS): an emblem
+    for each element, and beside them the forms of the one chosen. Plain links, ?bending=<name>, which
+    static/home/src/bending.js answers without a reload; on a phone they stand behind the one button. #}
+{%- macro emblem(name) -%}
+<svg viewBox="0 0 16 16" aria-hidden="true">
+{%- if name == "water" %}<path d="M8 1.9c2.5 3 4.1 5.2 4.1 7.6a4.1 4.1 0 0 1-8.2 0C3.9 7.1 5.5 4.9 8 1.9zM5.8 9.9c.75-.8 1.5-.8 2.2 0s1.45.8 2.2 0"/>
+{%- elif name == "earth" %}<path d="M1.8 13.2 6.3 4.2l2.5 5 1.7-2.6 3.7 6.6zM4.7 7.5l1.5 1.3 1.5-1.7"/>
+{%- elif name == "fire" %}<path d="M8.3 1.7c.4 2.5 3.9 4.1 3.9 7.9a4.2 4.2 0 0 1-8.4 0c0-1.7.8-2.9 1.9-4 .1 1.2.5 1.9 1.2 2.3-.2-2.3.2-4.5 1.4-6.2zM8 13.8a1.9 1.9 0 0 1-1.9-1.9c0-1.1.9-1.7 1.9-2.9 1 1.2 1.9 1.8 1.9 2.9A1.9 1.9 0 0 1 8 13.8z"/>
+{%- elif name == "air" %}<path d="M1.8 6.3h7.9a2.1 2.1 0 1 0-2-2.8M1.8 9h10.3a1.9 1.9 0 1 1-1.8 2.6M1.8 11.7h4.7a1.3 1.3 0 1 1-1.2 1.8"/>
+{%- else %}<path d="M8 2.2 13.8 8 8 13.8 2.2 8zM5.1 5.1l5.8 5.8M10.9 5.1l-5.8 5.8"/>
+{%- endif %}</svg>
+{%- endmacro %}
+{%- set open = (site_forms.elements | selectattr("current") | list | first) %}
+  <nav class="bending" id="bending" aria-label="Bending">
+    <button class="bending__button" id="bending-button" type="button" aria-expanded="false" aria-controls="bending-choice" aria-label="Bending">{{ emblem(open.name if open else "all") }}</button>
+    <div class="bending__choice" id="bending-choice">
+      <ul class="bending__elements">
+        <li><a href="?bending=all" data-form="all" data-element="all"{% if not open %} aria-current="true"{% endif %} aria-label="All of them">{{ emblem("all") }}<span class="tip" aria-hidden="true">All</span></a></li>
+        {%- for e in site_forms.elements %}
+        <li><a href="?bending={{ e.name }}" data-form="{{ e.name }}" data-element="{{ e.name }}"{% if e.current %} aria-current="true"{% endif %} aria-label="{{ e.label }}">{{ emblem(e.name) }}<span class="tip" aria-hidden="true">{{ e.label }}</span></a></li>
+        {%- endfor %}
+      </ul>
+      <div class="bending__forms">
+        {%- for e in site_forms.elements %}
+        <ul data-element="{{ e.name }}" aria-label="{{ e.label }}"{% if e.current %} class="is-on"{% endif %}>
+          {%- for f in e.forms %}
+          <li><a href="?bending={{ f.name }}" data-form="{{ f.name }}"{% if f.current %} aria-current="true"{% endif %}>{{ f.label }}</a></li>
+          {%- endfor %}
+        </ul>
+        {%- endfor %}
+      </div>
+    </div>
+  </nav>

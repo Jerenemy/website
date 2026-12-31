@@ -187,7 +187,7 @@ export function createFrame(parts, hooks) {
     mark();
   }
   const resizeObserver = new ResizeObserver(resize);
-  const pace = createPace({ dpr: () => stage.layout.dpr, draw: (dpr) => { stage.setSharpest(dpr); resize(); }, of: THEME.name });
+  const pace = createPace({ dpr: () => stage.layout.dpr, draw: (dpr) => { stage.setSharpest(dpr); resize(); }, of: THEME.name, most: stage.reserved });
 
   // ---- the frame, in order ---------------------------------------------------------------
   function advanceArrival(dt) {
@@ -579,6 +579,7 @@ export function createFrame(parts, hooks) {
     drew = advance(dt);
   }
   /** One step of everything, then a render when the picture can have changed. @returns whether it rendered */
+  let measuring = false;     // cost() draws for itself
   function advance(dt) {
     const { calm } = state;
     if (!calm) state.clock += dt;       // reduced motion freezes every time-driven effect, grain included
@@ -647,7 +648,7 @@ export function createFrame(parts, hooks) {
       && light.resting && stone.resting && tilt.resting && splay.resting && trade.resting && echo.resting && dim.resting && lifts.resting && idle.resting
       && impact.age > IMPACT.life && !(!calm && dust.bursting(state.clock));   // a calm clock never expires a burst
     const due = state.dirty || !state.settled || (!calm && ticks % MOTION.idleRenderEvery === 0);
-    if (!due) return false;
+    if (!due || measuring) return false;
     stage.render(); state.renders++; state.dirty = false;
     if (!drawn) { drawn = true; ui.drawn(); }   // the first real frame exists: fade the canvas up
     return true;
@@ -700,6 +701,10 @@ export function createFrame(parts, hooks) {
 
   return {
     mark, strike,
+    /** The theme has changed what it is made of: with a still clock nothing else would have the air painted again. */
+    remade() { if (state.calm) backdrop.renew(); mark(); },
+    /** The block the light is at, by its place in the loop. */
+    blockAt: () => blockOf(voyage.current()),
     /** The visitor takes a body in the hand at CSS pixel (x, y). @returns whether it came */
     grab(body, x, y) {
       handDepth = body.P.slice();
@@ -774,6 +779,11 @@ export function createFrame(parts, hooks) {
       for (let k = 0; k < 3; k++) point3[k] += trade.offset[at + k];   // where it is drawn, in its slot or out of it
       return stage.project(point3, out);
     },
+    /** The middle of every block as it is drawn, and half a beam, CSS px. */
+    blockPoints() {
+      const at = tribar.blocks.map((b, i) => stage.project(b.center.map((c, k) => c + trade.offset[i * 3 + k]), { x: 0, y: 0 }));
+      return { at, half: stage.layout.ppu / 2 };
+    },
     /** A point on every face the true view can see, by block and axis (tests): its centre, but beside a tread's glyph. */
     facePoints() {
       const out = [];
@@ -814,7 +824,7 @@ export function createFrame(parts, hooks) {
         const t0 = performance.now();
         for (let i = 0; i < frames; i++) {
           const t = performance.now();
-          if (!advance(1 / 60)) state.renders++;
+          advance(1 / 60); state.renders++;
           script += performance.now() - t;
           shown.forEach(([o]) => { o.visible = false; });
           stage.render();
@@ -824,13 +834,18 @@ export function createFrame(parts, hooks) {
         stage.aside = aside;
         return [(performance.now() - t0) / frames, script / frames];
       };
-      const all = [], noBlocks = [], noAir = [], middle = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+      const others = []; stage.scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine) && !monument.meshes.includes(o) && o !== backdrop.mesh) others.push(o); });
+      const all = [], noBlocks = [], noAir = [], bare = [], middle = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+      measuring = true;
       run([]);
-      for (let i = 0; i < rounds; i++) { all.push(run([])); noBlocks.push(run(monument.meshes)[0]); noAir.push(run([backdrop.mesh])[0]); }
+      for (let i = 0; i < rounds; i++) { all.push(run([])); noBlocks.push(run(monument.meshes)[0]); noAir.push(run([backdrop.mesh])[0]); bare.push(run([backdrop.mesh, ...monument.meshes, ...others])[0]); }
+      measuring = false;
       stage.render();
       const ms = middle(all.map((r) => r[0]));
-      return { ms, blocks: ms - middle(noBlocks), air: ms - middle(noAir), script: middle(all.map((r) => r[1])), calls: info.render.calls, triangles: info.render.triangles, programs: info.programs.length, dpr: stage.layout.dpr };
+      return { ms, blocks: ms - middle(noBlocks), air: ms - middle(noAir), bare: middle(bare), script: middle(all.map((r) => r[1])), calls: info.render.calls, triangles: info.render.triangles, programs: info.programs.length, dpr: stage.layout.dpr };
     },
+    /** Test hook: draw at so many device pixels to a CSS pixel from now on, whatever the pace would have. */
+    sharpness(dpr) { pace.close(); stage.setSharpest(dpr); resize(); return stage.layout.dpr; },
     /** QA: hold the light at a door-frame point (x out of the riser, y up, z along the wall; beams),
      *  or let it go (null). Only while a door is open; the light is drawn and lights there. */
     doorPin(at) { pinned = at ? at.slice(0, 3) : null; mark(); return !!(door.block >= 0 && door.open > 0); },
@@ -924,6 +939,14 @@ export function createFrame(parts, hooks) {
      * at named points: the riser round the opening, the door's tread, the tread in front along the
      * spill's falloff.
      */
+    /** One face of a block, seen square on, for the gallery's cubes (src/probe.js facePicture; design/homepage-demo/tools/theme-cubes.mjs). */
+    faceLook(options, { facePicture, skyPicture }) {
+      advance(1 / 60);
+      if (options.sky) return skyPicture({ stage, monument, hide: [...lantern.sprites, echo.mesh, dust.points] }, options);
+      const picture = facePicture({ stage, monument, tribar, hide: [...lantern.sprites, echo.mesh, dust.points, backdrop.mesh] }, options);
+      resize(); mark();
+      return picture;
+    },
     doorLook({ pin, frames = 1, points = [] } = {}, { roseIn }) {
       if (!(door.block >= 0 && door.open === 1)) return { error: 'no open door: present a work and let the slot open' };
       if (pin !== undefined) pinned = pin ? pin.slice(0, 3) : null;

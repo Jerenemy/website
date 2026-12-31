@@ -290,3 +290,40 @@ export function poolRays({ seen, on, off }, w, h, { cx, cy, reach, rays = 120, t
   stats.heldMin = Number.isFinite(stats.heldMin) ? +stats.heldMin.toFixed(3) : null;
   return stats;
 }
+
+/**
+ * One face of a block as a square picture: seen straight on, alone, with nothing behind it (alpha 0).
+ * @param axis   which way the face looks: 0, 1 or 2, always the side that faces the visitor
+ * @param reach  how much of it, in half beams (1: from edge to edge)  @param near  beams from the block's middle: what stands further out is left off
+ * @returns { size, pixels: base64 RGBA, first row at the bottom, tread: whether it carries the glyph, travel }
+ */
+export function facePicture({ stage, monument, tribar, hide }, { block, axis, size = 512, reach = 1, near = 0.95 }) {
+  const { renderer, camera, rig, scene } = stage, u = monument.uniforms, b = tribar.blocks[block], gl = renderer.getContext();
+  const kept = hide.map((o) => o.visible), clear = renderer.getClearAlpha();
+  // The picture's right, up and toward the eye, each an axis of the structure; the travel lies across.
+  const up = axis === b.tread ? 3 - axis - b.travel : axis === b.travel ? b.tread : b.tread, right = 3 - axis - up;
+  const row = (a, s = 1) => [0, 1, 2].map((k) => (k === a ? s : 0)), e = [row(right), row(up), row(axis)];
+  const det = (right + 1) % 3 === up ? 1 : -1; if (det < 0) e[0] = row(right, -1);
+  hide.forEach((o) => { o.visible = false; });
+  rig.quaternion.identity(); rig.position.set(0, 0, 0); rig.updateMatrixWorld(true);
+  u.uStageRot.value.set(...e[0], ...e[1], ...e[2]); u.uPivot.value.set(...b.center);
+  if (u.uRigRot) u.uRigRot.value.identity();
+  const H = 0.5 * reach;
+  camera.left = -H; camera.right = H; camera.top = H; camera.bottom = -H; camera.near = camera.position.z - near; camera.far = camera.position.z + 0.5; camera.zoom = 1; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(1); renderer.setSize(size, size, false); renderer.setClearAlpha(0);
+  renderer.render(scene, camera);
+  const pixels = new Uint8Array(size * size * 4); gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+  renderer.setClearAlpha(clear); hide.forEach((o, i) => { o.visible = kept[i]; }); camera.near = 1; camera.far = camera.position.z * 2;
+  let text = ''; for (let i = 0; i < pixels.length; i += 32768) text += String.fromCharCode(...pixels.subarray(i, i + 32768));
+  return { size, pixels: btoa(text), tread: axis === b.tread, travel: axis === b.travel };
+}
+
+/** The air of the theme alone, as a WebP data URL. */
+export function skyPicture({ stage, monument, hide }, { quality = 0.6 } = {}) {
+  const parts = [...hide, ...monument.meshes], kept = parts.map((o) => o.visible);
+  parts.forEach((o) => { o.visible = false; });
+  stage.render();
+  const picture = stage.renderer.domElement.toDataURL('image/webp', quality);
+  parts.forEach((o, i) => { o.visible = kept[i]; });
+  return picture;
+}

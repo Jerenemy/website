@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The homepage's speed, theme by theme, against its budget:
-//   node tools/bench.mjs [--url http://localhost:5000] [--themes a,b] [--save file.json] [--against file.json] [--no-budget]
+//   node tools/bench.mjs [--url http://localhost:5000] [--themes a,b] [--save file.json] [--against file.json] [--no-budget] [--phone]
 //
 // Each theme's page is opened at one size and one pixel ratio, and asked what a frame costs (window.__demo.cost:
 // script and GPU together, drained by a readback). Milliseconds depend on the machine, so each is also given in UNITS:
@@ -23,8 +23,23 @@ const url = arg('url', 'http://localhost:5000');
 const themes = arg('themes', '')?.split(',').filter(Boolean);
 if (!themes.length) themes.push('void', ...fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, 'theme.css')) && !fs.existsSync(path.join(root, d, 'hidden'))).sort());
 const against = arg('against') ? JSON.parse(fs.readFileSync(arg('against'))) : null;
-const budget = JSON.parse(fs.readFileSync(path.join(here, 'speed-budget.json')));
-const VIEW = { width: 1280, height: 800 }, DPR = 1;
+// --phone: a phone's window, pixels and finger (a coarse pointer, so the pages take their lighter ways), and its patience:
+// the page is opened once more on a processor made SLOWER times slower, for how long the first picture takes to come.
+const phone = process.argv.includes('--phone'), SLOWER = 4;
+const budget = JSON.parse(fs.readFileSync(path.join(here, 'speed-budget.json')))[phone ? 'phone' : 'desk'];
+const VIEW = phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, DPR = phone ? 2 : 1, SHARP = phone ? 1.5 : 1;   // SHARP: where a phone starts (src/config.js liteDpr)
+const context = () => browser.newContext({ viewport: VIEW, deviceScaleFactor: DPR, ...(phone ? { isMobile: true, hasTouch: true } : {}) });
+/** Milliseconds from asking for a theme's page to its first picture, and the script's own share of them. */
+async function opening(theme) {
+  const page = await (await context()).newPage(), cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOWER }); await cdp.send('Performance.enable');
+  const from = Date.now();
+  await page.goto(`${url}/?skipIntro=1&theme=${theme}`);
+  await page.waitForFunction(() => window.__demo?.state().renders > 0, null, { timeout: 60000, polling: 50 });
+  const all = Date.now() - from, { metrics } = await cdp.send('Performance.getMetrics');
+  await page.context().close();
+  return { all, script: 1000 * metrics.find((m) => m.name === 'ScriptDuration').value };
+}
 
 /** A fixed amount of the kind of work the page does: value noise over a square, drawn and read back. */
 const REFERENCE = () => {
@@ -48,21 +63,23 @@ const out = {};
 let failed = 0;
 console.log(`${'theme'.padEnd(11)}   units    ms  blocks    air  script  calls  triangles  budget${against ? '   before' : ''}`);
 for (const theme of themes) {
-  const page = await (await browser.newContext({ viewport: VIEW, deviceScaleFactor: DPR })).newPage();
+  const page = await (await context()).newPage();
   // A shader that did not compile draws nothing, very fast.
   page.on('console', (m) => { if (/Shader Error/.test(m.text())) { console.error(`${theme}: ${m.text().slice(0, 400)}`); failed++; } });
   await page.goto(`${url}/?skipIntro=1&theme=${theme}`);
   await page.waitForFunction(() => window.__demo?.state().context === 'ok' && window.__demo.state().renders > 2, null, { timeout: 25000 });
   await page.waitForTimeout(700);
   const before = await page.evaluate(REFERENCE);
+  await page.evaluate((dpr) => window.__demo.sharpness(dpr), SHARP);      // (a slow machine has lowered its own by now)
   const c = await page.evaluate(() => window.__demo.cost(3, 3));
   const unit = (before + await page.evaluate(REFERENCE)) / 2;
   await page.context().close();
   const r = out[theme] = { units: c.ms / unit, blocks: c.blocks / unit, air: c.air / unit, ms: c.ms, calls: c.calls, triangles: c.triangles, script: c.script };
-  const most = budget.themes[theme] ?? budget.most, over = r.units > most || c.triangles > budget.triangles || c.script > budget.script;
+  if (phone) Object.assign(r, { opens: await opening(theme) });
+  const most = budget.themes[theme] ?? budget.most, over = r.units > most || c.triangles > budget.triangles || c.script > budget.script || r.opens?.all > budget.opens;
   if (over) failed++;
   const was = against?.[theme];
-  console.log(`${theme.padEnd(11)} ${r.units.toFixed(2).padStart(7)} ${c.ms.toFixed(1).padStart(5)} ${r.blocks.toFixed(2).padStart(7)} ${r.air.toFixed(2).padStart(6)} ${c.script.toFixed(2).padStart(7)} ${String(c.calls).padStart(6)} ${String(c.triangles).padStart(10)} ${most.toFixed(1).padStart(7)}${over ? ' OVER' : ''}${was ? `   ${was.units.toFixed(2)} (${r.units > was.units ? '+' : ''}${Math.round(100 * (r.units / was.units - 1))}%)` : ''}`);
+  console.log(`${theme.padEnd(11)} ${r.units.toFixed(2).padStart(7)} ${c.ms.toFixed(1).padStart(5)} ${r.blocks.toFixed(2).padStart(7)} ${r.air.toFixed(2).padStart(6)} ${c.script.toFixed(2).padStart(7)} ${String(c.calls).padStart(6)} ${String(c.triangles).padStart(10)} ${most.toFixed(1).padStart(7)}${over ? ' OVER' : ''}${r.opens ? `  opens ${r.opens.all} ms, script ${Math.round(r.opens.script)}` : ''}${was ? `   ${was.units.toFixed(2)} (${r.units > was.units ? '+' : ''}${Math.round(100 * (r.units / was.units - 1))}%)` : ''}`);
 }
 await browser.close();
 if (arg('save')) fs.writeFileSync(arg('save'), JSON.stringify(out, null, 1));

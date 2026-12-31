@@ -1,0 +1,14 @@
+{#- Every theme, over the homepage: a block of each hanging over its name. static/home/src/gallery.js opens it from the
+    switcher's last button and makes the blocks real ones, to brush, throw and press; until they are ready, and where they
+    cannot be drawn, a theme is its icon. Asked for by address (/?themes=all) it is in the page from the start. #}
+{%- from "partials/_theme_icon.html" import theme_icon %}
+{%- set asked = request.args.get("themes") == "all" %}
+  <section class="gallery" id="gallery" role="dialog" aria-modal="true" aria-label="All themes"{% if not asked %} hidden{% endif %}>
+    <div class="gallery__sky" aria-hidden="true"></div>
+    <a class="gallery__close" id="gallery-close" href="{{ url_for('public.index') }}" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13"/></svg></a>
+    <ul class="gallery__themes">
+      {%- for t in theme_gallery() %}
+      <li data-theme="{{ t.name }}"{% if t.faces %} data-faces="{{ t.faces }}"{% endif %}{% if t.sky %} data-sky="{{ t.sky }}"{% endif %} data-bg="{{ t.bg }}" data-ink="{{ t.ink }}"><a href="?theme={{ t.name }}"{% if t.current %} aria-current="true"{% endif %} draggable="false"><span class="gallery__block">{{ theme_icon(t.name) }}</span><span class="gallery__name">{{ t.name }}</span></a></li>
+      {%- endfor %}
+    </ul>
+  </section>

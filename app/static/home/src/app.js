@@ -40,6 +40,7 @@ import { createIntents } from './intents.js';
 import { createShuffle } from './shuffle.js';
 import { createSound } from './sound.js';
 import { createThemeMenu } from './themes.js';
+import { createBending } from './bending.js';
 
 const root = document.documentElement;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -128,6 +129,9 @@ function createApp(canvas, context) {
   const intents = createIntents(parts, frame);
   const shuffle = createShuffle(document.getElementById('shuffle'), frame.shuffle);
   const themeMenu = createThemeMenu(document.getElementById('themes'), document.getElementById('themes-button'));
+  const bending = createBending(document.getElementById('bending'), {
+    at: () => frame.blockAt(), calm: () => reducedMotion.matches, changed: frame.remade,
+  });
   let unbind = () => {};
   ui.setCurrent(start, true);
   // Back to a page the browser kept alive: the scene is still here, at the work it was leaving.
@@ -140,7 +144,7 @@ function createApp(canvas, context) {
     start() { unbind = bindInput(canvas, intents.input, document.getElementById('caption')); frame.start(); },
     putAway() { unbind(); unbind = () => {}; intents.setFocus(-1, ''); frame.putAway(true); },
     bringBack(i) { unbind = bindInput(canvas, intents.input, document.getElementById('caption')); frame.putAway(false); intents.travel(i); },
-    dispose() { unbind(); window.removeEventListener('pageshow', onPageShow); frame.dispose(); sound.dispose(); shuffle.dispose(); themeMenu.dispose(); },
+    dispose() { unbind(); window.removeEventListener('pageshow', onPageShow); frame.dispose(); sound.dispose(); shuffle.dispose(); themeMenu.dispose(); bending.dispose(); },
   };
 }
 
@@ -160,6 +164,8 @@ if (!flags.noGL && works.length) openScene(); else abandonScene();
 // The switch between the scene and the list (src/view.js), which has set the page's classes first.
 /** The list is the page: the scene stops where it is, keeping its work, its door and its context. */
 export function putAway() { app?.putAway(); }
+/** Where each block stands on the page, and half its width there, CSS px (src/gallery.js); none while the scene is not up. */
+export function blocks() { return app && root.classList.contains('is-live') ? app.frame.blockPoints() : null; }
 /** The scene is the page again, the light on its way to the work the list was read to. */
 export function bringBack(id) { app?.bringBack(indexOf(id)); }
 
@@ -196,6 +202,7 @@ window.__demo = {
   bench: (frames) => (app ? app.frame.bench(frames) : 0),
   /** What a frame costs and what it is made of (src/frame.js cost; design/homepage-demo/tools/bench.mjs). */
   cost: (frames, rounds) => (app ? app.frame.cost(frames, rounds) : null),
+  sharpness: (dpr) => (app ? app.frame.sharpness(dpr) : 0),
   /** The door's light transport against an independent line-of-sight test, model and GPU (src/probe.js,
    *  fetched on the first call, so it never loads for a visitor). Resolves to the result. */
   doorProbe: async (options) => { const probe = await qa(); return app ? app.frame.doorProbe(options, probe) : { error: 'no scene' }; },
@@ -204,6 +211,8 @@ window.__demo = {
   /** The door and the step in front as drawn (no sprite): rose pixels, the riser, the tread, the spill (src/frame.js).
    *  Resolves to the result, as doorProbe. */
   doorLook: async (options) => { const probe = await qa(); return app ? app.frame.doorLook(options, probe) : { error: 'no scene' }; },
+  /** A face of a block, square on (src/probe.js facePicture). */
+  faceLook: async (options) => { const probe = await qa(); return app ? app.frame.faceLook(options, probe) : { error: 'no scene' }; },
   /** The light's pool against the stone with the light off, along rays from the light (src/frame.js, src/probe.js). */
   poolLook: async (options) => { const probe = await qa(); return app ? app.frame.poolLook(options, probe) : { error: 'no scene' }; },
 };

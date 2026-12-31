@@ -1,12 +1,12 @@
 // How /apps' cubes look: a superellipsoid with the app's icon on all sides, its drawing raised, under a coat of clear
-// lacquer that reflects a room. Plain WebGL 2, and the room is six lines of arithmetic in the shader, not a picture of
-// one: a phone has nothing to download but the icons, and little to work out for each pixel. apps.js moves them.
+// lacquer that reflects a room (or, for the homepage's gallery of themes, with three pictures: front, right and top). Plain WebGL 2, and the room is six lines of arithmetic in the shader, not a picture of
+// one: a phone has nothing to download but the icons, and little to work out for each pixel. bodies.js moves them.
 // One unit is one CSS pixel; x right, y up, z to the reader.
 export const N = 5.5;                   // the cube's roundness: |x|^N + |y|^N + |z|^N = 1
 const SLOPE = Math.tan(8 * Math.PI / 180);   // a long lens, so that a cube at the edge is hardly seen from the side
 
 /** The cube: faces that swell and edges that have no beginning. Its points and its normals, and the triangles. */
-function pillow(cells) {
+function pillow(cells, N) {
   const at = [], index = [], bend = (k) => Math.tan((k / cells * 2 - 1) * 0.76) / Math.tan(0.76);   // more cells where it curves
   for (let axis = 0; axis < 3; axis++) for (const side of [-1, 1]) {
     const from = at.length / 6;
@@ -54,14 +54,14 @@ void main() {
   gl_Position = vec4(p.xy / lens.xy * lens.z, 1.5 * w - 0.75 * lens.z, w);
 }`;
 // The icon is laid on from all six sides, each fading into the next round the edges, and its drawing stands off the face.
-const SKIN = (dark) => `#version 300 es
+const SKIN = (dark, sides) => `#version 300 es
 precision highp float;
 in vec3 vAt, vOut, vNormal, vEye; out vec4 colour;
 uniform sampler2D icon, relief; uniform mat3 spin; uniform float wrap, lit, round;      // round: 0, the front picture alone; 1, all six
 uniform vec4 look, shed; uniform float glow;       // look: how far the drawing is raised, roughness, lacquer and its roughness
 const vec3 LAMP = vec3(-0.2936, 0.6458, 0.7045);
 ${ROOM(dark)}
-vec2 face(vec2 p) { return clamp(p * wrap + 0.5, 0.004, 0.996); }
+${sides > 1 ? 'vec2 face(vec2 p, float k) { p = clamp(p * wrap + 0.5, 0.008, 0.992); return vec2((p.x + k) / 3.0, p.y); }' : 'vec2 face(vec2 p) { return clamp(p * wrap + 0.5, 0.004, 0.996); }'}
 vec2 bend(vec2 s) { s = s * 2.0 - 1.0; return s * abs(s) * 26.0; }
 vec2 reach(float rough, float nv) { vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y; return vec2(-1.04, 1.04) * a + r.zw; }
 float glint(vec3 n, vec3 eye, float rough) {         // the lamp, in the surface
@@ -77,7 +77,7 @@ vec3 film(vec3 c) {                                  // Khronos PBR neutral: col
 vec3 shown(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(0.41667)) - 0.055, step(0.0031308, c)); }
 void main() {
   vec3 o = normalize(vOut), w = pow(abs(o), vec3(7.0)), s = sign(o); w /= w.x + w.y + w.z; w = mix(vec3(0.0, 0.0, 1.0), w, round);
-  vec2 x = face(vec2(-vAt.z * s.x, vAt.y)), y = face(vec2(vAt.x, -vAt.z * s.y)), z = face(vec2(vAt.x * s.z, vAt.y));
+  vec2 x = face(vec2(-vAt.z * s.x, vAt.y)${sides > 1 ? ', 1.0' : ''}), y = face(vec2(vAt.x, -vAt.z * s.y)${sides > 1 ? ', 2.0' : ''}), z = face(vec2(vAt.x * s.z, vAt.y)${sides > 1 ? ', 0.0' : ''});
   vec3 paint = texture(icon, x).rgb * w.x + texture(icon, y).rgb * w.y + texture(icon, z).rgb * w.z;
   vec2 a = bend(texture(relief, x).rg) * w.x, b = bend(texture(relief, y).rg) * w.y, c = bend(texture(relief, z).rg) * w.z;
   vec3 up = vec3(b.x + c.x * s.z, a.y + c.y, -a.x * s.x - b.y * s.y);
@@ -102,12 +102,13 @@ const SHADE = `#version 300 es
 precision mediump float; in vec2 p; uniform vec4 tint; out vec4 colour;
 void main() { vec2 q = abs(p); float s = 1.0 - smoothstep(0.08, 1.0, pow(pow(q.x, 2.6) + pow(q.y, 2.6), 0.3846)); colour = vec4(tint.rgb, 1.0) * s * s * tint.a; }`;
 
-/** The drawing of the cubes on `canvas`, or null where it cannot be had. Waits for the card without holding the page up. */
-export async function cubeDrawer(canvas, { light, cells }) {
+/** The drawing of the cubes on `canvas`, or null where it cannot be had. Waits for the card without holding the page up.
+ *  @param n how square they are  @param sides 1: the icon on every side; 3: a picture of three faces in a row (front, right, top) */
+export async function cubeDrawer(canvas, { light, cells, n = N, sides = 1 }) {
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' });
   if (!gl) return null;
   const aside = gl.getExtension('KHR_parallel_shader_compile'), sharp = gl.getExtension('EXT_texture_filter_anisotropic');
-  const programs = [[CUBE, SKIN(light ? 0 : 1)], [PATCH, SHADE]].map((sources) => {
+  const programs = [[CUBE, SKIN(light ? 0 : 1, sides)], [PATCH, SHADE]].map((sources) => {
     const p = gl.createProgram();
     sources.forEach((source, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(p, s); });
     gl.bindAttribLocation(p, 0, 'at'); gl.linkProgram(p); return p;
@@ -117,7 +118,7 @@ export async function cubeDrawer(canvas, { light, cells }) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { if (!gl.isContextLost()) console.error('cubes:', ...gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s))); return null; }
   }
   const [cube, patch] = programs.map((p) => { const u = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const { name } = gl.getActiveUniform(p, i); u[name] = gl.getUniformLocation(p, name); } return { p, u }; });
-  const solid = pillow(cells), bodies = [gl.createVertexArray(), gl.createVertexArray()];
+  const solid = pillow(cells, n), bodies = [gl.createVertexArray(), gl.createVertexArray()];
   gl.bindVertexArray(bodies[0]); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, solid.at, gl.STATIC_DRAW);
   for (const [i, from] of [[0, 0], [gl.getAttribLocation(cube.p, 'normal'), 12]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, from); }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, solid.index, gl.STATIC_DRAW);
