@@ -100,6 +100,8 @@
 //              of(body, time)  how far this body has none: 0 a solid (its mesh is drawn), 1 strands alone, between: both
 //              strands, steps  how many strips a block, in how many pieces along; lite: { strands, steps } a phone's
 //                              (STRANDS and STEPS in the shader)
+//              few(body, time)  if it has one: how many strands, from the first, this body lays at all (none said: all of them). The rest are not even asked for
+//                              while no block needs more
 //              strand   void strandAt(StrandIn s, inout vec3 at, inout vec4 one, inout vec4 two): where this point of the strip is (left
 //                       at 0, a strand is not drawn), and eight numbers that look reads back, smooth between the points
 //              look     vec4 sheerAt(SheerIn s): its light (linear), and how much of what is behind it hides. Never less than the

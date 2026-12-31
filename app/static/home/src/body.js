@@ -1248,7 +1248,12 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
       for (const i of part.slots) if (bare[i] > 0) part.list.push(i);
       part.list.sort((a, b) => depthOf[a] - depthOf[b]);
       part.mesh.visible = part.list.length > 0;
-      if (part.mesh.visible) listSoft(part.mesh.geometry, part.list);
+      if (part.mesh.visible) {
+        listSoft(part.mesh.geometry, part.list);
+        // Of the strands, as many as the one that asks for most of them (sheer.few); the window of the volume is before them.
+        const whole = sheerOf(body, lite), most = body.sheer.few ? Math.max(...part.list.map((i) => body.sheer.few(skin[i], uniforms.uTime.value) ?? whole.strands)) : whole.strands;
+        part.mesh.geometry.setDrawRange(0, (body.sheer.volume ? 6 : 0) + most * whole.steps * 18);
+      }
     }
     if (veils.hold) { veils.hold.visible = veils.parts[1].mesh.visible && !open; if (open) veils.parts[2].mesh.visible = false; }
     const changed = key !== bareWas; bareWas = key;
