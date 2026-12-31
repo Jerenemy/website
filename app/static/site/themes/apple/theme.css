@@ -1,0 +1,42 @@
+/* THEME: apple. Clear coloured plastic in a white studio, out of the end of the nineties. Loaded after
+   static/site/tokens.css, it overrides only what it changes; see that file for the contract. The world (the shells, their
+   ribbed liners, the amber lamp that breathes) is scene.js beside this file. The pages are the studio's white, near-black
+   ink on it, and titles set close and firm in the system's own face. */
+:root {
+  color-scheme: light;
+
+  --bg: #f7f8fa;
+  --surface: #eceff2;
+  --surface-2: #e0e5ea;
+
+  --ink: #1d1d1f;
+  --ink-2: #4a4b51;
+  --ink-3: #686a72;
+  --tick: #a9adb6;
+
+  --hair: rgba(29, 29, 31, 0.30);
+  --rule: rgba(29, 29, 31, 0.11);
+
+  /* The lamp of a machine asleep. */
+  --accent: #ff9417;
+
+  --select-bg: #0b7f9b;
+  --select-ink: #ffffff;
+
+  --world-bg: #e9edf0;
+  --world-ink: #1d1d1f;
+  --world-ink-2: #42444a;
+  --world-ink-3: #5a5d65;
+  --world-tick: #8b909a;
+  --world-hair: rgba(29, 29, 31, 0.36);
+  --world-rule: rgba(29, 29, 31, 0.13);
+
+  --title-weight: 600;
+  --title-track: -0.038em;
+  --title-lead: 1.0;
+  --heading-weight: 600;
+  --strong-weight: 600;
+
+  --radius: 14px;
+  --shadow-device: 0 36px 90px -44px rgba(24, 40, 60, 0.38), 0 0 0 1px var(--rule);
+}
