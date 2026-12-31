@@ -237,6 +237,7 @@ export const MOTION = {
   swellEnvelope: 8,       // the crest fades in and out over an eighth of the lap
   restHz: 24,             // pictures a second while nothing moves: the grain's own rate (src/glsl.js); the rest of the
                           // idle life is slower still (src/frame.js sleeps between them)
+  sharpAfter: 0.2,        // s without motion before a machine that draws motion in fewer pixels gives the picture all of them
   remadeFor: 2.5,         // s a theme that changes what it is made of (src/theme.js choose) is drawn at full rate for
   breatheHz: 0.21,
   breatheDepth: 0.07,

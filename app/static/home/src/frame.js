@@ -32,7 +32,7 @@ import { Spring, easeOutCubic, smoothstep } from './spring.js';
 import { tiltToward } from './tribar.js';
 import { newFrame, doorFrame, toDoor, fromDoor, lightFor, insideness, createPath, slideOn, cavityLight } from './door.js';
 import { createHold } from './hold.js';
-import { createPace } from './pace.js';
+import { createFence, createPace } from './pace.js';
 import { createSight } from './sight.js';
 import { THEME } from './theme.js';
 
@@ -209,7 +209,15 @@ export function createFrame(parts, hooks) {
     mark();
   }
   const resizeObserver = new ResizeObserver(resize);
-  const pace = createPace({ dpr: () => stage.layout.dpr, draw: (dpr) => { stage.setSharpest(dpr); resize(); }, of: THEME.name, most: stage.reserved });
+  // How sharp: the picture at rest as the machine can, in motion as it can in time (src/pace.js).
+  const pace = createPace({ start: stage.first, of: THEME.name, most: stage.reserved }), fence = createFence(stage.renderer.getContext());
+  let stillFor = 0, quiet = false;   // s since a frame last showed motion; whether this one is the picture at rest
+  function sharpen(dpr) {
+    if (!stage.sharpen(dpr)) return;
+    dust.uniforms.uPixelRatio.value = stage.layout.dpr;
+    lantern.trailUniforms.uPixelsPerBeam.value = stage.layout.ppu * stage.layout.dpr;
+    backdrop.sharpen(stage.layout.dpr);
+  }
 
   // ---- the frame, in order ---------------------------------------------------------------
   function advanceArrival(dt) {
@@ -601,11 +609,11 @@ export function createFrame(parts, hooks) {
     // ?slow=k scales the clock here, before anything integrates. (Woken by the visitor, the scene has only just begun to answer:
     // what it slept through is not motion it has missed.)
     const dt = Math.min(MOTION.maxFrame, (wasAsleep && stirred ? Math.min(since, 1000 / 60) : since) / 1000) / flags.slow;
-    if (drew && lastStamp && !wasAsleep) pace.frame(since);   // only frames in a row
+    if (drew && !quiet && lastStamp && !wasAsleep) pace.frame(since);   // only frames in a row
     lastStamp = stamp; stirred = false;
     // The film's pictures are due on its own beat, not so long after the last: a display whose frames do not divide it still shows them all.
     const film = stamp >= due - EARLY;
-    if (film) due = Math.max(due + FILM, stamp + FILM / 2);
+    if (film) { const every = Math.max(FILM, pace.breath); due = Math.max(due + every, stamp + every / 2); }
     drew = advance(dt, film);
     if (state.settled && !state.dirty && !stirred) { cancelAnimationFrame(raf); sleep(); }
   }
@@ -678,8 +686,15 @@ export function createFrame(parts, hooks) {
     state.settled = state.phase !== 'intro' && !voyage.scrubbing && !pointer.dragging && doorStill
       && light.resting && stone.resting && tilt.resting && splay.resting && trade.resting && echo.resting && dim.resting && lifts.resting && idle.resting
       && impact.age > IMPACT.life && !monument.wobbling && !(!calm && (state.clock < lively || dust.bursting(state.clock)));   // a calm clock never expires a burst
-    if (measuring || !(state.dirty || (film && !calm) || (!state.settled && differs()))) return false;
+    if (measuring) return false;
+    const moves = !state.settled && differs();
+    stillFor = moves ? 0 : stillFor + dt;
+    if (!moves && !state.dirty && !(film && !calm)) return false;
+    // In motion a frame has to be ready in time; once it has all come to rest (a lift hanging in the air has not) the next picture is as sharp as they come.
+    quiet = calm || (!moves && !pointer.dragging && idle.block < 0 && stillFor >= MOTION.sharpAfter);
+    sharpen(quiet ? pace.still : pace.moving);
     stage.render(); state.renders++; state.dirty = false; look(); sight.keep();
+    if (quiet ? pace.rests : pace.asks) fence.time(quiet ? pace.rested : pace.drawn);
     if (!drawn) { drawn = true; ui.drawn(); }   // the first real frame exists: fade the canvas up
     return true;
   }
@@ -817,7 +832,7 @@ export function createFrame(parts, hooks) {
     },
     contextRestored() {
       contextDown = false;
-      backdrop.renew();
+      backdrop.renew(); fence.forget();
       clearTimeout(restoreTimer);
       mark();
       setRunning(!document.hidden);
@@ -900,7 +915,7 @@ export function createFrame(parts, hooks) {
       return { ms, blocks: ms - middle(noBlocks), air: ms - middle(noAir), bare: middle(bare), script: middle(all.map((r) => r[1])), calls: info.render.calls, triangles: info.render.triangles, programs: info.programs.length, dpr: stage.layout.dpr };
     },
     /** Test hook: draw at so many device pixels to a CSS pixel from now on, whatever the pace would have. */
-    sharpness(dpr) { pace.close(); stage.setSharpest(dpr); resize(); return stage.layout.dpr; },
+    sharpness(dpr) { pace.fix(dpr); sharpen(dpr); resize(); return stage.layout.dpr; },
     /** QA: hold the light at a door-frame point (x out of the riser, y up, z along the wall; beams),
      *  or let it go (null). Only while a door is open; the light is drawn and lights there. */
     doorPin(at) { pinned = at ? at.slice(0, 3) : null; mark(); return !!(door.block >= 0 && door.open > 0); },

@@ -85,6 +85,9 @@ for (const theme of themes) {
   await page.waitForTimeout(300);
   await spell('rest', () => page.waitForTimeout(2500));
   await hand('mouseMoved', 5, 5);
+  // Taken by surprise: a move now and then on a scene that has come to rest.
+  await page.waitForTimeout(1500);
+  await spell('touched', async () => { for (let i = 0; i < 12; i++) { await hand('mouseMoved', 5 + 50 * (i & 1), 5); await page.waitForTimeout(1190 + (i * 37) % 45); } });
   await spell('sweep', () => over(2000, (p) => hand('mouseMoved', cx + width * 0.3 * Math.sin(p * 14), cy + height * 0.3 * Math.sin(p * 9))));
   await spell('calming', () => page.waitForTimeout(2500));
   await spell('wheel', () => over(1500, (p) => hand('mouseWheel', 8, 8, { deltaX: 0, deltaY: 9 * Math.sin(p * Math.PI) + 0.5 })));

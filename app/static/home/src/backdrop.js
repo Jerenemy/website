@@ -74,6 +74,7 @@ export function createBackdrop() {
   const painter = new THREE.Mesh(plane, material);
   painter.frustumCulled = false; studio.add(painter);
   const pictures = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }));
+  const at = { width: 1, height: 1, dpr: 1, cx: 0, cy: 0, radius: 1 };   // the place, CSS px (y up), and the resolution it is painted at
   let shown = 0, row = 0, last = NaN, painted = 0, stale = true;   // the rows of the next picture already painted; when the last ones were; the moment it is of
   const lay = new THREE.ShaderMaterial({
     uniforms: { uPicture: { value: pictures[0].texture }, uFrame: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false,
@@ -94,10 +95,15 @@ export function createBackdrop() {
     mesh, uniforms,
     /** Before the frame: the next rows of the next picture, or a whole one when there is none that fits. */
     paint(renderer) {
-      const now = uniforms.uTime.value, width = Math.ceil(uniforms.uViewport.value.x), height = Math.ceil(uniforms.uViewport.value.y);
-      const target = pictures[1 - shown];
+      const now = uniforms.uTime.value, target = pictures[1 - shown];
       if (!stale && now === last) return;                      // a still clock: the air stands
-      const from = stale ? 0 : row, share = Math.min(MOST, Math.max(0, now - last) / EVERY);
+      if (stale) row = 0;
+      if (row === 0) {   // a picture is of one size, and one moment, from its first row to its last
+        const { dpr } = at;
+        uniforms.uViewport.value.set(at.width * dpr, at.height * dpr); uniforms.uCenter.value.set(at.cx * dpr, at.cy * dpr); uniforms.uRadius.value = at.radius * dpr;
+      }
+      const width = Math.ceil(uniforms.uViewport.value.x), height = Math.ceil(uniforms.uViewport.value.y);
+      const from = row, share = Math.min(MOST, Math.max(0, now - last) / EVERY);
       const to = stale ? height : Math.min(height, from + Math.ceil(height * share));
       last = now;
       if (from === 0) painted = now;
@@ -126,12 +132,11 @@ export function createBackdrop() {
     /** @param layout the stage layout  @param cx, cy monument centre in CSS px (y down)  @param radius bounding radius in CSS px */
     place(layout, cx, cy, radius) {
       stale = true;
-      const dpr = layout.dpr * SHARE;
-      uniforms.uViewport.value.set(layout.width * dpr, layout.height * dpr);
-      uniforms.uCenter.value.set(cx * dpr, (layout.height - cy) * dpr);
-      uniforms.uRadius.value = radius * dpr;
-      lay.uniforms.uFrame.value.set(Math.ceil(layout.width * dpr) / SHARE, Math.ceil(layout.height * dpr) / SHARE);
+      at.width = layout.width; at.height = layout.height; at.cx = cx; at.cy = layout.height - cy; at.radius = radius;
+      this.sharpen(layout.dpr);
     },
+    /** The same picture at another resolution: the next one begun is painted for it, and the one there is serves till then. */
+    sharpen(dpr) { at.dpr = dpr * SHARE; lay.uniforms.uFrame.value.set(Math.ceil(at.width * at.dpr) / SHARE, Math.ceil(at.height * at.dpr) / SHARE); },
     dispose() { plane.dispose(); material.dispose(); lay.dispose(); pictures.forEach((p) => p.dispose()); },
   };
 }
