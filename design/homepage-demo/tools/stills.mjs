@@ -31,7 +31,7 @@ for (const theme of themes) for (const [shape, size] of Object.entries(SHAPES)) 
   await page.waitForFunction(() => window.__demo?.state().renders > 0);
   let bytes;
   for (const quality of [0.72, 0.6, 0.48, 0.36, 0.26]) {
-    bytes = Buffer.from((await page.evaluate((q) => __demo.faceLook({ sky: true, quality: q }), quality)).split(',')[1], 'base64');
+    bytes = Buffer.from((await page.evaluate((q) => __demo.skyLook({ quality: q }), quality)).split(',')[1], 'base64');
     if (bytes.length <= MOST) break;
   }
   writeFileSync(`${out}${theme}-${shape}.webp`, bytes);
