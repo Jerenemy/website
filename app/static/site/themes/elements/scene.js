@@ -414,6 +414,15 @@ const STRAND = /* glsl */ `${KINDS}
     return (first ? vec3(q.x, y, q.y) : vec3(y, q.x * 0.92, q.y)) * E;
   }
 
+  // The ways of the air, that has nothing else to be a block by: three that climb a third of a turn apart, one flow, along all four walls from
+  // the floor to the lid; and one that comes in low at the front, passes under them through the middle, and goes out over the top.
+  vec3 gust(float n, float u, float id, vec3 E, float t) {
+    if (n > 2.5) { float a = 0.35 * sin(t * 0.23 + id), w = u * 2.0 - 1.0; return vec3(0.92 * sin(1.45 * w + a), 0.90 * sin(1.35 * w - 0.25), -0.85 * cos(2.3 * w + a) + 0.25) * E; }
+    float a = n * 2.0944 + id * 1.1 + t * 0.24 + u * 4.3, c = cos(a), s = sin(a); vec2 q = vec2(c, s), o = q * q; o *= o; q *= mix(1.0, 0.97 / pow(o.x + o.y, 0.25), 0.62);
+    float y = mix(-0.97, 0.97, smoothstep(0.0, 1.0, u)) + 0.10 * sin(a * 2.0 + n); return vec3(q.x, clamp(y, -1.0, 1.0), q.y) * E;
+  }
+  vec3 windOf(bool air, float n, float u, float id, vec3 E, float t) { return air ? gust(n, u, id, E, t) : wind(n, u, vec4(id * 0.17 + 0.3), E, t, 0.35); }
+
   void strandAt(StrandIn s, inout vec3 at, inout vec4 one, inout vec4 two) {
     vec4 note = noteOf(s.block, 0);
     float kind = note.x, full = 1.0, k = s.strand, id = s.block, t = s.time, u = s.along, v = s.side; vec3 E = s.ext;
@@ -423,7 +432,7 @@ const STRAND = /* glsl */ `${KINDS}
     float strike = t / 2.3 + hash12(vec2(id, 3.0));
     if (k < -0.5) {
       // Its volume, and how far that reaches past its outline.
-      one.x = full; one.y = max(struck(fract(strike)), struck(fract(strike + 0.5))); at = IS(FIRE) || IS(BLUE) ? vec3(0.24, 0.05, 0.62) : IS(COMBUSTION) ? vec3(0.22, 0.12, 0.16) : IS(AIR) ? vec3(0.0) : IS(FLIGHT) ? vec3(0.16, 0.12, 0.0) : vec3(0.02);
+      one.x = full; one.y = max(struck(fract(strike)), struck(fract(strike + 0.5))); at = IS(FIRE) || IS(BLUE) ? vec3(0.24, 0.05, 0.62) : IS(COMBUSTION) ? vec3(0.22, 0.12, 0.16) : IS(FLIGHT) ? vec3(0.16, 0.12, 0.0) : vec3(0.02);
       return;
     }
     // The last of them is the work's mark, over the tread. (Of those that lay but a few, and stop there: FEW, below.)
@@ -476,23 +485,23 @@ const STRAND = /* glsl */ `${KINDS}
       float life = fract(t * (0.07 + 0.05 * h.x) + h.y), size = IS(SPIRIT) ? 0.030 + 0.050 * h.z * h.z : 0.014 + 0.020 * h.z; vec3 c = (h * 2.0 - 1.0) * E * 0.80 + s.rise * (life - 0.5) * (IS(SPIRIT) ? 0.12 : 0.55);
       at = c + (s.right * (u * 2.0 - 1.0) + s.rise * v) * size; one = vec4(full * sin(3.14159 * life) * (IS(SPIRIT) ? max(0.5 + 0.5 * sin(t * (0.8 + h.x) + k * 2.0), 0.0) : 1.0), h.y, 7.0, kind); return;
     }
-    // Wind: two ribbons, long and unbroken, each of a few strips end to end; a line that goes with each; and what they carry.
+    // Wind: ribbons, long and unbroken, each of a few strips end to end; a line that goes with each; and what they carry.
     // (From block to block each starts a little farther round, so that round the loop they fall in with one another.)
-    const float PARTS = 3.0; float n = floor(k / PARTS), lift = IS(FLIGHT) ? 0.35 : 0.0; vec4 own_ = vec4(id * 0.17 + 0.3);
-    if (n < 4.0) {
-      float line = step(1.5, n), m = n - 2.0 * line, w = (mod(k, PARTS) + u) / PARTS, e = 0.012, go = w + line * 0.035;
-      vec3 p = wind(m, go, own_, E, t, lift), q0 = wind(m, go - e, own_, E, t, lift), q1 = wind(m, go + e, own_, E, t, lift), way = normalize(q1 - q0);
+    const float PARTS = 3.0; bool air = IS(AIR); float n = floor(k / PARTS), many = air ? 4.0 : 2.0;
+    if (n < 2.0 * many) {
+      float line = step(many - 0.5, n), m = n - many * line, w = (mod(k, PARTS) + u) / PARTS, e = 0.012, go = w + line * 0.035;
+      vec3 p = windOf(air, m, go, id, E, t), q0 = windOf(air, m, go - e, id, E, t), q1 = windOf(air, m, go + e, id, E, t), way = normalize(q1 - q0);
       // It lies against the wall it runs along, and turns over slowly on its way: broad here, seen on its edge there, never less than a line.
-      float turn_ = 0.9 * sin(w * 5.0 - t * 0.5 + m * 2.0 + id), taper = smoothstep(0.0, 0.34, w) * (0.10 + 0.90 * pow(1.0 - w, 0.8)) * 1.35;
-      vec3 out_ = normalize(vec3(p.x, 0.35 * p.y, p.z) + 1.0e-4), l = normalize(cross(way, out_)); out_ = cross(l, way); vec3 flat_ = l * cos(turn_) + out_ * sin(turn_), side_ = across_(q0, q1, s.eye), face = cross(flat_, way);
-      float wide = line > 0.5 ? 0.009 : (IS(AIR) ? 0.150 : 0.125) * (1.0 - 0.30 * m) * taper;
-      vec3 off = flat_ * wide; off += side_ * sign(dot(side_, off) + 1.0e-5) * 0.008; if (line > 0.5) off = side_ * wide * (0.4 + 0.6 * taper), p += flat_ * (0.19 - 0.04 * m) * taper;
+      float turn_ = 0.9 * sin(w * 5.0 - t * 0.5 + m * 2.0 + id), taper = air ? smoothstep(0.0, 0.42, w) * smoothstep(1.0, 0.48, w) : smoothstep(0.0, 0.34, w) * (0.10 + 0.90 * pow(1.0 - w, 0.8)) * 1.35;
+      vec3 out_ = air && m > 2.5 ? vec3(-0.68, 0.68, 0.27) : normalize(vec3(p.x, 0.35 * p.y, p.z) + 1.0e-4), l = normalize(cross(way, out_)); out_ = cross(l, way); vec3 flat_ = l * cos(turn_) + out_ * sin(turn_), side_ = across_(q0, q1, s.eye), face = cross(flat_, way);
+      float wide = line > 0.5 ? 0.009 : (air ? 0.118 : 0.125 * (1.0 - 0.30 * m)) * taper;
+      vec3 off = flat_ * wide; off += side_ * sign(dot(side_, off) + 1.0e-5) * 0.008; if (line > 0.5) off = side_ * wide * (0.4 + 0.6 * taper), p += flat_ * (air ? 0.16 : 0.19 - 0.04 * m) * taper;
       at = p + off * v; float near_ = 0.5 + 0.5 * dot(p, s.eye) / dot(E, abs(s.eye));
-      one = vec4(full * smoothstep(0.0, 0.14, w) * smoothstep(1.0, 0.55, w) * (0.24 + 0.76 * smoothstep(0.10, 0.80, near_)), m * 3.1 + id, 2.0 + line, kind); two = vec4(w, abs(dot(face, s.eye)), dot(face * sign(dot(face, s.eye) + 1.0e-5), s.key), near_); return;
+      one = vec4(full * smoothstep(0.0, air ? 0.26 : 0.14, w) * smoothstep(1.0, 0.55, w) * mix(air ? 0.12 : 0.24, 1.0, smoothstep(0.10, 0.80, near_)), m * 3.1 + id, 2.0 + line, kind); two = vec4(w, abs(dot(face, s.eye)), dot(face * sign(dot(face, s.eye) + 1.0e-5), s.key), near_); return;
     }
-    float c = k - 4.0 * PARTS; if (c > (IS(AIR) ? 3.5 : 2.5)) return;
+    float c = k - 2.0 * many * PARTS; if (c > (IS(AIR) ? 3.5 : 2.5)) return;
     // Leaves on the wind; and three birds, that need none.
-    float m = mod(c, 2.0), w = fract(t * 0.055 * (1.0 + 0.3 * h.x) + h.y), e = 0.01; vec3 p = wind(m, w, own_, E, t, lift), way = normalize(wind(m, w + e, own_, E, t, lift) - wind(m, w - e, own_, E, t, lift));
+    float m = mod(c, 2.0), w = fract(t * 0.055 * (1.0 + 0.3 * h.x) + h.y), e = 0.01; vec3 p = windOf(air, m, w, id, E, t), way = normalize(windOf(air, m, w + e, id, E, t) - windOf(air, m, w - e, id, E, t));
     p *= 1.0 + 0.10 * h.z; float size = (IS(AIR) ? 0.075 : 0.115) + 0.030 * h.z, seen = smoothstep(0.0, 0.12, w) * smoothstep(1.0, 0.88, w);
     if (IS(AIR)) { float b_ = t * 1.3 + k * 2.0; vec3 l = normalize(way + 0.6 * s.right * sin(b_) + 0.4 * s.rise * cos(b_ * 0.8)), g = normalize(cross(l, s.eye + s.rise * 0.7 * sin(b_ * 0.7))); at = p + (l * (u - 0.5) + g * v * 0.22 * sin(3.14159 * pow(u, 0.8)) + g * 0.10 * (u - 0.5) * (u - 0.5)) * size; one = vec4(full * seen, h.y, 7.0, kind); return; }
     float x = u * 2.0 - 1.0, wing = abs(x), beat = sin(t * 5.2 + k * 2.0) * (0.55 + 0.45 * sin(t * 0.9 + k)), bank = dot(way, s.right) * 0.5; vec3 l = normalize(s.right + s.rise * bank), g = normalize(cross(s.eye, l));
@@ -662,6 +671,13 @@ const VOLUME = /* glsl */ `${KINDS}
     return vec4(mix(vec3(0.007, 0.026, 0.22), vec3(0.030, 0.014, 0.22), a.z) * mist * (0.13 + 1.5 * v.one.y * (0.55 + 0.75 * exp(-dot(v.at, v.at) * 3.0))), 0.21 * mist);
   }
 
+  // The still air the wind goes round in: a breath of mist, just enough of it to be a block, a little thicker towards its foot.
+  vec4 breath(VolumeIn v) {
+    Outline o = outlineOf(v); vec4 a = stirAt(v.from * 0.26 + v.right * 0.020 * v.time + v.block * 0.27); vec2 at = v.at + (a.xy - 0.5) * 0.12; float room = roomAt(o, at); if (room <= 0.0) return vec4(0.0);
+    float low = 1.0 - smoothstep(-0.9, 0.7, at.y), m = smoothstep(0.0, 0.34, room) * (0.09 + 0.10 * low + 0.34 * max(a.z - 0.42, 0.0));
+    return vec4(mix(vec3(0.42, 0.60, 0.72), vec3(0.90, 0.96, 0.98), smoothstep(-0.7, 0.8, at.y)) * m, m);
+  }
+
   vec4 volumeAt(VolumeIn v) {
     float kind = floor(v.one.w + 0.5); vec4 c = vec4(0.0);
     if (IS(FIRE) || IS(BLUE)) c = flame(v, IS(BLUE) ? 1.0 : 0.0);
@@ -670,6 +686,7 @@ const VOLUME = /* glsl */ `${KINDS}
     else if (IS(HEALING)) c = shoal(v);
     else if (IS(FLIGHT)) c = cloud(v);
     else if (IS(LIGHTNING)) c = charge(v);
+    else if (IS(AIR)) c = breath(v);
     return c * v.one.x;
   }
 `;
