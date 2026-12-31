@@ -257,8 +257,14 @@ const LOOK = /* glsl */ `${KINDS}
     if (!loose && kind < 4.5) {
       if (IS(ICE)) {
         // Ice: one looks into it. Its skin is cut in shallow facets, and frosted but for clear windows; what hangs inside is met on the way across (below).
-        vec4 c = facets(uv * 2.6 + id, dot(wall, vec3(3.0, 5.0, 7.0)) + id); float worn = valueNoise(own * 5.0 + id), rime = valueNoise(own * 21.0 + id);
-        n = normalize(n + vec3(c.zw, c.y - 0.5).xzy * 0.26); frost = clamp(0.20 * smoothstep(0.030, 0.0, c.x) + 0.62 * smoothstep(0.50, 0.78, worn + 0.24 * (rime - 0.5) + 0.42 * rim_), 0.0, 1.0);
+        float worn = valueNoise(own * 5.0 + id);
+        #ifdef LITE
+        vec4 c = vec4(1.0, 0.5, (worn - 0.5) * vec2(0.9, -0.7));   // (a phone's ice is bent by its wear alone: at that size the cuts hardly show)
+        #else
+        vec4 c = facets(uv * 2.6 + id, dot(wall, vec3(3.0, 5.0, 7.0)) + id);
+        #endif
+        float rime = 0.5 + 0.5 * sin(dot(own, vec3(31.0, 23.0, -27.0)) + worn * 26.0 + 2.2 * sin(dot(own, vec3(-13.0, 37.0, 19.0)) + worn * 17.0));
+        n = normalize(n + vec3(c.zw, c.y - 0.5).xzy * 0.26); frost = clamp(0.20 * smoothstep(0.030, 0.0, c.x) + 0.62 * smoothstep(0.50, 0.78, worn + 0.15 * (rime - 0.5) + 0.42 * rim_), 0.0, 1.0);
         stuff = vec3(0.70, 0.90, 1.0); lit = vec3(0.006, 0.030, 0.048); gloss = 1.0; tight = 48.0; ior = 1.31; milk = vec4(0.34, 0.68, 0.96, 0.34);
         mark = vec3(0.004, 0.060, 0.19); markLit = power_ * (0.01 + 0.20 * wake); dull = -0.58;
       } else if (IS(PLANT)) {
@@ -345,14 +351,9 @@ const LOOK = /* glsl */ `${KINDS}
         vec3 to_ = OWN(c.at) - own; float most = length(to_); to_ /= max(most, 1.0e-3); vec3 h1 = hash33(vec3(id * 3.1 + 1.0, 2.0, 7.0)), sheet = normalize(vec3(h1.x - 0.5, 0.35, h1.y - 0.5) + 0.02);
         float lean = dot(sheet, to_), s1 = (0.16 * (h1.z - 0.5) - dot(sheet, own)) / (abs(lean) < 0.04 ? 0.04 : lean); vec3 hit = own + to_ * s1;
         if (s1 > 0.0 && s1 < most) { float torn = valueNoise(hit * 6.5 + id * 4.0), vein = strand(torn, 0.05); float on2 = smoothstep(0.44, 0.60, torn) * (0.35 + 0.65 * smoothstep(0.75, 0.15, abs(lean))); seen = mix(seen, vec3(0.86, 0.96, 1.04) * (0.62 + 0.55 * key), 0.62 * on2 + 0.40 * vein); }
-        #ifdef LITE
-        const int NETS = 1;
-        #else
-        const int NETS = 2;
-        #endif
-        for (int i = 0; i < NETS; i++) {
-          vec3 at_ = own + to_ * most * (0.32 + 0.36 * float(i)); vec2 p2 = (abs(wall.y) > 0.5 ? at_.xz : abs(wall.x) > 0.5 ? at_.zy : at_.xy) * vec2(11.0, 8.0) + id * 3.7 + float(i) * 5.3, c2 = floor(p2); vec3 h2 = hash33(vec3(c2, id + float(i)));
-          float size2 = 0.05 + 0.17 * h2.z * h2.z, r2 = length((p2 - c2 - 0.25 - 0.5 * h2.xy) * vec2(1.0, 0.8)) / size2; if (hash12(c2.xx + id) > 0.68 && r2 < 1.0) seen += vec3(0.75, 0.88, 0.95) * (0.10 + 0.75 * smoothstep(0.45, 0.95, r2) * smoothstep(1.0, 0.90, r2)) * (0.5 + 0.6 * key);
+        {
+          vec3 at_ = own + to_ * most * 0.5; vec2 p2 = (abs(wall.y) > 0.5 ? at_.xz : abs(wall.x) > 0.5 ? at_.zy : at_.xy) * vec2(11.0, 8.0) + id * 3.7, c2 = floor(p2); vec3 h2 = hash33(vec3(c2, id));
+          float size2 = 0.05 + 0.17 * h2.z * h2.z, r2 = length((p2 - c2 - 0.25 - 0.5 * h2.xy) * vec2(1.0, 0.8)) / size2; if (fract(h2.x * 7.31 + h2.y * 3.7) > 0.56 && r2 < 1.0) seen += vec3(0.75, 0.88, 0.95) * (0.10 + 0.75 * smoothstep(0.45, 0.95, r2) * smoothstep(1.0, 0.90, r2)) * (0.5 + 0.6 * key);
         }
       }
       // The lamp: where it stands, beyond or aside, a soft spot; and all it sends in is gathered on the wall across from it.
