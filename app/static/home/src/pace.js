@@ -29,6 +29,7 @@ const QUICK = 1000 / 52;   // ms: a machine that started below its best is tried
 const HELPED = 0.88;       // a step has helped when the typical frame is at most this share of what it was
 const LOOK_BACK = 4000;    // ms of good frames before the one look back up
 const SHARE = 0.5;         // at rest the GPU works at most this share of the time: what a slow one has to spare is for the hand's first move
+const PLAIN = 2 * SLOW;    // ms: a picture at rest that takes longer than this says so of motion too (a GPU at rest is slowed down by its own thrift: not less)
 const TIRED = 60;          // ms: a picture at rest that takes longer than this holds everything else on the page up, and gives way too
 const KEPT = 'tribar:pace';   // sessionStorage: "<theme> <moving> <still>", what this machine draws in time
 
@@ -74,7 +75,7 @@ export function createPace({ start, of = '', most = 0 }) {
   const times = [];
   let { moving, still } = start;
   if (still < moving) still = moving;
-  let spent = 0, passed = 0, skip = SETTLE, slow = 0, late = 0, lasted = 0, least = 0, heavy = -1, before = null, closed = false, good = 0, back = most, looked = !!recall(of), slowed = false, tired = 0, took = 0, quick = 0, unasked = 0, rests = 0;
+  let spent = 0, passed = 0, skip = SETTLE, slow = 0, late = 0, lasted = 0, least = 0, heavy = -1, before = null, closed = false, good = 0, back = most, looked = !!recall(of), slowed = false, tired = 0, took = 0, quick = 0, unasked = 0, rests = 0, dull = 0;
   const keep = () => { try { sessionStorage.setItem(KEPT, `${of} ${moving} ${still}`); } catch { /* storage may be off */ } };
   // Up, both; down, the one in motion alone.
   const draw = (next) => { moving = next; if (next > still) still = next; };
@@ -138,6 +139,9 @@ export function createPace({ start, of = '', most = 0 }) {
       if (rests < 6) rests++;
       took = took ? took + (ms - took) * 0.5 : ms;
       tired = ms > TIRED ? tired + 1 : 0;
+      // One that needs that long for a still picture will for a moving one: known before the hand's first move, not from it.
+      dull = ms > PLAIN ? dull + 1 : 0;
+      if (dull >= 3 && !slowed && !before && moving === still && moving > LOWEST) { back = moving; slowed = true; moving = lower(ms); keep(); }
       if (tired < 3) return;
       const next = Math.max(Math.min(still, LOWEST), still * Math.max(STEEP, Math.sqrt(0.75 * TIRED / ms)));
       tired = 0;
