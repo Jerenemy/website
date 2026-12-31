@@ -165,7 +165,11 @@ def _digest(path: str, mtime_ns: int, size: int) -> str:
 def asset_url(filename: str) -> str:
     """A stylesheet's or script's URL with its content in it (?v=<hash>), so a page never runs a
     file from another deploy: Cloudflare lets browsers keep /static/ for hours whatever nginx says,
-    and one old module beside a new one stops the homepage's scene."""
+    and one old module beside a new one stops the homepage's scene. This site serves them from
+    /assets/, to be kept for a year (app/assets.py); EAR, which loads this file by itself, from /static/."""
+    if "assets" in current_app.blueprints:
+        from .assets import address
+        return address(filename)
     file = Path(current_app.static_folder) / filename
     try:
         stat = file.stat()
@@ -177,8 +181,9 @@ def asset_url(filename: str) -> str:
 def module_map(*folders: str) -> dict[str, str]:
     """Import map entries for the modules of static folders: `import './x.js'` inside them
     resolves to the plain URL, which the map turns into the versioned one."""
+    plain = "assets.asset" if "assets" in current_app.blueprints else "static"
     names = [f"{folder}/{p.name}" for folder in folders for p in sorted((Path(current_app.static_folder) / folder).glob("*.js"))]
-    return {url_for("static", filename=name): asset_url(name) for name in names}
+    return {url_for(plain, filename=name): asset_url(name) for name in names}
 
 
 def prefetch_paths(works: list[dict], links: list[dict]) -> list[str]:

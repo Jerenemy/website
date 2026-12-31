@@ -21,11 +21,11 @@ class TheFatesPageTests(unittest.TestCase):
         self.assertIn("<h1>The Fates</h1>", self.html)
 
     def test_every_local_asset_exists_and_nothing_loads_from_elsewhere(self):
-        paths = re.findall(r'(?:src|href|data-src)="(/static/[^"?]+)', self.html)
+        paths = re.findall(r'(?:src|href|data-src)="(/(?:static|assets)/[^"?]+)', self.html)
         paths += re.findall(r'content="https://jeremyzay\.com(/static/[^"]+)"', self.html)
         self.assertGreater(len(paths), 15)
         for path in paths:
-            self.assertTrue((STATIC / path[len("/static/"):]).is_file(), path)
+            self.assertTrue((STATIC / path.split("/", 2)[2]).is_file(), path)
         css = (STATIC / "thefates" / "thefates.css").read_text()
         for url in re.findall(r'url\("([^"]+)"\)', css):
             self.assertTrue((STATIC / "thefates" / url).is_file(), url)

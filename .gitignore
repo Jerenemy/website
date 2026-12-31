@@ -17,6 +17,7 @@
 !app/extensions.py
 !app/design.py
 !app/seo.py
+!app/assets.py
 # !tests/
 # !tests/test_wtt.py
 # blueprints
@@ -124,6 +125,8 @@
 !app/static/home/vendor/
 !app/static/home/vendor/three-r186/
 !app/static/home/vendor/three-r186/three.module.min.js
+!app/static/home/built/
+!app/static/home/built/*
 # static site: the design system (tokens, themes, pieces, motion, works' renderings, its guide)
 !app/static/site/
 !app/static/site/*
@@ -240,6 +243,7 @@ app/blog/*.pyc
 !design/homepage-demo/index.html
 !design/homepage-demo/data.js
 !design/homepage-demo/package.json
+!design/homepage-demo/package-lock.json
 !design/homepage-demo/src
 !design/homepage-demo/styles.css
 !design/homepage-demo/vendor
@@ -266,6 +270,7 @@ app/blog/*.pyc
 !tests/data/tiles.heic
 !tests/test_seo.py
 !tests/test_steady.py
+!tests/test_assets.py
 
 # macOS folder metadata, wherever an allowlist above reaches
 .DS_Store

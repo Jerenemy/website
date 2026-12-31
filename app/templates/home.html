@@ -46,20 +46,23 @@
       };
       addEventListener('error', function (e) {
         if (window.__demo) return;
-        var own = e.target && e.target !== window ? e.target.id === 'scene' : /\/static\/(home|site\/themes)\//.test(e.filename || '');
+        var own = e.target && e.target !== window ? e.target.id === 'scene' : /\/(static|assets)\/(home|site\/themes)\//.test(e.filename || '');
         if (own) window.__retry();
       }, true);
     })();
   </script>
-  {%- set three = url_for('static', filename='home/vendor/three-r186/three.module.min.js') %}
-  {#- The modules import each other by plain name; the map gives each its version (app/design.py). #}
+  {%- if not home_built %}
+  {#- The modules as they are written import each other by plain name; the map gives each its version (app/design.py).
+      Built (app/assets.py), they are a few files that name each other by their contents. #}
+  {%- set three = asset_url('home/vendor/three-r186/three.module.min.js') %}
   <script type="importmap">{{ {"imports": dict({"three": three}, **module_map("home/src", "site/works"))} | tojson }}</script>
-  {#- Every module up front, so the browser fetches them together instead of one import depth at a time. #}
   {%- if home_view != "list" %}
   <link rel="modulepreload" href="{{ three }}">
   {%- endif %}
+  {%- endif %}
+  {#- Every module up front, so the browser fetches them together instead of one import depth at a time. #}
   {%- for module in home_modules %}
-  <link rel="modulepreload" href="{{ asset_url('home/src/' ~ module) }}">
+  <link rel="modulepreload" href="{{ module }}">
   {%- endfor %}
   {%- if site_theme_scene and home_view != "list" %}
   <link rel="modulepreload" href="{{ site_theme_scene }}">
