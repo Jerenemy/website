@@ -20,7 +20,10 @@ The scene is drawn by Flint (`app/static/flint/flint.js`, guide in the README be
 After changing a theme's `scene.js` or a shader in `app/static/home/src/`, run
 `node design/homepage-demo/tools/check-themes.mjs` (add `--themes <name>` for one): it builds every
 shader in a headless browser and reports a mistake by theme, hook and line. `window.__demo.drawn()`
-gives the frame as JSON in the browser.
+gives the frame as JSON in the browser. A change that is meant to leave the pictures alone is checked
+with `tools/pictures.mjs --out after --against before`, and what a look costs with
+`tools/profile.mjs --gpu` (per draw, in ms on the card). Each tool takes `--gpu` to draw on the
+machine's own graphics card.
 
 ## Portfolio data
 

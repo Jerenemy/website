@@ -291,10 +291,15 @@ export class Texture {
 }
 
 /** A picture that is drawn into instead of onto the page (gpu.render's `target`), then read as `target.texture`.
- *  Colour only: it has no depth. What it holds is lost with the context, and when its size changes. */
+ *  Colour only, unless `depth` is asked for: then it has a depth and a stencil of its own, so draws that test
+ *  against one another (and stencil marks) work in it as on the page. That is what a pass at a smaller size needs:
+ *  see-through things that are dear by the pixel (a march through a volume) drawn into a Target a half or a third
+ *  of the frame a side, behind the solid things restated without colour (Draw, `colour: false`), then laid over
+ *  the page by one draw that reads `target.texture`. What it holds is lost with the context, and when its size
+ *  changes. */
 export class Target {
-  constructor({ width = 1, height = 1, filter = 'linear' } = {}) {
-    this.width = width; this.height = height;
+  constructor({ width = 1, height = 1, filter = 'linear', depth = false } = {}) {
+    this.width = width; this.height = height; this.depth = !!depth; this._depth = null; this._depthSize = '';
     this.texture = new Texture({ width, height, filter });
     this._handle = null; this._made = 0; this._gpu = null;
   }
@@ -326,18 +331,27 @@ const COMPARE = { always: 'ALWAYS', equal: 'EQUAL', notequal: 'NOTEQUAL' }, STEN
  *                  per pixel; `test` is against `ref`, `pass` is what a drawn pixel leaves, and a mask of 0 leaves the marks alone
  * @param coverage  true: the alpha it writes becomes how much of the pixel it covers, so an edge cut in the shader is as
  *                  smooth as a triangle's (where the picture is multisampled)
+ * @param colour    false: it writes depth and stencil marks but no colour. For restating solid things in a pass of
+ *                  their own (a Target with depth), so that what is drawn there after them is hidden where they are.
+ * @param behind    a Target, for a thing one can see through: just before this is drawn, the picture as it stands (all
+ *                  that was drawn before it this frame: the air, and whatever stands behind) is copied into it, and the
+ *                  shaders may read it as `behind.texture`, to bend it, blur it or tint it. One copy a frame for each
+ *                  Target, however many draws name it: the first of them in `order` decides what it holds. It holds the
+ *                  page's own colours (sRGB, as they were written), at the frame's size, first row at the bottom, so
+ *                  gl_FragCoord.xy / its size is this pixel in it.
  * @param visible   false: left out
  */
 export class Draw {
-  constructor({ name, order = 0, vertex, fragment, uniforms = {}, geometry, model = null, depth = true, blend = null, stencil = null, coverage = false, visible = true }) {
+  constructor({ name, order = 0, vertex, fragment, uniforms = {}, geometry, model = null, depth = true, blend = null, stencil = null, coverage = false, colour = true, behind = null, visible = true }) {
     if (!name) throw new Error('flint: a draw needs a name (errors are reported by it)');
     if (typeof vertex !== 'string' || typeof fragment !== 'string') throw new TypeError(`flint: draw "${name}" needs a vertex and a fragment shader (strings)`);
     if (!(geometry instanceof Geometry)) throw new TypeError(`flint: draw "${name}" needs a Geometry`);
     if (blend !== null && !BLENDS[blend]) throw new Error(`flint: draw "${name}": unknown blend '${blend}' (${Object.keys(BLENDS).join(', ')}, or null)`);
     if (stencil && (!COMPARE[stencil.test] || !STENCIL_OPS[stencil.pass])) throw new Error(`flint: draw "${name}": a stencil is { ref, test: ${Object.keys(COMPARE).join(' | ')}, pass: ${Object.keys(STENCIL_OPS).join(' | ')} }`);
+    if (behind !== null && !(behind instanceof Target)) throw new TypeError(`flint: draw "${name}": behind is a Target (what was drawn so far is copied into it)`);
     for (const [key, cell] of Object.entries(uniforms)) if (cell === null || typeof cell !== 'object' || !('value' in cell)) throw new TypeError(`flint: draw "${name}": uniform ${key} must be a cell, { value }`);
     const d = depth === true ? { test: true, write: true } : depth === false ? { test: false, write: false } : { test: depth.test !== false, write: depth.write !== false };
-    Object.assign(this, { name, order, vertex, fragment, uniforms, geometry, model, depth: d, blend, stencil, coverage, visible });
+    Object.assign(this, { name, order, vertex, fragment, uniforms, geometry, model, depth: d, blend, stencil, coverage, colour, behind, visible });
     this._program = null; this._cells = null; this._made = 0;
   }
 }
@@ -447,11 +461,12 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
   let made = 1;                       // which context this is: anything handed to an earlier one is handed over again
   let parallel = null, multi = null, loser = null, empty = null;
   const programs = new Map(), problems = [], said = new Set();
-  const stats = { calls: 0, triangles: 0, points: 0 };
+  const stats = { calls: 0, triangles: 0, points: 0, copies: 0 };
   const now = {};                     // the card's state, as last set here
   const scratch = new Mat4(), IDENTITY = new Mat4(), sorted = [];
   let counts = new Int32Array(16), offsets = new Int32Array(16);
   let pixelWidth = canvas.width, pixelHeight = canvas.height, clearAlpha = 1;
+  let turn = 0, probe = null;         // which render() this is; and, while profile() runs, what times each draw
 
   const problem = (level, where, message, more = {}) => {
     const key = `${level}|${where}|${message}|${more.source ?? ''}|${more.line ?? ''}`;
@@ -601,11 +616,36 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
     if (target._made === made && !fresh) return target._handle;
     if (fresh) t.needsUpdate = true;
     const handle = texture(t);
-    if (target._made !== made) { target._handle = gl.createFramebuffer(); target._made = made; target._gpu = api; }
+    if (target._made !== made) { target._handle = gl.createFramebuffer(); target._made = made; target._gpu = api; target._depth = null; }
     gl.bindFramebuffer(gl.FRAMEBUFFER, target._handle);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, handle, 0);
+    if (target.depth) {
+      const size = `${t.width}x${t.height}`;
+      if (!target._depth) { target._depth = gl.createRenderbuffer(); target._depthSize = ''; }
+      if (target._depthSize !== size) {
+        gl.bindRenderbuffer(gl.RENDERBUFFER, target._depth);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, t.width, t.height);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, target._depth);
+        target._depthSize = size;
+      }
+    }
     now.frame = target._handle;
     return target._handle;
+  }
+  /** The picture as it stands, copied into a Target for the draws that look through themselves (Draw, `behind`). */
+  function grab(draw, into, width, height, scissor) {
+    const t = draw.behind;
+    t._turn = turn;
+    if (t === into) { problem('error', `draw "${draw.name}"`, 'its `behind` is the Target the frame is being drawn into: a picture cannot be copied into itself'); return; }
+    t.setSize(width, height);
+    const tex = t.texture;
+    if (tex._made !== made || tex._width !== width || tex._height !== height) tex.needsUpdate = true;
+    const handle = texture(tex);       // (bound on unit 0 by this when it was made anew)
+    bind(0, handle);
+    if (scissor) gl.disable(gl.SCISSOR_TEST);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+    if (scissor) gl.enable(gl.SCISSOR_TEST);
+    stats.copies++;
   }
   /** The vertex array that reads a geometry for a program: each attribute the program reads, from the buffer of its name. */
   function arrayFor(draw, p) {
@@ -640,6 +680,7 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
     flag('blend', gl.BLEND, draw.blend !== null);
     if (draw.blend !== null && now.blendAs !== draw.blend) { const b = BLENDS[draw.blend]; gl.blendFuncSeparate(gl[b[0]], gl[b[1]], gl[b[2]], gl[b[3]]); now.blendAs = draw.blend; }
     flag('coverage', gl.SAMPLE_ALPHA_TO_COVERAGE, draw.coverage);
+    if (now.colour !== draw.colour) { gl.colorMask(draw.colour, draw.colour, draw.colour, draw.colour); now.colour = draw.colour; }
     const s = draw.stencil;
     flag('stencil', gl.STENCIL_TEST, !!s);
     if (s && now.stencilAs !== s) {
@@ -746,11 +787,20 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
       if (clear) {
         if (now.depthWrite !== true) { gl.depthMask(true); now.depthWrite = true; }
         if (now.stencilMask !== 0xff) { gl.stencilMask(0xff); now.stencilMask = 0xff; now.stencilAs = null; }
+        if (now.colour !== true) { gl.colorMask(true, true, true, true); now.colour = true; }
         gl.clearColor(0, 0, 0, clearAlpha);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       }
-      stats.calls = stats.triangles = stats.points = 0;
-      for (const draw of inOrder(draws)) if (draw.visible) drawOne(draw, camera);
+      stats.calls = stats.triangles = stats.points = stats.copies = 0;
+      turn++;
+      const width = target ? target.width : pixelWidth, height = target ? target.height : pixelHeight;
+      for (const draw of inOrder(draws)) {
+        if (!draw.visible) continue;
+        const g = draw.geometry;
+        if (g.instances === 0 || (g.ranges && g.ranges.length === 0)) continue;
+        const copy = draw.behind && draw.behind._turn !== turn ? () => grab(draw, target, width, height, scissor) : null;
+        if (probe) probe(draw, camera, copy); else { if (copy) copy(); drawOne(draw, camera); }
+      }
     },
     /** Has every shader of these draws built, off the main thread where the browser can, before a frame needs them.
      *  Resolves when they are ready (at once where the browser cannot say). Errors are reported when first drawn. */
@@ -776,13 +826,59 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
           const g = d.geometry;
           return {
             name: d.name, order: d.order, visible: d.visible, built: p ? p.ok : null,
-            depth: d.depth, blend: d.blend, stencil: d.stencil, coverage: d.coverage,
+            depth: d.depth, blend: d.blend, stencil: d.stencil, coverage: d.coverage, colour: d.colour, behind: !!d.behind,
             geometry: { mode: g.mode, attributes: Object.fromEntries(Object.entries(g.attributes).map(([k, b]) => [k, `${b.count} x ${b.size}${b.instanced ? ' an instance' : ''}`])), indices: g.index ? g.index.array.length : 0, instances: g.instances, ranges: g.ranges ? g.ranges.length : null },
             reads: p ? p.names.slice() : [], given: Object.keys(d.uniforms).length,
           };
         }),
         problems: problems.slice(),
       };
+    },
+    /**
+     * What each draw of a frame costs the card. Draws the list `frames` times (and once before, uncounted, so that
+     * nothing is being built or handed over), with a clock round every draw, and resolves to
+     *   { timer, frames, total, draws: [{ name, order, ms, share }] }       ms: a frame's worth, the middle of the frames
+     * `timer` says how it was timed: 'gpu' where the browser lets the card time itself
+     * (EXT_disjoint_timer_query_webgl2: the card's own time, to about a tenth of a millisecond), else 'wait': the
+     * time until the card says it has finished the draw, which is coarser and counts the asking. A draw that costs
+     * too little to see is best asked about at a larger size (resize first). The copy a draw's `behind` asks for is
+     * counted as that draw's. Nothing else may draw meanwhile.
+     */
+    profile(draws, options = {}, frames = 8) {
+      if (gl.isContextLost()) return Promise.resolve(null);
+      const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'), pixel = new Uint8Array(4);
+      const times = new Map(), waiting = [];
+      const add = (draw, ms) => { if (!times.has(draw)) times.set(draw, []); times.get(draw).push(ms); };
+      const drain = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      const clocked = ext
+        ? (draw, camera, copy) => { const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); if (copy) copy(); drawOne(draw, camera); gl.endQuery(ext.TIME_ELAPSED_EXT); waiting.push([draw, q]); }
+        : (draw, camera, copy) => { drain(); const t = performance.now(); if (copy) copy(); drawOne(draw, camera); drain(); add(draw, performance.now() - t); };
+      api.render(draws, options);
+      if (ext) gl.getParameter(ext.GPU_DISJOINT_EXT);      // (asking clears it)
+      probe = clocked;
+      try { for (let f = 0; f < frames; f++) api.render(draws, options); } finally { probe = null; }
+      const report = () => {
+        const middle = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
+        const rows = inOrder(draws).filter((d) => times.has(d)).map((d) => ({ name: d.name, order: d.order, ms: middle(times.get(d)) }));
+        const total = rows.reduce((sum, r) => sum + r.ms, 0);
+        for (const r of rows) r.share = total > 0 ? r.ms / total : 0;
+        return { timer: ext ? 'gpu' : 'wait', frames, total, draws: rows };
+      };
+      if (!ext) return Promise.resolve(report());
+      return new Promise((resolve) => {
+        const from = made;
+        const look = () => {
+          if (from !== made || gl.isContextLost()) { resolve(report()); return; }
+          const torn = gl.getParameter(ext.GPU_DISJOINT_EXT);     // the card was interrupted: what it timed meanwhile is worthless
+          while (waiting.length && gl.getQueryParameter(waiting[0][1], gl.QUERY_RESULT_AVAILABLE)) {
+            const [draw, q] = waiting.shift();
+            if (!torn) add(draw, gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6);
+            gl.deleteQuery(q);
+          }
+          if (waiting.length) setTimeout(look, 4); else resolve(report());
+        };
+        look();
+      });
     },
     /** Test hooks: have the browser take the context away, and give it back. */
     lose() { loser?.loseContext(); },
@@ -792,7 +888,7 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
       if (thing._made !== made || gl.isContextLost()) { thing._made = 0; return; }
       if (thing instanceof Buffer) gl.deleteBuffer(thing._handle);
       else if (thing instanceof Texture) { gl.deleteTexture(thing._handle); for (let k = 0; k < now.units.length; k++) if (now.units[k] === thing._handle) now.units[k] = undefined; }
-      else if (thing instanceof Target) gl.deleteFramebuffer(thing._handle);
+      else if (thing instanceof Target) { gl.deleteFramebuffer(thing._handle); if (thing._depth) gl.deleteRenderbuffer(thing._depth); thing._depth = null; }
       else if (thing instanceof Geometry) { for (const a of thing._arrays.values()) gl.deleteVertexArray(a.handle); thing._arrays.clear(); now.array = null; }
       thing._made = 0; thing._handle = null;
     },

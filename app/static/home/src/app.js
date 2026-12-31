@@ -205,6 +205,9 @@ window.__demo = {
   /** What is drawn, in order, and what went wrong: a shader that did not build is named with the theme's hook and
    *  the line in it (static/flint/flint.js; design/homepage-demo/tools/check-themes.mjs reads this for every theme). */
   drawn: () => (app ? app.frame.drawn() : null),
+  /** What each draw costs the card, in ms a frame: resolves to { timer, total, draws: [{ name, order, ms, share }] }
+   *  (static/flint/flint.js profile). On a fast card ask at a large size, or the numbers are too small to tell apart. */
+  profile: (frames, options) => (app ? app.frame.profile(frames, options) : Promise.resolve(null)),
   sharpness: (dpr) => (app ? app.frame.sharpness(dpr) : 0),
   /** The door's light transport against an independent line-of-sight test, model and GPU (src/probe.js,
    *  fetched on the first call, so it never loads for a visitor). Resolves to the result. */

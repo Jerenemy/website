@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Every theme's shaders, built in a real browser, and what the renderer says of them:
-//   node tools/check-themes.mjs [--themes a,b] [--url http://localhost:5000] [--chrome /path/to/chrome] [--json] [--strict]
+//   node tools/check-themes.mjs [--themes a,b] [--url http://localhost:5000] [--chrome /path/to/chrome] [--gpu] [--json] [--strict]
 //
 // A theme is GLSL handed to the scene as strings (src/theme.js), so a mistake in one shows only when a browser
 // compiles it, and then as a line number in a shader nobody wrote by hand. This opens each theme's page, on a desk
@@ -15,35 +15,10 @@
 // error, a page that threw, or a theme that never drew (and on a warning, with --strict). With no --url it serves
 // this folder itself for as long as it runs. Needs playwright (or playwright-core with --chrome, or CHROME set).
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
-import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { arg, has, open, root, themes as asked } from './browser.mjs';
 
-const require = createRequire(import.meta.url), here = path.dirname(fileURLToPath(import.meta.url)), demo = path.join(here, '..');
-const arg = (name, or) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? or : process.argv[i + 1]; };
-const has = (name) => process.argv.includes(`--${name}`);
-let chromium;
-try { ({ chromium } = require('playwright')); } catch { try { ({ chromium } = require('playwright-core')); } catch { console.error('check-themes: needs playwright (npm i playwright) or playwright-core with --chrome'); process.exit(2); } }
-
-const root = path.join(here, '../../../app/static/site/themes');
-const themes = arg('themes', '')?.split(',').filter(Boolean);
-if (!themes.length) themes.push('void', ...fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, 'theme.css'))).sort());   // the hidden ones too: they are still drawn when asked for
-
-/** This folder over HTTP, for as long as the check runs (its links into app/static are followed). */
-function serve() {
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2' };
-  const server = http.createServer((req, res) => {
-    let file = path.join(demo, path.normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)));
-    if (!file.startsWith(demo)) { res.writeHead(403).end(); return; }
-    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
-    fs.readFile(file, (err, data) => {
-      if (err) { res.writeHead(404).end(); return; }
-      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' }).end(data);
-    });
-  });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
-}
+const themes = asked();
 
 /** Where in the repo a problem's line is, when it is in a theme's own GLSL and that line is written only once: the
  *  renderer knows the piece and the line within it, and the piece's text is somewhere in the theme's folder. */
@@ -57,13 +32,7 @@ function whereInRepo(problem) {
   return found.length === 1 ? found[0] : null;
 }
 
-const server = arg('url') ? null : await serve();
-const url = arg('url') || `http://127.0.0.1:${server.address().port}`;
-const chrome = arg('chrome', process.env.CHROME);
-const browser = await chromium.launch({
-  ...(chrome ? { executablePath: chrome } : {}),
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
-});
+const { browser, url, close } = await open();
 const WAYS = [
   { name: 'desk', context: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 } },
   { name: 'phone', context: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } },
@@ -95,8 +64,7 @@ for (const theme of themes) {
     for (const t of row.threw) console.log(`  the page threw: ${t}`);
   }
 }
-await browser.close();
-server?.close();
+await close();
 if (has('json')) console.log(JSON.stringify(report, null, 1));
 else console.log(`${themes.length} themes, ${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`);
 process.exit(errors || (has('strict') && warnings) ? 1 : 0);

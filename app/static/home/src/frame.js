@@ -19,7 +19,8 @@
 // grey (src/monument.js). Its hold on the stone never breathes.
 //
 // Under reduced motion the clock is frozen, so once everything has landed and nothing is
-// pending the renderer is left alone until an intent marks the picture dirty. With motion
+// pending the picture is drawn once more and then the renderer is left alone until an intent
+// marks the picture dirty. With motion
 // allowed the idle life (grain, dust, the breathing light, the drifting air) changes the
 // picture every frame but slowly, so a settled scene is drawn at a fraction of the rAF rate;
 // an intent, a travel or an idle beat (src/idle.js) brings it back to full rate at once.
@@ -580,6 +581,7 @@ export function createFrame(parts, hooks) {
   }
   /** One step of everything, then a render when the picture can have changed. @returns whether it rendered */
   let measuring = false;     // cost() draws for itself
+  let confirmed = true;      // the picture at rest has been drawn once more (see the frame loop)
   function advance(dt) {
     const { calm } = state;
     if (!calm) state.clock += dt;       // reduced motion freezes every time-driven effect, grain included
@@ -648,8 +650,17 @@ export function createFrame(parts, hooks) {
       && light.resting && stone.resting && tilt.resting && splay.resting && trade.resting && echo.resting && dim.resting && lifts.resting && idle.resting
       && impact.age > IMPACT.life && !(!calm && dust.bursting(state.clock));   // a calm clock never expires a burst
     const due = state.dirty || !state.settled || (!calm && ticks % MOTION.idleRenderEvery === 0);
-    if (!due || measuring) return false;
-    stage.render(); state.renders++; state.dirty = false;
+    if (measuring) return false;
+    if (!due) {
+      // One frame more once the picture has come to rest. The frame before it may have been the first drawn into a
+      // drawing buffer just made (a load, a resize), and on some cards that one is not to be trusted: seen on an
+      // NVIDIA card under ANGLE, where with antialiasing the stencil marks of such a frame came out wrong in places and
+      // blocks were misdrawn at the seam, or left out. With motion allowed the idle frames would paint over it; under
+      // reduced motion nothing would, and it would stay. The frame after it is right.
+      if (!confirmed) { confirmed = true; stage.render(); state.renders++; return true; }
+      return false;
+    }
+    stage.render(); state.renders++; state.dirty = false; confirmed = false;
     if (!drawn) { drawn = true; ui.drawn(); }   // the first real frame exists: fade the canvas up
     return true;
   }
@@ -816,6 +827,14 @@ export function createFrame(parts, hooks) {
     /** The frame as data: every draw in the order it is drawn, its state, whether its shaders built, and every
      *  problem the renderer has met (static/flint/flint.js describe). */
     drawn: () => ({ ...stage.gpu.describe(stage.draws), aside: stage.gpu.describe(stage.aside?.painted ?? []).draws }),
+    /** What each draw of the frame as it stands costs the card, in ms (static/flint/flint.js profile): the blocks or
+     *  bodies, the air laid down, the light, the dust. Resolves to the report. The scene holds still meanwhile.
+     *  `without`: names of draws to leave out (a name covers its parts: 'light' is 'light: core' too), to see what the rest costs alone. */
+    profile(frames = 8, { without = [] } = {}) {
+      measuring = true;
+      const draws = stage.draws.filter((d) => !without.some((name) => d.name === name || d.name.startsWith(`${name}:`)));
+      return stage.gpu.profile(draws, { camera: stage.camera }, frames).finally(() => { measuring = false; stage.render(); });
+    },
     cost(frames = 6, rounds = 5) {
       const { gl, gpu } = stage, pixel = new Uint8Array(4);
       const drain = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);

@@ -40,12 +40,13 @@ gpu.render([draw], { camera });
 | `Buffer(array, size, { instanced, dynamic, index })` | Numbers for the card. Change `array`, set `needsUpdate`. |
 | `Geometry({ attributes, index, mode, instances, ranges })` | Named buffers. `mode` is `'triangles'` or `'points'`. `ranges` draws only some runs of the index, in one call where the browser can. |
 | `Texture({ data, width, height, format, filter })` | `rgba8`, `srgb8`, `r8` or `rgba32f`; `linear` or `nearest`. |
-| `Target({ filter })` | A picture drawn into, then read as `target.texture`. |
-| `Draw({ name, order, vertex, fragment, uniforms, geometry, model, depth, blend, stencil, coverage, visible })` | One thing drawn. `blend` is `null`, `'add'`, `'screen'` or `'over'`. |
+| `Target({ filter, depth })` | A picture drawn into, then read as `target.texture`. With `depth` it has a depth and a stencil of its own. |
+| `Draw({ name, order, vertex, fragment, uniforms, geometry, model, depth, blend, stencil, coverage, colour, behind, visible })` | One thing drawn. `blend` is `null`, `'add'`, `'screen'` or `'over'`. `behind` is a Target that is handed the picture so far (below). `colour: false` writes depth and stencil only. |
 | `Camera`, `Vec2/3/4`, `Quat`, `Mat3`, `Mat4` | The arithmetic the scene uses, with three.js's method names. |
 | `box()`, `quad(w, h)` | A unit cube's buffers; a rectangle's geometry. |
 | `gpu.render(draws, { camera, target, scissor, clear })` | Draws a list. |
 | `gpu.compile(draws)` | Builds shaders ahead of the first frame, off the main thread where the browser can. |
+| `gpu.profile(draws, options, frames)` | What each draw costs the card, in ms, by the card's own clock where the browser has one. |
 
 Everything is described first and handed to the card when first drawn, so a description can be made
 before there is a context, and it is handed over again by itself after the browser takes the context
@@ -83,12 +84,57 @@ It opens each theme on a desk and on a phone in a headless browser, builds every
 each problem with the file and line in the repository (`at app/static/site/themes/wood/scene.js:47`).
 It exits 1 on an error. `--themes wood,jelly` checks some; `--json` gives the report as data. It
 needs `playwright` (or `playwright-core` with `--chrome /path/to/chrome`).
+## See-through things: refraction, glass, marched volumes
+
+Three things a scene graph hides are plain here, because the frame is a list drawn in an order you
+chose.
+
+**What is behind me.** A draw with `behind: aTarget` is handed the picture as it stands just before
+it is drawn: the air and every draw of a lower `order`, neighbours included. Read it in the shader
+as `aTarget.texture` at `gl_FragCoord.xy / size`, moved by however the surface bends the view:
+
+```js
+const seen = new Target();
+new Draw({ name: 'water', order: 2, behind: seen, uniforms: { uBehind: { value: seen.texture }, ... }, ... });
+// fragment: vec3 through = texture2D(uBehind, gl_FragCoord.xy / uFrame + bend).rgb;
+```
+
+It is one copy a frame for each Target, however many draws name it, and none in a frame where no
+such draw is visible. The first draw in `order` that names a Target decides what it holds, so to
+see blocks through a block, draw the solid ones at a lower `order` than the clear ones. The copy
+holds the page's own colours (sRGB, as written). It costs what it copies: on an RTX 3090, 0.12 ms
+at 1920 x 1080, 0.38 ms at 3840 x 2160, 0.63 ms at 5120 x 2880.
+
+**A pass at a smaller size.** A march through a volume costs by the pixel. Draw it into a Target a
+half or a third of the frame a side and lay that over the page with one draw:
+
+```js
+const small = new Target({ depth: true });                 // setSize(w / 2, h / 2) when the frame's size changes
+gpu.render([...solids.map(restated), ...volumes], { camera, target: small });
+// restated: the same geometry and vertex shader with `colour: false`, so solids hide what is behind them
+// and leave no colour; then one Draw on the page with blend 'over' reading small.texture.
+```
+
+**What it costs.** `gpu.profile` (and `__demo.profile()` on the page, `tools/profile.mjs` from a
+shell) times each draw on the card, so a look is tuned by measurement: step counts, early outs, the
+size of the smaller pass. A draw's `behind` copy is counted as that draw's.
 
 **Ask the page what it drew.** In any browser's console, or from a test:
 
 ```js
 __demo.drawn()   // { size, draws: [{ name, order, visible, built, depth, blend, geometry, reads }], aside, problems }
 __demo.cost()    // what a frame costs, in ms, and how many calls and triangles it is
+await __demo.profile()   // { timer, total, draws: [{ name, order, ms, share }] }: what each draw costs the card
+```
+
+**From a shell** (each takes `--themes a,b`, `--url`, `--chrome`, and `--gpu` to draw on the machine's
+own card instead of in software; they need `playwright`):
+
+```bash
+node design/homepage-demo/tools/check-themes.mjs      # every theme builds; a mistake by file and line
+node design/homepage-demo/tools/profile.mjs --gpu     # each theme's frame, draw by draw, in ms on the card
+node design/homepage-demo/tools/pictures.mjs --out after --against before   # are the pictures still the same?
+node design/homepage-demo/tools/check-renderer.mjs    # the renderer alone, read back pixel by pixel
 ```
 
 **The proofs that need no browser:**
@@ -111,6 +157,19 @@ On every theme, four views each (60 captures, software rendering, the scene's cl
   200 to 260 ms to about 40 ms.
 * A frame costs the same. Its time was always in the themes' shaders, which are unchanged, not in
   the engine.
+
+On a graphics card (an NVIDIA RTX 3090, headless Chrome through ANGLE):
+
+* All 15 themes, at a desk's size and a phone's, are identical to three.js's, bit for bit, with
+  antialiasing off (30 of 30), and two runs of Flint are identical to each other.
+* With antialiasing on, that driver's first frame into a new drawing buffer is not to be trusted
+  under either renderer: blocks at the seam come out misdrawn, and under three.js most of the
+  monument was sometimes left out. The frame after it is right, so the scene now draws one frame
+  more when it comes to rest (`src/frame.js`), and the picture tool asks for no antialiasing there.
+* Every theme draws in 1 to 6 ms a frame at 5120 x 2880, draw by draw in `tools/profile.mjs`. The
+  blocks' own shaders are most of it in every theme; laying the air down is 0.2 ms.
+* The renderer's own proof (`tools/check-renderer.mjs`, 42 checks read back from the frame) passes
+  on the card and in software.
 
 ## Where it is used
 

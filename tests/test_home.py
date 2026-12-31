@@ -964,6 +964,28 @@ class ShippedAssetsTests(unittest.TestCase):
         run = subprocess.run(["node", str(ROOT / "design/homepage-demo/tools/check-flint.mjs")], capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
 
+    def test_the_tools_that_drive_a_browser_are_whole(self):
+        """check-themes, check-renderer, profile and pictures need a browser, which this suite has not: here only
+        that each is there, parses, and takes its browser from the one module they share."""
+        tools = ROOT / "design" / "homepage-demo" / "tools"
+        for name in ("check-themes", "check-renderer", "profile", "pictures"):
+            text = (tools / f"{name}.mjs").read_text()
+            self.assertIn("from './browser.mjs'", text, name)
+            if shutil.which("node"):
+                run = subprocess.run(["node", "--check", str(tools / f"{name}.mjs")], capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("--use-angle=gl-egl", (tools / "browser.mjs").read_text())   # --gpu: the machine's own card
+
+    def test_a_see_through_draw_is_handed_what_is_behind_it(self):
+        """The renderer's part in refraction and marched volumes: a draw's `behind`, a Target with depth, a draw
+        without colour, and the clock round each draw. Proved in a browser by tools/check-renderer.mjs."""
+        text = FLINT.read_text()
+        for needle in ("behind = null", "depth = false } = {}", "colour = true", "profile(draws, options = {}, frames = 8)", "copyTexSubImage2D"):
+            self.assertIn(needle, text)
+        proof = (ROOT / "design/homepage-demo/tools/check-renderer.mjs").read_text()
+        for needle in ("a pane shows what is behind it, moved", "in a Target with depth the nearer hides the farther", "profile names every draw, in order"):
+            self.assertIn(needle, proof)
+
     @unittest.skipUnless(shutil.which("git") and (ROOT / ".git").exists(), "needs a git checkout")
     def test_homepage_files_are_not_git_ignored(self):
         paths = [str(p.relative_to(ROOT)) for p in self.needed()]

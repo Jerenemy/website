@@ -20,7 +20,9 @@ const CAMERA_DISTANCE = 200;
 // The drawing context is made here, not by the renderer, so it can be asked for again: a browser may
 // refuse one for a moment (a GPU process restarting, the last page's context not yet let go).
 // Flint (static/flint/flint.js) takes the context as it is: every buffer the picture needs is asked for here.
-const CONTEXT = { alpha: true, depth: true, stencil: !!THEME.body, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false };
+// ?antialias=0 is for the picture tools (design/homepage-demo/tools/pictures.mjs): on a graphics card the antialiased
+// frame is not the same picture twice on every driver, and without it it is, bit for bit.
+const CONTEXT = { alpha: true, depth: true, stencil: !!THEME.body, antialias: !/[?&]antialias=0(&|$)/.test(location.search), premultipliedAlpha: true, preserveDrawingBuffer: false };
 const REFUSED = 'tribar:refused';   // sessionStorage: this browser gave none, so ask once from now on
 
 /** The canvas's WebGL 2 context, or null when the browser will not give one. */
