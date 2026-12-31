@@ -435,13 +435,16 @@ html.gl.is-tall #stage { -webkit-mask-image: linear-gradient(transparent 52px, r
 .gallery__block { position: relative; display: grid; place-items: center; width: var(--cell, 148px); height: var(--cell, 148px); }
 .gallery__block svg { width: 62%; height: 62%; }
 /* A still of a block, two and a half blocks wide (src/blocks.js STILL), and a block 0.524 of its place (gallery.js SHARE). */
+.gallery__block img, .gallery__block svg { will-change: transform, translate; }
+.gallery__block .is-back { transition: opacity 0.24s linear; }
+.gallery li:has(.is-back) { z-index: 3; }
 .gallery__block img { position: absolute; left: -15.5%; top: -15.5%; width: 131%; height: 131%; max-width: none; pointer-events: none; }
 .gallery__name { position: relative; display: inline-block; opacity: 0.86; text-shadow: 0 0 10px var(--sky-bg, var(--void)), 0 0 3px var(--sky-bg, var(--void)); transition: opacity 0.25s var(--ease); }
 .gallery__themes a:hover .gallery__name, .gallery__themes a:focus-visible .gallery__name, .gallery__themes .is-hot .gallery__name, .gallery__themes a[aria-current="true"] .gallery__name { opacity: 1; }
 .gallery__themes a[aria-current="true"] .gallery__name::after { content: ""; position: absolute; left: 50%; top: 100%; width: 4px; height: 4px; margin: 4px 0 0 -2px; border-radius: 50%; background: currentColor; }
 .gallery__close { position: fixed; z-index: 3; top: max(calc(var(--margin) - 14px), env(safe-area-inset-top)); right: calc(var(--margin) - 14px); width: 44px; height: 44px; padding: 13px; transition: opacity 0.25s var(--ease); }
 .gallery__close svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
-.gallery .is-taken { z-index: 1; }
+.gallery .is-taken, .gallery .is-hot { z-index: 1; }
 .gallery.is-flying .gallery__close, .gallery.is-flying .gallery__themes li a .gallery__name { opacity: 0; }
 .gallery.is-flying .gallery__themes, .gallery.is-flying .gallery__close { pointer-events: none; }
 .gallery.is-held, .gallery.is-held a { cursor: grabbing; }

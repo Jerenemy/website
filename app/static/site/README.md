@@ -68,10 +68,16 @@ comes apart and each block becomes one of another theme, to brush, throw or pres
 `static/home/src/blocks.js` builds one corner block of each with the same code as the homepage. The physics is that of `/apps`
 (`static/site/works/bodies.js`).
 
-Building them takes a moment, so the page begins with a still of each block and swaps in the real one when it is ready. The air
-behind is a picture too. Both are kept in `static/site/gallery/`; make them again when a theme's look changes:
+What hangs there is a still of each block, floated by the browser itself, so at rest the page draws nothing. The real block is
+built when a hand goes for it, takes the still's place while it is held or spinning, and gives it back when it has come to rest.
+The scene behind sleeps meanwhile, and on a page opened at `?themes=all` it is not fetched until the gallery is closed. The air
+behind is a picture too. Stills and air are kept in `static/site/gallery/`; make them again when a theme's look changes:
 
     node design/homepage-demo/tools/theme-gallery.mjs wood --url http://localhost:5055
+
+What the screen costs a phone is checked by
+
+    node design/homepage-demo/tools/gallery-speed.mjs --url http://localhost:5055
 
 A theme without a still stands there as its icon. Which corner a theme shows is `TAKEN` in `blocks.js`.
 
