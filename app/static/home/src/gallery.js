@@ -146,11 +146,13 @@ export async function open({ scene = null, from = null, pushed = false } = {}) {
     const parts = Math.max(1, Math.ceil(dt / 0.009)); for (let k = 0; k < parts; k++) field.step(dt / parts);
     draw();
     if (!set || document.hidden || real > 0.25) return;
-    // Too much for this card: drawn less finely, and where even that is slow they hang still until they are touched.
+    // Too much for this card: drawn less finely, and where even that is slow they hang still, each in its place, until they are touched.
     spent += real; if (++frames < 24) return;
     const each = spent / frames; frames = spent = 0;
+    const tired = each > SLOW * 1.6 && sharp <= 1 && quiet > 2.5 && !leaving && !field.held;
+    if (!leaving) field.knocks = !tired;      // each slips past the others to its own place before they rest
     if (each < SLOW) return;
-    if (sharp > 1) { most = Math.max(1, sharp * 0.75); size(); } else if (each > SLOW * 1.6 && quiet > 2.5 && !leaving && !field.held) sleep();
+    if (sharp > 1) { most = Math.max(1, sharp * 0.75); size(); } else if (tired && bodies.every((c) => Math.hypot(c.at.x - c.home.x, c.at.y - c.home.y) < c.wide * 0.05)) sleep();
   }
   const wake = () => { quiet = 0; if (!frame && moves && !document.hidden) { then = performance.now(); frames = spent = 0; frame = requestAnimationFrame(tick); } };
   const sleep = () => { cancelAnimationFrame(frame); frame = 0; };

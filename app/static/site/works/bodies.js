@@ -49,10 +49,10 @@ export function createBodies({ cubes, n, wake, over: hovers = () => {}, held: ho
   // ---------------------------------------------------------------- how they move
   const quarter = new Q(), goal = new Q(), diff = new Q(), spin = new V(), arm = new V(), pull = new V(), front = new V(), gap = new V(), tmp = new V(), UP = new V(0, 1, 0);
 
-  /** The edges of the wall are soft. */
+  /** The edges of the wall are soft. None stands between a cube and its own place, which may be further down the page. */
   function edges(c) {
     const a = c.half;
-    if (field.walls) for (const [k, edge] of [['x', W / 2 - a * 1.05], ['y', H / 2 - a * 1.05]]) if (Math.abs(c.at[k]) > edge && c.at[k] * c.v[k] > 0 && c !== hand.held) { squash(c, tmp.set(k === 'x' ? 1 : 0, k === 'y' ? 1 : 0, 0), -Math.min(5, Math.abs(c.v[k]) / 260)); c.v[k] *= -0.62; c.at[k] = Math.sign(c.at[k]) * edge; }
+    if (field.walls) for (const [k, edge] of [['x', W / 2 - a * 1.05], ['y', H / 2 - a * 1.05]]) if (Math.abs(c.at[k]) > Math.max(edge, Math.abs(c.home[k])) && c.at[k] * c.v[k] > 0 && c !== hand.held) { squash(c, tmp.set(k === 'x' ? 1 : 0, k === 'y' ? 1 : 0, 0), -Math.min(5, Math.abs(c.v[k]) / 260)); c.v[k] *= -0.62; c.at[k] = Math.sign(c.at[k]) * edge; }
   }
   const field = {
     under, squash, over,
