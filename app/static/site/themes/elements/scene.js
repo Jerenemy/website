@@ -603,7 +603,7 @@ const VOLUME = /* glsl */ `${KINDS}
   float bell(float a, float b, float wide) { a /= wide; b /= wide; float d = b - a, m = 0.5 * (a + b); return abs(d) < 0.02 ? pow(1.0 + m * m, -1.5) : (b / sqrt(1.0 + b * b) - a / sqrt(1.0 + a * a)) / d; }
   vec4 aurora(VolumeIn v) {
     #ifdef LITE
-    const int N = 7;
+    const int N = 6;
     #else
     const int N = 10;
     #endif
@@ -613,8 +613,10 @@ const VOLUME = /* glsl */ `${KINDS}
     for (int i = 0; i < N; i++) {
       vec3 p1 = p0 + v.way * dt; vec4 f1 = stirAt((p1 - base) * 0.29 + drift);
       vec2 a = f0.xw - vec2(0.5, 0.47), b = f1.xw - vec2(0.5, 0.47); const float WIDE = 0.030;
-      vec2 k2 = vec2(bell(a.x, b.x, WIDE), bell(a.y, b.y, WIDE)), at = clamp(a / (a - b + vec2(1.0e-5)), 0.0, 1.0); float k = k2.x + k2.y, u = dot(at, k2) / max(k, 1.0e-4);
-      if (k > 0.05) {
+      vec2 k2 = vec2(bell(a.x, b.x, WIDE), bell(a.y, b.y, WIDE)), sa = sqrt(a * a + 1.0e-4), sb = sqrt(b * b + 1.0e-4), at = sa / (sa + sb); float k = k2.x + k2.y, u = dot(at, k2) / max(k, 1.0e-4);
+      // (Where: exactly there if it is crossed, and if it is not, between the ends as they are near it, so that it never leaps from one to the other.)
+      if (k > 0.04) {
+        k *= smoothstep(0.04, 0.12, k);
         vec3 p = mix(p0, p1, u); vec4 fold = mix(f0, f1, u), ray = stirAt((p - base) * 1.35 + fold.zwx * 0.5 + v.rise * 0.035 * t);
         vec2 s = insideOf(p, v.rise, v.ext); float up = -s.x - 0.55 * max(fold.y - 0.42, 0.0), tall = 0.35 + 0.95 * fold.z;
         k *= smoothstep(-0.07, 0.03, up) * exp(-max(up, 0.0) * 1.55 / tall) * (0.15 + 2.0 * ray.x * ray.x) * smoothstep(0.0, 0.16, s.y) * dt;
