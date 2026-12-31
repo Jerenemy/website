@@ -40,6 +40,16 @@
 // to the place (the door, the joints, who its neighbours are) is keyed by the slot. A flight is drawn nearer the
 // eye than it is, by its `depth`: springs and restatement leave that out.
 //
+// WHAT HAS NO BODY (a theme's `sheer`): lightning, a flame, wind. Such a block is no solid with see-through paint on it: nothing of
+// it is drawn but strands of light and veils, each a strip of a few triangles that the theme lays through the block's room and turns
+// to the eye. They come after everything solid, farthest first, over it as a picture with clear parts is laid over a page
+// (premultiplied, its alpha never less than its light, so it is the same on a canvas of its own); the depth is asked and never
+// written. So between two strands there is what there is: the air, another block, the far side of its own. The seam:
+//   4. all of them but the near end's, where they stand;
+//   5. the far start's solid blocks restated once more, in depth alone, and the near end's strands against that;
+//   6. the far start's strands restated, where the stencil has a solid of the near end.
+// A block with no body shades nothing beside it and throws no shadow (standBeside).
+//
 // Paradox rule: as in the stone. What a look is given is the block's own (its rest position, its normal,
 // the light as that block sees it, and its loop neighbours as they stand round it: across the seam where the picture
 // has them, so the shadows close too), the screen position, and directions; never a distance along the view.
@@ -49,7 +59,8 @@ import { GRADE } from './glsl.js';
 import { DOOR_GLSL } from './door.js';
 import { THEME, AIR, NOISE_GLSL, BODY_GLSL } from './theme.js';
 import { lite } from './lite.js';
-import { glyphGLSL } from './glyphTexture.js';
+import { GLYPH_SIZE, glyphGLSL } from './glyphTexture.js';
+import { REACH } from './glyphs.js';
 
 const ROW = 21;                 // texels per block in the state texture (see `write` below)
 const BESIDE = 12;              // ...of which the last, from here, are what stands beside it (standBeside)
@@ -316,6 +327,26 @@ function listSoft(g, slots) {
   if (same) return;
   g.instanceCount = slots.length;
   a.needsUpdate = true;
+}
+
+/** The strands of a block with no body: `strands` strips of `steps` pieces, four points across (the glow's edge, the core's two, the
+ *  glow's other edge), one instance a block. position: how far along (0..1), across (-1..1), which strand. */
+const sheerOf = (body, lite) => (lite ? { ...body.sheer, ...body.sheer.lite } : body.sheer);
+function sheerGeometry({ strands, steps, core = 0.14 }) {
+  const position = [], index = [], across = [-1, -core, core, 1];
+  for (let k = 0; k < strands; k++) for (let i = 0; i <= steps; i++) {
+    const at = position.length / 3;
+    for (const v of across) position.push(i / steps, v, k);
+    if (i < steps) for (let j = 0; j < 3; j++) index.push(at + j, at + j + 1, at + j + 5, at + j, at + j + 5, at + j + 4);
+  }
+  const attribute = new THREE.Float32BufferAttribute(position, 3), idx = new THREE.Uint16BufferAttribute(index, 1);
+  return (most) => {
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', attribute); g.setIndex(idx);
+    g.setAttribute('aBlock', new THREE.InstancedBufferAttribute(new Float32Array(most), 1));
+    g.instanceCount = 0;
+    return g;
+  };
 }
 
 // ---------------------------------------------------------------- the shaders
@@ -604,6 +635,87 @@ const softVertexShader = (body, count) => /* glsl */ `
   }
 `;
 
+// ---- what has no body: its strands laid out, and lit
+const sheerVaryings = /* glsl */ `
+  varying vec2 vAlong;         // along the strand (0..1), across it (-1..1)
+  varying vec3 vOwn;           // the point, in the block's own axes [travel, up, across]
+  varying vec4 vOne, vTwo;     // the theme's own
+  varying vec2 vPlace;         // screen x, y from the clearest air
+  flat varying vec4 vWhose;    // which body it is; its slot; how awake it is; the light's nearness
+`;
+const sheerVertexShader = (body, count, lite) => /* glsl */ `
+  ${lite ? '#define LITE 1' : ''}
+  #define STRANDS ${sheerOf(body, lite).strands}.0
+  #define STEPS ${sheerOf(body, lite).steps}.0
+  ${stateChunk(false, body, count)}
+  uniform vec3 uPivot;
+  uniform float uSeamNear;
+  uniform float uRestated;
+  uniform vec2 uFocus;
+  uniform vec3 uKeyDir;
+  uniform float uSelected;
+  uniform float uLantern;
+  ${passingChunk(count)}
+  attribute float aBlock;      // a slot
+  ${sheerVaryings}
+  ${noteChunk(body)}
+  ${body.sheer.strand}
+  void main() {
+    int i = int(aBlock + 0.5);
+    vec4 own = texel(i, 0), q = texel(i, 1), axes = texel(i, 4), ext = texel(i, 3), trade = texel(i, 10);
+    vec3 A = axisVec(axes.x), U = axisVec(axes.y), W_ = 1.0 - A - U;
+    #define INTO(v) vec3(dot(v, A), dot(v, U), dot(v, W_))
+    vec3 toLight = texel(i, 5).xyz - own.xyz;
+    StrandIn s;
+    s.strand = position.z; s.along = position.x; s.side = position.y;
+    s.size = texel(i, 11).z; s.ext = INTO(ext.xyz) / s.size;
+    s.right = INTO(unturn(q, fromScreen(vec3(1.0, 0.0, 0.0)))); s.rise = INTO(unturn(q, fromScreen(vec3(0.0, 1.0, 0.0)))); s.eye = INTO(unturn(q, fromScreen(vec3(0.0, 0.0, 1.0))));
+    s.key = INTO(unturn(q, uKeyDir)); s.toLight = INTO(unturn(q, toLight)) / s.size;
+    s.block = trade.x; s.isStep = ext.w; s.time = uTime;
+    s.near = uLantern * 1.25 / (1.0 + 1.6 * dot(toLight, toLight));
+    s.wake = clamp(s.near, 0.0, 1.0) + 0.30 * axes.w + 0.55 * crestAt(float(i) + 0.5) + trade.y + 0.85 * waveAt(float(i) + 0.5) + 0.25 * (1.0 - min(abs(float(i) - uSelected), 1.0));
+    vec3 at = vec3(0.0);
+    vOne = vTwo = vec4(0.0);
+    strandAt(s, at, vOne, vTwo);
+    vOwn = at; vAlong = position.xy; vWhose = vec4(trade.x, float(i), s.wake, s.near);
+    vec3 vP = turn(q, (A * at.x + U * at.y + W_ * at.z) * s.size);
+    vec3 vWorld;
+    ${projectChunk()}
+    vPlace = vWorld.xy - uFocus;
+  }
+`;
+const sheerFragmentShader = (body, count, lite) => /* glsl */ `
+  ${lite ? '#define LITE 1' : ''}
+  ${stateChunk(false, body, count)}
+  uniform vec3 uAccent;
+  uniform vec3 uMist;
+  uniform float uExposure;
+  uniform float uDim;
+  uniform float uSelected;
+  ${sheerVaryings}
+  ${glyphGLSL(count)}
+  /** How far off the edge of the work's mark a point of the tread is (below 0: in a stroke), and never more than MARK_FAR. */
+  const float MARK_FAR = ${f(REACH * GLYPH_SIZE / 24)};
+  float markAt(vec3 own, float block, float isStep) {
+    vec4 axes = texel(int(vWhose.y + 0.5), 4), ext = texel(int(vWhose.y + 0.5), 3);
+    vec3 A = axisVec(axes.x), U = axisVec(axes.y);
+    float fit = glyphFit(ext.xyz, A);
+    return isStep < 0.5 ? MARK_FAR : glyphAt(block, glyphPlace(A * own.x + U * own.y + (1.0 - A - U) * own.z, A, U), fit) / fit;
+  }
+  ${body.sheer.look}
+  void main() {
+    vec4 ext = texel(int(vWhose.y + 0.5), 3);
+    SheerIn s;
+    s.along = vAlong.x; s.side = vAlong.y; s.own = vOwn; s.one = vOne; s.two = vTwo;
+    s.block = vWhose.x; s.wake = vWhose.z; s.near = vWhose.w; s.time = uTime; s.isStep = ext.w;
+    vec4 c = sheerAt(s);
+    float mist = mix(1.0, uMist.z, smoothstep(uMist.x, uMist.y, length(vPlace)));
+    float dim = 1.0 - ${f(SHADING.dimSelected)} * uDim * min(abs(vWhose.y - uSelected), 1.0);
+    vec3 light = min(toSRGB(c.rgb * mist * dim * uExposure), 1.0);
+    gl_FragColor = vec4(light, max(clamp(c.a, 0.0, 1.0) * min(uExposure, 1.0), max(light.r, max(light.g, light.b))));
+  }
+`;
+
 /** The point a fragment draws, as its look is told of it (src/theme.js BodyIn). */
 const MESH_POINT = /* glsl */ `
   BodyIn pointHere() {
@@ -871,6 +983,7 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
   const away = new THREE.Vector3(), turnBack = new THREE.Quaternion(), key = new THREE.Vector3(...SHADING.keyDir).normalize(), sun = new THREE.Vector3(), lamp = new THREE.Vector3();
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const EDGE = 0.012, seat = body.seat ?? 0;
+  const bare = new Float32Array(count);   // per slot: how far what stands there has no body (the theme's `sheer`): 0 a solid, 1 nothing but light
   function standBeside(shift) {
     for (let i = 0; i < count; i++) {
       const o = i * ROW * 4, at = o + BESIDE * 4, sunAt = at + NEAR.length * 8, lampAt = sunAt + 4, lampBy = sunAt + 8;
@@ -887,7 +1000,7 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
         away.set(data[p] - data[o] + over * shift.x, data[p + 1] - data[o + 1] + over * shift.y, data[p + 2] - data[o + 2] + over * shift.z).applyQuaternion(turnBack);
         // Two along, only what stands round a corner is near enough to matter.
         const counts = k === 2 && blocks[i].side === blocks[j].side ? 0 : 1;
-        const home = counts * (1 - data[o + 43]) * (1 - data[p + 43]);
+        const home = counts * (1 - data[o + 43]) * (1 - data[p + 43]) * (1 - bare[j]);
         let bySun = home, byLamp = home, gap = 0, deepest = -Infinity;
         for (let c = 0; c < 3; c++) {
           const x = away.getComponent(c), h = data[p + 12 + c] - seat, own = data[o + 12 + c], s = sun.getComponent(c), l = lamp.getComponent(c);
@@ -986,6 +1099,46 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
     return mesh;
   });
 
+  // What has no body: the header's draws 4 to 6. They hang on the first mesh, and go wherever it is taken.
+  const veils = body.sheer ? createVeils() : null;
+  function createVeils() {
+    const make = sheerGeometry(sheerOf(body, lite)), vertexShader = sheerVertexShader(body, count, lite), light = sheerFragmentShader(body, count, lite);
+    const over = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
+    const of = (slots, restated, more) => {
+      const mesh = new THREE.Mesh(make(Math.max(1, slots.length)), new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRestated: { value: restated } }, vertexShader, fragmentShader: light, ...over, ...more }));
+      return { mesh, slots, list: [] };
+    };
+    const parts = [of(rest.concat(far.filter((i) => !rest.includes(i))), 0, {})];
+    if (alone === null) parts.push(of(near, 0, {}), of(far, 1, { ...only, stencilWriteMask: 0 }));
+    let hold = null;
+    if (alone === null) {
+      hold = new THREE.Mesh(geometryOf(far), [new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRestated: { value: 1 } }, vertexShader: meshVertexShader(body, count), fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', colorWrite: false })]);
+      hold.frustumCulled = false; meshes[0].add(hold);
+    }
+    parts.forEach(({ mesh }) => { mesh.frustumCulled = false; meshes[0].add(mesh); });
+    // Among the see-through things, which three.js sorts, all stand at one distance: their order is this one. (The dust comes after, 5, and the light's core, 10.)
+    parts[0].mesh.renderOrder = 3; if (hold) { hold.renderOrder = 3.2; hold.material[0].transparent = true; parts[1].mesh.renderOrder = 3.4; parts[2].mesh.renderOrder = 3.6; }
+    return { parts, hold };
+  }
+  let bareWas = '';
+  /** What each slot holds now, solid or not. @returns whether the solid ones are not the ones they were */
+  function strip(view) {
+    let key = '';
+    for (let i = 0; i < count; i++) { bare[i] = body.sheer.of(skin[i], uniforms.uTime.value); key += bare[i] >= 1 ? '1' : '0'; }
+    for (let i = 0; i < count; i++) { const o = i * ROW * 4; depthOf[i] = data[o] * view[0] + data[o + 1] * view[1] + data[o + 2] * view[2]; }
+    const open = uniforms.uLens.value > LENS_APART;
+    for (const part of veils.parts) {
+      part.list.length = 0;
+      for (const i of part.slots) if (bare[i] > 0) part.list.push(i);
+      part.list.sort((a, b) => depthOf[a] - depthOf[b]);
+      part.mesh.visible = part.list.length > 0;
+      if (part.mesh.visible) listSoft(part.mesh.geometry, part.list);
+    }
+    if (veils.hold) { veils.hold.visible = veils.parts[1].mesh.visible && !open; if (open) veils.parts[2].mesh.visible = false; }
+    const changed = key !== bareWas; bareWas = key;
+    return changed;
+  }
+
   // ---- how the blocks move ---------------------------------------------------------------
   const springs = soft ? createSprings(count, body.motion) : null;
   const at = new Float32Array(count * 3), splayed = new Float32Array(count * 3), velocity = new Float32Array(count * 3);   // per body
@@ -999,6 +1152,8 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
     meshes, uniforms, count,
     /** How the body's door is drawn, for the light's mask (src/lantern.js). */
     door: body.door,
+    /** Whether the block in slot i has no body to go into: the light is seen in it (src/lantern.js). */
+    clear: (i) => i >= 0 && bare[i] > 0.5,
     /** Whether a flight leaves the outlines of a box behind it (src/echo.js). */
     echo: body.echo !== false,
     /** Soft bodies ring on after what struck them has come to rest: whether it can still be seen (half a hundredth of a block). */
@@ -1057,7 +1212,13 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
       if (traded) skin.forEach((b, i) => { data[(b * ROW + 11) * 4] = i; });
       if (bricks) {
         const square = !apart && uniforms.uLens.value === 0 && !(twist && twist.some((c, k) => k % 4 !== 3 && Math.abs(c) > 1e-3));
-        if (traded || square !== wasSquare) { wasSquare = square; meshes.forEach((m, k) => bricks.list(m.geometry, lists[k].map((i) => skin[i]), square)); }
+        const stripped = veils ? strip(seam.view) : false;
+        if (traded || stripped || square !== wasSquare) {
+          wasSquare = square;
+          const solid = (slots) => slots.filter((i) => bare[i] < 1).map((i) => skin[i]);
+          meshes.forEach((m, k) => bricks.list(m.geometry, solid(lists[k]), square));
+          if (veils?.hold) bricks.list(veils.hold.geometry, solid(far), square);
+        }
       }
       if (springs) {
         if (moving) springs.step(dt, velocity, skin); else if (uniforms.uTime.value === clock) springs.still();   // a frozen clock: no wobble
@@ -1106,6 +1267,6 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
       if (!soft) standBeside(uniforms.uSeamShift.value);
       send();
     },
-    dispose() { meshes.forEach((m) => { m.geometry.dispose(); [m.material].flat().forEach((x) => x.dispose()); }); texture.dispose(); notes?.dispose(); glyphs.dispose(); },
+    dispose() { meshes.forEach((m) => { m.geometry.dispose(); [m.material].flat().forEach((x) => x.dispose()); }); veils?.parts.concat(veils.hold ? { mesh: veils.hold } : []).forEach(({ mesh }) => { mesh.geometry.dispose(); [mesh.material].flat().forEach((x) => x.dispose()); }); texture.dispose(); notes?.dispose(); glyphs.dispose(); },
   };
 }

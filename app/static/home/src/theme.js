@@ -91,6 +91,18 @@
 //            the same axes as the mesh. m.ext is the half size, m.rise the way up on the screen, m.block, m.time; noteOf works here too.
 //   clear    true: the look may ask airBehind(bent) for the air behind it, `bent` screens to the side
 //
+//   sheer    for blocks that are no solid thing: lightning, a flame, wind. Such a block is drawn as strands: strips of light
+//            and veil laid through its room, seen through wherever nothing is (src/body.js, WHAT HAS NO BODY). A theme can have both kinds,
+//            and a block can go from one to the other:
+//              of(body, time)  how far this body has none: 0 a solid (its mesh is drawn), 1 strands alone, between: both
+//              strands, steps  how many strips a block, in how many pieces along; lite: { strands, steps } a phone's
+//                              (STRANDS and STEPS in the shader)
+//              strand   void strandAt(StrandIn s, inout vec3 at, inout vec4 one, inout vec4 two): where this point of the strip is (left
+//                       at 0, a strand is not drawn), and eight numbers that look reads back, smooth between the points
+//              look     vec4 sheerAt(SheerIn s): its light (linear), and how much of what is behind it hides. Never less than the
+//                       light itself hides: so it shows on a pale sky too. markAt(own, block, isStep) is how far the work's mark is.
+//            Lay the far strands down first: they are drawn in order.
+//
 //   echo     false: a flight leaves no outlines of its box in the air (src/echo.js); a form that is no box wants none
 //
 //   glyph    each step shows its work's mark, in the body's own stuff. A look that has a tread asks the same four
@@ -354,6 +366,26 @@ export const BODY_GLSL = /* glsl */ `
     vec3 doorAt, doorView;   // the point, and the direction toward the eye, in the door's frame
     float doorDepth;         // beams: how deep its recess runs
     vec4 doorLight;          // the light in the door's frame, and its power
+  };
+  // A point of a strand of a block with no body (THE BODY, sheer), as the theme is asked to lay it out. The block's own axes [travel, up, across], beams.
+  struct StrandIn {
+    float strand;            // which strand: 0, 1, 2...
+    float along, side;       // how far along it (0..1); across it: -1 and 1 the edges of its glow, a little either side of 0 its core
+    vec3 ext;                // the block's half extents
+    float size;              // how large it is drawn (1, but in flight)
+    vec3 right, rise, eye;   // the screen's right, its up, and the way to the eye: a strip lies across 'eye'
+    vec3 key;                // the way to the key
+    vec3 toLight;            // from the block's middle to the light
+    float block, isStep, time;
+    float near;              // how near the light is (0..1 and a little)
+    float wake;              // the same, and the pointer, the swell, a flight, a landing: how much it is stirred
+  };
+  // The same point as it is lit.
+  struct SheerIn {
+    float along, side;
+    vec3 own;                // the point, in the block's own axes
+    vec4 one, two;           // what strandAt said
+    float block, isStep, time, near, wake;
   };
   // What it gives back, in linear light. The scene dims the tone when another work is presented, never the glow.
   struct Lit {

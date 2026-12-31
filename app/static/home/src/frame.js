@@ -446,7 +446,7 @@ export function createFrame(parts, hooks) {
     // Going in, it leaves the outside stone: inside the wall it reaches it only through the opening.
     const outside = lanternPower * smoothstep(0.5, 1, 1 - inside);
     lantern.setLight(lightWorld, farWorld, LANTERN_Z, lanternPower, blend);
-    if (inside > 0) { outline(ho); lantern.setMask(inside, cornerW[0], cornerW[1], cornerW[2]); } else lantern.setMask(0);
+    if (inside > 0 && !monument.clear?.(door.block)) { outline(ho); lantern.setMask(inside, cornerW[0], cornerW[1], cornerW[2]); } else lantern.setMask(0);
     lantern.uniforms.uTime.value = clock;
     const comet = state.calm || departure.t > 0 ? 0 : Math.min(1, Math.abs(light.velocity) / MOTION.trailFullSpeed) * lanternPower;
     if (comet > 0 || trailDrawn) {     // at rest the comet is invisible and its points are left alone
