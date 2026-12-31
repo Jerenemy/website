@@ -340,11 +340,9 @@ class HomeTests(unittest.TestCase):
         for path in ("/", "/contact"):
             html = self.client.get(path).text
             rules = json.loads(re.search(r'<script type="speculationrules">(.*?)</script>', html).group(1))
-            where = rules["prefetch"][0]["where"]["and"]
-            paths = where[0]["href_matches"]
+            paths = rules["prefetch"][0]["where"]["href_matches"]
             self.assertTrue({"/", "/me", "/blog", "/contact"} <= set(paths))
             self.assertFalse([p for p in paths if not p.startswith("/") or p.startswith(("//", "/static", "/resume", "/admin"))])
-            self.assertIn({"not": {"selector_matches": ".themes a"}}, where)   # a theme link sets a cookie
 
     def test_link_previews_show_the_homepage(self):
         for path in ("/", "/contact"):

@@ -256,6 +256,11 @@ def _site_theme() -> str:
     return site_theme(current_app.static_folder, _settings())
 
 
+def _only_pointed_at() -> bool:
+    """The browser asks for this page in case it is wanted (partials/_prefetch.html): nothing is chosen by that."""
+    return request.headers.get("Sec-Purpose", "").startswith("prefetch")
+
+
 def _requested_theme() -> str:
     """The theme for this request: a ?theme= preview, the visitor's kept preview, or the site's."""
     known = _themes(current_app.static_folder)
@@ -320,6 +325,7 @@ def init_app(app: Flask) -> None:
             "module_map": module_map,
             "prefetch_paths": prefetch_paths(works, frame["links"]),
             "site_theme": theme,
+            "theme_unkept": "theme" in request.args and _only_pointed_at(),   # the page has it kept once it is shown (_prefetch.html)
             # What a theme must settle before first paint (partials/_theme.html).
             "site_theme_head": asset_url(f"site/themes/{theme}/head.js") if (Path(static_folder) / "site" / "themes" / theme / "head.js").is_file() else None,
             "site_theme_css": None if theme == DEFAULT_THEME else asset_url(f"site/themes/{theme}/theme.css"),
@@ -361,7 +367,7 @@ def init_app(app: Flask) -> None:
     @app.after_request
     def keep_theme_preview(response):
         chosen = request.args.get("theme")
-        if chosen is None:
+        if chosen is None or _only_pointed_at():
             return response
         if chosen == _site_theme():
             response.delete_cookie(THEME_COOKIE)

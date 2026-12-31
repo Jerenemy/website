@@ -40,8 +40,8 @@
       } catch (e) { /* no referrer, no veil */ }
     })();
   </script>
-  {#- Without site.js nothing would reveal the arriving pieces: then nothing is hidden. #}
-  <script src="{{ asset_url('site/site.js') if asset_url is defined else url_for('static', filename='site/site.js') }}" defer onerror="document.documentElement.classList.remove('js')"></script>
+  {#- Without site.js nothing would reveal the arriving pieces: then nothing is hidden. They wait for it, so it goes ahead of the pictures. #}
+  <script src="{{ asset_url('site/site.js') if asset_url is defined else url_for('static', filename='site/site.js') }}" defer fetchpriority="high" onerror="document.documentElement.classList.remove('js')"></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <div class="page">

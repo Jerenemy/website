@@ -184,6 +184,14 @@ class FirstMomentTests(unittest.TestCase):
                 for file in files.split():
                     self.assertIn(f'"{file}"', worn, theme)   # the very address its own page asks for
 
+    def test_a_theme_only_pointed_at_is_not_chosen(self):
+        ahead = self.client.get("/?theme=wood", headers={"Sec-Purpose": "prefetch"})
+        self.assertNotIn("Set-Cookie", ahead.headers)
+        self.assertIn('data-theme="wood"', ahead.text)
+        self.assertIn("keepalive: true", ahead.text)       # shown, it asks again, which keeps it
+        self.assertIn("theme=worlds", self.client.head("/?theme=worlds").headers["Set-Cookie"])
+        self.assertNotIn("keepalive: true", self.client.get("/?theme=worlds").text)
+
     def test_a_theme_with_a_face_of_its_own_asks_for_it_at_once(self):
         for theme in ("worlds", "chalk"):
             html = self.client.get(f"/me?theme={theme}").text

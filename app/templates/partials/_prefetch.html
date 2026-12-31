@@ -1,8 +1,11 @@
 {#- The next page, fetched while it is only pointed at (or pressed), so following a link is quick.
-    Browsers without speculation rules skip this script. The paths: app/design.py prefetch_paths; not
-    the theme switcher's, whose answers set the cookie that keeps the choice. #}
-  <script type="speculationrules">{{ {"prefetch": [{"where": {"and": [{"href_matches": prefetch_paths}, {"not": {"selector_matches": ".themes a"}}]}, "eagerness": "moderate"}]} | tojson }}</script>
-  {#- A theme's own files instead, as soon as its block is pointed at, reached by keyboard or touched. #}
+    Browsers without speculation rules skip this script. The paths: app/design.py prefetch_paths. #}
+  <script type="speculationrules">{{ {"prefetch": [{"where": {"href_matches": prefetch_paths}, "eagerness": "moderate"}]} | tojson }}</script>
+  {%- if theme_unkept %}
+  {#- Fetched so itself, by its theme's link: asked for again now that it is shown, for the cookie that keeps the choice (app/design.py). #}
+  <script>fetch(location.href, { method: 'HEAD', keepalive: true }).catch(function () {});</script>
+  {%- endif %}
+  {#- And a theme's own files, as soon as its block is pointed at, reached by keyboard or touched. #}
   <script>
     ['pointerover', 'focusin'].forEach(function (kind) {
       document.addEventListener(kind, function (e) {
