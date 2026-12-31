@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------- the windows
 // Cartoons for twelve panels, drawn once: the glass in colour, and the lead that holds it as black. 0-8 the walls,
 // three to a side of the loop; 9-11 the treads, a side each, clear in the middle for the glyph. 100 units across, y down.
-const CELL = 384, ACROSS = 4, ROWS = 3, TAU = Math.PI * 2, LEAD = '#000';
+const CELL = 384, ACROSS = 4, ROWS = 3, SOFT = 64, TALL = CELL * ROWS + SOFT, TAU = Math.PI * 2, LEAD = '#000';
 const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const RUBY = ['#d3122a', '#a80a24', '#ef3a2c', '#7f0a2c'], GOLD = ['#ffb21e', '#ff8a12', '#ffd563', '#f26a10'], BLUE = ['#1546d6', '#0c2a9e', '#2b7bf0', '#071a6c'],
   TEAL = ['#0b9c9a', '#12c0b0', '#067078', '#6fe0d0'], GREEN = ['#1c9a4a', '#0d6b38', '#5fc046', '#a6d84a'], VIOLET = ['#7a22c8', '#5214a0', '#a94be8', '#c986f5'], PEARL = ['#fdf6e6', '#e8f0ee', '#fbe0c0', '#dfe6f4'];
@@ -91,7 +91,7 @@ const tread = ({ poly, disc, any, g }, c) => {
   for (const x of [8, 92]) for (const y of [8, 92]) disc(c.spark[0], x, y, 7.4);
 };
 function paint() {
-  const width = CELL * ACROSS, height = CELL * ROWS, canvas = document.createElement('canvas');
+  const width = CELL * ACROSS, height = TALL, canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const g = canvas.getContext('2d', { willReadFrequently: true });
   g.lineCap = g.lineJoin = 'round'; g.fillStyle = LEAD; g.fillRect(0, 0, width, height);
@@ -100,6 +100,14 @@ function paint() {
     g.save(); g.translate((i % ACROSS) * CELL, Math.floor(i / ACROSS) * CELL); g.beginPath(); g.rect(0, 0, CELL, CELL); g.clip(); g.scale(CELL / 100, CELL / 100);
     if (i < 9) WINDOWS[i](t, SIDES[i % 3]); else tread(t, SIDES[i - 9]);
     g.restore();
+  }
+  // Under them the same twelve again, small and out of focus: the colour a pane's light has once the glass has scattered it. One look at
+  // these is one look, where blurring the large ones would be many.
+  const small = Object.assign(document.createElement('canvas'), { width: 18, height: 18 }), s = small.getContext('2d'); s.imageSmoothingQuality = g.imageSmoothingQuality = 'high';
+  for (let i = 0; i < 12; i++) {
+    const half = Object.assign(document.createElement('canvas'), { width: 72, height: 72 }), h = half.getContext('2d'); h.imageSmoothingQuality = 'high';
+    h.drawImage(canvas, (i % ACROSS) * CELL, Math.floor(i / ACROSS) * CELL, CELL, CELL, 0, 0, 72, 72); s.drawImage(half, 0, 0, 18, 18);
+    g.drawImage(small, 0, 0, 18, 18, i * SOFT, CELL * ROWS, SOFT, SOFT);
   }
   return { width, height, data: new Uint8Array(g.getImageData(0, 0, width, height).data.buffer) };
 }
@@ -121,17 +129,20 @@ const LOOK = /* glsl */ `
   uniform sampler2D uPaint;
   vec3 windowAt(float cell, vec2 uv, vec2 soft) {
     vec2 at = vec2(mod(cell, ${ACROSS}.0), floor(cell / ${ACROSS}.0)), grid = vec2(${ACROSS}.0, ${ROWS}.0);
-    #define TAP(o) texture2D(uPaint, (at + clamp(uv + (o) * soft, 0.004, 0.996)) / grid).rgb
+    #define TAP(o) texture2D(uPaint, (at + clamp(uv + (o) * soft, 0.004, 0.996)) / grid * vec2(1.0, ${(CELL * ROWS / TALL).toFixed(6)})).rgb
     return 0.25 * (TAP(vec2(1.0, 0.4)) + TAP(vec2(-0.4, 1.0)) + TAP(vec2(-1.0, -0.4)) + TAP(vec2(0.4, -1.0)));
   }
-  /** The panel a face carries, and where on it a point is: the block's own axes. */
-  vec3 panelAt(vec3 p, vec3 n, vec3 ext, float id, float side, float isStep, vec2 soft) {
+  /** The same window as the light has it that the glass scattered: colour, and hardly a shape. */
+  vec3 softWindow(float cell, vec2 uv) { return texture2D(uPaint, vec2((cell * ${SOFT}.0 + 2.0 + clamp(uv.x, 0.0, 1.0) * ${SOFT - 4}.0) / ${CELL * ACROSS}.0, (${CELL * ROWS + 2}.0 + clamp(uv.y, 0.0, 1.0) * ${SOFT - 4}.0) / ${TALL}.0)).rgb; }
+  /** The panel a face carries (z), and where on it a point is: the block's own axes. */
+  vec3 panelOf(vec3 p, vec3 n, vec3 ext, float id, float side, float isStep) {
     vec3 a = abs(n);
-    if (a.y > a.x && a.y > a.z) return windowAt(isStep > 0.5 || n.y < 0.0 ? 9.0 + side : side, p.xz / (2.0 * ext.xz) + 0.5, soft);
+    if (a.y > a.x && a.y > a.z) return vec3(p.xz / (2.0 * ext.xz) + 0.5, isStep > 0.5 || n.y < 0.0 ? 9.0 + side : side);
     bool end = a.x > a.z;
-    vec2 uv = vec2(end ? 0.5 + sign(n.x) * p.z / (2.0 * ext.z) : 0.5 - sign(n.z) * p.x / (2.0 * ext.x), 0.5 - p.y / (2.0 * ext.y));
-    return windowAt(side + 3.0 * mod(id + (end ? 1.0 : 0.0) + (n.x + n.z < 0.0 ? 1.0 : 0.0), 3.0), uv, soft);
+    return vec3(end ? 0.5 + sign(n.x) * p.z / (2.0 * ext.z) : 0.5 - sign(n.z) * p.x / (2.0 * ext.x), 0.5 - p.y / (2.0 * ext.y), side + 3.0 * mod(id + (end ? 1.0 : 0.0) + (n.x + n.z < 0.0 ? 1.0 : 0.0), 3.0));
   }
+  vec3 panelAt(vec3 p, vec3 n, vec3 ext, float id, float side, float isStep, vec2 soft) { vec3 w = panelOf(p, n, ext, id, side, isStep); return windowAt(w.z, w.xy, soft); }
+  vec3 softPanel(vec3 p, vec3 n, vec3 ext, float id, float side, float isStep) { vec3 w = panelOf(p, n, ext, id, side, isStep); return softWindow(w.z, w.xy); }
   // The way in: a round hole in the block's leading end, lit by the light once it is inside.
   void doorway(BodyIn b, vec3 stuff, float key, inout vec3 tone, inout vec3 glow) {
     if (b.door <= 0.0 || dot(b.nBox, b.travel) < 0.7) return;
@@ -166,9 +177,9 @@ const LOOK = /* glsl */ `
     if (b.part.x > 0.5) {
       // Lead: dull, soft, handled bright along its back; it takes a little colour from the glass beside it.
       float worn = valueNoise(own * 22.0 + id * 3.0);
-      vec3 near = panelAt(own * 0.86, no, ext, id, side, b.isStep, vec2(0.05));
-      tone = vec3(0.075, 0.078, 0.086) * (0.25 + 1.25 * key) * (0.6 + 0.7 * worn) * ao + vec3(0.55, 0.52, 0.46) * pow(max(dot(b.n, H), 0.0), 26.0) * (0.35 + 0.5 * worn) + near * 0.030;
-      glow = (vec3(0.07) + near * 0.10) * uAccent * flame * clamp(0.3 + 0.7 * dot(b.n, L), 0.0, 1.0) * 1.6;
+      vec3 near = softPanel(own * 0.86, no, ext, id, side, b.isStep);
+      tone = vec3(0.075, 0.078, 0.086) * (0.25 + 1.25 * key) * (0.6 + 0.7 * worn) * ao + vec3(0.55, 0.52, 0.46) * pow(max(dot(b.n, H), 0.0), 26.0) * (0.35 + 0.5 * worn) + near * (0.050 + 0.10 * key);
+      glow = (vec3(0.07) + near * 0.22) * uAccent * flame * clamp(0.3 + 0.7 * dot(b.n, L), 0.0, 1.0) * 1.6;
       doorway(b, vec3(0.3), key, tone, glow);
       return Lit(tone, glow);
     }
@@ -182,18 +193,37 @@ const LOOK = /* glsl */ `
     vec3 V = OWN(b.view), r = normalize(-V + (wave * 0.16 + fine * 0.05)), wall = (sign(r) * ext - own) / (abs(r) + 1.0e-4) * sign(r);
     float t = min(wall.x, min(wall.y, wall.z));
     vec3 q = own + r * t, nq = -sign(r) * step(wall, vec3(t + 1.0e-4));
-    vec3 far = panelAt(q, nq, ext, id, side, b.isStep, vec2(0.012));
-    // The day outside, by the way the line of sight goes out: bright where the clerestory is.
-    float sky = 0.62 + 0.38 * smoothstep(-0.7, 0.5, dot(OWN(uKeyDir), r)) + 0.35 * exp(-3.0 * dot(q.xz / ext.xz, q.xz / ext.xz));
+    // What the far pane lets in, scattered on its way over: soft lights of its colours, no line of its drawing.
+    vec3 far = softPanel(q, nq, ext, id, side, b.isStep), halo = softPanel(own, no, ext, id, side, b.isStep);
+    // Behind that pane, the day: bright where the clerestory is, and coloured by whatever of the nave lies that way; or, at an end that
+    // meets the next block, that one's glass.
+    float sky = 0.66 + 0.40 * smoothstep(-0.7, 0.5, dot(OWN(uKeyDir), r)) + 0.35 * exp(-3.0 * dot(q.xz / ext.xz, q.xz / ext.xz));
+    vec3 out_ = b.travel * r.x + b.up * r.y + across * r.z, day_ = vec3(sky * day) + airThatWay(toScreen(turn(texel(SLOT, 1), out_))) * 1.5;
+    float home = abs(nq.x) > 0.5 ? (nq.x < 0.0 ? near0.w : near1.w) : 0.0;
+    if (home > 0.0) day_ = mix(day_, softWindow(side + 3.0 * mod(id + 2.0, 3.0), vec2(0.5 + q.z / (2.0 * ext.z), 0.5 - q.y / (2.0 * ext.y))) * 1.35 + 0.16, 0.8 * home);
     // (A clear quarry lets less of the far side's colour through: the glyph on it must be read.)
     float clear_ = b.isStep > 0.5 && no.y > 0.7 ? smoothstep(0.5, 0.9, min(front.r, min(front.g, front.b))) : 0.0;
-    vec3 seen = mix(vec3(0.34), pow(far, vec3(0.8)) * 1.15 + 0.10, 0.72 - 0.44 * clear_) * sky * day;
+    vec3 seen = mix(vec3(0.36), pow(far, vec3(0.8)) * 1.45 + 0.10, 0.76 - 0.42 * clear_) * day_;
+    // A pale quarry shows the far side's colours best, as washes; they are held to one brightness there, which the glyph needs.
+    vec3 wash = far * sqrt(far) + 0.035; wash /= dot(wash, vec3(0.32, 0.44, 0.24)); seen = mix(seen, dot(seen, vec3(0.32, 0.44, 0.24)) * mix(vec3(1.0), min(wash, vec3(2.4)), 0.80), clear_);
+    // The far frame is lead as well: a soft dark bar where two far panes meet, which slides behind the near ones as the block turns.
+    vec3 bar = ext - abs(q) + abs(nq) * 9.0; seen *= mix(0.42, 1.0, smoothstep(0.02, 0.17, min(bar.x, min(bar.y, bar.z))));
     // Seeds and reams in the glass, and the paint a glazier shaded it with toward the lead.
     float seed = smoothstep(0.80, 0.86, valueNoise(own * 46.0 + id * 9.0)) * 0.30, ream = 0.84 + 0.36 * valueNoise(vec3(own.x * 3.0, own.y * 17.0, own.z * 3.0) + id);
     float face = mix(0.42, 1.0, smoothstep(0.02, 0.85, key));                    // the three families, kept apart
     vec3 dyed = front * (0.45 + 0.9 * front);
-    tone = dyed * seen * 2.05 * ream * face * mix(0.55, 1.0, ao) + front * seed * 0.3;
+    // How much light comes is told apart from its colour: a red shape behind blue glass is dark blue there, a pale one a hot, paler blue.
+    float comes = dot(seen, vec3(0.32, 0.44, 0.24)), hot = smoothstep(0.42, 1.15, comes * ream * (0.82 + 0.5 * wave.z + 0.5 * fine.x)) * (1.0 - clear_);
+    vec3 own_light = dyed * mix(vec3(comes), seen, 0.45 + 0.50 * clear_);
+    tone = (own_light * mix(1.30 + 1.75 * hot, 1.62, clear_) + sqrt(front) * front * hot * 0.62) * ream * face * mix(0.55, 1.0, ao) + front * seed * 0.3;
+    // Some of it never comes straight out: it goes about in the thickness of the pane, and shows where the glass is thin or ends, along its frame.
+    vec3 rim = ext - 0.05 - abs(own) + abs(no); float thin = exp(-9.0 * max(min(rim.x, min(rim.y, rim.z)), 0.0));
+    vec3 held = (halo * 0.72 + front * 0.28) * (0.16 + 0.55 * thin + 0.16 * day) * face; tone += held * (0.35 + 0.65 * glass) * (1.0 - 0.55 * clear_);
+    // Every quarry is a cushion of its own: lit along the edge toward the key, deep along the other.
+    vec2 fall = vec2(dFdx(glass), dFdy(glass)); float edge_ = clamp(dot(fall, vec2(0.55, -0.83)), -1.0, 1.0); tone *= 1.0 + 0.55 * edge_ * glass;
     glow = dyed * (vec3(1.0, 0.86, 0.66) * 0.55 + uAccent * 0.7) * flame * (0.75 + 0.5 * ream) * (0.55 + 0.6 * exp(-dot(own, own) * 1.6)) + front * uAccent * seed * flame;
+    // The flame itself, behind or beside: a blot of its light, wide as the glass makes it.
+    vec3 lamp = lampOwn.xyz - b.box; float ahead = max(dot(lamp, out_), 0.0); vec3 miss = lamp - out_ * ahead; glow += dyed * uAccent * b.power * exp(-5.0 * dot(miss, miss)) * smoothstep(0.0, 0.4, ahead) * 1.4 + held * uAccent * flame * (0.30 + 0.9 * thin);
     // The work's glyph: grisaille, black paint fired onto the clear quarry, with a thread of gold stain round it.
     if (b.isStep > 0.5 && no.y > 0.7) {
       float w = 0.7 * length(fwidth(b.box)), d = glyphAt(id, glyphPlace(b.box, b.travel, b.up), glyphFit(b.ext, b.travel));
@@ -202,8 +232,9 @@ const LOOK = /* glsl */ `
       tone *= stain * (1.0 - 0.975 * mark); glow *= stain * (1.0 - 0.96 * mark);
     }
     // Lead between the panes: round, dull.
-    tone = mix(vec3(0.020, 0.021, 0.024) * (0.4 + key) + vec3(0.10) * pow(max(dot(b.n, H), 0.0), 20.0), tone, glass);
-    glow = mix(vec3(0.02) * uAccent * flame, glow, glass);
+    vec3 bled = halo * (0.055 + 0.16 * hot) * day * face;                         // (light that spills over a thin line of it)
+    tone = mix(bled + vec3(0.020, 0.021, 0.024) * (0.4 + key) + vec3(0.10) * pow(max(dot(b.n, H), 0.0), 20.0), tone, glass);
+    glow = mix((vec3(0.02) + halo * 0.16) * uAccent * flame, glow, glass);
     // The skin: a long pale window lying in it, broken by its waves.
     vec3 N = normalize(toScreen(b.n + fromScreen(vec3(wave.xy * 0.16 + fine.xy * 0.10, 0.0)) * glass)), W = toScreen(b.view), R = reflect(-W, N);
     vec2 at = R.xy / max(R.z + 0.35, 0.1) - vec2(-0.50, 0.62) + b.screen * 0.06;
@@ -275,5 +306,5 @@ export default {
     }`,
   },
   paint,
-  body: { kind: 'mesh', mesh: box, round: 0.022, look: LOOK, door: 'round', echo: false },
+  body: { kind: 'mesh', mesh: box, round: 0.022, clear: true, look: LOOK, door: 'round', echo: false },
 };
