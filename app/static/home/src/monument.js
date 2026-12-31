@@ -2,7 +2,8 @@
 //
 // Paradox rule for shading: the far start and the near end of the loop must render
 // identically where they meet, so NOTHING here may depend on distance along the view. No
-// depth fog, no cast shadows, no screen-space AO. The mist is a function of where a fragment
+// depth fog, no shadow maps, no screen-space AO: the shadows are cast by hand, from the two loop
+// neighbours each block is told of, which stand across the seam where the picture has them. The mist is a function of where a fragment
 // lands ON SCREEN (world x, y: the tilt included, so the two ends agree at every angle) and
 // the key of face orientation only. The light lights each block from where that block sees it
 // (src/door.js lightFor): its depth resolved from the block's own side of the seam and carried
@@ -242,6 +243,14 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
     return 0.5 * (1.0 - d / sqrt(d * d + rise * rise));
   }
 
+  // How much of the key a neighbour keeps from this point (0..1): the length of the way to the key that runs through it,
+  // so the shadow's edge is soft, and softer the farther it falls.
+  float keptBy(vec3 p, vec3 oc, vec3 oh) {
+    vec3 inv = 1.0 / uKeyDir, mid = (oc - p) * inv, wide = oh * abs(inv), lo = mid - wide, hi = mid + wide;
+    float t0 = max(max(lo.x, max(lo.y, lo.z)), 0.0), t1 = min(hi.x, min(hi.y, hi.z));
+    return smoothstep(0.0, ${SHADING.castSoft[0].toFixed(4)} + ${SHADING.castSoft[1].toFixed(4)} * t0, t1 - t0);
+  }
+
   void main() {
     float flags = vMeta.y;
     bool seam = mod(flags, 2.0) > 0.5;
@@ -282,6 +291,10 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
 
     // --- light: three deliberate tones, one per face family ---------------------------
     float key = pow(0.5 + 0.5 * dot(nM, uKeyDir), ${SHADING.keyWrapPower.toFixed(2)});
+    if (dot(nS, uKeyDir) > 0.0) {   // (a face turned from the key has only what wraps round: nothing to keep from it)
+      vec3 off = vStruct + nS * 0.012;
+      key *= 1.0 - ${SHADING.cast.toFixed(3)} * (1.0 - (1.0 - vExtra.x * keptBy(off, vOccAC, vOccAH)) * (1.0 - vExtra.y * keptBy(off, vOccBC, vOccBH)));
+    }
     float fill = pow(0.5 + 0.5 * dot(nM, uFillDir), ${SHADING.fillWrapPower.toFixed(2)});
     // A weak light from straight above the SCREEN (world +y), so treads keep a slight lift
     // whichever way the monument has rolled: orientation only, never depth.

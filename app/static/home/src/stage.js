@@ -233,7 +233,9 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
     mistRadii(out) { return out.set(SHADING.mistInner * tribar.radius, SHADING.mistOuter * tribar.radius, SHADING.mistFloor); },
     /** CSS pixel position of a structure-space point (test hook and tag placement). */
     project(p, out) { return worldToPx(stageToWorld(structToStage(p, o), d), out); },
-    render() { if (!primed) prime(); renderer.render(scene, camera); },
+    /** What is painted aside before a frame is drawn (src/backdrop.js). */
+    aside: null,
+    render() { if (!primed) prime(); stage.aside?.paint(renderer); renderer.render(scene, camera); },
     /** The resolution's ceiling from the next resize on. */
     setSharpest(dpr) { sharpest = dpr; },
     /** Builds every shader off the main thread before the first frame needs one, where the browser
@@ -241,7 +243,7 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
     warm(limit) {
       if (!renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
       return Promise.race([
-        renderer.compileAsync(scene, camera).catch(() => {}),
+        Promise.all([renderer.compileAsync(scene, camera), stage.aside?.warm(renderer)]).catch(() => {}),
         new Promise((resolve) => { setTimeout(resolve, limit * 1000); }),
       ]);
     },

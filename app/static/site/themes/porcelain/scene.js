@@ -194,6 +194,8 @@ function paint() {
 function piece(kit, block) {
   const [h, up, across] = block.half;
   kit.box({ at: [0, 0, 0], half: [h - 0.004, up, across], r: 0.105, seg: 8, part: [block.step < 0 ? 1 : 0, 0, 0, 0] });
+  // The pieces are set together as a broken bowl is: a bead of gold along every joint.
+  kit.tenon({ deep: 0.044, long: 0.034, r: 0.02, seg: 3, part: [0, 1, block.step < 0 ? 1 : 0, 0] });
 }
 
 // ---------------------------------------------------------------- the glaze
@@ -223,7 +225,7 @@ const LOOK = /* glsl */ `
   // Where a piece broke: the walls between five shards, wandering a little. x: how far to the nearest break; y: how far
   // to where a second one leaves it.
   float mend(vec3 p, float id) {
-    p += 0.05 * (vec3(valueNoise(p * 5.0 + id), valueNoise(p * 5.0 + id + 9.0), valueNoise(p * 5.0 + id + 19.0)) - 0.5) + 0.016 * (valueNoise(p * 19.0 + id) - 0.5);
+    p += 0.05 * (valueNoise3(p * 5.0 + id) - 0.5) + 0.016 * (valueNoise(p * 19.0 + id) - 0.5);
     float a = 9.0, c = 9.0; vec3 pa = vec3(0.0), pc = vec3(0.0);
     for (int i = 0; i < 5; i++) {
       float k = id * 7.0 + float(i);
@@ -253,7 +255,26 @@ const LOOK = /* glsl */ `
     tone *= mix(1.0, 0.72 + 0.5 * smoothstep(-lip, lip, -at.y), onLip);
     tone = mix(tone, inTone, inside); glow = mix(glow, inGlow, inside);
   }
+  // The gold in a joint: a bead drawn by hand, a little fuller here and there, bright where it sees the window.
+  Lit seamed(BodyIn b) {
+    float d2 = dot(b.toLight, b.toLight), swell = valueNoise(b.box * 21.0 + b.block * 3.0);
+    // Round across the joint, whichever way it runs: it catches the window along its back and goes dark at the pieces.
+    vec3 way = b.part.z > 0.5 ? b.up : b.travel;
+    float off = clamp((dot(b.box, way) + dot(b.ext, way)) / 0.026, -1.0, 1.0);
+    vec3 n = normalize(b.n + 1.3 * off * way + 0.40 * fromScreen(vec3(swell - 0.5, valueNoise(b.box * 21.0 + 40.0) - 0.5, 0.0))), metal = vec3(1.0, 0.56, 0.14);
+    float key = keyTone(n), ao = 0.45 + 0.55 * (1.0 - neighbourShade(b.box, b.nBox));
+    vec3 tone = metal * (0.16 + 0.95 * key + 0.55 * room(reflect(-toScreen(b.view), toScreen(n)))) * ao * (0.75 + 0.5 * swell) * (1.0 - 0.72 * off * off);
+    float run = 0.5 + 0.5 * sin(dot(b.box, vec3(9.0, 7.0, -8.0)) - b.time * 2.2 + b.block);
+    vec3 glow = metal * (0.03 + b.power * 1.5 * (0.5 + 0.7 * run) / (1.0 + 0.9 * d2) + 1.8 * b.heat + 0.9 * b.selected * run);
+    // Its end, seen only when the pieces part: clay that was never glazed, the gold left in a rim round it.
+    vec3 room_ = b.ext - 0.044 - abs(b.box), at = abs(b.nBox) * 9.0 + room_;
+    float raw = smoothstep(0.75, 0.95, -dot(b.nBox, way)) * smoothstep(0.03, 0.05, min(at.x, min(at.y, at.z)));
+    vec3 clay = vec3(0.66, 0.53, 0.41) * (0.86 + 0.28 * valueNoise(b.box * 60.0));
+    tone = mix(tone, clay * (0.14 + key) * ao, raw); glow = mix(glow, clay * uAccent * (b.power * b.seen * 1.4 / (1.0 + 2.4 * d2) + 0.25 * b.heat + 0.8 * b.joint.x), raw);
+    return Lit(tone * (1.0 + 0.16 * b.emphasis + 0.35 * b.crest), glow);
+  }
   Lit lookAt(BodyIn b) {
+    if (b.part.y > 0.5) return seamed(b);
     vec3 across = 1.0 - b.travel - b.up;
     vec3 own = vec3(dot(b.box, b.travel), dot(b.box, b.up), dot(b.box, across)), ext = vec3(dot(b.ext, b.travel), dot(b.ext, b.up), dot(b.ext, across));
     vec3 no = vec3(dot(b.nBox, b.travel), dot(b.nBox, b.up), dot(b.nBox, across)), an = abs(no);
@@ -290,11 +311,13 @@ const LOOK = /* glsl */ `
       tilt = vec3(dFdx(d), dFdy(d), 0.0) / max(length(vec2(dFdx(d), dFdy(d))), 1.0e-6) * (1.0 - raise) * 0.8 * gold;
     }
 
-    vec3 wave = 0.035 * (vec3(valueNoise(own * 2.3 + id * 5.0), valueNoise(own * 2.3 + id * 5.0 + 7.0), valueNoise(own * 2.3 + id * 5.0 + 15.0)) - 0.5);
+    vec3 wave = 0.035 * (valueNoise3(own * 2.3 + id * 5.0) - 0.5);
     vec3 N = normalize(toScreen(b.n) + wave + tilt), V = toScreen(b.view);
     float key = keyTone(b.n), ao = 1.0 - neighbourShade(b.box, b.nBox);
     float cosv = max(dot(N, V), 0.0), fres = 0.045 + 0.75 * pow(1.0 - cosv, 5.0);
     vec3 R = normalize(reflect(-V, N) + vec3(b.screen * 0.11, 0.0)), seen = room(R);
+    // Where the glaze would mirror the room but another piece stands in the way, it mirrors that: white, in the shade.
+    seen = mix(vec3(0.20, 0.22, 0.28) * (0.4 + key), seen, mirrorOpen(b, b.n));
     // Thin at the edges, a white body lets the red of the room through; in the shade it is a cool blue white.
     vec3 body = albedo * mix(vec3(0.50, 0.62, 0.98), vec3(1.0, 0.985, 0.95), smoothstep(0.08, 0.75, key));
     vec3 tone = body * (0.15 + 1.0 * key) * pow(vec3(ao), vec3(1.15, 1.0, 0.72)) + seen * fres * (0.3 + 0.7 * ao);
@@ -306,8 +329,8 @@ const LOOK = /* glsl */ `
     float d2 = dot(b.toLight, b.toLight);
     vec3 L = b.toLight / sqrt(d2);
     float facing = clamp(0.15 + 0.85 * dot(b.n, L), 0.0, 1.0);
-    vec3 glow = albedo * uAccent * b.power * 2.6 * facing * ao / (1.0 + 2.4 * d2);
-    glow += uAccent * b.power * 2.0 * pow(max(dot(normalize(b.n + fromScreen(wave)), normalize(L + b.view)), 0.0), 220.0) / (1.0 + d2);
+    vec3 glow = albedo * uAccent * b.power * 2.6 * facing * b.seen * ao / (1.0 + 2.4 * d2);
+    glow += uAccent * b.power * b.seen * 2.0 * pow(max(dot(normalize(b.n + fromScreen(wave)), normalize(L + b.view)), 0.0), 220.0) / (1.0 + d2);
     // The gold carries the light: it runs along the mends, and is brightest nearest to it.
     float run = 0.5 + 0.5 * sin(own.x * 9.0 + own.y * 7.0 - own.z * 8.0 - b.time * 2.2 + id);
     glow += metal * gold * (0.05 + b.power * 1.6 * (0.5 + 0.7 * run) / (1.0 + 0.7 * d2) + 1.8 * b.heat + 0.9 * b.selected * run);
@@ -374,5 +397,5 @@ export default {
     }`,
   },
   paint,
-  body: { kind: 'mesh', mesh: piece, look: LOOK, door: 'round', echo: false },
+  body: { kind: 'mesh', mesh: piece, round: 0.105, look: LOOK, door: 'round', echo: false },
 };

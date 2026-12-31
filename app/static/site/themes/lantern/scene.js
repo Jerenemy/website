@@ -125,7 +125,7 @@ const LOOK = /* glsl */ `
       float grain_ = valueNoise(own * vec3(5.0, 60.0, 60.0) + id * 5.0);
       vec3 stuff = mix(vec3(0.030, 0.014, 0.012), vec3(0.075, 0.030, 0.020), grain_);
       tone = stuff * (0.35 + 1.6 * key) * ao + vec3(0.30, 0.34, 0.55) * 0.18 * pow(max(dot(b.n, normalize(uKeyDir + b.view)), 0.0), 18.0) + vec3(1.0, 0.36, 0.10) * 0.030 * burn * mix(0.4, 1.0, key);
-      glow = (stuff + 0.03) * uAccent * b.power * 5.0 * clamp(0.2 + 0.8 * dot(b.n, L), 0.0, 1.0) / (1.0 + 3.0 * d2) + stuff * vec3(1.0, 0.5, 0.2) * b.heat * 2.0;
+      glow = (stuff + 0.03) * uAccent * b.power * b.seen * 5.0 * clamp(0.2 + 0.8 * dot(b.n, L), 0.0, 1.0) / (1.0 + 3.0 * d2) + stuff * vec3(1.0, 0.5, 0.2) * b.heat * 2.0;
       doorway(b, vec3(0.6, 0.35, 0.18), key, tone, glow);
       return Lit(tone, glow);
     }
@@ -166,7 +166,7 @@ const LOOK = /* glsl */ `
     }
     tone = (lit + night * dye) * (1.0 - 0.955 * ink) * (1.0 - 0.97 * wood);
     // The firefly outside: its own green, on the paper it passes.
-    glow = (dye * 0.6 + 0.2) * uAccent * b.power * 1.3 * clamp(0.15 + 0.85 * dot(b.n, L), 0.0, 1.0) / (1.0 + 3.2 * d2) * (1.0 - 0.9 * max(ink, wood));
+    glow = (dye * 0.6 + 0.2) * uAccent * b.power * b.seen * 1.3 * clamp(0.15 + 0.85 * dot(b.n, L), 0.0, 1.0) / (1.0 + 3.2 * d2) * (1.0 - 0.9 * max(ink, wood));
     if (b.joint.x + b.joint.y > 0.0) glow += dye * lit * (b.joint.x + b.joint.y) * 0.6 * smoothstep(0.7, 0.95, an.x);
     glow += lit * b.doorLight.w * b.selected * 0.8;
     doorway(b, vec3(0.9, 0.6, 0.3), key, tone, glow);
@@ -286,5 +286,5 @@ export default {
     }`,
   },
   paint,
-  body: { kind: 'mesh', mesh: lantern, look: LOOK, door: 'round', echo: false },
+  body: { kind: 'mesh', mesh: lantern, round: 0.014, look: LOOK, door: 'round', echo: false },
 };

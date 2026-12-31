@@ -1,0 +1,6 @@
+{
+  "most": 32,
+  "script": 2,
+  "triangles": 180000,
+  "themes": { "void": 9, "chalk": 9, "minecraft": 11, "worlds": 52 }
+}

@@ -80,7 +80,10 @@ function land(kit, block) {
 const LOOK = /* glsl */ `
   float fbm_(vec3 p) { return valueNoise(p) * 0.55 + valueNoise(p * 2.3 + 7.0) * 0.29 + valueNoise(p * 5.1 + 19.0) * 0.16; }
   /** What lies under a land, seen in its side. w: along the side, and down from the turf. */
+  // A land's top and its cut sides are two pictures: each is worked out only where it is seen (atTop: 1 all top, 0 all side).
+  float atTop = 0.0;
   vec3 strata(vec2 w, float id, vec3 soil, vec3 clay, vec3 rock) {
+    if (atTop >= 1.0) return soil;
     float bend = 0.10 * (vnoise(vec2(w.x * 2.4 + id * 5.0, 1.0)) - 0.5) + 0.035 * (vnoise(vec2(w.x * 9.0 + id, 4.0)) - 0.5), y = w.y + bend;
     vec3 c = mix(soil, clay, smoothstep(0.13, 0.15, y));
     c = mix(c, mix(clay, rock, 0.5) * 1.12, smoothstep(0.33, 0.345, y + 0.4 * bend));
@@ -125,11 +128,12 @@ const LOOK = /* glsl */ `
     #define IS(k) (abs(lie - (k)) < 0.5)
 
     if (kind < 0.5) {
-      float topward = smoothstep(0.45, 0.70, no.y), deep = ext.y - 0.05 - own.y;
+      float topward = smoothstep(0.45, 0.70, no.y), deep = ext.y - 0.05 - own.y; atTop = topward;
+      bool above = topward > 0.0 || deep < 0.06;       // (the turf hangs a little way over the edge)
       vec2 side_ = vec2(abs(no.x) > abs(no.z) ? own.z : own.x + 3.0, deep);
       float d = b.isStep > 0.5 ? glyphAt(id, glyphPlace(b.box, b.travel, b.up), glyphFit(b.ext, b.travel)) : 0.12;
-      float rag = 0.010 * (fbm_(own * 22.0 + id) - 0.5);
-      float g = d + rag, big = fbm_(own * 4.2 + id * 3.0), fine = valueNoise(own * 48.0 + id), grain_ = hash13(floor(own * 150.0) + id);
+      float rag = above ? 0.010 * (fbm_(own * 22.0 + id) - 0.5) : 0.0;
+      float g = d + rag, big = above ? fbm_(own * 4.2 + id * 3.0) : 0.5, fine = valueNoise(own * 48.0 + id), grain_ = hash13(floor(own * 150.0) + id);
       vec3 top_ = vec3(0.3), wall = vec3(0.3);
       float water = 0.0; vec3 shoal = vec3(0.10, 0.62, 0.62), pool = vec3(0.010, 0.13, 0.27);
       if (IS(0.0)) {
@@ -249,8 +253,8 @@ const LOOK = /* glsl */ `
     // The little sun.
     float faces = clamp((0.24 + 0.76 * dot(n, L)) * (1.0 + soft), 0.0, 1.0);
     vec3 sunlight = mix(vec3(1.0, 0.55, 0.22), vec3(1.0, 0.90, 0.68), smoothstep(0.1, 0.8, day));
-    vec3 glow = stuff * sunlight * b.power * 1.45 * faces * mix(1.0, ao, 0.6) / (1.0 + 1.25 * d2);
-    glow += vec3(1.0, 0.86, 0.56) * wet * b.power * (1.6 * pow(max(dot(n, normalize(L + b.view)), 0.0), 60.0) + 0.16 * pow(max(dot(n, normalize(L + b.view)), 0.0), 8.0)) / (1.0 + 0.6 * d2);
+    vec3 glow = stuff * sunlight * b.power * 1.45 * faces * b.seen * mix(1.0, ao, 0.6) / (1.0 + 1.25 * d2);
+    glow += vec3(1.0, 0.86, 0.56) * wet * b.power * b.seen * (1.6 * pow(max(dot(n, normalize(L + b.view)), 0.0), 60.0) + 0.16 * pow(max(dot(n, normalize(L + b.view)), 0.0), 8.0)) / (1.0 + 0.6 * d2);
     glow += lit + stuff * uAccent * (b.heat * 0.35 + (b.joint.x + b.joint.y) * 0.5 * exp(-5.0 * (ext.x - abs(own.x))));
     if (kind < 0.5) doorway(b, vec3(0.34, 0.24, 0.18), key, tone, glow);
     return Lit(tone, glow);
@@ -340,5 +344,5 @@ export default {
     mote: /* glsl */ `
     vec4 moteAt(MoteIn m) { return vec4(vec3(1.0, 0.86, 0.62) * smoothstep(1.0, 0.2, length(m.pc)) * m.alpha * (0.6 + 2.0 * m.warm), 1.0); }`,
   },
-  body: { kind: 'mesh', mesh: land, look: LOOK, door: 'round', echo: false },
+  body: { kind: 'mesh', mesh: land, round: 0.03, look: LOOK, door: 'round', echo: false },
 };

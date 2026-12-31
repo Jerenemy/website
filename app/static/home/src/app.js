@@ -107,6 +107,7 @@ function createApp(canvas, context) {
   const monument = THEME.body ? createBody(tribar, glyphs) : createMonument(tribar, glyphs), lantern = createLantern(), dust = createDust(), backdrop = createBackdrop();
   stage.scene.add(backdrop.mesh, dust.points, ...lantern.sprites);
   stage.rig.add(...monument.meshes);
+  stage.aside = backdrop;
   const splay = createSplay(tribar), trade = createTrade(tribar, splay), echo = createEcho(tribar, trade);
   if (monument.echo !== false) stage.rig.add(echo.mesh);
   stage.flights = trade;
@@ -193,6 +194,8 @@ window.__demo = {
   loseContext: () => { app?.frame.loseContext(); return !!app; },
   restoreContext: () => { app?.frame.restoreContext(); return !!app; },
   bench: (frames) => (app ? app.frame.bench(frames) : 0),
+  /** What a frame costs and what it is made of (src/frame.js cost; design/homepage-demo/tools/bench.mjs). */
+  cost: (frames, rounds) => (app ? app.frame.cost(frames, rounds) : null),
   /** The door's light transport against an independent line-of-sight test, model and GPU (src/probe.js,
    *  fetched on the first call, so it never loads for a visitor). Resolves to the result. */
   doorProbe: async (options) => { const probe = await qa(); return app ? app.frame.doorProbe(options, probe) : { error: 'no scene' }; },

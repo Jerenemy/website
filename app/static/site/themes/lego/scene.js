@@ -88,7 +88,7 @@ const LOOK = /* glsl */ `
     vec3 own = vec3(dot(b.box, b.travel), dot(b.box, b.up), dot(b.box, across));
     float brick = floor(own.x / 0.5 + 40.0) + 90.0 * b.block;
     vec3 warp = (vec3(hash12(vec2(brick, 1.7)), hash12(vec2(brick, 5.1)), hash12(vec2(brick, 9.4))) - 0.5) * 0.09
-      + 0.09 * (vec3(valueNoise(own * 1.9 + b.block * 3.7), valueNoise(own * 1.9 + b.block * 3.7 + 7.0), valueNoise(own * 1.9 + b.block * 3.7 + 15.0)) - 0.5);
+      + 0.09 * (valueNoise3(own * 1.9 + b.block * 3.7) - 0.5);
     vec3 N = normalize(toScreen(n + warp)), V = toScreen(b.view);
 
     float key = keyTone(n), ao = 1.0 - neighbourShade(b.box, bn);
@@ -106,15 +106,15 @@ const LOOK = /* glsl */ `
     float cosv = max(dot(N, V), 0.0), fres = 0.055 + 0.7 * pow(1.0 - cosv, 5.0);
     vec3 R = reflect(-V, N);
     R = normalize(R + vec3(b.screen * 0.13, 0.0));             // a room has a near side: its lamps slide over the loop
-    tone += studio(R) * fres * (0.35 + 0.65 * ao) * (b.part.w > 1.5 ? 0.0 : 1.0);
+    tone += mix(body * 0.30, studio(R), mirrorOpen(b, n)) * fres * (0.35 + 0.65 * ao) * (b.part.w > 1.5 ? 0.0 : 1.0);
     tone *= 1.0 + 0.20 * b.emphasis + 0.40 * b.crest;
 
     // The lamp.
     float d2 = dot(b.toLight, b.toLight);
     vec3 L = b.toLight / sqrt(d2);
     float facing = clamp(0.12 + 0.88 * dot(n, L), 0.0, 1.0);
-    vec3 glow = (albedo + 0.03) * uAccent * b.power * 6.0 * facing * ao / (1.0 + 2.6 * d2);
-    glow += uAccent * b.power * 1.6 * pow(max(dot(n, normalize(L + b.view)), 0.0), 180.0) / (1.0 + d2);
+    vec3 glow = (albedo + 0.03) * uAccent * b.power * 6.0 * facing * b.seen * ao / (1.0 + 2.6 * d2);
+    glow += uAccent * b.power * b.seen * 1.6 * pow(max(dot(n, normalize(L + b.view)), 0.0), 180.0) / (1.0 + d2);
     // The light runs in the loop: a joint that opens shows it on the brick's end.
     float ending = smoothstep(0.7, 0.95, dot(bn, b.travel));
     vec2 rim = abs(vec2(dot(b.box, across), y));
@@ -177,5 +177,5 @@ export default {
       return warm * lightCover(l);
     }`,
   },
-  body: { kind: 'mesh', mesh: bricks, look: LOOK, door: 'round' },
+  body: { kind: 'mesh', mesh: bricks, round: 0.02, seat: 0.006, look: LOOK, door: 'round' },
 };

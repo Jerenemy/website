@@ -112,7 +112,7 @@ function box(kit, block) {
   for (let axis = 0; axis < 3; axis++) for (const s of [-1, 1]) for (const t of [-1, 1]) {
     const at = [0, 0, 0], size = [w, w, w], [j, k] = [(axis + 1) % 3, (axis + 2) % 3];
     at[j] = s * (half[j] - w); at[k] = t * (half[k] - w); size[axis] = half[axis];
-    kit.box({ at, half: size, r: 0.022, seg: 3, part: [1, side, 0, 0] });
+    kit.box({ at, half: size, r: 0.022, seg: 2, part: [1, side, 0, 0] });
   }
 }
 
@@ -173,8 +173,8 @@ const LOOK = /* glsl */ `
       return Lit(tone, glow);
     }
     // Blown and rolled by hand: every pane bends what is seen through it.
-    vec3 p = own * 6.0 + id * 7.0, wave = vec3(valueNoise(p), valueNoise(p + 17.0), valueNoise(p + 31.0)) - 0.5;
-    vec3 fine = vec3(valueNoise(p * 4.3), valueNoise(p * 4.3 + 11.0), valueNoise(p * 4.3 + 23.0)) - 0.5;
+    vec3 p = own * 6.0 + id * 7.0, wave = valueNoise3(p) - 0.5;
+    vec3 fine = valueNoise3(p * 4.3) - 0.5;
     vec2 px = vec2(length(fwidth(own)) * 0.3);
     vec3 front = panelAt(own + wave * 0.012 * (1.0 - abs(no)), no, ext, id, side, b.isStep, px);
     float glass = smoothstep(0.004, 0.05, dot(front, vec3(0.4, 0.4, 0.2)));
@@ -210,7 +210,7 @@ const LOOK = /* glsl */ `
     float lancet = smoothstep(0.16, 0.10, abs(at.x)) * smoothstep(0.55, 0.42, abs(at.y));
     tone += vec3(0.72, 0.80, 1.0) * (0.34 * lancet + 0.03) * (0.35 + 0.65 * glass) * ao;
     tone *= 1.0 + 0.30 * b.emphasis + 0.6 * b.crest;
-    glow += uAccent * b.power * 1.4 * pow(max(dot(normalize(b.n + fine * 0.12), normalize(L + b.view)), 0.0), 160.0) / (1.0 + d2);
+    glow += uAccent * b.power * b.seen * 1.4 * pow(max(dot(normalize(b.n + fine * 0.12), normalize(L + b.view)), 0.0), 160.0) / (1.0 + d2);
     doorway(b, front * 0.6 + 0.1, key, tone, glow);
     return Lit(tone, glow);
   }
@@ -275,5 +275,5 @@ export default {
     }`,
   },
   paint,
-  body: { kind: 'mesh', mesh: box, look: LOOK, door: 'round', echo: false },
+  body: { kind: 'mesh', mesh: box, round: 0.022, look: LOOK, door: 'round', echo: false },
 };

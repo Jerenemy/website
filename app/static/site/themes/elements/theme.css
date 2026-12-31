@@ -1,0 +1,50 @@
+/* THEME: elements. Four peoples' halls, in carved ice, sandstone and jade, red lacquer and pale stone, before a great
+   low moon and mountains in ink and wash. Loaded after static/site/tokens.css, it overrides only what it changes; see
+   that file for the contract. The world is scene.js beside this file. The homepage is written in moonlit paper on
+   deep teal; the pages are the scroll itself, ink on old paper with a seal's red.
+
+   Titles: Philosopher (The Philosopher Project Authors, SIL OFL 1.1, LICENSE-philosopher.txt), Latin only. */
+@font-face {
+  font-family: "Philosopher";
+  src: url("philosopher.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  color-scheme: light;
+
+  --bg: #efe3c8;
+  --surface: #e5d5b3;
+  --surface-2: #d8c49c;
+
+  --ink: #14282c;
+  --ink-2: #3a4c4c;
+  --ink-3: #4a544b;
+  --tick: #a3997b;
+
+  --hair: rgba(20, 40, 44, 0.38);
+  --rule: rgba(20, 40, 44, 0.16);
+
+  /* The spirit. */
+  --accent: #7fe6ff;
+
+  --select-bg: #a3271a;
+  --select-ink: #fbf1da;
+
+  --world-bg: #08222b;
+  --world-ink: #fdf1d6;
+  --world-ink-2: #e9dcbf;
+  --world-ink-3: #cfc6ab;
+  --world-tick: #8f9a88;
+  --world-hair: rgba(253, 241, 214, 0.46);
+  --world-rule: rgba(253, 241, 214, 0.18);
+
+  --font-title: "Philosopher", "Iowan Old Style", Georgia, serif;
+  --title-size: clamp(44px, 6.8vw, 92px);
+  --title-lead: 1.0;
+  --title-weight: 400;
+  --title-track: -0.02em;
+
+  --shadow-device: 0 40px 100px -50px rgba(20, 40, 44, 0.55), 0 0 0 1px var(--rule);
+}

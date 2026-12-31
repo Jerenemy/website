@@ -82,7 +82,8 @@
 //            half: [along, up, across] }; kit.box({ at, half, r, seg, part }) and kit.stud({ at, radius,
 //            height, r, seg, tip, part }) add rounded pieces, in beams from the block's centre, [along the
 //            travel, up the tread, across]; kit.carve({ half, field, r, seg, grid, part }) a box no machine made, its
-//            surface wherever field(p), a signed distance near a rounded box's, is 0. `part`, four numbers, comes back as BodyIn.part.
+//            surface wherever field(p), a signed distance near a rounded box's, is 0; kit.tenon({ deep, long, r, seg, part })
+//            the joint that holds the block to the one before it: `deep` inside its faces, `long` past its end. `part`, four numbers, comes back as BodyIn.part.
 //
 //   echo     false: a flight leaves no outlines of its box in the air (src/echo.js); a form that is no box wants none
 //
@@ -94,8 +95,12 @@
 //            the light is masked by the stone's own slot, which the look must then draw.
 //
 // Beside its own functions a look may call keyTone(n) (the key's tone for a normal), toScreen(v) and
-// fromScreen(v), neighbourShade(box, nBox) (sky the neighbours hide), and neighbour(k, at, ext) (where the one
-// before, -1, or after, 1, stands, in this block's own coordinates). A look never asks a soft body's field: a
+// fromScreen(v), neighbourShade(box, nBox) (sky the neighbours hide, down into the groove between two rounds),
+// openTo(box, dir, most) (whether a neighbour is in the way of a ray, softly), mirrorOpen(b, n) (whether one is in the
+// way of what a glossy body mirrors), and neighbour(k, at, ext) (where the one before, -1, or after, 1, stands, in this
+// block's own coordinates). In a mesh body keyTone already has the neighbours' cast shadow in it, and b.seen is the
+// light's: multiply what the light adds to a face by it. These know the neighbours as boxes: `round` (beams: how round
+// the body's edges are, 0.02) and `seat` (how far inside its box it stands, 0) in the theme's body tell them the rest. A look never asks a soft body's field: a
 // pixel is asked for several times a frame on a screen of millions, and that is what makes a page stutter. What the
 // field knows comes in BodyIn (n, blend, open); to look through the body, use a form with an answer of its own, as
 // jelly's far wall does (its cushion, from b.form). LITE is defined on a touch
@@ -107,7 +112,8 @@
 // What a theme must keep, so the paradox still reads and the interface still works:
 //   * The paradox rule. Nothing in a surface may depend on distance along the view: a block's
 //     look is a function of the block itself (rest position, face, index, time), the air of
-//     screen position and time only. No fog, no cast shadows.
+//     screen position and time only. No fog. Shadows only through keyTone, b.seen and the helpers
+//     above, which stand a block's neighbours across the seam where the picture has them; never a shadow map.
 //   * Three tones. The three visible face families (+x, +y, +z) must stay told apart at every
 //     roll: keep the key fixed to the stone (SHADING.keyDir) and let the material modulate it;
 //     a material that flattens the families turns the monument into a silhouette.
@@ -148,6 +154,20 @@ export const NOISE_GLSL = /* glsl */ `
     return mix(
       mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), f.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), f.x), f.y),
       mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y),
+      f.z);
+  }
+  // Three of them at once, each its own, for the price of little more than one: a wobble for a normal, a warp for a place.
+  vec3 hash33(vec3 p) {
+    p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.xxy + p.yxx) * p.zyx);
+  }
+  vec3 valueNoise3(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(hash33(i), hash33(i + vec3(1, 0, 0)), f.x), mix(hash33(i + vec3(0, 1, 0)), hash33(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(hash33(i + vec3(0, 0, 1)), hash33(i + vec3(1, 0, 1)), f.x), mix(hash33(i + vec3(0, 1, 1)), hash33(i + vec3(1, 1, 1)), f.x), f.y),
       f.z);
   }
   float vnoise(vec2 p) {
@@ -307,6 +327,7 @@ export const BODY_GLSL = /* glsl */ `
     float open;     // soft: how open the place is: 1 out in the air, 0 deep in the crease where two bodies meet
     float isStep, count;
     vec3 toLight;   // from the point to the light, as this block sees it
+    float seen;     // mesh: how much of the light gets past the neighbours to the point (0 in their shadow .. 1)
     float power;    // the light's power now
     vec3 hold;      // per face (+x, +y, +z): how far the light holds it (src/hold.js)
     float emphasis; // 0..1: the pointer is on this block

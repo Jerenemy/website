@@ -56,7 +56,41 @@ a head of its own includes it before its stylesheets.
   it in place of the stone. `kind: 'soft'` takes a signed distance (`shape`) and melts each block into
   its neighbours: they neck, stretch, let go and ripple as the blocks move (`jelly`). `kind: 'mesh'` takes a
   function that builds each block from rounded boxes, studs and carved solids (`lego`, `worlds`). Both light themselves in
-  one chunk, `look`. A theme without a `body` is drawn exactly as before.
+  one chunk, `look`. A theme without a `body` is a stone's box, with its own `surface`.
+
+### Light and shadow
+
+Shadows are cast by hand, never by a shadow map, because of the paradox rule. Each block knows its neighbours in the
+loop, and across the seam they stand where the picture shows them, so the shading closes on itself too.
+
+* **The stone** (`monument.js`) and **mesh bodies** (`body.js`) both take a soft shadow of the key from their neighbours.
+  `SHADING.cast` is how dark it is, `SHADING.castSoft` how wide its edge.
+* A mesh `look` gets the key's shadow through `keyTone`, and the light's as `b.seen`: multiply what the light adds to a
+  face by it. `neighbourShade` darkens the groove where two rounded edges meet. `mirrorOpen(b, n)` says how much of the
+  room a glossy face can see past its neighbours.
+* The renderer takes the neighbours for rounded boxes. Give the theme's `body` a `round` (the radius of its edges, in beams)
+  and a `seat` (how far inside its box it stands), or the grooves will be shaded in the wrong place.
+* `kit.tenon({ deep, long, part })` puts a joint between a block and the one before it, so rounded blocks are held
+  together and no air shows between them. Wood has a walnut tongue there, porcelain a bead of gold.
+
+### Speed
+
+`design/homepage-demo/tools/speed-budget.json` says what a frame of each theme may cost, and `tools/bench.mjs` checks it:
+
+    node design/homepage-demo/tools/bench.mjs --url http://localhost:5000
+
+The cost is in units: the frame's time over the time the same machine takes for a fixed drawing. That makes the
+numbers comparable between machines. `--against old.json` compares with a run saved by `--save old.json`, and `--gpu` uses the
+real graphics card. On a phone, or in any browser, `await __demo.cost()` in the console gives milliseconds for the page it is on.
+
+What keeps a frame cheap, and what a new theme should not undo:
+
+* The air is painted aside, a third of the screen a frame, and shown when a picture is whole (`backdrop.js`). It moves about
+  twenty times a second, so draw nothing fast in `airAt`.
+* What is the same for every pixel of a block is worked out once, in script, and read from the state texture.
+* Mesh blocks are drawn nearest first, and while they stand square their backs are not drawn at all.
+* `valueNoise3` gives three noises for little more than the price of one. A `look` with several faces should work out only
+  the one it is on.
 
 ### Glyphs
 

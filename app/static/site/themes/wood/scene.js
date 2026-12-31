@@ -13,7 +13,7 @@ function cut(kit, block) {
   const i = block.index, half = block.half, any = (k) => rand(i, k) * 2 - 1;
   // Six faces, each leaning its own way and set in by what keeps it inside its box (two blocks never meet).
   const faces = [0, 1, 2, 3, 4, 5].map((k) => {
-    const x = k >> 1, y = (x + 1) % 3, z = (x + 2) % 3, lean = x === 0 ? 0.02 : 0.058;
+    const x = k >> 1, y = (x + 1) % 3, z = (x + 2) % 3, lean = x === 0 ? 0.02 : 0.040;
     const a = any(k * 7 + 1) * lean, b = any(k * 7 + 2) * lean;
     return { a, b, y, z, at: half[x] - 0.006 - Math.abs(a) * half[y] - Math.abs(b) * half[z] - (x === 0 ? 0.003 : 0.024) * rand(i, k * 7 + 3) };
   });
@@ -34,18 +34,20 @@ function cut(kit, block) {
     return Math.hypot(a, b, c) + Math.min(Math.max(d[0], d[1], d[2]) + r, 0) - r + 0.0045 * hollow;
   };
   kit.carve({ half, field, r: Math.min(0.08, half[0] * 0.5), seg: 4, grid: 8 });
+  // Joined, not only laid together: a tongue of walnut in every joint.
+  kit.tenon({ deep: 0.082, long: 0.055, part: [1, 0, 0, 0] });
 }
 
 // ---------------------------------------------------------------- the wood
 const LOOK = /* glsl */ `
-  /** The neighbour's box between this point and the key: a soft shadow where two blocks stand together. */
-  float shaded(vec3 p, vec3 dir, vec3 at, vec3 ext) {
-    vec3 inv = 1.0 / (dir + vec3(1.0e-4)), a = (at - ext * 0.97 - p) * inv, b = (at + ext * 0.97 - p) * inv;
-    vec3 lo = min(a, b), hi = max(a, b);
-    float t0 = max(max(lo.x, lo.y), lo.z), t1 = min(min(hi.x, hi.y), hi.z);
-    return smoothstep(0.0, 0.30 + 0.5 * max(t0, 0.0), t1 - max(t0, 0.0)) * step(0.0, t1);
-  }
   Lit lookAt(BodyIn b) {
+    if (b.part.x > 0.5) {
+      // The tongue between two blocks: walnut, oiled, seen only at the bottom of the groove or when they part.
+      float d2 = dot(b.toLight, b.toLight), line = valueNoise(b.box * vec3(9.0, 60.0, 60.0) + b.block * 7.0);
+      vec3 walnut = vec3(0.17, 0.080, 0.038) * (0.65 + 0.7 * line);
+      return Lit(walnut * (0.2 + 1.1 * keyTone(b.n)) * (1.0 - 0.55 * neighbourShade(b.box, b.nBox)) * (1.0 + 0.3 * b.crest),
+        walnut * uAccent * (b.power * 2.0 * b.seen / (1.0 + 2.4 * d2) + b.heat * 0.4 + b.joint.x));
+    }
     vec3 across = 1.0 - b.travel - b.up;
     vec3 own = vec3(dot(b.box, b.travel), dot(b.box, b.up), dot(b.box, across));    // along the grain, and across it
     vec3 nOwn = vec3(dot(b.nBox, b.travel), dot(b.nBox, b.up), dot(b.nBox, across));
@@ -137,32 +139,22 @@ const LOOK = /* glsl */ `
     vec3 n = normalize(b.n + (nB - b.nBox));
 
     // --- the room -------------------------------------------------------------------------------
-    float ao = 1.0 - neighbourShade(b.box, b.nBox), sun = 1.0;
-    for (int k = -1; k <= 1; k += 2) {
-      vec3 at, ext;
-      float home = neighbour(k, at, ext);
-      // Where two rounds meet there is a groove, and little light gets to the bottom of it.
-      vec3 room = ext - abs(b.box - at);
-      float side_ = min(dot(room, b.up), dot(room, across));
-      float facing = max(dot(b.nBox, normalize(at)), 0.0) * smoothstep(-0.05, 0.10, side_);
-      ao *= 1.0 - 0.70 * home * smoothstep(0.15, 0.95, facing) * smoothstep(0.13, 0.02, b.made - abs(own.x));
-      sun *= 1.0 - 0.38 * home * shaded(b.box + b.nBox * 0.035, uKeyDir, at, ext);
-    }
+    float ao = 1.0 - neighbourShade(b.box, b.nBox);
     float key = keyTone(n);
-    float lit = 0.17 + 0.96 * key * mix(1.0, sun, 0.8);
+    float lit = 0.17 + 0.96 * key;
     // Light goes a little way into wood and comes out warmer.
-    vec3 warm = mix(pow(albedo, vec3(0.34)) * vec3(1.10, 1.0, 0.92), vec3(1.0), smoothstep(0.08, 0.7, key * sun));
+    vec3 warm = mix(pow(albedo, vec3(0.34)) * vec3(1.10, 1.0, 0.92), vec3(1.0), smoothstep(0.08, 0.7, key));
     vec3 tone = albedo * warm * lit * pow(vec3(ao), vec3(0.82, 1.0, 1.15));
     // Bare wood, rubbed by hands: no shine, only a wide soft sheen, broken by the grain.
     vec3 H = normalize(uKeyDir + b.view);
     float sheen = pow(max(dot(n, H), 0.0), 14.0) * (0.045 + 0.05 * roundness * smudge) * (1.0 - 0.5 * late) * (1.0 - endness);
-    tone += vec3(1.0, 0.96, 0.88) * sheen * ao * sun;
+    tone += vec3(1.0, 0.96, 0.88) * sheen * ao * sunlit;
     tone *= 1.0 + 0.16 * b.emphasis + 0.30 * b.crest;
 
     // The lantern's own light, and what of it stands in an open joint.
     float d2 = dot(b.toLight, b.toLight);
     float to = clamp(0.18 + 0.82 * dot(n, b.toLight / sqrt(d2)), 0.0, 1.0);
-    vec3 glow = albedo * uAccent * b.power * 1.8 * to * ao / (1.0 + 2.4 * d2);
+    vec3 glow = albedo * uAccent * b.power * 1.8 * to * b.seen * ao / (1.0 + 2.4 * d2);
     float ending = smoothstep(0.7, 0.95, nOwn.x);
     vec2 rim = abs(own.zy);
     glow += albedo * uAccent * b.joint.y * ending * (0.4 + 1.2 * smoothstep(0.5, 0.0, max(rim.x, rim.y)));
@@ -205,7 +197,7 @@ export default {
     LANTERN: { blend: 'over', haloSize: 3.0, trailGain: 0.25 },
     DUST: { ambientCount: 170, fall: [0.006, 0.012], wander: 0.04, size: [1.4, 2.2], alpha: [0.05, 0.12], twinkle: 0.5 },
   },
-  body: { kind: 'mesh', mesh: cut, look: LOOK, door: 'round', echo: false },
+  body: { kind: 'mesh', mesh: cut, round: 0.075, seat: 0.012, look: LOOK, door: 'round', echo: false },
   glsl: {
     // ------------------------------------------------------------ the air: a nursery wall
     air: /* glsl */ `

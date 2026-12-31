@@ -757,6 +757,7 @@ export function createFrame(parts, hooks) {
     },
     contextRestored() {
       contextDown = false;
+      backdrop.renew();
       clearTimeout(restoreTimer);
       mark();
       setRunning(!document.hidden);
@@ -798,6 +799,37 @@ export function createFrame(parts, hooks) {
       for (let i = 0; i < frames; i++) { if (!advance(1 / 60)) { stage.render(); state.renders++; } }
       drain();
       return (performance.now() - t0) / frames;
+    },
+    /** What a frame is made of, ms each: the whole of it, the blocks and the air (what the frame saves without
+     *  them), the script's own share; and what it draws. The median of `rounds` runs, taken in turn, so a busy
+     *  moment falls on all alike (tools/bench.mjs). */
+    cost(frames = 6, rounds = 5) {
+      const gl = stage.renderer.getContext(), pixel = new Uint8Array(4), { info } = stage.renderer;
+      const drain = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      const run = (off) => {
+        const shown = off.map((o) => [o, o.visible]), { aside } = stage;
+        if (off.includes(backdrop.mesh)) stage.aside = null;   // (and nothing painted for it)
+        let script = 0;
+        drain();
+        const t0 = performance.now();
+        for (let i = 0; i < frames; i++) {
+          const t = performance.now();
+          if (!advance(1 / 60)) state.renders++;
+          script += performance.now() - t;
+          shown.forEach(([o]) => { o.visible = false; });
+          stage.render();
+          shown.forEach(([o, was]) => { o.visible = was; });
+        }
+        drain();
+        stage.aside = aside;
+        return [(performance.now() - t0) / frames, script / frames];
+      };
+      const all = [], noBlocks = [], noAir = [], middle = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+      run([]);
+      for (let i = 0; i < rounds; i++) { all.push(run([])); noBlocks.push(run(monument.meshes)[0]); noAir.push(run([backdrop.mesh])[0]); }
+      stage.render();
+      const ms = middle(all.map((r) => r[0]));
+      return { ms, blocks: ms - middle(noBlocks), air: ms - middle(noAir), script: middle(all.map((r) => r[1])), calls: info.render.calls, triangles: info.render.triangles, programs: info.programs.length, dpr: stage.layout.dpr };
     },
     /** QA: hold the light at a door-frame point (x out of the riser, y up, z along the wall; beams),
      *  or let it go (null). Only while a door is open; the light is drawn and lights there. */

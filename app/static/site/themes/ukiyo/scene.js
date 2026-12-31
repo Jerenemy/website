@@ -331,5 +331,5 @@ export default {
   },
   uniforms: VIEW,
   paint,
-  body: { kind: 'mesh', mesh: sheet, look: LOOK, door: 'round', echo: false },
+  body: { kind: 'mesh', mesh: sheet, round: 0.012, look: LOOK, door: 'round', echo: false },
 };
