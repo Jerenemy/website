@@ -529,6 +529,26 @@ export function applyTheme(theme, name = 'theme') {
   return THEME;
 }
 
+// What a page has on: every object of src/config.js, and THEME. `kept` copies the objects and points at what is in them;
+// `putBack` lays a copy over the same objects, which others hold on to.
+const kept = (o) => Object.fromEntries(Object.entries(o).map(([key, value]) => [key, isPlain(value) ? kept(value) : value]));
+function putBack(o, was) {
+  for (const key of Object.keys(o)) if (!(key in was)) delete o[key];
+  for (const [key, value] of Object.entries(was)) if (isPlain(value) && isPlain(o[key])) putBack(o[key], value); else o[key] = isPlain(value) ? kept(value) : value;
+}
+const settings = () => Object.fromEntries(Object.entries(CONFIG).filter(([, value]) => isPlain(value)));
+const BARE = { config: kept(settings()), theme: kept(THEME) };   // before any theme is laid over them
+
+/** Calls make() as if the page wore another theme, and puts everything back as it was (src/blocks.js). make() must not wait for anything. */
+export function wearing(theme, name, accent, make) {
+  const config = settings(), was = { config: kept(config), theme: kept(THEME) };
+  try {
+    putBack(config, BARE.config); putBack(THEME, BARE.theme);
+    applyTheme(theme, name); CONFIG.setAccent(accent ?? '');
+    return make();
+  } finally { putBack(config, was.config); putBack(THEME, was.theme); }
+}
+
 /** Loads the page's theme, if it has a scene module; resolves either way. */
 export async function loadTheme() {
   const url = themeUrl();

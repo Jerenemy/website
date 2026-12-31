@@ -182,11 +182,12 @@ function createKit(out, index, { half, step }, lite) {
   };
 }
 
-/** @param moves the theme moves its vertices: which way they face is not known here */
-function meshGeometry(tribar, build, lite, moves) {
+/** @param moves the theme moves its vertices: which way they face is not known here  @param only the one block to build, or null */
+function meshGeometry(tribar, build, lite, moves, only) {
   const out = { position: [], normal: [], block: [], hold: [], part: [], index: [], from: [] };
   tribar.blocks.forEach((blk, i) => {
     out.from.push(out.index.length);
+    if (only !== null && i !== only) return;
     const wall = 3 - blk.travel - blk.tread;
     const block = {
       index: i, count: tribar.blocks.length, side: blk.side, step: blk.step, steps: tribar.counts[blk.side],
@@ -780,8 +781,8 @@ function createSprings(count, motion) {
 }
 
 // ---------------------------------------------------------------- the renderer
-/** @param glyphs the works' marks, by body (src/glyphTexture.js createGlyphs) */
-export function createBody(tribar, glyphs) {
+/** @param glyphs the works' marks, by body (src/glyphTexture.js createGlyphs)  @param alone the one block that is ever drawn, by the first mesh (src/blocks.js) */
+export function createBody(tribar, glyphs, alone = null) {
   const body = THEME.body, soft = body.kind === 'soft';
   const { blocks, gap, pivot, sideCentre } = tribar, count = blocks.length;
 
@@ -884,6 +885,7 @@ export function createBody(tribar, glyphs) {
   const all = blocks.map((_, i) => i);
   const near = all.filter((i) => blocks[i].side === 2 && blocks[i].step >= 0), far = all.filter((i) => blocks[i].side === 0);
   const rest = all.filter((i) => !near.includes(i));
+  if (alone !== null) { rest.splice(0, rest.length, alone); near.length = far.length = 0; }
   let geometryOf, bricks = null;
   if (soft) {
     const wanted = Math.round((body.detail ?? 18) * (lite ? 0.7 : 1));
@@ -893,7 +895,7 @@ export function createBody(tribar, glyphs) {
     // hidden by the next block is turned away before it is lit.
     const depth = (i) => blocks[i].center[0] + blocks[i].center[1] + blocks[i].center[2];
     for (const list of [rest, near, far]) list.sort((a, b) => depth(b) - depth(a));
-    bricks = meshGeometry(tribar, body.mesh, lite, !!body.move); geometryOf = (list) => { const g = bricks.make(); bricks.list(g, list); return g; }; }
+    bricks = meshGeometry(tribar, body.mesh, lite, !!body.move, alone); geometryOf = (list) => { const g = bricks.make(); bricks.list(g, list); return g; }; }
   const fragment = fragmentShader(soft, body, count, lite);
   const material = (restated, stencil) => new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRestated: { value: restated ? 1 : 0 } }, vertexShader: (soft ? softVertexShader : meshVertexShader)(body, count), fragmentShader: fragment, ...stencil });
   const mark = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp };

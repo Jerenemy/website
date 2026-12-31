@@ -31,9 +31,7 @@ export const PALETTE = {
 
 // The light is the theme's --accent (static/site/tokens.css), when there is a page to read it
 // from and it is a #rrggbb colour; otherwise (Node, the proofs, an odd value) the vermilion above.
-{
-  const hex = typeof document === 'undefined' ? ''
-    : getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+export function setAccent(hex) {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
   if (m) {
     const display = m.slice(1).map((h) => parseInt(h, 16) / 255);
@@ -42,6 +40,7 @@ export const PALETTE = {
     PALETTE.accentLinear = display.map(linear);
   }
 }
+setAccent(typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue('--accent').trim());
 
 export const PLACE = {
   // The air of the hall, in linear light. For scale: the monument's darkest lit family is
