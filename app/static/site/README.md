@@ -61,13 +61,16 @@ a head of its own includes it before its stylesheets.
 ### All themes
 
 The switcher's last button opens the gallery (`templates/partials/_gallery.html`, `static/home/src/gallery.js`): the triangle
-comes apart and each block becomes one of another theme, to brush, throw or press. The physics and the drawing are those of
-`/apps` (`static/site/works/bodies.js` and `cubes.js`). No theme is loaded for it. A block is three pictures of the theme's own
-faces, and the air behind is one more. They are kept in `static/site/gallery/`; make them again when a theme's look changes:
+comes apart and each block becomes one of another theme, to brush, throw or press. They are the themes' real blocks:
+`static/home/src/blocks.js` builds one corner block of each with the same code as the homepage. The physics is that of `/apps`
+(`static/site/works/bodies.js`).
 
-    node design/homepage-demo/tools/theme-cubes.mjs wood --url http://localhost:5055
+Building them takes a moment, so the page begins with a still of each block and swaps in the real one when it is ready. The air
+behind is a picture too. Both are kept in `static/site/gallery/`; make them again when a theme's look changes:
 
-A theme without pictures stands there as its icon.
+    node design/homepage-demo/tools/theme-gallery.mjs wood --url http://localhost:5055
+
+A theme without a still stands there as its icon. Which corner a theme shows is `TAKEN` in `blocks.js`.
 
 ### A theme in several forms
 
