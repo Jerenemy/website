@@ -129,15 +129,16 @@ const LOOK = /* glsl */ `
 
     if (kind < 0.5) {
       float topward = smoothstep(0.45, 0.70, no.y), deep = ext.y - 0.05 - own.y; atTop = topward;
-      bool above = topward > 0.0 || deep < 0.06;       // (the turf hangs a little way over the edge)
+      bool above = topward > 0.0 || deep < 0.06, beside = topward < 1.0;       // (the turf hangs a little way over the edge)
       vec2 side_ = vec2(abs(no.x) > abs(no.z) ? own.z : own.x + 3.0, deep);
       float d = b.isStep > 0.5 ? glyphAt(id, glyphPlace(b.box, b.travel, b.up), glyphFit(b.ext, b.travel)) : 0.12;
       float rag = above ? 0.010 * (fbm_(own * 22.0 + id) - 0.5) : 0.0;
-      float g = d + rag, big = above ? fbm_(own * 4.2 + id * 3.0) : 0.5, fine = valueNoise(own * 48.0 + id), grain_ = hash13(floor(own * 150.0) + id);
+      float g = d + rag, big = above ? fbm_(own * 4.2 + id * 3.0) : 0.5, fine = above || IS(0.0) ? valueNoise(own * 48.0 + id) : 0.5, grain_ = hash13(floor(own * 150.0) + id);
       vec3 top_ = vec3(0.3), wall = vec3(0.3);
       float water = 0.0; vec3 shoal = vec3(0.10, 0.62, 0.62), pool = vec3(0.010, 0.13, 0.27);
       if (IS(0.0)) {
         // The reef: the glyph is sandbars; the sea shoals round them from turquoise to blue.
+        if (above) {
         float bed = smoothstep(0.0, 0.115, g + 0.05 * (big - 0.5)); if (corner > 0.5) bed = smoothstep(0.17, 0.42, length(own.xz) + 0.10 * (big - 0.5));
         top_ = mix(vec3(0.16, 0.74, 0.66), vec3(0.012, 0.19, 0.36), bed); top_ = mix(top_, vec3(0.004, 0.09, 0.24), smoothstep(0.45, 0.75, big) * bed * 0.7);
         top_ = mix(top_, vec3(0.05, 0.30, 0.24), 0.55 * smoothstep(0.62, 0.72, valueNoise(own * 17.0 + id)) * bed);
@@ -147,7 +148,10 @@ const LOOK = /* glsl */ `
         sand = corner > 0.5 ? smoothstep(px, -px, shore) : sand;
         top_ = mix(top_, vec3(0.92, 0.98, 0.96), smoothstep(0.0055 + px, 0.0, abs(shore - lap)) * 0.85); top_ = mix(top_, vec3(0.88, 0.95, 0.94), smoothstep(0.003 + px, 0.0, abs(shore - lap - 0.022)) * 0.4);
         top_ = mix(top_, vec3(0.93, 0.79, 0.54) * (0.90 + 0.16 * fine), sand); wet = 1.0 - sand;
+        }
         // Through its side: light falling into deep water, the sea floor, whatever swims there.
+        soft = 0.30;
+        if (beside) {
         float bottom = 0.80 + 0.07 * sin(side_.x * 6.0 + id) + 0.03 * sin(side_.x * 17.0), low = smoothstep(bottom - px, bottom + px, deep);
         wall = mix(vec3(0.05, 0.56, 0.60), vec3(0.004, 0.085, 0.24), smoothstep(0.0, 0.70, deep));
         wall += vec3(0.10, 0.26, 0.24) * smoothstep(0.55, 0.95, vnoise(vec2((side_.x + deep * 0.35) * 9.0 + 0.3 * sin(t * 0.3), t * 0.12))) * exp(-deep * 3.2);
@@ -156,20 +160,26 @@ const LOOK = /* glsl */ `
         wall = mix(wall, mix(vec3(0.70, 0.13, 0.20), vec3(0.80, 0.42, 0.16), vnoise(vec2(side_.x * 9.0, 2.0))) * (0.5 + 0.5 * vnoise(side_ * 60.0)), smoothstep(reef_ - px, reef_ + px, deep));
         wall = mix(wall, vec3(0.66, 0.55, 0.37) * (0.62 + 0.4 * fine) * (1.0 - 0.8 * (deep - bottom)), low);
         wall = mix(wall, vec3(0.86, 0.97, 0.96), smoothstep(0.010 + px, 0.004, deep + 0.004) * 0.8); soft = 0.30 * (1.0 - low);
+        }
       } else if (IS(1.0)) {
         // Dunes: wind lines; the glyph is an oasis, green along its banks.
+        if (above) {
         float wind = sin((own.x * 0.8 + own.z * 0.5 + 0.07 * big) * 150.0 + 5.0 * big);
         top_ = mix(vec3(0.84, 0.47, 0.19), vec3(0.93, 0.62, 0.31), big) * (0.95 + 0.05 * wind * smoothstep(0.012, 0.004, px)) * (0.94 + 0.10 * grain_);
-        top_ = mix(top_, mix(vec3(0.20, 0.36, 0.08), vec3(0.36, 0.48, 0.13), fine), smoothstep(0.036, 0.014, g + 0.016 * (fine - 0.5))); water = 1.0; shoal = vec3(0.09, 0.60, 0.56);
+        top_ = mix(top_, mix(vec3(0.20, 0.36, 0.08), vec3(0.36, 0.48, 0.13), fine), smoothstep(0.036, 0.014, g + 0.016 * (fine - 0.5)));
+        }
+        water = 1.0; shoal = vec3(0.09, 0.60, 0.56);
         wall = strata(side_, id, vec3(0.86, 0.55, 0.27), vec3(0.72, 0.36, 0.17), vec3(0.50, 0.24, 0.14));
       } else if (IS(2.0)) { top_ = mix(vec3(0.060, 0.150, 0.045), vec3(0.17, 0.27, 0.070), big) * (0.72 + 0.5 * fine); water = 1.0; shoal = vec3(0.12, 0.45, 0.45); wall = strata(side_, id, vec3(0.13, 0.075, 0.042), vec3(0.32, 0.20, 0.115), vec3(0.27, 0.25, 0.245)); }
       else if (IS(3.0)) {
         // Snow, blue in its hollows; the glyph is a frozen lake, cracked.
+        if (above) {
         top_ = mix(vec3(0.70, 0.80, 0.95), vec3(0.96, 0.97, 1.0), smoothstep(0.25, 0.65, big)) * (0.97 + 0.05 * grain_);
         float in_ = smoothstep(px, -px, g), crack_ = smoothstep(0.035, 0.0, abs(valueNoise(own * 13.0 + id) - 0.5)) * 0.6 + smoothstep(0.03, 0.0, abs(valueNoise(own * 21.0 + 9.0) - 0.5)) * 0.4;
         vec3 ice_ = mix(vec3(0.22, 0.60, 0.80), vec3(0.030, 0.22, 0.46), smoothstep(0.0, -0.045, g)); ice_ = mix(ice_, vec3(0.72, 0.90, 0.98), crack_ * 0.6);
         top_ = mix(top_ * (1.0 - 0.22 * smoothstep(0.018, 0.0, g)), ice_, in_); wet = in_ * 0.8;
-        wall = mix(strata(side_, id, vec3(0.42, 0.50, 0.62), vec3(0.30, 0.36, 0.47), vec3(0.20, 0.235, 0.32)), vec3(0.90, 0.94, 1.0), smoothstep(0.002, -0.002, deep - 0.085 - 0.05 * vnoise(vec2(side_.x * 8.0, id)) - 0.05 * pow(vnoise(vec2(side_.x * 26.0, id)), 3.0)));
+        }
+        if (beside) wall = mix(strata(side_, id, vec3(0.42, 0.50, 0.62), vec3(0.30, 0.36, 0.47), vec3(0.20, 0.235, 0.32)), vec3(0.90, 0.94, 1.0), smoothstep(0.002, -0.002, deep - 0.085 - 0.05 * vnoise(vec2(side_.x * 8.0, id)) - 0.05 * pow(vnoise(vec2(side_.x * 26.0, id)), 3.0)));
       } else if (IS(4.0)) {
         // The city: dark blocks and a grid of streets; the glyph is the avenues, lit.
         vec2 q = own.xz * 11.0, c_ = abs(fract(q) - 0.5); float street = smoothstep(0.43, 0.46, max(c_.x, c_.y));
@@ -179,18 +189,24 @@ const LOOK = /* glsl */ `
         lit += topward * vec3(1.0, 0.62, 0.26) * street * 0.10 * step(0.72, hash12(floor(own.xz * 60.0))) * lamps;
         wall = strata(side_, id, vec3(0.16, 0.165, 0.20), vec3(0.20, 0.19, 0.22), vec3(0.13, 0.13, 0.17));
         // Under it, the trains.
+        if (beside) {
         float tube = abs(deep - 0.27) - 0.052, run = fract(side_.x * 0.8 - t * 0.10 + id * 0.3);
         wall = mix(wall, vec3(0.030, 0.032, 0.045), smoothstep(px, -px, tube)); float car = smoothstep(px, -px, abs(deep - 0.275) - 0.032) * step(run, 0.52); wall = mix(wall, vec3(0.45, 0.50, 0.56), car); lit += vec3(1.0, 0.80, 0.45) * car * smoothstep(px, -px, abs(deep - 0.265) - 0.012) * step(0.28, fract(run * 26.0)) * 0.95;
+        }
       } else if (IS(5.0)) {
         // Black rock, and the glyph running with fire.
+        if (above) {
         float plate = smoothstep(0.05, 0.0, abs(valueNoise(own * 9.0 + id) - 0.5)); top_ = mix(vec3(0.050, 0.040, 0.046), vec3(0.115, 0.085, 0.085), big) * (0.65 + 0.7 * fine);
         float in_ = smoothstep(px, -px, d), crust = smoothstep(0.42, 0.66, valueNoise(own * 26.0 + vec3(t * 0.12, 0.0, t * 0.09))), core = smoothstep(0.0, -0.035, d);
         vec3 fire = mix(vec3(0.95, 0.085, 0.008), vec3(1.5, 0.62, 0.10), core) * (1.0 - 0.72 * crust * (1.0 - 0.4 * core));
         lit += topward * fire * in_ + topward * vec3(0.75, 0.085, 0.012) * (0.55 * exp(-max(d, 0.0) * 30.0) * (1.0 - in_) + 0.28 * plate * smoothstep(0.35, 0.7, sin(t * 0.5 + big * 9.0)));
         top_ *= 1.0 - in_;
+        }
+        if (beside) {
         wall = strata(side_, id, vec3(0.065, 0.052, 0.058), vec3(0.105, 0.070, 0.070), vec3(0.075, 0.050, 0.055));
         float vein = abs(vnoise(vec2(side_.x * 4.0 + id, side_.y * 3.2)) - 0.5) * 0.24, heat_ = smoothstep(0.012, 0.0, vein - 0.020 * deep), chamber = length((side_ - vec2(abs(no.x) > abs(no.z) ? 0.0 : 3.0, 0.92)) * vec2(0.85, 1.6)) - 0.30 - 0.05 * sin(side_.x * 14.0);
         heat_ = max(heat_ * smoothstep(0.08, 0.25, deep), smoothstep(0.02, -0.02, chamber)); lit += mix(vec3(0.85, 0.07, 0.008), vec3(1.4, 0.50, 0.07), heat_ * vnoise(side_ * 14.0 + t * 0.2)) * heat_ * (1.0 - topward) + vec3(0.6, 0.05, 0.01) * 0.30 * exp(-max(chamber, 0.0) * 9.0) * (1.0 - topward);
+        }
       } else if (IS(6.0)) {
         // Meadow: mown one way and the other, sown with flowers; the glyph is a pale path.
         top_ = mix(vec3(0.20, 0.42, 0.075), vec3(0.40, 0.58, 0.13), big) * (0.80 + 0.32 * fine);
@@ -205,10 +221,10 @@ const LOOK = /* glsl */ `
         top_ = mix(top_, vec3(1.0, 0.90, 0.68) * (0.90 + 0.14 * fine), smoothstep(px, -px, d)); soft = 1.7 * smoothstep(px, -px, d); wall = strata(side_, id, vec3(0.27, 0.15, 0.085), vec3(0.68, 0.50, 0.32), vec3(0.60, 0.54, 0.45));
       } else if (IS(8.0)) {
         top_ = mix(vec3(0.72, 0.26, 0.105), vec3(0.88, 0.44, 0.20), big) * (0.82 + 0.26 * fine); top_ = mix(top_, vec3(0.30, 0.36, 0.13), 0.7 * smoothstep(0.030, 0.012, g + 0.02 * (fine - 0.5))); water = 1.0; shoal = vec3(0.10, 0.66, 0.60); pool = vec3(0.010, 0.25, 0.32);
-        float band = side_.y * 17.0 + 1.6 * vnoise(vec2(side_.x * 2.6 + id, 1.0)), bi = floor(band); wall = mix(mix(vec3(0.62, 0.17, 0.075), vec3(0.92, 0.56, 0.32), hash12(vec2(bi, 3.0))), mix(vec3(0.62, 0.17, 0.075), vec3(0.92, 0.56, 0.32), hash12(vec2(bi + 1.0, 3.0))), smoothstep(0.86, 1.0, fract(band))) * (0.80 + 0.3 * vnoise(vec2(side_.x * 34.0, side_.y * 7.0)));
+        if (beside) { float band = side_.y * 17.0 + 1.6 * vnoise(vec2(side_.x * 2.6 + id, 1.0)), bi = floor(band); wall = mix(mix(vec3(0.62, 0.17, 0.075), vec3(0.92, 0.56, 0.32), hash12(vec2(bi, 3.0))), mix(vec3(0.62, 0.17, 0.075), vec3(0.92, 0.56, 0.32), hash12(vec2(bi + 1.0, 3.0))), smoothstep(0.86, 1.0, fract(band))) * (0.80 + 0.3 * vnoise(vec2(side_.x * 34.0, side_.y * 7.0))); }
       } else if (IS(9.0)) { top_ = mix(vec3(0.33, 0.25, 0.060), vec3(0.62, 0.32, 0.070), big) * (0.74 + 0.45 * fine); top_ = mix(top_, vec3(0.80, 0.17, 0.035), 0.65 * step(0.80, hash12(floor(own.xz * 70.0) + id))); water = 1.0; shoal = vec3(0.16, 0.42, 0.50); pool = vec3(0.012, 0.085, 0.20); wall = strata(side_, id, vec3(0.16, 0.085, 0.050), vec3(0.42, 0.23, 0.115), vec3(0.30, 0.25, 0.24)); }
       else { top_ = mix(vec3(0.27, 0.42, 0.13), vec3(0.46, 0.56, 0.22), big) * (0.82 + 0.28 * fine); top_ = mix(top_, vec3(0.98, 0.66, 0.74), 0.85 * step(0.70, hash12(floor(own.xz * 62.0) + id)) * smoothstep(0.30, 0.55, big)); water = 1.0; shoal = vec3(0.20, 0.55, 0.58); pool = vec3(0.020, 0.17, 0.30); wall = strata(side_, id, vec3(0.20, 0.11, 0.075), vec3(0.47, 0.31, 0.22), vec3(0.38, 0.35, 0.36)); }
-      if (water > 0.5) {
+      if (water > 0.5 && above) {
         // The glyph is water: shallow at the bank, deep in the middle, a bright line where it laps.
         float in_ = smoothstep(px, -px, g); vec3 w = mix(shoal, pool, smoothstep(-0.004, -0.042, g)); w += 0.10 * shoal * sin(own.x * 60.0 + own.z * 50.0 + t * 1.2 + 9.0 * fine);
         top_ *= 1.0 - 0.38 * smoothstep(0.014, 0.0, g) * (1.0 - in_); top_ = mix(top_, w, in_); top_ = mix(top_, vec3(0.86, 0.95, 0.93), 0.75 * smoothstep(0.0035 + px, 0.0, abs(g + 0.005))); wet = in_;
