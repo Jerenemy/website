@@ -71,14 +71,15 @@ export function createEcho(tribar, trade) {
     /** @param view toward the eye, structure space */
     step(dt, view, stageRot) {
       since += dt;
+      if (resting && !trade.airborne) return;   // nothing flies and nothing is left in the air
       const mark = since >= TRADE.echoEvery;
       if (mark) since %= TRADE.echoEvery;
       let k = 0;
       resting = true;
       const life = depths * TRADE.echoEvery;
-      trade.bodies.forEach((b, n) => {
-        const trail = past[n], i = trade.blockOf(b.slot), blk = blocks[i];
-        for (const p of trail) p.age += dt;
+      for (let n = 0; n < trade.bodies.length; n++) {
+        const b = trade.bodies[n], trail = past[n], i = trade.blockOf(b.slot), blk = blocks[i];
+        for (let j = 0; j < trail.length; j++) trail[j].age += dt;
         while (trail.length && trail[trail.length - 1].age > life) trail.pop();
         if (mark && trade.aloft[i] > 0.3) {
           const at = [0, 1, 2].map((a) => blk.center[a] + trade.offset[i * 3 + a] - view[a] * trade.depth[i]);
@@ -86,15 +87,14 @@ export function createEcho(tribar, trade) {
           trail.unshift({ age: 0, at, half, turn: Array.from(trade.twist.subarray(i * 4, i * 4 + 4)), depth: trade.depth[i], heat: b.heat, moved: Math.hypot(...b.V) });
         }
         if (trail.length) resting = false;
-        for (const p of trail) {
-          if (k >= total) break;
-          const left = 1 - p.age / life, z = Math.max(0, p.depth - BEHIND - p.age);
+        for (let j = 0; j < trail.length && k < total; j++) {
+          const p = trail[j], left = 1 - p.age / life, z = Math.max(0, p.depth - BEHIND - p.age);
           aAt.setXYZ(k, p.at[0] + view[0] * z, p.at[1] + view[1] * z, p.at[2] + view[2] * z);
-          aTurn.setXYZW(k, ...p.turn); aHalf.setXYZ(k, ...p.half);
+          aTurn.array.set(p.turn, k * 4); aHalf.array.set(p.half, k * 3);
           // One that hangs still leaves nothing: its echoes would only thicken its own lines.
           aFade.setX(k++, TRADE.echoGain * p.heat * left * left * Math.min(1, p.moved / 4));
         }
-      });
+      }
       geometry.instanceCount = k;
       mesh.visible = k > 0;
       if (k) { for (const a of [aAt, aTurn, aHalf, aFade]) a.needsUpdate = true; uniforms.uStageRot.value.copy(stageRot); }

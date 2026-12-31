@@ -701,7 +701,8 @@ export function createFrame(parts, hooks) {
   /** Whether this frame shows anything the last one drawn did not, the slow idle life aside. */
   function differs() {
     if (arrival.sample || state.phase === 'intro' || trade.airborne || idle.swellAmp > 0 || departure.t >= 0 || pinned || state.clock < lively || monument.wobbling
-      || dust.flying(state.clock) || !echo.resting || trade.waves.some((w) => w[2] > 0)) return true;
+      || dust.flying(state.clock) || !echo.resting) return true;
+    for (let i = 0; i < trade.waves.length; i++) if (trade.waves[i][2] > 0) return true;
     look();
     return sight.changed();
   }

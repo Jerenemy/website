@@ -600,7 +600,11 @@ export function createMonument(tribar, glyphs, only = null) {
       let moved = !uploaded.lifts;
       for (let i = 0; i < blocks.length && !moved; i++) moved = lift[i] !== uploaded.lift[i] || emphasis[i] !== uploaded.emphasis[i];
       // The splay is uniforms: nothing to upload by hand, and nothing to do while the blocks are home.
-      const apart = !!splay && (splay.some((v) => v !== 0) || twist.some((v, k) => k % 4 !== 3 && v !== 0));
+      let apart = false;
+      if (splay) {
+        for (let k = 0; k < splay.length && !apart; k++) apart = splay[k] !== 0;
+        for (let k = 0; k < twist.length && !apart; k++) apart = k % 4 !== 3 && twist[k] !== 0;
+      }
       if (apart || uploaded.splayed) {
         for (let i = 0; i < blocks.length; i++) {
           uniforms.uSplay.value[i].fromArray(splay, i * 3);
@@ -609,7 +613,7 @@ export function createMonument(tribar, glyphs, only = null) {
       }
       if (trade) {
         for (let i = 0; i < blocks.length; i++) uniforms.uForm.value[i].set(trade.stretch[i], trade.size[i], trade.aloft[i], trade.skin[i] + Math.min(trade.heat[i], 0.99));
-        trade.waves.forEach((w, i) => uniforms.uWave.value[i].fromArray(w));
+        for (let i = 0; i < trade.waves.length; i++) uniforms.uWave.value[i].fromArray(trade.waves[i]);
       }
       if (moved || apart || uploaded.splayed) {
         uploaded.lifts = true;

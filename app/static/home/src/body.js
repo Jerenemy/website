@@ -959,7 +959,8 @@ export function createBody(tribar, glyphs, alone = null) {
     setDynamics(lift, emphasis, seam, splay, splayVel, twist, trade = null) {
       const dt = Math.min(uniforms.uTime.value - clock, MOTION.maxFrame);
       const moving = dt > 0 && !first;
-      const apart = !uniforms.uSideRot.value.every(identity) || uniforms.uSideOff.value.some((o) => o.lengthSq() > 0);
+      let apart = false;
+      for (let k = 0; k < 3; k++) if (!identity(uniforms.uSideRot.value[k]) || uniforms.uSideOff.value[k].lengthSq() > 0) apart = true;
       let traded = false;
       for (let i = 0; i < count; i++) {
         const b = blocks[i], o = i * 3, axes = axesOf[i];
@@ -997,7 +998,7 @@ export function createBody(tribar, glyphs, alone = null) {
         }
       }
       note(uniforms.uTime.value);
-      if (trade) trade.waves.forEach((w, i) => uniforms.uWave.value[i].fromArray(w));
+      if (trade) for (let i = 0; i < trade.waves.length; i++) uniforms.uWave.value[i].fromArray(trade.waves[i]);
       if (traded) skin.forEach((b, i) => { data[(b * ROW + 11) * 4] = i; });
       if (bricks) {
         const square = !apart && uniforms.uLens.value === 0 && !(twist && twist.some((c, k) => k % 4 !== 3 && Math.abs(c) > 1e-3));
