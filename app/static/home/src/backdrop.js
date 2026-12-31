@@ -14,7 +14,7 @@
 // It is the largest thing on the page and the slowest: it fills every pixel, and only drifts. So it is painted
 // aside, a band a frame, SWEEP bands to a picture, and the frame lays down the last finished one: the air moves some
 // twenty times a second, whole (never half of one moment and half of the next), and costs a frame a third as much.
-import * as THREE from 'three';
+import { Draw, Target, Vec2, quad } from 'flint';
 import { PLACE, LAYOUT } from './config.js';
 import { lite } from './lite.js';
 import { GRADE } from './glsl.js';
@@ -27,19 +27,18 @@ const f = (v) => v.toFixed(5);
 
 export function createBackdrop() {
   const uniforms = {
-    uViewport: { value: new THREE.Vector2(1, 1) },   // device pixels
-    uCenter: { value: new THREE.Vector2(0.5, 0.5) }, // monument centre, device pixels, y up
+    uViewport: { value: new Vec2(1, 1) },   // device pixels
+    uCenter: { value: new Vec2(0.5, 0.5) }, // monument centre, device pixels, y up
     uRadius: { value: 600 },                         // monument bounding radius, device pixels
     uTime: { value: 0 },
     uExposure: { value: 1 },
     ...THEME.uniforms,
   };
-  const material = new THREE.ShaderMaterial({
-    uniforms,
-    depthTest: false,
-    depthWrite: false,
-    vertexShader: /* glsl */ `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-    fragmentShader: /* glsl */ `
+  const plane = quad(2, 2), whole = /* glsl */ `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+  const painter = new Draw({
+    name: 'air', uniforms, geometry: plane, depth: false,
+    vertex: whole,
+    fragment: /* glsl */ `
       precision highp float;
       uniform vec2 uViewport;
       uniform vec2 uCenter;
@@ -69,15 +68,13 @@ export function createBackdrop() {
     `,
   });
   // Two pictures: the one shown, and the one being painted.
-  const plane = new THREE.PlaneGeometry(2, 2), lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), studio = new THREE.Scene();
-  const painter = new THREE.Mesh(plane, material);
-  painter.frustumCulled = false; studio.add(painter);
-  const pictures = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }));
+  const studio = [painter], pictures = [0, 1].map(() => new Target());
   let shown = 0, band = 0, begun = NaN, painted = 0, stale = true;
-  const lay = new THREE.ShaderMaterial({
-    uniforms: { uPicture: { value: pictures[0].texture }, uFrame: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false,
-    vertexShader: /* glsl */ `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-    fragmentShader: /* glsl */ `
+  const lay = { uPicture: { value: pictures[0].texture }, uFrame: { value: new Vec2(1, 1) } };
+  const draw = new Draw({
+    name: 'air, laid down', order: -10, uniforms: lay, geometry: plane, depth: false,   // behind everything
+    vertex: whole,
+    fragment: /* glsl */ `
       precision highp float;
       precision highp sampler2D;
       uniform sampler2D uPicture;
@@ -85,14 +82,13 @@ export function createBackdrop() {
       void main() { gl_FragColor = vec4(textureLod(uPicture, gl_FragCoord.xy / uFrame, 0.0).rgb, 1.0); }
     `,
   });
-  AIR.uAir.value = pictures[0].texture; AIR.uAirFrame.value = lay.uniforms.uFrame.value;
-  const mesh = new THREE.Mesh(plane, lay);
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -10;
+  AIR.uAir.value = pictures[0].texture; AIR.uAirFrame.value = lay.uFrame.value;
   return {
-    mesh, uniforms,
+    draw, uniforms,
+    /** What is drawn aside, for its shader to be built ahead of the first frame (src/stage.js warm). */
+    painted: studio,
     /** Before the frame: the next band of the next picture, or a whole one when there is none that fits. */
-    paint(renderer) {
+    paint(gpu) {
       const now = uniforms.uTime.value, width = Math.ceil(uniforms.uViewport.value.x), height = Math.ceil(uniforms.uViewport.value.y);
       const target = pictures[1 - shown];
       if (!stale && now === begun) return;                      // a still clock: the air stands
@@ -102,22 +98,11 @@ export function createBackdrop() {
       if (target.width !== width || target.height !== height) target.setSize(width, height);
       // Every band of a picture is of one moment: the one it was begun at.
       uniforms.uTime.value = painted;
-      target.scissorTest = true; target.scissor.set(0, from, width, to - from);
-      const before = renderer.getRenderTarget(), clear = renderer.autoClear;
-      renderer.autoClear = false;
-      renderer.setRenderTarget(target); renderer.render(studio, lens); renderer.setRenderTarget(before);
-      renderer.autoClear = clear;
+      gpu.render(studio, { target, scissor: [0, from, width, to - from], clear: false });
       uniforms.uTime.value = now;
       band = stale ? 0 : (band + 1) % SWEEP;
-      if (band === 0) { shown = 1 - shown; AIR.uAir.value = lay.uniforms.uPicture.value = target.texture; }
+      if (band === 0) { shown = 1 - shown; AIR.uAir.value = lay.uPicture.value = target.texture; }
       stale = false;
-    },
-    /** Its program, built ahead of the first frame (which a target of its own needs, not the page's). */
-    warm(renderer) {
-      renderer.setRenderTarget(pictures[1]);
-      const built = renderer.compileAsync(studio, lens);
-      renderer.setRenderTarget(null);
-      return built;
     },
     /** The next frame needs a whole picture: another size, or a context that has lost the last. */
     renew() { stale = true; },
@@ -128,8 +113,8 @@ export function createBackdrop() {
       uniforms.uViewport.value.set(layout.width * dpr, layout.height * dpr);
       uniforms.uCenter.value.set(cx * dpr, (layout.height - cy) * dpr);
       uniforms.uRadius.value = radius * dpr;
-      lay.uniforms.uFrame.value.set(Math.ceil(layout.width * dpr) / SHARE, Math.ceil(layout.height * dpr) / SHARE);
+      lay.uFrame.value.set(Math.ceil(layout.width * dpr) / SHARE, Math.ceil(layout.height * dpr) / SHARE);
     },
-    dispose() { plane.dispose(); material.dispose(); lay.dispose(); pictures.forEach((p) => p.dispose()); },
+    dispose() { plane.dispose(); pictures.forEach((p) => p.dispose()); },
   };
 }

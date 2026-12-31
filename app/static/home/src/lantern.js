@@ -18,7 +18,7 @@
 //
 // How it looks is the theme's (src/theme.js `light`, with the LANTERN values of src/config.js):
 // the void's is a halo of lit air, a bloom in the eye and a core that burns white.
-import * as THREE from 'three';
+import { Buffer, Draw, Geometry, Mat4, Vec2, Vec3, quad } from 'flint';
 import { PALETTE, SHADING, LANTERN } from './config.js';
 import { GRADE } from './glsl.js';
 import { THEME, hook, VOID_LIGHT } from './theme.js';
@@ -28,11 +28,12 @@ const CORE_RADIUS = SHADING.lightRadius;
 const BLOOM = LANTERN.bloom;          // beams squared: the bloom's spread (exp(-r^2 / BLOOM))
 const TRAIL_POINTS = LANTERN.trailPoints; // afterimages laid back along the path while the light is moving
 const TRAIL_SIZE = LANTERN.trailSize; // beams, diameter of the newest afterimage
-const SCREEN = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor };
 // A theme may draw its light OVER the frame instead (LANTERN.blend 'over'): premultiplied colour and
 // coverage, so it can be opaque and darker than the air behind it (an orb, a lantern's body).
-const OVER = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 const over = LANTERN.blend === 'over';
+// When each part is drawn (the air is -10, the blocks 0 to 2, the echoes 3, the dust 5). Screened, the halo is
+// the air's, under the blocks. Laid over, it is a thing with coverage and goes on after them, as it always has.
+const ORDER = { halo: over ? 2.5 : -5, trail: -4, core: 10 };
 // The opening it goes in at: the stone's slot, or a theme's own (its body's `door`): 'round', the ellipse
 // within the slot; 'swallow', none, a clear body that the light is still seen in once it is inside.
 const DOOR = THEME.body?.door;
@@ -77,48 +78,36 @@ const spriteFragment = /* glsl */ `
 
 export function createLantern() {
   const shared = {
-    uAccent: { value: new THREE.Vector3(...PALETTE.accentDisplay) },
+    uAccent: { value: new Vec3(...PALETTE.accentDisplay) },
     uTime: { value: 0 },
-    uMaskO: { value: new THREE.Vector2() }, uMaskU: { value: new THREE.Vector2(1, 0) }, uMaskV: { value: new THREE.Vector2(0, 1) },
+    uMaskO: { value: new Vec2() }, uMaskU: { value: new Vec2(1, 0) }, uMaskV: { value: new Vec2(0, 1) },
     uMaskOn: { value: 0 },
   };
   const uniforms = { ...shared, uPower: { value: 0 }, uWeight: { value: 1 } };
   const twinUniforms = { ...shared, uPower: uniforms.uPower, uWeight: { value: 0 } };
-  const quad = new THREE.PlaneGeometry(HALO_SIZE, HALO_SIZE);
-  const materials = [];
+  const square = quad(HALO_SIZE, HALO_SIZE);
+  const at = new Mat4(), atTwin = new Mat4();   // where each end of the light stands in the world
   /** One part of one end of the light: the halo (under the stone) or the core and bloom (over all). */
-  const sprite = (u, part) => {
-    const material = new THREE.ShaderMaterial({
-      uniforms: { ...u, uPart: { value: part } }, depthTest: false, depthWrite: false, transparent: over || part === 1, ...(over ? OVER : SCREEN),
-      vertexShader: spriteVertex, fragmentShader: spriteFragment,
-    });
-    materials.push(material);
-    const m = new THREE.Mesh(quad, material);
-    m.frustumCulled = false;
-    m.renderOrder = part === 1 ? 10 : -5;   // the backdrop is -10, the stone 0
-    return m;
-  };
-  const halo = sprite(uniforms, 0), haloTwin = sprite(twinUniforms, 0);
-  const mesh = sprite(uniforms, 1), twin = sprite(twinUniforms, 1);
+  const sprite = (name, u, part, model) => new Draw({
+    name, order: part === 1 ? ORDER.core : ORDER.halo, uniforms: { ...u, uPart: { value: part } }, geometry: square, model,
+    depth: false, blend: over ? 'over' : 'screen', vertex: spriteVertex, fragment: spriteFragment,
+  });
+  const halo = sprite('light: halo', uniforms, 0, at), haloTwin = sprite('light: halo, far end', twinUniforms, 0, atTwin);
+  const core = sprite('light: core', uniforms, 1, at), twin = sprite('light: core, far end', twinUniforms, 1, atTwin);
   twin.visible = haloTwin.visible = false;
 
   // The trail: the light is weightless, the eye is not. A short comet, the air it has just lit,
   // shows which way round the loop it went (under the stone, like the halo); at rest every point
   // has zero fade and nothing is drawn. Each point is two, one per end of the seam, weighted like
   // the light itself.
-  const trailGeometry = new THREE.BufferGeometry();
-  const trailPosition = new THREE.BufferAttribute(new Float32Array(TRAIL_POINTS * 2 * 3), 3);
-  const trailFade = new THREE.BufferAttribute(new Float32Array(TRAIL_POINTS * 2), 1);
-  trailPosition.setUsage(THREE.DynamicDrawUsage); trailFade.setUsage(THREE.DynamicDrawUsage);
-  trailGeometry.setAttribute('position', trailPosition);
-  trailGeometry.setAttribute('aFade', trailFade);
+  const trailPosition = new Buffer(new Float32Array(TRAIL_POINTS * 2 * 3), 3, { dynamic: true });
+  const trailFade = new Buffer(new Float32Array(TRAIL_POINTS * 2), 1, { dynamic: true });
+  const trailGeometry = new Geometry({ attributes: { position: trailPosition, aFade: trailFade }, mode: 'points' });
   const trailUniforms = { uAccent: shared.uAccent, uPixelsPerBeam: { value: 100 } };
-  const trailMaterial = new THREE.ShaderMaterial({
-    uniforms: trailUniforms,
-    depthTest: false,
-    depthWrite: false,
-    ...SCREEN,
-    vertexShader: /* glsl */ `
+  const trail = new Draw({
+    name: 'light: trail', order: ORDER.trail,   // in the air, under the stone
+    uniforms: trailUniforms, geometry: trailGeometry, depth: false, blend: 'screen',
+    vertex: /* glsl */ `
       uniform float uPixelsPerBeam;
       attribute float aFade;
       varying float vFade;
@@ -128,7 +117,7 @@ export function createLantern() {
         gl_PointSize = ${TRAIL_SIZE.toFixed(2)} * uPixelsPerBeam * (0.35 + 0.65 * aFade);
       }
     `,
-    fragmentShader: /* glsl */ `
+    fragment: /* glsl */ `
       precision highp float;
       uniform vec3 uAccent;
       varying float vFade;
@@ -138,26 +127,23 @@ export function createLantern() {
       }
     `,
   });
-  const trail = new THREE.Points(trailGeometry, trailMaterial);
-  trail.frustumCulled = false;
-  trail.renderOrder = -4;   // in the air, under the stone (the backdrop is -10, the halo -5)
 
   return {
-    mesh, twin, trail, uniforms, trailUniforms, trailPoints: TRAIL_POINTS, coreRadius: CORE_RADIUS,
+    uniforms, trailUniforms, trailPoints: TRAIL_POINTS, coreRadius: CORE_RADIUS,
     bloomRadius: Math.sqrt(BLOOM * Math.log(30)),   // beams: where the bloom has fallen under 1/30
     /** Everything drawn for the light (test hooks hide it all to look at the stone alone). */
-    sprites: [halo, haloTwin, mesh, twin, trail],
+    draws: [halo, haloTwin, core, twin, trail],
     /**
      * @param near  world position at the near end of the seam (or simply where the light is)
      * @param far   world position at the far start; only read while blend > 0
      * @param blend 0 = all at near, 1 = all at far
      */
     setLight(near, far, z, power, blend) {
-      mesh.position.set(near.x, near.y, z); halo.position.copy(mesh.position);
+      at.makeTranslation(near.x, near.y, z);
       uniforms.uPower.value = power;
       uniforms.uWeight.value = 1 - blend;
       twin.visible = haloTwin.visible = blend > 0;
-      if (twin.visible) { twin.position.set(far.x, far.y, z); haloTwin.position.copy(twin.position); twinUniforms.uWeight.value = blend; }
+      if (twin.visible) { atTwin.makeTranslation(far.x, far.y, z); twinUniforms.uWeight.value = blend; }
     },
     /** The light is `inside` (0..1) the opening whose screen outline is corner o and edges du, dv (world x, y). */
     setMask(inside, o, du, dv) {
@@ -170,6 +156,6 @@ export function createLantern() {
       trailPosition.setXYZ(2 * i + 1, far.x, far.y, z); trailFade.array[2 * i + 1] = fade * blend;
     },
     commitTrail() { trailPosition.needsUpdate = true; trailFade.needsUpdate = true; },
-    dispose() { quad.dispose(); materials.forEach((m) => m.dispose()); trailGeometry.dispose(); trailMaterial.dispose(); },
+    dispose() { square.dispose(); trailGeometry.dispose(); },
   };
 }

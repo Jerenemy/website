@@ -65,7 +65,7 @@ console.log(`${'theme'.padEnd(11)}   units    ms  blocks    air  script  calls  
 for (const theme of themes) {
   const page = await (await context()).newPage();
   // A shader that did not compile draws nothing, very fast.
-  page.on('console', (m) => { if (/Shader Error/.test(m.text())) { console.error(`${theme}: ${m.text().slice(0, 400)}`); failed++; } });
+  page.on('console', (m) => { if (/^flint: shader error/.test(m.text())) { console.error(`${theme}: ${m.text().slice(0, 400)}`); failed++; } });
   await page.goto(`${url}/?skipIntro=1&theme=${theme}`);
   await page.waitForFunction(() => window.__demo?.state().context === 'ok' && window.__demo.state().renders > 2, null, { timeout: 25000 });
   await page.waitForTimeout(700);
