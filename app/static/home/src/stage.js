@@ -253,6 +253,12 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
       layout.dpr = next; buffer();
       return true;
     },
+    /** Hands a program to the driver now, before there is anything to draw with it: it works at it while the page goes on. */
+    ahead(material) {
+      const blank = new THREE.BufferGeometry();   // a program is the same for any geometry with these two
+      for (const name of ['position', 'normal']) blank.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+      renderer.compile(new THREE.Mesh(blank, material), camera, scene);
+    },
     /** Builds every shader off the main thread before the first frame needs one, where the browser
      *  can (elsewhere the first frame builds them). Resolves either way, within `limit` seconds. */
     warm(limit) {

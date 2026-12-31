@@ -120,10 +120,10 @@ export function createBackdrop() {
       if (row === 0) { shown = 1 - shown; AIR.uAir.value = lay.uniforms.uPicture.value = target.texture; }
       stale = false;
     },
-    /** Its program, built ahead of the first frame (which a target of its own needs, not the page's). */
-    warm(renderer) {
+    /** Its program, begun ahead of the first frame (which a target of its own needs, not the page's). @param how the renderer's `compile`, or `compileAsync` to wait for it */
+    warm(renderer, how = 'compileAsync') {
       renderer.setRenderTarget(pictures[1]);
-      const built = renderer.compileAsync(studio, lens);
+      const built = renderer[how](studio, lens);
       renderer.setRenderTarget(null);
       return built;
     },

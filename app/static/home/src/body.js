@@ -78,7 +78,7 @@ function createKit(out, index, { half, step }, lite) {
   let part = [0, 0, 0, 0];
   // `hold`: the place along the travel this vertex keeps its distance from when the brick is drawn longer or
   // shorter than it was built (a side's steps have their own length): an edge stays round, a stud stays a stud.
-  const vertex = (p, n, hold) => { out.position.push(...p); out.normal.push(...n); out.block.push(index); out.hold.push(hold); out.part.push(...part); return out.block.length - 1; };
+  const vertex = (p, n, hold) => { out.position.push(p[0], p[1], p[2]); out.normal.push(n[0], n[1], n[2]); out.block.push(index); out.hold.push(hold); out.part.push(part[0], part[1], part[2], part[3]); return out.block.length - 1; };
   // (travel, up, across) is a left-handed triple of structure axes on every side: triangles are turned over.
   const quad = (i, j, k, l) => out.index.push(i, k, j, i, l, k);
   const use = (o) => { part = [0, 1, 2, 3].map((k) => (o.part && o.part[k]) || 0); };
@@ -781,8 +781,9 @@ function createSprings(count, motion) {
 }
 
 // ---------------------------------------------------------------- the renderer
-/** @param glyphs the works' marks, by body (src/glyphTexture.js createGlyphs)  @param alone the one block that is ever drawn, by the first mesh (src/blocks.js) */
-export function createBody(tribar, glyphs, alone = null) {
+/** @param glyphs the works' marks, by body (src/glyphTexture.js createGlyphs)  @param alone the one block that is ever drawn, by the first mesh (src/blocks.js)
+ *  @param ahead takes the bodies' material before they are built, to have its program begun (src/stage.js) */
+export function createBody(tribar, glyphs, alone = null, ahead = null) {
   const body = THEME.body, soft = body.kind === 'soft';
   const { blocks, gap, pivot, sideCentre } = tribar, count = blocks.length;
 
@@ -891,6 +892,9 @@ export function createBody(tribar, glyphs, alone = null) {
   const near = all.filter((i) => blocks[i].side === 2 && blocks[i].step >= 0), far = all.filter((i) => blocks[i].side === 0);
   const rest = all.filter((i) => !near.includes(i));
   if (alone !== null) { rest.splice(0, rest.length, alone); near.length = far.length = 0; }
+  const fragment = fragmentShader(soft, body, count, lite);
+  const material = (restated, stencil) => new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRestated: { value: restated ? 1 : 0 } }, vertexShader: (soft ? softVertexShader : meshVertexShader)(body, count), fragmentShader: fragment, ...stencil });
+  ahead?.(material(false, {}));
   let geometryOf, bricks = null;
   if (soft) {
     const wanted = Math.round((body.detail ?? 18) * (lite ? 0.7 : 1));
@@ -901,8 +905,6 @@ export function createBody(tribar, glyphs, alone = null) {
     const depth = (i) => blocks[i].center[0] + blocks[i].center[1] + blocks[i].center[2];
     for (const list of [rest, near, far]) list.sort((a, b) => depth(b) - depth(a));
     bricks = meshGeometry(tribar, body.mesh, lite, !!body.move, alone); geometryOf = (list) => { const g = bricks.make(); bricks.list(g, list); return g; }; }
-  const fragment = fragmentShader(soft, body, count, lite);
-  const material = (restated, stencil) => new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRestated: { value: restated ? 1 : 0 } }, vertexShader: (soft ? softVertexShader : meshVertexShader)(body, count), fragmentShader: fragment, ...stencil });
   const mark = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
   const only = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.KeepStencilOp, ...(soft ? { stencilWriteMask: 0 } : {}) };
   const lists = [rest, near, far];   // slots
