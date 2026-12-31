@@ -612,18 +612,23 @@ const VOLUME = /* glsl */ `${KINDS}
     return vec4(sum * 2.5 * (0.85 + 0.35 * v.wake), min(hides * 1.1, 0.75)) * smoothstep(0.0, 0.22, c.y - c.x);
   }
 
-  // Water-light: the net that moving water throws, on the walls of a block's own room; the far ones, seen through it, and faintly the near.
-  float net(vec3 p, float t, float fine) { vec4 a = stirAt(p * 0.36 + vec3(0.030, -0.022, 0.026) * t), b = stirAt(p.zxy * 0.44 * fine + a.xyz * 0.30 - vec3(0.022, 0.030, -0.018) * t); float w = max(1.0 - min(abs(a.x - 0.5), abs(b.y - 0.5)) * 7.5, 0.0); return w * w * (0.45 + 0.55 * w) * (0.35 + 1.3 * b.w); }
+  // Water-light: a block of still water with a light in it. What a slow surface gathers of the light lies in broad soft folds, a few to a
+  // block, at three depths that slide over one another; a heart breathes in the middle; and the water is deepest at the block's bounds.
   vec4 shoal(VolumeIn v) {
-    vec4 slow = stirAt(v.from * 0.26 + vec3(0.030, 0.045, 0.024) * v.time + v.block * 0.21); vec2 push = (slow.xy - 0.5) * 0.12;
+    vec4 slow = stirAt(v.from * 0.22 + vec3(0.020, 0.030, 0.016) * v.time + v.block * 0.21); vec2 push = (slow.xy - 0.5) * 0.18;
     vec3 from = v.from + v.right * push.x + v.rise * push.y; vec2 c = insideOf(from, v.way, v.ext); if (c.x > c.y) return vec4(0.0);
-    float t = v.time + v.block * 3.0, long_ = c.y - c.x, soft_ = smoothstep(0.0, 0.75, long_); soft_ *= soft_ * (3.0 - 2.0 * soft_); vec3 far_ = from + v.way * c.y, near_ = from + v.way * c.x, a = abs(far_) / v.ext, b = abs(near_) / v.ext;
-    vec3 wall = pow(min(a, 1.0), vec3(9.0)), tone_ = vec3(0.68, 1.0, 0.46); float tone = dot(wall, tone_) / dot(wall, vec3(1.0));
-    // A slow ring goes out from the middle, as from a hand laid on it.
-    float age = fract(t / 5.0), r = length(v.at), ring = exp(-pow((r - 1.05 * age) * 8.0, 2.0)) * (1.0 - age) * smoothstep(0.0, 0.2, age), heart = exp(-dot(v.at, v.at) * 9.0) * (0.75 + 0.25 * sin(t * 1.2));
-    float n = net(far_, t, 1.0) * tone, m = net(near_ + 3.0, t * 0.8, 0.8) * 0.30;
-    vec3 light = vec3(0.000, 0.030, 0.060) * (0.4 + tone) + vec3(0.005, 0.15, 0.27) * n + vec3(0.50, 0.95, 0.85) * n * n * 0.9 + vec3(0.01, 0.16, 0.24) * m + vec3(0.10, 0.62, 0.52) * heart * 0.42 + vec3(0.04, 0.36, 0.38) * ring * 0.30;
-    return vec4(light * (0.85 + 0.3 * v.wake), 0.22 + 0.30 * tone + 0.30 * n + 0.25 * heart) * soft_;
+    Outline o = outlineOf(v); float t = v.time + v.block * 3.0, long_ = c.y - c.x, body_ = smoothstep(0.0, 0.62, long_), room = roomAt(o, v.at + push), folds = 0.0, crest = 0.0;
+    for (int i = 0; i < 3; i++) {
+      float back = (float(i) + 0.5) / 3.0; vec3 p = from + v.way * mix(c.x, c.y, back);
+      vec4 a = stirAt(p * 0.200 + slow.zwx * 0.16 + float(i) * 0.37 + vec3(0.012, -0.010, 0.014) * t);
+      // Two slow fields cross: where either is at its middle the light is gathered, and it falls away on both sides as far as the next.
+      float q = max(1.0 - abs(a.x - 0.5) * 8.0, 0.0), g = max(1.0 - abs(a.y - 0.5) * 9.0, 0.0), n = max(q * q * (3.0 - 2.0 * q), 0.75 * g * g * (3.0 - 2.0 * g));
+      folds += n * (0.55 - 0.13 * float(i)); crest += n * n * n * n * (0.42 - 0.12 * float(i));
+    }
+    float breath = 0.5 + 0.5 * sin(t * 1.15), r2 = dot(v.at, v.at), heart = exp(-r2 * mix(9.0, 6.0, breath)) * (0.62 + 0.38 * breath), glow = exp(-r2 * 2.3), deep = 1.0 - smoothstep(-0.04, 0.46, room);
+    vec3 light = mix(vec3(0.001, 0.015, 0.060), vec3(0.002, 0.028, 0.080), glow) * (1.0 - 0.50 * deep) + vec3(0.002, 0.058, 0.120) * folds * (0.45 + 0.55 * glow) * (1.0 - 0.62 * deep)
+      + vec3(0.085, 0.560, 0.600) * crest * (0.45 + 0.55 * glow) * (1.0 - 0.55 * deep) + vec3(0.24, 0.56, 0.46) * heart * (0.70 + 0.25 * v.wake);
+    return vec4(light, 0.66 + 0.20 * deep + 0.16 * min(folds, 1.0)) * body_;
   }
 
   // Cloud, gathered at the foot of a block: heaps behind heaps, white where the key is, the sky's own shade beneath.
