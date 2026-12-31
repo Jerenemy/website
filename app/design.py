@@ -94,6 +94,19 @@ def theme_gallery(static_folder: str, current: str, settings: dict) -> list[dict
             for row in theme_choices(static_folder, current, settings.get("theme_order") or ())]
 
 
+# The shapes of window a theme's still is made for, narrowest first, and the widest window (width / height) each is for.
+STILLS = (("tall", "55/100"), ("stout", "64/100"), ("tablet", "105/100"), ("square", "145/100"), ("wide", "170/100"), ("broad", None))
+
+
+def theme_still(static_folder: str, theme: str) -> dict | None:
+    """A theme's air with nothing in it yet, for the homepage's first moment (templates/home.html;
+    design/homepage-demo/tools/stills.mjs makes them); None: it has none to show."""
+    path = f"site/stills/{theme}-"
+    if not (Path(static_folder) / f"{path}{STILLS[-1][0]}.webp").is_file():
+        return None
+    return {"path": path, "shapes": STILLS[:-1], "last": STILLS[-1][0]}
+
+
 def _form_names(theme: str) -> set[str]:
     return {ALL_FORMS} | {name for _, forms in FORMS[theme] for name, _ in forms} if theme in FORMS else set()
 
@@ -294,6 +307,7 @@ def init_app(app: Flask) -> None:
             "site_themes": theme_choices(static_folder, theme, settings.get("theme_order") or (), theme_shelf(static_folder, settings)),
             "theme_gallery": lambda: theme_gallery(static_folder, theme, settings),   # the homepage's alone
             "site_forms": theme_forms(theme),
+            "home_still": theme_still(static_folder, theme),
             "site_theme_meta": theme_meta(static_folder, theme),
             "frame": frame,
             "work_nav": _work_nav(works),

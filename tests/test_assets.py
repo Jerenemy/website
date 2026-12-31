@@ -152,5 +152,27 @@ class AssetTests(unittest.TestCase):
             self.assertRegex(assets.address("site/themes/wood/scene.js"), r"/assets/site/themes/wood/scene\.js\?v=")
 
 
+class FirstMomentTests(unittest.TestCase):
+    """What is on the page before the scene is."""
+
+    def setUp(self):
+        self.client = create_app().test_client()
+
+    def test_every_theme_opens_on_its_air(self):
+        for theme in ["void", *(f.name for f in (STATIC / "site/themes").iterdir() if f.is_dir())]:
+            with self.subTest(theme=theme):
+                html = self.client.get(f"/?theme={theme}").text
+                still = re.search(r'<picture class="still".*?</picture>', html, re.S)
+                self.assertEqual(bool(still), theme != "minecraft")   # its sky is the hour's: no one picture is right
+                if still:
+                    files = re.findall(r'(?:src|srcset)="(/assets/site/stills/[^"]+)"', still.group(0))
+                    self.assertEqual(len(files), 6)
+                    for file in files:   # it goes ahead of the scene, so it may not hold that up
+                        with self.client.get(file) as response:
+                            self.assertEqual(response.status_code, 200, file)
+                            self.assertLess(len(response.data), 32 * 1024, file)
+        self.assertNotIn('class="still"', self.client.get("/?view=list").text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -72,6 +72,21 @@ behind is a picture too. Both are kept in `static/site/gallery/`; make them agai
 
 A theme without a still stands there as its icon. Which corner a theme shows is `TAKEN` in `blocks.js`.
 
+### What a page loads
+
+Pages ask for files at `/assets/<file>?v=<its contents>` (`app/assets.py`), which a browser keeps for a year; a stylesheet loses its
+comments on the way. The homepage's modules, the themes' `scene.js` and three.js go out built, a few small files made by
+
+    npm ci --prefix design/homepage-demo && node design/homepage-demo/tools/build.mjs
+
+which are in git (`static/home/built/`): the server builds nothing. Run it after any change to `static/home/src/` or a theme's
+`scene.js`, and after a merge that touches either (take whichever side of `built/`, then build). Until then the page falls back to the
+sources, so work in progress needs no build; `tests/test_assets.py` is what stops an old build from being deployed.
+
+The homepage opens on a still of the theme's air (`static/site/stills/`), with the live scene faded in over it. When a theme's air changes:
+
+    node design/homepage-demo/tools/stills.mjs wood --url http://localhost:5000
+
 ### A theme in several forms
 
 `elements` can be made of any one kind of bending. The names and their grouping are `FORMS` in `app/design.py`, in the same order as `FORMS`

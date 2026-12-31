@@ -136,6 +136,9 @@
 # the homepage's gallery of themes: pictures of their blocks and airs (design/homepage-demo/tools/theme-cubes.mjs)
 !app/static/site/gallery/
 !app/static/site/gallery/*.webp
+# and its first picture, a theme's air alone (design/homepage-demo/tools/stills.mjs)
+!app/static/site/stills/
+!app/static/site/stills/*.webp
 !app/static/site/field/
 !app/static/site/field/*.js
 # /research: its two moving drawings, the data they read and its pictures

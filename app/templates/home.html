@@ -75,6 +75,12 @@
 <body>
   {#- Everything below is server-rendered from the portfolio store; static/home/src/interface.js
       adopts it. Without JavaScript or WebGL this markup, styled as a list, is the whole page. #}
+  {#- The place, empty: shown at once, and the live scene laid over it when it can move (design/homepage-demo/tools/stills.mjs). #}
+  {%- if home_still and home_view != "list" %}
+  <picture class="still" aria-hidden="true">
+    {%- for shape, widest in home_still.shapes %}<source media="(max-aspect-ratio: {{ widest }})" srcset="{{ asset_url(home_still.path ~ shape ~ '.webp') }}">{% endfor -%}
+    <img src="{{ asset_url(home_still.path ~ home_still.last ~ '.webp') }}" alt="" fetchpriority="high" decoding="async"></picture>
+  {%- endif %}
   <canvas id="stage" aria-hidden="true"></canvas>
 
   <header class="masthead" id="masthead">
