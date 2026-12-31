@@ -671,7 +671,7 @@ const VOLUME = /* glsl */ `${KINDS}
   vec4 charge(VolumeIn v) {
     Outline o = outlineOf(v); vec4 a = stirAt(v.from * 0.34 + vec3(0.03, 0.05, -0.02) * v.time + v.block * 0.27); float room = roomAt(o, v.at + (a.xy - 0.5) * 0.14); if (room <= 0.0) return vec4(0.0);
     vec4 b = stirAt(v.from * 0.95 + a.yzw * 0.6 - v.eye * 0.05 * v.time); float mist = smoothstep(0.0, 0.40, room) * (0.22 + 0.78 * smoothstep(0.36, 0.80, a.w * 0.6 + b.x * 0.6));
-    return vec4(mix(vec3(0.007, 0.026, 0.22), vec3(0.030, 0.014, 0.22), a.z) * mist * (0.13 + 1.5 * v.one.y * (0.55 + 0.75 * exp(-dot(v.at, v.at) * 3.0))), 0.21 * mist);
+    return vec4(mix(vec3(0.007, 0.026, 0.22), vec3(0.030, 0.014, 0.22), a.z) * mist * (0.08 + 1.0 * v.one.y * (0.55 + 0.75 * exp(-dot(v.at, v.at) * 3.0))), 0.15 * mist);
   }
 
   // The still air the wind goes round in: a breath of mist, just enough of it to be a block, a little thicker towards its foot.
