@@ -120,25 +120,25 @@ def _theme_meta(path: str, mtime: float) -> tuple[str | None, str | None]:
 
 
 @lru_cache(maxsize=64)
-def _world(path: str, mtime: float) -> tuple[str | None, str | None]:
-    """The colour behind the homepage's scene in a theme file, and the ink on it."""
+def _world(path: str, mtime: float) -> tuple[str | None, ...]:
+    """The colour behind the homepage's scene in a theme file, the ink on it, and the colour of its light."""
     css = Path(path).read_text(encoding="utf-8")
     return tuple(found.group(1) if (found := re.search(rf"--{name}:\s*(#[0-9a-fA-F]{{3,8}})", css)) else None
-                 for name in ("world-bg", "world-ink"))
+                 for name in ("world-bg", "world-ink", "accent"))
 
 
 def theme_world(static_folder: str, theme: str) -> dict:
-    bg, ink = "#050505", "#ffffff"
+    world = {"bg": "#050505", "ink": "#ffffff", "accent": "#ff4a1c"}
     files = [Path(static_folder) / "site" / "tokens.css"]
     if theme != DEFAULT_THEME:
         files.append(Path(static_folder) / "site" / "themes" / theme / "theme.css")
     for file in files:
         try:
-            own_bg, own_ink = _world(str(file), file.stat().st_mtime)
+            own = _world(str(file), file.stat().st_mtime)
         except OSError:
             continue
-        bg, ink = own_bg or bg, own_ink or ink
-    return {"bg": bg, "ink": ink}
+        world |= {key: value for key, value in zip(world, own) if value}
+    return world
 
 
 def theme_meta(static_folder: str, theme: str) -> dict:

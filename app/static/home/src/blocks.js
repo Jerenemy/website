@@ -23,8 +23,9 @@ const STILL = 2.5;           // beams across a still (styles.css .gallery__block
 const EYE = 60;              // beams from the eye to the page
 // Which block of the triangle: one of its corners, which bear no work's mark. The third is the one lit from above.
 const USUAL = 12, TAKEN = { elements: 0, jelly: 0, lantern: 0, lego: 0, minecraft: 0, ukiyo: 0 };
-// A plain stone is what the light makes of it: these stand in theirs, which is [travel, up, across] from their middle, in beams.
-const LIT = { void: [0.1, -0.42, 0.98], chalk: [0.1, -0.42, 0.98] };
+// A plain stone is what the light makes of it: these stand in theirs, which holds the face across and is [travel, up, across]
+// from their middle, in beams.
+const LIT = { void: [0.25, -0.3, 0.86], chalk: [0.25, -0.3, 0.86] };
 export { STILL };
 
 /** @param canvas  one that is clear  @returns null where it cannot be drawn on */
@@ -50,7 +51,7 @@ export function createBlocks(canvas) {
   return {
     /** Whether the card makes its programs without holding the page up. */
     aside: !!renderer.getContext().getExtension('KHR_parallel_shader_compile'),
-    /** @param theme { name, url (its scene.js; none: the void's own stone), accent (its light's colour, linear) }  @returns the block, once it can be drawn without a wait */
+    /** @param theme { name, url (its scene.js; none: the void's own stone), accent (its light's colour, #rrggbb) }  @returns the block, once it can be drawn without a wait */
     async add({ name, url, accent }) {
       const module = url ? await import(new URL(`${url}${url.includes('?') ? '&' : '?'}own`, document.baseURI).href) : null, theme = module ? module.default ?? module.theme : {};
       const index = TAKEN[name] ?? USUAL, block = tribar.blocks[index];
@@ -64,7 +65,7 @@ export function createBlocks(canvas) {
       for (let i = 0; i < count; i++) twist[i * 4 + 3] = 1;
       const loose = { stretch: none.slice().fill(1), size: none.slice().fill(1), aloft: none.slice().fill(1), stand: none.slice().fill(1), depth: none, heat: none.slice(), skin: [...none.keys()], chain: new Float32Array(count * 3), waves: [] };
       const lamp = LIT[name] && [block.travel, block.tread, 3 - block.travel - block.tread], light = new Float32Array(count * 3), own = new Float32Array(count * 3);
-      if (lamp) { u.uLantern.value = 1; if (accent) u.uAccent.value.set(...accent); }
+      if (lamp) { own[index * 3 + lamp[2]] = 1; u.uLantern.value = 1; if (accent) { const { r, g, b } = new THREE.Color(accent); u.uAccent.value.set(r, g, b); } }
       const at = new THREE.Vector3(), q = new THREE.Quaternion();
       const one = {
         name, theme, mesh, index,

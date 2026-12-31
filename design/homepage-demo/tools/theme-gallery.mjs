@@ -34,7 +34,7 @@ async function block(theme) {
     drawn.size(n, n, 1);
     let air = null; if (slot.dataset.sky) { air = new Image(); air.src = slot.dataset.sky; await air.decode().catch(() => { air = null; }); }
     drawn.sky(air, slot.dataset.bg, 0.42);
-    const one = await drawn.add({ name, url: slot.dataset.scene });
+    const one = await drawn.add({ name, url: slot.dataset.scene, accent: slot.dataset.accent });
     for (let t = 0; t <= 60; t++) one.place({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, n / STILL, t / 60);
     drawn.draw([one]);
     const picture = Object.assign(document.createElement('canvas'), { width: size, height: size }), to = picture.getContext('2d'); to.imageSmoothingQuality = 'high';

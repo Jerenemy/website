@@ -435,6 +435,6 @@ html.gl.is-tall #stage { -webkit-mask-image: linear-gradient(transparent 52px, r
 .gallery__close { position: fixed; z-index: 3; top: max(calc(var(--margin) - 14px), env(safe-area-inset-top)); right: calc(var(--margin) - 14px); width: 44px; height: 44px; padding: 13px; transition: opacity 0.25s var(--ease); }
 .gallery__close svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
 .gallery .is-taken { z-index: 1; }
-.gallery.is-flying .gallery__close, .gallery.is-flying .gallery__name { opacity: 0; }
+.gallery.is-flying .gallery__close, .gallery.is-flying .gallery__themes li a .gallery__name { opacity: 0; }
 .gallery.is-flying .gallery__themes, .gallery.is-flying .gallery__close { pointer-events: none; }
 .gallery.is-held, .gallery.is-held a { cursor: grabbing; }

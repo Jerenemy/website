@@ -9,7 +9,7 @@
     <a class="gallery__close" id="gallery-close" href="{{ url_for('public.index') }}" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3 3 13"/></svg></a>
     <ul class="gallery__themes">
       {%- for t in theme_gallery() %}
-      <li data-theme="{{ t.name }}"{% if t.scene %} data-scene="{{ t.scene }}"{% endif %}{% if t.sky %} data-sky="{{ t.sky }}"{% endif %} data-bg="{{ t.bg }}" data-ink="{{ t.ink }}"><a href="?theme={{ t.name }}"{% if t.current %} aria-current="true"{% endif %} draggable="false"><span class="gallery__block">{% if t.still %}<img src="{{ t.still }}" alt="" width="512" height="512" loading="lazy" decoding="async" draggable="false">{% else %}{{ theme_icon(t.name) }}{% endif %}</span><span class="gallery__name">{{ t.name }}</span></a></li>
+      <li data-theme="{{ t.name }}"{% if t.scene %} data-scene="{{ t.scene }}"{% endif %}{% if t.sky %} data-sky="{{ t.sky }}"{% endif %} data-bg="{{ t.bg }}" data-ink="{{ t.ink }}" data-accent="{{ t.accent }}"><a href="?theme={{ t.name }}"{% if t.current %} aria-current="true"{% endif %} draggable="false"><span class="gallery__block">{% if t.still %}<img src="{{ t.still }}" alt="" width="512" height="512" loading="lazy" decoding="async" draggable="false">{% else %}{{ theme_icon(t.name) }}{% endif %}</span><span class="gallery__name">{{ t.name }}</span></a></li>
       {%- endfor %}
     </ul>
   </section>

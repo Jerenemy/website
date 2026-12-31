@@ -53,7 +53,7 @@ async function build() {
     for (const c of [...bodies].sort((a, b) => (b.slot === first) - (a.slot === first))) {
       await free();
       if (set.lost) return;
-      try { const real = await drawn.add({ name: c.slot.dataset.theme, url: c.slot.dataset.scene }); if (!set.lost) { c.real = real; set.changed(c); } } catch (err) { console.error(c.slot.dataset.theme, err); /* its still stays */ }
+      try { const real = await drawn.add({ name: c.slot.dataset.theme, url: c.slot.dataset.scene, accent: c.slot.dataset.accent }); if (!set.lost) { c.real = real; set.changed(c); } } catch (err) { console.error(c.slot.dataset.theme, err); /* its still stays */ }
     }
     set.changed(null);
   })();
