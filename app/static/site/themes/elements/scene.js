@@ -400,26 +400,12 @@ export default {
       vec2 p = vec2((a.uv.x - 0.5) * a.aspect, a.uv.y - 0.5);
       float wash = vnoise(vec2(p.x * 1.6, p.y * 5.0) + 3.0) * 0.6 + vnoise(vec2(p.x * 5.0 + p.y * 3.0, p.y * 17.0)) * 0.4;      // the brush's own passes
       float y = p.y + 0.05 * (wash - 0.5);
-      vec3 c = mix(vec3(0.86, 0.40, 0.135), vec3(0.36, 0.270, 0.190), smoothstep(-0.24, 0.02, y));
-      c = mix(c, vec3(0.052, 0.165, 0.185), smoothstep(-0.04, 0.20, y)); c = mix(c, vec3(0.010, 0.056, 0.092), smoothstep(0.12, 0.50, y)); c *= 0.90 + 0.22 * wash;
-      vec2 s = p * 58.0, sc = floor(s); float mag = hash12(sc + 2.0);
-      c += vec3(0.8, 0.95, 1.0) * smoothstep(0.93, 1.0, mag) * exp(-pow(length(s - sc - 0.2 - 0.6 * vec2(hash12(sc + 7.0), hash12(sc + 13.0))) * 10.0, 2.0)) * (0.6 + 0.4 * sin(t * 1.2 + mag * 900.0)) * smoothstep(0.14, 0.42, p.y);
-      // The moon, near rising, wide as a hill; the paint is thin on it.
-      vec2 m = p - vec2(0.055 * step(1.0, a.aspect), 0.015); float r = length(m), disc = smoothstep(0.272 + px, 0.272 - px, r + 0.0025 * (vnoise(p * 40.0) - 0.5));
-      float seas = smoothstep(0.42, 0.72, vnoise(m * 9.0 + 5.0) * 0.65 + vnoise(m * 21.0) * 0.35);
-      c = mix(c, mix(vec3(1.02, 0.66, 0.30), vec3(0.98, 0.80, 0.54), smoothstep(-0.25, 0.22, m.y)) * (0.92 + 0.10 * wash - 0.15 * seas), disc * 0.88);
-      c += vec3(0.30, 0.135, 0.040) * exp(-max(r - 0.272, 0.0) * 9.0) * (1.0 - disc);
-      // The wind: long strokes that run, dry out and are laid again.
-      for (int i = 0; i < 4; i++) {
-        float k = float(i), u = p.x * (0.8 + 0.1 * k) + k * 2.3, line_ = p.y - (0.375 - 0.093 * k) - 0.040 * sin(u * 3.1 + t * 0.05 + k) - 0.018 * sin(u * 7.3 - t * 0.04);
-        float run = smoothstep(0.42, 0.75, vnoise(vec2(u * 1.7 - t * 0.055, k * 9.0))), w = 0.0012 + 0.0042 * run, dry = 0.55 + 0.45 * vnoise(vec2(u * 26.0, line_ * 900.0 + k));
-        c = mix(c, vec3(0.70, 0.86, 0.82), 0.40 * run * dry * smoothstep(w + px, w - px, abs(line_)));
-      }
-      // Kites, a long way up.
-      for (int i = 0; i < 3; i++) { float k = float(i); vec2 q = (p - vec2(mod(0.2 + 0.62 * k + t * 0.007, 2.6) - 1.3, 0.235 + 0.065 * sin(k * 2.6) + 0.006 * sin(t * 0.5 + k))) / (0.013 - 0.0025 * k); float ed = px / 0.011; float wing = max(abs(q.x) - 1.5, abs(q.y - 0.16 * q.x * q.x) - 0.34 * (1.0 - 0.42 * abs(q.x)) ), tail_ = max(abs(q.x + 0.25 * sin(q.y * 2.0 + t)) - 0.07, abs(q.y + 1.1) - 0.8); c = mix(c, vec3(0.42, 0.10, 0.035), 0.85 * smoothstep(ed, -ed, min(wing, tail_))); }
-      // The pillars, far to near, ink over ink; mist takes their feet.
-      for (int i = 0; i < 5; i++) {
+      // The pillars, ink over ink; mist takes their feet. Laid from the nearest back: behind one that covers the pixel
+      // nothing is worked out, neither the rows behind it nor the sky.
+      vec3 near_ = vec3(0.0); float open_ = 1.0;
+      for (int i = 4; i >= 0; i--) {
         float k = float(i), near = k * 0.25, scale_ = mix(9.0, 2.6, near), foot = -0.170 - 0.070 * k, size = mix(0.150, 0.46, near) * (i == 4 ? 0.62 : 1.0);
+        if (p.y > foot + 1.66 * size + 0.056) continue;      // over its highest crown
         float x = p.x * scale_ + k * 5.37 + 1.3; vec3 at = pillars(x, k * 13.0);
         // On the left one stands behind the words, whatever the window.
         if (i == 3) { float off = (p.x + 0.5 * a.aspect - 0.20) / 0.27; float left = step(1.0, a.aspect) * (off < 0.62 ? 1.13 - 0.45 * (off - 0.22) * (off - 0.22) + 0.30 * smoothstep(0.10, -0.30, off) : 1.058 * exp(-(off - 0.62) * 3.0)); if (left > at.x) at = vec3(left, off, 0.30); }
@@ -430,16 +416,41 @@ export default {
         if (at.z > 0.62 && i < 4 && i > 0) { vec2 q = vec2(at.y * 3.6, (p.y - foot - size * at.x * 0.985) / size * 6.6); float roof = 1.0e3; for (int j = 0; j < 3; j++) { float w = 0.62 - 0.15 * float(j), base = 0.20 + 0.34 * float(j); float rise = q.y - base - 0.10 * pow(abs(q.x) / w, 3.0); roof = min(roof, max(max(abs(q.x) - w * (1.0 - 0.75 * clamp(rise / 0.18, 0.0, 1.0)), -rise), rise - 0.18)); roof = min(roof, max(abs(q.x) - w * 0.52, max(q.y - base - 0.02, base - 0.36 - q.y))); } roof = min(roof, max(abs(q.x) - 0.02, abs(q.y - 1.22) - 0.18)); if (roof < 0.0) top = max(top, p.y + 2.0 * px); }
         float soft = mix(0.055, px * 1.2, smoothstep(0.02, 0.42, at.x)), in_ = smoothstep(-soft, soft, top - p.y), drift_ = 0.06 * (vnoise(vec2(p.x * 2.6 + t * 0.02 * (1.0 + near), k * 4.0)) - 0.5);
         vec3 mist_ = i < 2 ? mix(vec3(0.98, 0.56, 0.245), vec3(0.66, 0.43, 0.27), k) : mix(vec3(0.250, 0.260, 0.215), vec3(0.018, 0.070, 0.078), (k - 2.0) * 0.5);
+        // The mist between this row and the next.
+        float veil = 0.72 * smoothstep(foot + 0.09 + drift_, foot - 0.02 + drift_, p.y) * (1.0 - 0.4 * near); near_ += mist_ * veil * open_; open_ *= 1.0 - veil;
         if (in_ > 0.0) {
           // Ink laid down the rock in long strokes, wetter on the side away from the moon.
           float strokes = vnoise(vec2(p.x * scale_ * 15.0 + 0.5 * sin(p.y * 26.0 + k), p.y * 3.4 / size * 0.35 + k)), face = smoothstep(-0.9, 0.7, clamp(at.y, -1.0, 1.0) * clamp(p.x * 5.0, -1.0, 1.0) * smoothstep(0.08, 0.55, at.x) + 0.8 * (strokes - 0.5));
           vec3 ink = i == 0 ? vec3(0.62, 0.40, 0.245) : i == 1 ? vec3(0.285, 0.245, 0.200) : i == 2 ? vec3(0.066, 0.115, 0.118) : i == 3 ? vec3(0.0165, 0.0560, 0.0640) : vec3(0.0050, 0.0230, 0.0300);
           ink *= mix(1.32, 0.62, face) * (0.82 + 0.36 * strokes);
-          c = mix(c, mix(ink, mist_, mix(smoothstep(0.72, 0.05, (p.y + drift_ - foot) / size) * mix(0.95, 0.60, near), 1.0, smoothstep(foot + 0.09, foot - 0.02, p.y))), in_);
+          near_ += mix(ink, mist_, mix(smoothstep(0.72, 0.05, (p.y + drift_ - foot) / size) * mix(0.95, 0.60, near), 1.0, smoothstep(foot + 0.09, foot - 0.02, p.y))) * in_ * open_; open_ *= 1.0 - in_;
+          if (in_ >= 1.0) break;
         }
-        // The mist between this row and the next.
-        c = mix(c, mist_, 0.72 * smoothstep(foot + 0.09 + drift_, foot - 0.02 + drift_, p.y) * (1.0 - 0.4 * near));
       }
+      vec3 c = vec3(0.0);
+      if (open_ > 0.0) {
+      c = mix(vec3(0.86, 0.40, 0.135), vec3(0.36, 0.270, 0.190), smoothstep(-0.24, 0.02, y));
+      c = mix(c, vec3(0.052, 0.165, 0.185), smoothstep(-0.04, 0.20, y)); c = mix(c, vec3(0.010, 0.056, 0.092), smoothstep(0.12, 0.50, y)); c *= 0.90 + 0.22 * wash;
+      vec2 s = p * 58.0, sc = floor(s); float mag = hash12(sc + 2.0);
+      c += vec3(0.8, 0.95, 1.0) * smoothstep(0.93, 1.0, mag) * exp(-pow(length(s - sc - 0.2 - 0.6 * vec2(hash12(sc + 7.0), hash12(sc + 13.0))) * 10.0, 2.0)) * (0.6 + 0.4 * sin(t * 1.2 + mag * 900.0)) * smoothstep(0.14, 0.42, p.y);
+      // The moon, near rising, wide as a hill; the paint is thin on it.
+      vec2 m = p - vec2(0.055 * step(1.0, a.aspect), 0.015); float r = length(m), disc = 0.0;
+      if (r < 0.274 + px) {
+      disc = smoothstep(0.272 + px, 0.272 - px, r + 0.0025 * (vnoise(p * 40.0) - 0.5));
+      float seas = smoothstep(0.42, 0.72, vnoise(m * 9.0 + 5.0) * 0.65 + vnoise(m * 21.0) * 0.35);
+      c = mix(c, mix(vec3(1.02, 0.66, 0.30), vec3(0.98, 0.80, 0.54), smoothstep(-0.25, 0.22, m.y)) * (0.92 + 0.10 * wash - 0.15 * seas), disc * 0.88);
+      }
+      c += vec3(0.30, 0.135, 0.040) * exp(-max(r - 0.272, 0.0) * 9.0) * (1.0 - disc);
+      // The wind: long strokes that run, dry out and are laid again.
+      for (int i = 0; i < 4; i++) {
+        float k = float(i), u = p.x * (0.8 + 0.1 * k) + k * 2.3, line_ = p.y - (0.375 - 0.093 * k) - 0.040 * sin(u * 3.1 + t * 0.05 + k) - 0.018 * sin(u * 7.3 - t * 0.04);
+        float run = smoothstep(0.42, 0.75, vnoise(vec2(u * 1.7 - t * 0.055, k * 9.0))), w = 0.0012 + 0.0042 * run, dry = 0.55 + 0.45 * vnoise(vec2(u * 26.0, line_ * 900.0 + k));
+        c = mix(c, vec3(0.70, 0.86, 0.82), 0.40 * run * dry * smoothstep(w + px, w - px, abs(line_)));
+      }
+      // Kites, a long way up.
+      for (int i = 0; i < 3; i++) { float k = float(i); vec2 q = (p - vec2(mod(0.2 + 0.62 * k + t * 0.007, 2.6) - 1.3, 0.235 + 0.065 * sin(k * 2.6) + 0.006 * sin(t * 0.5 + k))) / (0.013 - 0.0025 * k); float ed = px / 0.011; if (max(abs(q.x) - 1.5, abs(q.y + 0.6) - 1.4) > ed) continue; float wing = max(abs(q.x) - 1.5, abs(q.y - 0.16 * q.x * q.x) - 0.34 * (1.0 - 0.42 * abs(q.x)) ), tail_ = max(abs(q.x + 0.25 * sin(q.y * 2.0 + t)) - 0.07, abs(q.y + 1.1) - 0.8); c = mix(c, vec3(0.42, 0.10, 0.035), 0.85 * smoothstep(ed, -ed, min(wing, tail_))); }
+      }
+      c = near_ + c * open_;
       c = mix(c, vec3(0.006, 0.022, 0.030), smoothstep(-0.36, -0.52, p.y + 0.02 * wash) * 0.8);
       c *= 1.0 - 0.66 * step(a.aspect, 1.0) * smoothstep(-0.12, -0.22, p.y);     // a telephone's words are here
       // The same painting in another ink: how light it is, and whether it is the moon's side of it or the sky's, are kept.

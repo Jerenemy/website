@@ -212,7 +212,30 @@ export default {
         q = vec2(p.x + break_ * 0.14 * down, shore + down * (1.0 + 0.5 * break_));
       }
       float lx = mix(px, px * 3.0, wet), y = q.y - shore;
-      vec3 c = dusk(q, t, a.n, lx, mid);
+      // The headland on the left is in front of all but the airships; where it covers the pixel there is only it.
+      float e = q.x + 0.5 * a.aspect, slope_ = land * smoothstep(0.62, 0.30, e), hill = 0.0, top_ = 0.0, wooded = 0.0;
+      if (slope_ > 0.0 && y < 0.35) {
+        hill = slope_ * (0.235 + 0.030 * vnoise(vec2(e * 7.0, 3.0))) + 0.014 * slope_ * vnoise(vec2(e * 31.0, 8.0)); top_ = hill + step(0.05, slope_) * pines(e, 62.0, 21.0);
+        wooded = smoothstep(lx, -lx, y - top_) * step(e, 0.62);
+      }
+      vec3 c = vec3(0.0);
+      if (wooded < 1.0) {
+      // The city, two depths of it, the nearer first: where it stands nothing behind it is worked out.
+      vec3 near_ = vec3(0.0); float open_ = 1.0;
+      for (int i = 1; i >= 0; i--) {
+        float k = float(i), many = 21.0 - 8.5 * k, x = q.x * many + 3.7 * k + 0.5, high = 0.150 + 0.085 * k;
+        // Lower in the middle, where the bay opens, and behind the words.
+        float place_ = 0.42 + 0.58 * smoothstep(0.22, 0.75, abs(floor(x) / many - 0.10 * land)); vec4 at = city(x, k * 20.0); float top = at.x * high * mix(1.0, place_, 0.75 * k + 0.1);
+        float in_ = smoothstep(lx, -lx, y - top); if (in_ <= 0.0) continue;
+        vec3 wall = mix(vec3(0.150, 0.066, 0.150), vec3(0.028, 0.022, 0.066), k) + mix(vec3(0.34, 0.12, 0.07), vec3(0.10, 0.040, 0.062), k) * exp(-y * 20.0) + mix(vec3(0.20, 0.07, 0.05), vec3(0.11, 0.040, 0.050), k) * smoothstep(0.10, 0.45, at.y * sign(mid - q.x));
+        vec2 g = vec2(at.y * (15.0 - 1.0 * k), y * many * (13.0 - 1.0 * k)), cell = floor(g), f = abs(fract(g) - 0.5); float room = hash12(cell + vec2(floor(x) * 17.0, k * 9.0 + 1.0)), blur = lx * many * 13.0;
+        float win = step(0.60 - 0.12 * k, room) * smoothstep(0.30 + blur, 0.30 - blur, f.x) * smoothstep(0.32 + blur, 0.32 - blur, f.y) * step(at.x < 0.99 * at.z * 1.05 ? -1.0 : 2.0 - step(0.03, abs(at.y)) * 3.0, 0.0);
+        wall += mix(vec3(1.0, 0.50, 0.17), vec3(1.0, 0.76, 0.42), room) * win * (0.42 + 0.34 * k) * smoothstep(0.004, 0.02, y);
+        if (at.w > 0.52) wall += vec3(1.0, 0.24, 0.10) * smoothstep(0.022, 0.010, abs(at.y)) * step(at.z * 1.18 * high * mix(1.0, place_, 0.75 * k + 0.1), y) * (0.8 + 0.5 * sin(t * 1.5 + at.w * 40.0));
+        near_ += wall * in_ * open_; open_ *= 1.0 - in_; if (in_ >= 1.0) break;
+      }
+      if (open_ > 0.0) {
+      c = dusk(q, t, a.n, lx, mid);
       // Mountains round the bay.
       for (int i = 0; i < 2; i++) { float k = float(i), top = (0.175 - 0.070 * k) * (0.42 + 0.95 * vnoise(vec2(q.x * (1.9 + k) + k * 9.0 + 4.0, k)) + 0.17 * vnoise(vec2(q.x * 11.0, k + 4.0)) - 0.22); c = mix(c, mix(vec3(0.400, 0.145, 0.205), vec3(0.200, 0.082, 0.165), k) + vec3(0.30, 0.10, 0.05) * exp(-y * 26.0), smoothstep(lx, -lx, y - top)); }
       // The pillar of light in the harbour.
@@ -224,19 +247,8 @@ export default {
         float root = smoothstep(lx, -lx, max(abs(off) - w, y - top)); c = mix(c, vec3(0.040, 0.030, 0.085) + vec3(0.28, 0.24, 0.62) * smoothstep(-0.2, 1.0, -off * sign(foot) / w) * 0.8, root);
         c += vec3(0.52, 0.36, 1.0) * root * smoothstep(0.35, 0.0, abs(off / w + 0.2)) * (0.35 + 0.65 * smoothstep(0.3, 1.0, sin(h_ * 9.0 - t * 1.1 + k * 2.0)));
       }
-      // The city, two depths of it.
-      for (int i = 0; i < 2; i++) {
-        float k = float(i), many = 21.0 - 8.5 * k, x = q.x * many + 3.7 * k + 0.5, high = 0.150 + 0.085 * k;
-        // Lower in the middle, where the bay opens, and behind the words.
-        float place_ = 0.42 + 0.58 * smoothstep(0.22, 0.75, abs(floor(x) / many - 0.10 * land)); vec4 at = city(x, k * 20.0); float top = at.x * high * mix(1.0, place_, 0.75 * k + 0.1);
-        float in_ = smoothstep(lx, -lx, y - top); if (in_ <= 0.0) continue;
-        vec3 wall = mix(vec3(0.150, 0.066, 0.150), vec3(0.028, 0.022, 0.066), k) + mix(vec3(0.34, 0.12, 0.07), vec3(0.10, 0.040, 0.062), k) * exp(-y * 20.0) + mix(vec3(0.20, 0.07, 0.05), vec3(0.11, 0.040, 0.050), k) * smoothstep(0.10, 0.45, at.y * sign(mid - q.x));
-        vec2 g = vec2(at.y * (15.0 - 1.0 * k), y * many * (13.0 - 1.0 * k)), cell = floor(g), f = abs(fract(g) - 0.5); float room = hash12(cell + vec2(floor(x) * 17.0, k * 9.0 + 1.0)), blur = lx * many * 13.0;
-        float win = step(0.60 - 0.12 * k, room) * smoothstep(0.30 + blur, 0.30 - blur, f.x) * smoothstep(0.32 + blur, 0.32 - blur, f.y) * step(at.x < 0.99 * at.z * 1.05 ? -1.0 : 2.0 - step(0.03, abs(at.y)) * 3.0, 0.0);
-        wall += mix(vec3(1.0, 0.50, 0.17), vec3(1.0, 0.76, 0.42), room) * win * (0.42 + 0.34 * k) * smoothstep(0.004, 0.02, y);
-        if (at.w > 0.52) wall += vec3(1.0, 0.24, 0.10) * smoothstep(0.022, 0.010, abs(at.y)) * step(at.z * 1.18 * high * mix(1.0, place_, 0.75 * k + 0.1), y) * (0.8 + 0.5 * sin(t * 1.5 + at.w * 40.0));
-        c = mix(c, wall, in_);
       }
+      c = near_ + c * open_;
       // The bridge, from one side of the bay to the other: two towers, the great cable between, lamps along it.
       {
         float bxx = q.x - (land > 0.5 ? 0.02 : 0.0), span = 0.46, u = abs(mod(bxx + span * 0.5, span) - span * 0.5), deck = 0.034 + 0.004 * cos(bxx * 1.5), top = 0.200;      // u: from the nearest tower
@@ -250,17 +262,16 @@ export default {
         c += vec3(1.0, 0.66, 0.30) * (1.1 * exp(-e2 / 0.0000050) + 0.16 * exp(-e2 / 0.00007));
         e = vec2(u, y - 0.224); c += vec3(0.40, 1.0, 0.80) * smoothstep(0.40, 0.46, q.x + 0.5 * a.aspect + 1.0 - land) * (exp(-dot(e, e) / 0.000012) + 0.22 * exp(-dot(e, e) / 0.0004));
       }
+      }
       // The headland the bridge comes from: pines, a few houses down its far side, and dark enough to read by.
-      if (land > 0.5) {
-        float e = q.x + 0.5 * a.aspect, slope_ = smoothstep(0.62, 0.30, e), top = slope_ * (0.235 + 0.030 * vnoise(vec2(e * 7.0, 3.0))) + 0.014 * slope_ * vnoise(vec2(e * 31.0, 8.0));
-        float hill = top; top += step(0.05, slope_) * pines(e, 62.0, 21.0);
-        float in_ = smoothstep(lx, -lx, y - top) * step(e, 0.62); vec3 wood = vec3(0.034, 0.024, 0.066);
+      if (wooded > 0.0) {
+        vec3 wood = vec3(0.034, 0.024, 0.066);
         // Row under row of trees, a breath of the dusk caught between them.
-        if (in_ > 0.0) for (int j = 1; j < 4; j++) { float k = float(j), row = hill * (1.0 - 0.25 * k) - 0.006 + 0.008 * sin(e * 19.0 + k * 2.0) + pines(e + 0.31 * k, 62.0 - 7.0 * k, 21.0 + 9.0 * k); float in2 = smoothstep(lx * 1.5, -lx * 1.5, y - row); wood = mix(wood + vec3(0.034, 0.013, 0.030) * exp(-max(y - row, 0.0) * 55.0), vec3(0.034, 0.024, 0.066) * (1.0 - 0.17 * k), in2); }
+        for (int j = 1; j < 4; j++) { float k = float(j), row = hill * (1.0 - 0.25 * k) - 0.006 + 0.008 * sin(e * 19.0 + k * 2.0) + pines(e + 0.31 * k, 62.0 - 7.0 * k, 21.0 + 9.0 * k); float in2 = smoothstep(lx * 1.5, -lx * 1.5, y - row); wood = mix(wood + vec3(0.034, 0.013, 0.030) * exp(-max(y - row, 0.0) * 55.0), vec3(0.034, 0.024, 0.066) * (1.0 - 0.17 * k), in2); }
         wood += vec3(0.10, 0.034, 0.028) * smoothstep(0.34, 0.60, e) * smoothstep(0.06, 0.0, hill - y);
         vec2 g = vec2(e * 58.0, y * 74.0), at = floor(g), h_ = (g - at - 0.3 - 0.4 * vec2(hash12(at + 31.0), hash12(at + 37.0))) / vec2(58.0, 74.0);
-        wood += vec3(1.0, 0.58, 0.22) * step(hash12(at + 41.0), 0.20) * smoothstep(0.41, 0.45, e) * step(0.008, y) * step(y, top - 0.02) * (exp(-dot(h_, h_) / 0.0000035) + 0.14 * exp(-dot(h_, h_) / 0.00004));
-        c = mix(c, wood, in_);
+        wood += vec3(1.0, 0.58, 0.22) * step(hash12(at + 41.0), 0.20) * smoothstep(0.41, 0.45, e) * step(0.008, y) * step(y, top_ - 0.02) * (exp(-dot(h_, h_) / 0.0000035) + 0.14 * exp(-dot(h_, h_) / 0.00004));
+        c = mix(c, wood, wooded);
       }
       // Airships, going over.
       for (int i = 0; i < 3; i++) {

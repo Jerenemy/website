@@ -277,6 +277,7 @@ export default {
       return h;
     }
     void balloon(inout vec3 c, vec2 q, vec3 one, vec3 two, float haze, float px) {      // q: from its middle, its radius one
+      if (max(abs(q.x), abs(q.y + 0.45)) > 1.47 + px) return;
       float neck = smoothstep(0.1, -1.25, q.y), wide = mix(1.0, 0.24, neck * neck * (3.0 - 2.0 * neck));
       float bag = q.y > 0.0 ? length(q) - 1.0 : max(abs(q.x) - wide, -1.25 - q.y);
       float u = q.x / max(q.y > 0.0 ? sqrt(max(1.0 - q.y * q.y, 0.001)) : wide, 0.05), gore = sin(asin(clamp(u, -1.0, 1.0)) * 7.0);
@@ -289,17 +290,35 @@ export default {
     vec3 airAt(AirIn a) {
       float vh = a.frag.y / max(a.uv.y, 1.0e-4), px = 1.0 / vh, t = a.time;
       vec2 p = vec2((a.uv.x - 0.5) * a.aspect, a.uv.y - 0.5);
-      // The sky, from deep morning blue down through lilac and rose to gold.
-      vec3 c = mix(vec3(1.02, 0.66, 0.40), vec3(0.98, 0.52, 0.46), smoothstep(-0.30, -0.10, p.y));
-      c = mix(c, vec3(0.66, 0.47, 0.66), smoothstep(-0.14, 0.12, p.y)); c = mix(c, vec3(0.33, 0.43, 0.74), smoothstep(0.04, 0.34, p.y)); c = mix(c, vec3(0.20, 0.34, 0.68), smoothstep(0.28, 0.56, p.y));
       vec2 s = p - vec2(-0.36, -0.20); float sun = dot(s, s);
+      // The cloud sea: bank before bank, gold where it faces the sun, blue violet in its folds. Laid from the nearest back:
+      // under a bank that covers the pixel nothing is worked out, neither the banks behind it nor the sky.
+      vec3 sea = vec3(0.0); float open_ = 1.0;
+      for (int i = 5; i >= 0; i--) {
+        float k = float(i), z = 1.0 + 0.0 * k, near = k / 5.0, wide = mix(5.5, 1.35, near), x = p.x * wide + t * mix(0.006, 0.020, near) + k * 3.7;
+        if (p.y > -0.222 - 0.056 * k + 0.432 * mix(0.050, 0.185, near)) continue;      // over its highest head
+        float h = -0.235 - 0.056 * k + mix(0.050, 0.185, near) * (puff(x, k) - 0.62), d = h - p.y; if (d < -0.012) continue;
+        float body = vnoise(vec2(x * 3.2, p.y * wide * 4.4) + k) * 0.58 + vnoise(vec2(x * 8.0, p.y * wide * 10.0) + k) * 0.42, head = d / mix(0.05, 0.17, near);
+        float slope = (puff(x + 0.05, k) - puff(x - 0.05, k)) * 1.7;       // which way the head of it faces
+        float light = clamp(1.04 - 0.80 * head - 0.85 * (body - 0.5) + slope * (s.x > 0.0 ? 0.42 : -0.42), 0.0, 1.0);
+        vec3 cloud = mix(vec3(0.41, 0.33, 0.62), vec3(0.93, 0.56, 0.55), smoothstep(0.0, 0.50, light)); cloud = mix(cloud, vec3(1.08, 0.86, 0.70), smoothstep(0.42, 0.95, light));
+        cloud += vec3(0.20, 0.10, 0.01) * exp(-sun / 0.16); cloud = mix(cloud, vec3(0.98, 0.66, 0.56), 0.50 * (1.0 - near));
+        float in_ = smoothstep(-0.0035 - 0.004 * near, 0.0035 + 0.004 * near, d); sea += cloud * in_ * open_; open_ *= 1.0 - in_;
+        if (in_ >= 1.0) break;
+      }
+      vec3 c = vec3(0.0);
+      if (open_ > 0.0) {
+      // The sky, from deep morning blue down through lilac and rose to gold.
+      c = mix(vec3(1.02, 0.66, 0.40), vec3(0.98, 0.52, 0.46), smoothstep(-0.30, -0.10, p.y));
+      c = mix(c, vec3(0.66, 0.47, 0.66), smoothstep(-0.14, 0.12, p.y)); c = mix(c, vec3(0.33, 0.43, 0.74), smoothstep(0.04, 0.34, p.y)); c = mix(c, vec3(0.20, 0.34, 0.68), smoothstep(0.28, 0.56, p.y));
       c += vec3(0.42, 0.24, 0.08) * exp(-sun / 0.085) + vec3(0.30, 0.13, 0.03) * exp(-sun / 0.5);
       // Rays, wide and slow, standing up out of the cloud.
       float turn = atan(s.x, s.y + 0.10); c += vec3(0.15, 0.085, 0.045) * smoothstep(0.45, 0.9, vnoise(vec2(turn * 5.0 + 3.0, t * 0.03))) * exp(-sun / 0.45) * smoothstep(-0.02, 0.12, s.y);
       // Cirrus: combed out by a wind far up.
+      if (p.y > -0.05) {
       vec2 w = vec2(p.x * 1.1 + p.y * 0.8 + t * 0.003, p.y * 4.6 - p.x * 0.75);
       float hair = vnoise(w * vec2(1.6, 2.2) + 0.9 * vnoise(w * 2.0)) * 0.6 + vnoise(w * vec2(3.0, 13.0) + 4.0) * 0.4;
-      c = mix(c, vec3(1.02, 0.80, 0.74), 0.62 * smoothstep(0.50, 0.86, hair) * smoothstep(-0.05, 0.16, p.y));
+      c = mix(c, vec3(1.02, 0.80, 0.74), 0.62 * smoothstep(0.50, 0.86, hair) * smoothstep(-0.05, 0.16, p.y)); }
       // Lands far off, hanging as these do, each with its thread of falling water.
       for (int i = 0; i < 3; i++) {
         float k = float(i), size = i == 0 ? 0.085 : i == 1 ? 0.050 : 0.034; vec2 at = i == 0 ? vec2(0.40 * a.aspect, -0.055) : i == 1 ? vec2(-0.335 * a.aspect, 0.185) : vec2(0.27 * a.aspect, 0.30);
@@ -314,18 +333,9 @@ export default {
       balloon(c, (p - vec2(-0.29 * a.aspect + 0.008 * sin(t * 0.04 + 2.0), 0.335 + 0.006 * sin(t * 0.13 + 1.0))) / 0.021, vec3(0.10, 0.32, 0.52), vec3(0.96, 0.90, 0.80), 0.22, px / 0.021);
       balloon(c, (p - vec2(-0.42 * a.aspect + 0.006 * sin(t * 0.05 + 4.0), 0.265 + 0.007 * sin(t * 0.15 + 3.0))) / 0.026, vec3(0.90, 0.42, 0.10), vec3(0.52, 0.12, 0.30), 0.18, px / 0.026);
       // Birds.
-      for (int i = 0; i < 6; i++) { float k = float(i); vec2 q = (p - vec2(mod(0.55 + t * 0.010, 2.8) - 1.4 - 0.030 * k + 0.012 * sin(k * 3.0), 0.045 + 0.013 * sin(k * 2.4) + 0.012 * k)) / 0.0085; float beat = sin(t * 5.0 + k * 1.7), e = abs(q.y - (0.25 + 0.5 * beat) * (abs(q.x) - 0.25 * q.x * q.x)) - 0.13; c = mix(c, vec3(0.13, 0.10, 0.22), 0.8 * smoothstep(px / 0.0085, -px / 0.0085, max(e, abs(q.x) - 1.1))); }
-      // The cloud sea: bank before bank, gold where it faces the sun, blue violet in its folds.
-      for (int i = 0; i < 6; i++) {
-        float k = float(i), z = 1.0 + 0.0 * k, near = k / 5.0, wide = mix(5.5, 1.35, near), x = p.x * wide + t * mix(0.006, 0.020, near) + k * 3.7;
-        float h = -0.235 - 0.056 * k + mix(0.050, 0.185, near) * (puff(x, k) - 0.62), d = h - p.y; if (d < -0.012) continue;
-        float body = vnoise(vec2(x * 3.2, p.y * wide * 4.4) + k) * 0.58 + vnoise(vec2(x * 8.0, p.y * wide * 10.0) + k) * 0.42, head = d / mix(0.05, 0.17, near);
-        float slope = (puff(x + 0.05, k) - puff(x - 0.05, k)) * 1.7;       // which way the head of it faces
-        float light = clamp(1.04 - 0.80 * head - 0.85 * (body - 0.5) + slope * (s.x > 0.0 ? 0.42 : -0.42), 0.0, 1.0);
-        vec3 cloud = mix(vec3(0.41, 0.33, 0.62), vec3(0.93, 0.56, 0.55), smoothstep(0.0, 0.50, light)); cloud = mix(cloud, vec3(1.08, 0.86, 0.70), smoothstep(0.42, 0.95, light));
-        cloud += vec3(0.20, 0.10, 0.01) * exp(-sun / 0.16); cloud = mix(cloud, vec3(0.98, 0.66, 0.56), 0.50 * (1.0 - near));
-        c = mix(c, cloud, smoothstep(-0.0035 - 0.004 * near, 0.0035 + 0.004 * near, d));
+      for (int i = 0; i < 6; i++) { float k = float(i); vec2 q = (p - vec2(mod(0.55 + t * 0.010, 2.8) - 1.4 - 0.030 * k + 0.012 * sin(k * 3.0), 0.045 + 0.013 * sin(k * 2.4) + 0.012 * k)) / 0.0085; if (max(abs(q.x) - 1.1, abs(q.y - 0.2) - 0.75) > px / 0.0085) continue; float beat = sin(t * 5.0 + k * 1.7), e = abs(q.y - (0.25 + 0.5 * beat) * (abs(q.x) - 0.25 * q.x * q.x)) - 0.13; c = mix(c, vec3(0.13, 0.10, 0.22), 0.8 * smoothstep(px / 0.0085, -px / 0.0085, max(e, abs(q.x) - 1.1))); }
       }
+      c = sea + c * open_;
       c += vec3(0.05, 0.03, 0.035) * exp(-dot(a.toCentre, a.toCentre) / 1.2);
       return c;
     }`,
