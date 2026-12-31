@@ -383,7 +383,10 @@ const LOOK = /* glsl */ `${KINDS}
 // ---------------------------------------------------------------- what has no body
 // Each of these fills a block's room and turns at its bounds; none draws the block's lines. What is a mass (flame, smoke, a curtain of
 // light, water-light, cloud) is a volume, VOLUME below. What is truly a line is a strand: a bolt, a ribbon of wind, a bird.
+const LINES = new Set(['lightning', 'air', 'flight'].map((name) => FORMS.indexOf(name))), FEW = 9;      // what is made of lines, and how many strands the others lay: motes, and the mark
+const few = (i, time) => (LINES.has(noted(i, 0, time)[0]) || LINES.has(to[i]) ? null : FEW);
 const STRAND = /* glsl */ `${KINDS}
+  #define FEW ${FEW}.0
   vec3 knot(float x, float seed) { float i = floor(x), f_ = x - i; return mix(hash33(vec3(i * 1.7 + 0.3, seed, 3.1)), hash33(vec3(i * 1.7 + 2.0, seed, 3.1)), f_) - 0.5; }
   vec3 across_(vec3 before, vec3 after, vec3 eye) { vec3 c = cross(after - before, eye); return c / max(length(c), 1.0e-4); }
   /** A discharge's way from a to b in n pieces: it breaks at every knot, and again between, and again. */
@@ -420,11 +423,12 @@ const STRAND = /* glsl */ `${KINDS}
     float strike = t / 2.3 + hash12(vec2(id, 3.0));
     if (k < -0.5) {
       // Its volume, and how far that reaches past its outline.
-      one.x = full; one.y = max(struck(fract(strike)), struck(fract(strike + 0.5))); at = IS(FIRE) || IS(BLUE) ? vec3(0.30, 0.05, 0.75) : IS(COMBUSTION) ? vec3(0.22, 0.12, 0.16) : IS(AIR) ? vec3(0.0) : IS(FLIGHT) ? vec3(0.16, 0.12, 0.0) : vec3(0.02);
+      one.x = full; one.y = max(struck(fract(strike)), struck(fract(strike + 0.5))); at = IS(FIRE) || IS(BLUE) ? vec3(0.24, 0.05, 0.62) : IS(COMBUSTION) ? vec3(0.22, 0.12, 0.16) : IS(AIR) ? vec3(0.0) : IS(FLIGHT) ? vec3(0.16, 0.12, 0.0) : vec3(0.02);
       return;
     }
-    // The last of them is the work's mark, over the tread.
-    if (k > STRANDS - 1.5) { if (s.isStep > 0.5) { at = vec3((u - 0.5) * 0.98, E.y + 0.004, v * 0.49); one.x = full * smoothstep(0.05, 0.16, abs(s.eye.y)); one.z = 9.0; } return; }
+    // The last of them is the work's mark, over the tread. (Of those that lay but a few, and stop there: FEW, below.)
+    bool lines = IS(LIGHTNING) || IS(AIR) || IS(FLIGHT); float last = lines ? STRANDS - 1.0 : FEW - 1.0; if (k > last + 0.5) return;
+    if (k > last - 0.5) { if (s.isStep > 0.5) { at = vec3((u - 0.5) * 0.98, E.y + 0.004, v * 0.49); one.x = full * smoothstep(0.05, 0.16, abs(s.eye.y)); one.z = 9.0; } return; }
     if (IS(LIGHTNING)) {
       // Two strikes at a time, the one lit as the other goes out. Each: a channel through the room from corner to corner, what forks off
       // it to the walls and thins on the way, and what creeps on over the walls from where it struck.
@@ -454,7 +458,7 @@ const STRAND = /* glsl */ `${KINDS}
     vec3 h = hash33(vec3(k * 4.3 + 1.0, id * 3.3, 7.0));
     if (IS(FIRE) || IS(BLUE) || IS(COMBUSTION)) {
       // A few embers, let go of and carried off.
-      if (k > (IS(BLUE) ? 3.5 : 8.5)) return;
+      if (k > (IS(BLUE) ? 3.5 : 7.5)) return;
       float life = fract(t * (0.22 + 0.22 * h.x) + h.y), size = 0.010 + 0.016 * h.z * h.z; vec3 c = (h.zxy * 2.0 - 1.0) * E * 0.75;
       at = c + s.rise * (life * 1.25 - 0.15) + s.right * (0.10 * sin(t * 1.6 + k * 2.0) * life + (h.x - 0.5) * 0.35 * life) + (s.right * (u * 2.0 - 1.0) * 0.8 + s.rise * v * 1.3) * size * (1.0 - 0.6 * life);
       one = vec4(full * smoothstep(0.0, 0.12, life) * (1.0 - life) * (0.6 + 0.4 * sin(t * 7.0 + k * 3.0)), 0.0, 1.0, kind); return;
@@ -509,20 +513,23 @@ const VOLUME = /* glsl */ `${KINDS}
     #ifdef LITE
     const int N = 5;
     #else
-    const int N = 7;
+    const int N = 6;
     #endif
     float t = v.time * mix(1.0, 0.8, blue) + v.block * 2.7, deep = dot(v.ext, abs(v.eye));
     Outline o = outlineOf(v);
     float left = 1.0; vec3 light = vec3(0.0), flow = -v.rise * t;
     float h = v.at.y, loose = smoothstep(-0.55, 0.75, h);
+    vec2 all_ = columnAt(o, v.at.x * 0.92); if (h < all_.x - 0.05 || h > all_.y + 0.62) return vec4(0.0);      // (under it, and higher than it ever licks)
     for (int i = 0; i < N; i++) {
       float back = (float(i) + 0.5) / float(N);                                 // nearest first
       vec3 p = v.from + v.eye * (0.8 - 1.6 * back) * deep;
       vec4 big = stirAt((p - v.rise * h * 0.45) * 0.34 + flow * 0.15 + v.block * 0.37);
       float x = v.at.x + (big.x - 0.5) * (0.10 + 0.85 * loose) * mix(1.0, 0.55, blue);
+      // (What no tongue can reach is not asked about: the noise keeps between 0.15 and 0.85.)
+      vec2 e_ = columnAt(o, x); if (abs(x) > o.side + 0.20 * loose || h - e_.y > 0.10 + 1.7 * max(0.19 + big.w * 0.25, 0.0) || h < e_.x + (e_.y - e_.x) * 0.36 * back * back - 0.12) continue;
       vec4 fine = stirAt((p + v.right * (x - v.at.x) - v.rise * h * mix(0.55, 0.78, blue)) * mix(0.85, 1.25, blue) + flow * mix(0.42, 0.34, blue) + big.zwx * 0.20);
       x += (fine.w - 0.5) * mix(0.40, 0.16, blue) * loose;
-      vec2 s = columnAt(o, x); float whole = s.y - s.x; if (whole <= 0.0) continue;
+      vec2 s = columnAt(o, x); float whole = s.y - s.x;
       s.x += whole * 0.36 * back * back; s.y -= whole * 0.42 * (1.0 - back);
       float up = h - s.x, tall = s.y - s.x, side = o.side - abs(x), wide = smoothstep(0.0, 0.50, whole) * (0.30 + 0.70 * smoothstep(0.0, 0.26, side));
       // Its tips: where the burning stops, over the floor of its column. Between two tongues it stops low.
@@ -544,20 +551,21 @@ const VOLUME = /* glsl */ `${KINDS}
     #ifdef LITE
     const int N = 5;
     #else
-    const int N = 7;
+    const int N = 6;
     #endif
     float t = v.time, age = fract(t / 3.6 + v.block * 0.381), burst = smoothstep(0.0, 0.035, age) * exp(-age * 4.2), hot = 0.50 + 0.08 * sin(t * 2.1 + v.block) + 1.15 * burst + 0.25 * v.wake;
     float r = length(v.at), ring = 1.05 * (1.0 - pow(1.0 - age, 2.6)), deep = dot(v.ext, abs(v.eye));
     Outline o = outlineOf(v); float left = 1.0; vec3 light = vec3(0.0);
     for (int i = 0; i < N; i++) {
       float back = (float(i) + 0.5) / float(N); vec3 p = v.from + v.eye * (0.75 - 1.5 * back) * deep;
-      vec4 big = stirAt(p * 0.30 - v.rise * t * 0.030 + v.block * 0.29), fine = stirAt(p * 0.62 + big.xyz * 0.30 - v.rise * t * 0.055 + big.w * 0.1);
+      vec4 big = stirAt(p * 0.30 - v.rise * t * 0.030 + v.block * 0.29); float room = roomAt(o, v.at + (big.xy - 0.5) * 0.30); if (room < -0.16) continue;
+      vec4 fine = stirAt(p * 0.62 + big.xyz * 0.30 - v.rise * t * 0.055 + big.w * 0.1);
       // Smoke in round heaps: the noise folded, so that it swells outward and is creased where two heaps meet.
-      float heap = abs(fine.x * 2.0 - 1.0) * 1.5 + 0.5 * abs(fine.y * 2.0 - 1.0), room = roomAt(o, v.at + (big.xy - 0.5) * 0.30), d = length(p + (big.yzw - 0.5) * 0.25);
-      if (i == N / 2) {
+      float heap = abs(fine.x * 2.0 - 1.0) * 1.5 + 0.5 * abs(fine.y * 2.0 - 1.0), d = length(p + (big.yzw - 0.5) * 0.25);
+      if (i == N / 2 && r < 0.75) {
         // The core, among the smoke: what is before it veils it.
         vec4 lick = stirAt(p * 0.85 - v.eye * t * 0.16 + big.xyz * 0.35); float c = 0.23 + 0.13 * hot + 0.55 * (lick.x - 0.5) + 0.25 * (lick.y - 0.5) - r, k = smoothstep(0.0, 0.07, c);
-        light += left * k * ember(0.30 + 2.1 * c + 0.18 * hot + 0.30 * (lick.z - 0.5), 0.0); left *= 1.0 - 0.92 * k;
+        light += left * k * ember(0.26 + 1.55 * c + 0.16 * hot + 0.55 * (lick.z - 0.5), 0.0); left *= 1.0 - 0.92 * k;
       }
       float f_ = min(room, 0.30) * 2.1 + min(room, 0.0) * 2.6 + 0.55 * (heap - 0.62) + 1.0 * (big.z - 0.55) - 0.55 * smoothstep(0.42, 0.10, r) * step(back, 0.5);
       float a = smoothstep(0.0, 0.14, f_) * (0.30 + 0.45 * smoothstep(0.0, 0.7, f_));
@@ -565,7 +573,8 @@ const VOLUME = /* glsl */ `${KINDS}
       vec3 c = mix(vec3(0.014, 0.010, 0.016), vec3(0.085, 0.060, 0.075), high) + vec3(1.35, 0.17, 0.012) * lit * 1.5 + vec3(1.9, 0.95, 0.16) * lit * lit * 1.3;
       light += left * a * c; left *= 1.0 - a; if (left < 0.04) break;
     }
-    float front = exp(-pow((r - ring) * mix(30.0, 12.0, age), 2.0)) * pow(1.0 - age, 2.4) * smoothstep(0.02, 0.12, age) * smoothstep(-0.12, 0.12, roomAt(o, v.at)); light += vec3(1.9, 0.72, 0.15) * front * 0.9; left *= 1.0 - 0.4 * front;
+    // (The ring is spent before it comes to the walls: cut by them it would draw the block's outline.)
+    float front = exp(-pow((r - ring) * mix(30.0, 12.0, age), 2.0)) * pow(1.0 - age, 2.4) * smoothstep(0.02, 0.12, age) * smoothstep(1.02, 0.62, ring / o.side); light += vec3(1.9, 0.72, 0.15) * front * 0.9; left *= 1.0 - 0.4 * front;
     return vec4(light + vec3(1.0, 0.16, 0.010) * hot * exp(-r * r * 6.0) * 0.30, 1.0 - left);
   }
 
@@ -622,7 +631,7 @@ const VOLUME = /* glsl */ `${KINDS}
     Outline o = outlineOf(v); float left = 1.0, t = v.time + v.block * 4.0; vec3 light = vec3(0.0);
     for (int i = 0; i < N; i++) {
       float back = (float(i) + 0.5) / float(N); vec3 p = v.from + v.eye * (0.8 - 1.6 * back) * dot(v.ext, abs(v.eye));
-      vec4 big = stirAt(p * 0.27 + v.right * t * 0.012 + v.block * 0.23), fine = stirAt(p * 0.66 + big.yzw * 0.22 + v.right * t * 0.020);
+      vec4 big = stirAt(p * 0.27 + v.right * t * 0.012 + v.block * 0.23), fine; if (roomAt(o, v.at + (big.xy - 0.5) * 0.16) < -0.12) continue; fine = stirAt(p * 0.66 + big.yzw * 0.22 + v.right * t * 0.020);
       float heap = abs(fine.x * 2.0 - 1.0) * 1.2 + 0.4 * abs(fine.y * 2.0 - 1.0); vec2 at = v.at + (big.xy - 0.5) * 0.16, s = columnAt(o, at.x);
       float up = at.y - s.x - 0.42 * back, top = 0.10 + 0.42 * big.z, room = roomAt(o, at), f_ = min(min(room + 0.02, 0.30) * 1.6 + min(room, 0.0) * 2.8 + 0.40 * (heap - 0.55), top + 0.42 * (heap - 0.35) - up);
       float a = smoothstep(0.0, 0.12, f_) * 0.60 * smoothstep(-0.13, 0.05, o.side - abs(at.x)), lit = clamp(0.95 * smoothstep(-0.05, 0.50, up + 0.25 * heap) + 0.55 * (heap - 0.35), 0.0, 1.0);
@@ -805,5 +814,5 @@ export default {
   uniforms: { uPlace: { value: place }, uStorm: storm },
   choose,
   body: { kind: 'mesh', mesh: block_, move: MOVE, clear: true, round: 0.09, look: LOOK, notes: { count: 1, at: noted, changed: () => { const c = changed; changed = false; return c; } }, door: 'round', echo: false,
-    sheer: { of: bodiless, strands: 36, steps: 26, lite: { steps: 18 }, strand: STRAND, look: SHEER, volume: VOLUME } },
+    sheer: { of: bodiless, few, strands: 36, steps: 24, lite: { steps: 16 }, strand: STRAND, look: SHEER, volume: VOLUME } },
 };
