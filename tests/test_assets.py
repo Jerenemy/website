@@ -173,6 +173,26 @@ class FirstMomentTests(unittest.TestCase):
                             self.assertLess(len(response.data), 32 * 1024, file)
         self.assertNotIn('class="still"', self.client.get("/?view=list").text)
 
+    def test_a_theme_says_what_it_needs_before_it_is_chosen(self):
+        for page in ("/", "/me"):
+            html = self.client.get(page + "?theme=chalk").text
+            ahead = re.findall(r'<a href="\?theme=(\w+)" data-ahead="([^"]+)"', html)
+            self.assertTrue(ahead)
+            self.assertNotIn("chalk", dict(ahead))      # it is the one that is worn
+            for theme, files in ahead:
+                worn = self.client.get(f"/?theme={theme}").text
+                for file in files.split():
+                    self.assertIn(f'"{file}"', worn, theme)   # the very address its own page asks for
+
+    def test_a_theme_with_a_face_of_its_own_asks_for_it_at_once(self):
+        for theme in ("worlds", "chalk"):
+            html = self.client.get(f"/me?theme={theme}").text
+            font = re.search(r'<link rel="preload" href="([^"]+)" as="font"', html)
+            self.assertEqual(bool(font), theme == "worlds")
+            if font:
+                sheet = re.search(r'href="(/assets/site/themes/worlds/theme\.css[^"]*)"', html).group(1)
+                self.assertIn(f'url("{font.group(1)}")', self.client.get(sheet).text)
+
 
 if __name__ == "__main__":
     unittest.main()

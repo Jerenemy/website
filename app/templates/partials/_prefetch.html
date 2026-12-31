@@ -2,3 +2,16 @@
     Browsers without speculation rules skip this script. The paths: app/design.py prefetch_paths; not
     the theme switcher's, whose answers set the cookie that keeps the choice. #}
   <script type="speculationrules">{{ {"prefetch": [{"where": {"and": [{"href_matches": prefetch_paths}, {"not": {"selector_matches": ".themes a"}}]}, "eagerness": "moderate"}]} | tojson }}</script>
+  {#- A theme's own files instead, as soon as its block is pointed at, reached by keyboard or touched. #}
+  <script>
+    ['pointerover', 'focusin'].forEach(function (kind) {
+      document.addEventListener(kind, function (e) {
+        var link = e.target.closest && e.target.closest('a[data-ahead]');
+        if (!link) return;
+        link.dataset.ahead.split(' ').forEach(function (url) {
+          document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'prefetch', as: /\.css/.test(url) ? 'style' : 'script', href: url }));
+        });
+        link.removeAttribute('data-ahead');
+      }, { passive: true });
+    });
+  </script>

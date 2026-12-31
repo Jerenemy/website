@@ -72,12 +72,33 @@ def theme_shelf(static_folder: str, settings: dict) -> set[str]:
     return set(settings.get("theme_shelf") or ()) & open_ or set(SHELF) & open_
 
 
+def theme_files(static_folder: str, theme: str) -> list[str]:
+    """What a page in another theme needs that this one has not got, to be fetched while its link is only pointed at
+    (templates/partials/_prefetch.html)."""
+    folder = f"site/themes/{theme}"
+    return [asset_url(f"{folder}/{name}") for name in ("theme.css", "head.js", "scene.js") if (Path(static_folder) / folder / name).is_file()]
+
+
+@lru_cache(maxsize=64)
+def _font_in(path: str, _mtime_ns: int) -> str | None:
+    found = re.search(r'url\("([^"/:]+\.woff2)"\)', Path(path).read_text(encoding="utf-8"))
+    return found.group(1) if found else None
+
+
+def theme_font(static_folder: str, theme: str) -> str | None:
+    """The face a theme's titles are set in, so that a page can ask for it at once: a browser learns of it only from the
+    stylesheet, and only when it has something to write in it (templates/layout.html)."""
+    css = Path(static_folder) / "site" / "themes" / theme / "theme.css"
+    file = _font_in(str(css), css.stat().st_mtime_ns) if css.is_file() else None
+    return asset_url(f"site/themes/{theme}/{file}") if file else None
+
+
 def theme_choices(static_folder: str, current: str, order: list[str] | tuple = (), shelf: set[str] | None = None) -> list[dict]:
     """The themes to choose from, in the order chosen in /admin/settings: those on the shelf, for the
     switcher (templates/partials/_themes.html), or with none given all but the hidden, for the gallery.
-    The current theme is always among them, so it reads as chosen."""
+    The current theme is always among them, so it reads as chosen. `ahead`: what its pages need (the switcher's alone)."""
     offered = set(theme_names(static_folder)) - hidden_themes(static_folder) if shelf is None else shelf
-    return [{"name": name, "current": name == current} for name in theme_names(static_folder, order)
+    return [{"name": name, "current": name == current, "ahead": theme_files(static_folder, name) if shelf is not None and name != current else []} for name in theme_names(static_folder, order)
             if name == current or name in offered]
 
 
@@ -302,6 +323,7 @@ def init_app(app: Flask) -> None:
             # What a theme must settle before first paint (partials/_theme.html).
             "site_theme_head": asset_url(f"site/themes/{theme}/head.js") if (Path(static_folder) / "site" / "themes" / theme / "head.js").is_file() else None,
             "site_theme_css": None if theme == DEFAULT_THEME else asset_url(f"site/themes/{theme}/theme.css"),
+            "site_theme_font": theme_font(static_folder, theme),
             # The scene's side of the theme (static/home/src/theme.js loads it); None: the scene's own world.
             "site_theme_scene": theme_scene(static_folder, theme),
             "site_themes": theme_choices(static_folder, theme, settings.get("theme_order") or (), theme_shelf(static_folder, settings)),
