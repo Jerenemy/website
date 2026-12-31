@@ -61,6 +61,8 @@ const VERTEX_BUDGET = 90000;    // soft grids together: many works get coarser g
 const LENS_APART = 0.02;        // the arrival's lens past which the two ends hang apart and nothing is restated
 const SPRING_STEP = 1 / 240;    // s: the soft bodies' springs are integrated at least this finely
 const NEAR = [-1, 1, 2];        // the loop neighbours a body is shaded by: round a corner, the one beyond the next stands over a side's last step
+const ROUNDED = 0.0004;         // beams: how far the facets of a round may stand inside it: an eighth of a pixel on the sharpest screens
+const FLAT = 1e-4;              // beams: how far off the line between its neighbours a row of a carved face may lie and not be needed
 const PLAIN = 0.012;            // beams: an edge rounded by no more than this is under two of a phone's pixels
 const UNSEEN = -0.5;            // the sum of a normal's parts under which the eye, (1, 1, 1) give or take the tilt, is behind it (17 degrees behind)
 const f = (v) => Number(v).toFixed(5);
@@ -72,9 +74,11 @@ const f = (v) => Number(v).toFixed(5);
  * its centre: [along the travel, up the tread normal, across along the wall axis]. Every piece takes
  * `part`, four numbers of the theme's own that its look reads back (BodyIn.part).
  */
-function createKit(out, index, { half, step }, lite) {
+function createKit(out, index, { half, step }, lite, moves) {
   // On a phone a round has fewer facets, and a carved face fewer cells: at its size on that screen the outline is the same.
   const less = (n, least, by = 0.6) => (lite ? Math.max(Math.min(n, least), Math.round(n * by)) : n);
+  /** Segments an edge rounded by r is worth, over the 45 degrees each of its two faces has of it: a finer one looks the same. */
+  const enough = (r, seg) => Math.min(seg, Math.max(1, Math.ceil(Math.PI / 8 / Math.acos(1 - Math.min(ROUNDED / r, 1)))));
   let part = [0, 0, 0, 0];
   // `hold`: the place along the travel this vertex keeps its distance from when the brick is drawn longer or
   // shorter than it was built (a side's steps have their own length): an edge stays round, a stud stays a stud.
@@ -85,7 +89,7 @@ function createKit(out, index, { half, step }, lite) {
   return {
     /** A box with rounded edges. at: its centre; half: its half extents; r: the edges' radius; seg: segments of the round. */
     box({ at, half, r = 0.02, seg = 3, ...o }) {
-      use(o); seg = less(seg, 2);
+      use(o); seg = enough(r, less(seg, 2));
       // Each face is a grid whose rows bunch into the rounded border: a rounded cube, one patch per face.
       // (On a phone an edge too fine to be seen round is a plain one: a ninth of the triangles.)
       const plain = lite && r <= PLAIN && Math.max(...half) < 0.4, stops = plain ? [[-1, 1], [1, 1]] : [];
@@ -124,9 +128,9 @@ function createKit(out, index, { half, step }, lite) {
       for (let i = 0; i <= seg; i++) stops.push([-1, i / seg]);
       for (let i = 1; i < grid; i++) stops.push([2 * i / grid - 1, 1]);
       for (let i = seg; i >= 0; i--) stops.push([1, i / seg]);
-      const e = 1e-3, n = stops.length;
+      const e = 1e-3, n = stops.length, points = [];      // [place, normal], by face, row and column
       for (let face = 0; face < 6; face++) {
-        const x = face >> 1, s = face & 1 ? 1 : -1, y = (x + 1) % 3, z = (x + 2) % 3, at0 = out.block.length;
+        const x = face >> 1, s = face & 1 ? 1 : -1, y = (x + 1) % 3, z = (x + 2) % 3;
         for (const [sv, fv] of stops) for (const [su, fu] of stops) {
           const au = fu === 1 ? 0 : Math.tan((1 - fu) * Math.PI / 4) * su, av = fv === 1 ? 0 : Math.tan((1 - fv) * Math.PI / 4) * sv;
           const l = Math.hypot(1, au, av), nrm = [0, 0, 0], p = [0, 0, 0];
@@ -134,11 +138,37 @@ function createKit(out, index, { half, step }, lite) {
           p[x] = s * (half[x] - r) + r * nrm[x]; p[y] = su * (half[y] - r) + r * nrm[y]; p[z] = sv * (half[z] - r) + r * nrm[z];
           const slope = () => { const here = field(p), g = [0, 1, 2].map((j) => { const q = p.slice(); q[j] += e; return field(q) - here; }), m = Math.hypot(...g) || 1; return g.map((c) => c / m); };
           for (let k = 0; k < 2; k++) { const g = slope(), d = field(p); for (let j = 0; j < 3; j++) p[j] -= g[j] * d; }
-          vertex(p, slope(), p[0]);   // drawn longer or shorter, it is stretched evenly
+          points.push([p, slope()]);
         }
-        for (let v = 0; v < n - 1; v++) for (let u = 0; u < n - 1; u++) {
-          const i = at0 + v * n + u;
-          if (s > 0) quad(i, i + 1, i + n + 1, i + n); else quad(i + 1, i, i + n, i + n + 1);
+      }
+      // A row nothing bends at is left out, on all four faces it crosses together, so no edge comes apart: the sides of a
+      // piece of land are flat, however its top rolls.
+      const at = (face, u, v) => points[(face * n + v) * n + u];
+      const straight = (a, b, c) => {
+        const d = [0, 1, 2].map((k) => c[0][k] - a[0][k]), w = [0, 1, 2].map((k) => b[0][k] - a[0][k]), t = (d[0] * w[0] + d[1] * w[1] + d[2] * w[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1);
+        return Math.hypot(...w.map((c_, k) => c_ - t * d[k])) < FLAT && Math.hypot(...b[1].map((c_, k) => c_ - a[1][k])) < 2e-3 && Math.hypot(...b[1].map((c_, k) => c_ - c[1][k])) < 2e-3;
+      };
+      const kept = [0, 1, 2].map((axis) => {
+        if (moves) return stops.map((_, k) => k);      // (a skin that ripples needs every row it asked for)
+        const rows = [0];
+        for (let k = 1; k < n - 1; k++) {
+          let needed = false;
+          for (let face = 0; face < 6 && !needed; face++) {
+            const x = face >> 1;
+            if (x === axis) continue;
+            const across = (x + 1) % 3 === axis, from = rows[rows.length - 1];
+            for (let i = 0; i < n && !needed; i++) needed = across ? !straight(at(face, from, i), at(face, k, i), at(face, k + 1, i)) : !straight(at(face, i, from), at(face, i, k), at(face, i, k + 1));
+          }
+          if (needed) rows.push(k);
+        }
+        return rows.concat(n - 1);
+      });
+      for (let face = 0; face < 6; face++) {
+        const x = face >> 1, us = kept[(x + 1) % 3], vs = kept[(x + 2) % 3], at0 = out.block.length, w = us.length;
+        for (const v of vs) for (const u of us) { const [p, normal] = at(face, u, v); vertex(p, normal, p[0]); }   // drawn longer or shorter, it is stretched evenly
+        for (let v = 0; v < vs.length - 1; v++) for (let u = 0; u < w - 1; u++) {
+          const i = at0 + v * w + u;
+          if (face & 1) quad(i, i + 1, i + w + 1, i + w); else quad(i + 1, i, i + w, i + w + 1);
         }
       }
     },
@@ -193,7 +223,7 @@ function meshGeometry(tribar, build, lite, moves, only) {
       index: i, count: tribar.blocks.length, side: blk.side, step: blk.step, steps: tribar.counts[blk.side],
       half: [blk.half[blk.travel], blk.half[blk.tread], blk.half[wall]], lite,
     };
-    build(createKit(out, i, block, lite), block);
+    build(createKit(out, i, block, lite, moves), block);
   });
   out.from.push(out.index.length);
   const attributes = {
