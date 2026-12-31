@@ -17,6 +17,7 @@
 !app/extensions.py
 !app/design.py
 !app/seo.py
+!app/assets.py
 # !tests/
 # !tests/test_wtt.py
 # blueprints
@@ -120,6 +121,8 @@
 !app/static/home/styles.css
 !app/static/home/src/
 !app/static/home/src/*.js
+!app/static/home/built/
+!app/static/home/built/*
 # static flint: what draws the scene (one module on WebGL 2, no dependency) and its guide
 !app/static/flint/
 !app/static/flint/flint.js
@@ -134,6 +137,9 @@
 # the homepage's gallery of themes: pictures of their blocks and airs (design/homepage-demo/tools/theme-cubes.mjs)
 !app/static/site/gallery/
 !app/static/site/gallery/*.webp
+# and its first picture, a theme's air alone (design/homepage-demo/tools/stills.mjs)
+!app/static/site/stills/
+!app/static/site/stills/*.webp
 !app/static/site/field/
 !app/static/site/field/*.js
 # /research: its two moving drawings, the data they read and its pictures
@@ -241,6 +247,7 @@ app/blog/*.pyc
 !design/homepage-demo/index.html
 !design/homepage-demo/data.js
 !design/homepage-demo/package.json
+!design/homepage-demo/package-lock.json
 !design/homepage-demo/src
 !design/homepage-demo/styles.css
 !design/homepage-demo/flint
@@ -267,6 +274,7 @@ app/blog/*.pyc
 !tests/data/tiles.heic
 !tests/test_seo.py
 !tests/test_steady.py
+!tests/test_assets.py
 
 # macOS folder metadata, wherever an allowlist above reaches
 .DS_Store

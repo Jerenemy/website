@@ -257,7 +257,7 @@ export class Buffer {
  *  @param mode       'triangles' or 'points'
  *  @param index      a Buffer of indices, or none
  *  @param instances  how many instances to draw (0 draws nothing); null when nothing is instanced
- *  @param ranges     [[first index, count], ...]: only these runs of the index are drawn, in this order; null draws it all.
+ *  @param ranges     [[first index, count], ...]: only these runs of the index are drawn, in this order (of every instance, where there are any); null draws it all.
  *  `index`, `instances` and `ranges` may be changed between frames; the attributes may not be exchanged. */
 export class Geometry {
   constructor({ attributes = {}, index = null, mode = 'triangles', instances = null, ranges = null } = {}) {
@@ -278,13 +278,16 @@ const FORMATS = {
   rgba32f: ['RGBA32F', 'RGBA', 'FLOAT', 4],              // read with texelFetch or filter 'nearest': floats are not smoothed
 };
 /** A picture the shaders read: `data` is rows of pixels, the first row at v = 0. Change `data`, then set `needsUpdate`.
- *  @param format 'rgba8', 'srgb8', 'r8' or 'rgba32f'   @param filter 'linear' or 'nearest'. It has no mipmaps and does not repeat. */
+ *  @param format 'rgba8', 'srgb8', 'r8' or 'rgba32f'   @param filter 'linear' or 'nearest'. It has no mipmaps.
+ *  @param depth  more than 0: a cube of numbers, so many pictures one behind another, read by a `sampler3D`
+ *  @param repeat it goes on past its edges, over and over; else its last row does */
 export class Texture {
-  constructor({ data = null, width = 1, height = 1, format = 'rgba8', filter = 'linear' } = {}) {
+  constructor({ data = null, width = 1, height = 1, depth = 0, format = 'rgba8', filter = 'linear', repeat = false } = {}) {
     if (!FORMATS[format]) throw new Error(`flint: unknown texture format '${format}' (${Object.keys(FORMATS).join(', ')})`);
     if (filter !== 'linear' && filter !== 'nearest') throw new Error(`flint: a texture's filter is 'linear' or 'nearest', not '${filter}'`);
-    if (data && data.length !== width * height * FORMATS[format][3]) throw new Error(`flint: a ${width} x ${height} ${format} texture needs ${width * height * FORMATS[format][3]} numbers, not ${data.length}`);
-    Object.assign(this, { data, width, height, format, filter, needsUpdate: true });
+    const numbers = width * height * (depth || 1) * FORMATS[format][3];
+    if (data && data.length !== numbers) throw new Error(`flint: a ${width} x ${height}${depth ? ` x ${depth}` : ''} ${format} texture needs ${numbers} numbers, not ${data.length}`);
+    Object.assign(this, { data, width, height, depth, format, filter, repeat, needsUpdate: true });
     this._handle = null; this._made = 0; this._gpu = null;
   }
   dispose() { this._gpu?.forget(this); }
@@ -339,10 +342,11 @@ const COMPARE = { always: 'ALWAYS', equal: 'EQUAL', notequal: 'NOTEQUAL' }, STEN
  *                  Target, however many draws name it: the first of them in `order` decides what it holds. It holds the
  *                  page's own colours (sRGB, as they were written), at the frame's size, first row at the bottom, so
  *                  gl_FragCoord.xy / its size is this pixel in it.
+ * @param twoSided  true: its triangles are drawn whichever way they face (a ribbon that turns); else only those that face the eye
  * @param visible   false: left out
  */
 export class Draw {
-  constructor({ name, order = 0, vertex, fragment, uniforms = {}, geometry, model = null, depth = true, blend = null, stencil = null, coverage = false, colour = true, behind = null, visible = true }) {
+  constructor({ name, order = 0, vertex, fragment, uniforms = {}, geometry, model = null, depth = true, blend = null, stencil = null, coverage = false, colour = true, behind = null, twoSided = false, visible = true }) {
     if (!name) throw new Error('flint: a draw needs a name (errors are reported by it)');
     if (typeof vertex !== 'string' || typeof fragment !== 'string') throw new TypeError(`flint: draw "${name}" needs a vertex and a fragment shader (strings)`);
     if (!(geometry instanceof Geometry)) throw new TypeError(`flint: draw "${name}" needs a Geometry`);
@@ -351,7 +355,7 @@ export class Draw {
     if (behind !== null && !(behind instanceof Target)) throw new TypeError(`flint: draw "${name}": behind is a Target (what was drawn so far is copied into it)`);
     for (const [key, cell] of Object.entries(uniforms)) if (cell === null || typeof cell !== 'object' || !('value' in cell)) throw new TypeError(`flint: draw "${name}": uniform ${key} must be a cell, { value }`);
     const d = depth === true ? { test: true, write: true } : depth === false ? { test: false, write: false } : { test: depth.test !== false, write: depth.write !== false };
-    Object.assign(this, { name, order, vertex, fragment, uniforms, geometry, model, depth: d, blend, stencil, coverage, colour, behind, visible });
+    Object.assign(this, { name, order, vertex, fragment, uniforms, geometry, model, depth: d, blend, stencil, coverage, colour, behind, twoSided, visible });
     this._program = null; this._cells = null; this._made = 0;
   }
 }
@@ -390,7 +394,7 @@ export function quad(width = 1, height = 1) {
 }
 
 // ---------------------------------------------------------------------------------------------- shaders
-const PRECISION = 'precision highp float;\nprecision highp int;\nprecision highp sampler2D;\n';
+const PRECISION = 'precision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler3D;\n';
 /** What every shader is given before its own text (THE DIALECT, above). */
 export const PRELUDE = {
   vertex: `#version 300 es\n#define attribute in\n#define varying out\n#define texture2D texture\n${PRECISION}`
@@ -486,7 +490,7 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
     now.units = [];
     gl.clearDepth(1); gl.clearStencil(0);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); now.depthTest = true;
-    gl.frontFace(gl.CCW); gl.cullFace(gl.BACK); gl.enable(gl.CULL_FACE);
+    gl.frontFace(gl.CCW); gl.cullFace(gl.BACK); gl.enable(gl.CULL_FACE); now.cull = true;
     gl.blendEquation(gl.FUNC_ADD);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
@@ -533,8 +537,8 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
       const info = gl.getActiveUniform(p.handle, i), name = info.name.replace(/\[0\]$/, ''), at = gl.getUniformLocation(p.handle, info.name);
       if (!at) continue;
       const kind = KINDS[info.type];
-      if (!kind) { problem('error', `draw "${p.name}"`, `uniform ${name} has a type flint does not set (0x${info.type.toString(16)}): float, int, bool, vec2/3/4, mat3, mat4 and sampler2D are understood`); continue; }
-      const u = { name, at, size: info.size, kind: kind[0], parts: kind[1], given: GIVEN.indexOf(name), unit: -1, sent: null, next: null };
+      if (!kind) { problem('error', `draw "${p.name}"`, `uniform ${name} has a type flint does not set (0x${info.type.toString(16)}): float, int, bool, vec2/3/4, mat3, mat4, sampler2D and sampler3D are understood`); continue; }
+      const u = { name, at, size: info.size, kind: kind[0], parts: kind[1], given: GIVEN.indexOf(name), deep: info.type === 0x8B5F, unit: -1, sent: null, next: null };
       if (u.kind === 't') u.unit = unit++; else { u.next = new Float32Array(u.parts * u.size); u.sent = new Float32Array(u.parts * u.size).fill(NaN); }
       p.uniforms.push(u); p.names.push(name);
       if (u.kind === 't') p.samplers.push(u);
@@ -545,7 +549,7 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
     }
   }
   // gl type -> [how it is sent, how many numbers one of it is]
-  const KINDS = { 0x1406: ['f', 1], 0x8B50: ['f', 2], 0x8B51: ['f', 3], 0x8B52: ['f', 4], 0x1404: ['i', 1], 0x8B56: ['i', 1], 0x8B5B: ['m', 9], 0x8B5C: ['m', 16], 0x8B5E: ['t', 1] };
+  const KINDS = { 0x1406: ['f', 1], 0x8B50: ['f', 2], 0x8B51: ['f', 3], 0x8B52: ['f', 4], 0x1404: ['i', 1], 0x8B56: ['i', 1], 0x8B5B: ['m', 9], 0x8B5C: ['m', 16], 0x8B5E: ['t', 1], 0x8B5F: ['t', 1] };
 
   function one(out, o, v, parts) {
     if (parts === 1) out[o] = v;
@@ -588,23 +592,26 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
   function texture(t) {
     if (t._made === made && !t.needsUpdate) return t._handle;
     const [internal, format, type] = FORMATS[t.format].map((name) => gl[name] ?? name);
+    const target = t.depth ? gl.TEXTURE_3D : gl.TEXTURE_2D;
     if (t._made !== made || t._width !== t.width || t._height !== t.height) {
       if (t._made === made) gl.deleteTexture(t._handle);
       t._handle = gl.createTexture(); t._made = made; t._gpu = api; t._width = t.width; t._height = t.height;
-      bind(0, t._handle);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, internal, t.width, t.height);
-      const filter = t.filter === 'nearest' ? gl.NEAREST : gl.LINEAR;
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    } else bind(0, t._handle);
-    if (t.data) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, t.width, t.height, format, type, t.data);
+      bind(0, t._handle, target);
+      if (t.depth) gl.texStorage3D(target, 1, internal, t.width, t.height, t.depth); else gl.texStorage2D(target, 1, internal, t.width, t.height);
+      const filter = t.filter === 'nearest' ? gl.NEAREST : gl.LINEAR, edge = t.repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+      gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(target, gl.TEXTURE_WRAP_S, edge); gl.texParameteri(target, gl.TEXTURE_WRAP_T, edge);
+      if (t.depth) gl.texParameteri(target, gl.TEXTURE_WRAP_R, edge);
+    } else bind(0, t._handle, target);
+    if (t.data && t.depth) gl.texSubImage3D(target, 0, 0, 0, 0, t.width, t.height, t.depth, format, type, t.data);
+    else if (t.data) gl.texSubImage2D(target, 0, 0, 0, t.width, t.height, format, type, t.data);
     t.needsUpdate = false;
     return t._handle;
   }
-  function bind(unit, handle) {
+  function bind(unit, handle, target = gl.TEXTURE_2D) {
     if (now.units[unit] === handle) return;
     if (now.unit !== unit) { gl.activeTexture(gl.TEXTURE0 + unit); now.unit = unit; }
-    gl.bindTexture(gl.TEXTURE_2D, handle); now.units[unit] = handle;
+    gl.bindTexture(target, handle); now.units[unit] = handle;
   }
   /** What a sampler reads when it was given nothing: black. */
   function nothing() {
@@ -680,6 +687,7 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
     flag('blend', gl.BLEND, draw.blend !== null);
     if (draw.blend !== null && now.blendAs !== draw.blend) { const b = BLENDS[draw.blend]; gl.blendFuncSeparate(gl[b[0]], gl[b[1]], gl[b[2]], gl[b[3]]); now.blendAs = draw.blend; }
     flag('coverage', gl.SAMPLE_ALPHA_TO_COVERAGE, draw.coverage);
+    flag('cull', gl.CULL_FACE, !draw.twoSided);
     if (now.colour !== draw.colour) { gl.colorMask(draw.colour, draw.colour, draw.colour, draw.colour); now.colour = draw.colour; }
     const s = draw.stencil;
     flag('stencil', gl.STENCIL_TEST, !!s);
@@ -716,12 +724,12 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
       const cell = draw._cells[i];
       if (u.kind === 't') {
         if (u.sent !== u.unit) { gl.uniform1i(u.at, u.unit); u.sent = u.unit; }
-        u.reads = cell?.value ? texture(cell.value) : nothing();   // (handing one over borrows unit 0: they are bound below)
+        u.reads = cell?.value ? texture(cell.value) : u.deep ? null : nothing();   // (handing one over borrows unit 0: they are bound below)
         continue;
       }
       if (cell && cell.value !== null && cell.value !== undefined) send(u, cell.value);
     }
-    for (let i = 0; i < p.samplers.length; i++) bind(p.samplers[i].unit, p.samplers[i].reads);
+    for (let i = 0; i < p.samplers.length; i++) bind(p.samplers[i].unit, p.samplers[i].reads, p.samplers[i].deep ? gl.TEXTURE_3D : gl.TEXTURE_2D);
     arrayFor(draw, p);
     const mode = g.mode === 'points' ? gl.POINTS : gl.TRIANGLES;
     let drawn = 0, copies = g.instances === null ? 1 : g.instances;
@@ -729,7 +737,8 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
       const wide = g.index.array instanceof Uint32Array, type = wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes = wide ? 4 : 2;
       if (g.ranges) {
         const n = g.ranges.length;
-        if (multi && n > 1) {
+        if (g.instances !== null) for (let k = 0; k < n; k++) { gl.drawElementsInstanced(mode, g.ranges[k][1], type, g.ranges[k][0] * bytes, copies); drawn += g.ranges[k][1]; stats.calls++; }
+        else if (multi && n > 1) {
           if (counts.length < n) { counts = new Int32Array(n * 2); offsets = new Int32Array(n * 2); }
           for (let k = 0; k < n; k++) { offsets[k] = g.ranges[k][0] * bytes; counts[k] = g.ranges[k][1]; drawn += counts[k]; }
           multi.multiDrawElementsWEBGL(mode, counts, 0, type, offsets, 0, n); stats.calls++;
@@ -826,7 +835,7 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
           const g = d.geometry;
           return {
             name: d.name, order: d.order, visible: d.visible, built: p ? p.ok : null,
-            depth: d.depth, blend: d.blend, stencil: d.stencil, coverage: d.coverage, colour: d.colour, behind: !!d.behind,
+            depth: d.depth, blend: d.blend, stencil: d.stencil, coverage: d.coverage, colour: d.colour, behind: !!d.behind, twoSided: d.twoSided,
             geometry: { mode: g.mode, attributes: Object.fromEntries(Object.entries(g.attributes).map(([k, b]) => [k, `${b.count} x ${b.size}${b.instanced ? ' an instance' : ''}`])), indices: g.index ? g.index.array.length : 0, instances: g.instances, ranges: g.ranges ? g.ranges.length : null },
             reads: p ? p.names.slice() : [], given: Object.keys(d.uniforms).length,
           };

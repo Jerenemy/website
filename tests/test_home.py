@@ -1,4 +1,3 @@
-import hashlib
 import json
 import re
 import shutil
@@ -8,8 +7,9 @@ import unittest
 import time
 from html.parser import HTMLParser
 from pathlib import Path
+from unittest import mock
 
-from app import create_app, design
+from app import assets, create_app, design
 from app.portfolio.store import KINDS, PortfolioStore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,15 +73,18 @@ class Page(HTMLParser):
             self.head_scripts.append(data)
 
 
+APP = create_app()
+
+
 def plain(url: str) -> str:
-    """A versioned asset's URL (app/design.py asset_url) without its version."""
-    return re.sub(r"\?v=[0-9a-f]{10}$", "", url)
+    """A versioned asset's URL (app/design.py asset_url) without its version, as the file's place under static/."""
+    return re.sub(r"\?v=[0-9a-f]{10}$", "", url).replace("/assets/", "/static/", 1)
 
 
 def versioned(path: str) -> str:
-    """The URL a page must give a file of static/: its path and its content's hash."""
-    content = (ROOT / "app" / path.lstrip("/")).read_bytes()
-    return f"{path}?v={hashlib.sha256(content).hexdigest()[:10]}"
+    """The URL a page must give a file of static/: its path and the hash of what is served there (app/assets.py)."""
+    with APP.test_request_context():
+        return design.asset_url(path.removeprefix("/static/"))
 
 
 def parse(html: str) -> Page:
@@ -196,18 +199,38 @@ class HomeTests(unittest.TestCase):
         for element_id in ("stage", "masthead", "rail", "caption", "head", "cap-a", "cap-b", "detail", "cap-kind",
                            "cap-line", "cap-open", "announce", "cap-hint", "links", "leader", "dock", "tag", "tag-title"):
             self.assertIn(f'id="{element_id}"', html, element_id)
-        self.assertEqual(page.importmap["imports"]["flint"], versioned("/static/flint/flint.js"))
-        self.assertNotIn("three", page.importmap["imports"])
         self.assertIn({"type": "module", "id": "scene", "src": versioned("/static/home/src/main.js")}, page.scripts)
-        # Every module is preloaded (the renderer, then main.js first), except the test hook probe.js and
-        # gallery.js, which waits for a visitor who goes for the themes;
-        # the theme's scene module, when it has one, last.
-        modules = sorted(p.name for p in (HOME_STATIC / "src").glob("*.js") if p.name not in ("probe.js", "gallery.js", "blocks.js"))
-        self.assertEqual(page.preloads[:2], [versioned("/static/flint/flint.js"), versioned("/static/home/src/main.js")])
-        own = [plain(href) for href in page.preloads[1:] if href.startswith("/static/home/src/")]
-        self.assertEqual(sorted(own), [f"/static/home/src/{m}" for m in modules])
-        self.assertTrue(all(href.startswith("/static/site/themes/") for href in page.preloads[1 + len(own):]))
-        self.assertFalse(any("probe.js" in href for href in page.preloads))
+        # The scene is built (tests/test_assets.py): a few files, all preloaded, the theme's scene module last.
+        self.assertIsNone(page.importmap)
+        with self.app.test_request_context():
+            names = assets.built()["preload"]["scene"]
+        self.assertEqual(page.preloads, [f"/assets/home/built/{name}" for name in names] + [versioned("/static/site/themes/chalk/scene.js")])
+
+    def test_home_serves_the_sources_when_they_are_newer_than_the_build(self):
+        with mock.patch.object(assets, "built", return_value=None):
+            page = parse(self.client.get("/").text)
+            flint = versioned("/static/flint/flint.js")
+            self.assertEqual(page.importmap["imports"]["flint"], flint)
+            self.assertIn({"type": "module", "id": "scene", "src": versioned("/static/home/src/main.js")}, page.scripts)
+            # Every module is preloaded (the renderer, then main.js first), except the test hook probe.js and
+            # gallery.js, which waits for a visitor who goes for the themes;
+            # the theme's scene module, when it has one, last.
+            modules = sorted(p.name for p in (HOME_STATIC / "src").glob("*.js") if p.name not in ("probe.js", "gallery.js", "blocks.js"))
+            self.assertEqual(page.preloads[:2], [flint, versioned("/static/home/src/main.js")])
+            own = [plain(href) for href in page.preloads[1:] if href.startswith("/assets/home/src/")]
+            self.assertEqual(sorted(own), [f"/static/home/src/{m}" for m in modules])
+            self.assertTrue(all(href.startswith("/assets/site/themes/") for href in page.preloads[1 + len(own):]))
+            self.assertFalse(any("probe.js" in href for href in page.preloads))
+            # No page may run a module from another deploy: every import, preload and script carries the hash of the
+            # file, through the import map for the modules' own imports.
+            for module in (HOME_STATIC / "src").glob("*.js"):
+                self.assertEqual(page.importmap["imports"][f"/assets/home/src/{module.name}"], versioned(f"/static/home/src/{module.name}"))
+            for href in page.preloads:
+                self.assertEqual(href, versioned(plain(href)))
+                self.assertEqual(self.client.get(href).status_code, 200)
+
+    def test_home_page_is_the_new_one(self):
+        html = self.client.get("/").text
         # No HTML comment reaches the visitor (the template's notes are Jinja comments).
         self.assertNotIn("<!--", html)
         self.assertIn(f'href="{versioned("/static/home/styles.css")}"', html)
@@ -230,7 +253,7 @@ class HomeTests(unittest.TestCase):
         for sheet, size in ((wide, (26, 9)), (phone, (9, 10))):   # two paths, not hundreds of shapes: Safari paints them as it scrolls
             self.assertEqual(sheet.count("<path"), 2)
             self.assertEqual(tuple(int(n) for n in re.findall(r'data-(?:cols|rows)="(\d+)"', sheet)), size)
-        for url in re.findall(r'(?:data-model-code|data-weights|src)="(/static/[^"]+)"', html) + re.findall(r'(/static/img/me-\d+\.webp\?v=\w+)', html):
+        for url in re.findall(r'(?:data-model-code|data-weights|src)="(/(?:static|assets)/[^"]+)"', html) + re.findall(r'(/assets/img/me-\d+\.webp\?v=\w+)', html):
             with self.client.get(url) as response:
                 self.assertEqual(response.status_code, 200, url)
         still = re.search(r'<div class="run__field">(.*?)</div>', html, re.S)[1]   # silk.js starts from it
@@ -280,7 +303,8 @@ class HomeTests(unittest.TestCase):
         later = self.client.get("/?theme=jelly")
         page = parse(later.text)
         self.assertEqual(pressed(later.text), {"3d": "false", "list": "true"})
-        self.assertEqual([plain(href) for href in page.preloads], ["/static/home/src/view.js", "/static/home/src/glyphs.js"])
+        self.assertIn("/view-", page.preloads[0])
+        self.assertFalse([href for href in page.preloads if "flint" in href or "main" in href])
         self.assertEqual([a["data-id"] for a in page.rail], [w["id"] for w in self.published()])
         # An unknown view is ignored; the scene can be asked for again.
         self.assertNotIn("Set-Cookie", self.client.get("/?view=grid").headers)
@@ -298,17 +322,10 @@ class HomeTests(unittest.TestCase):
         self.assertNotRegex((HOME_STATIC / "src" / "main.js").read_text(), r"(?m)^import ")
 
     def test_every_module_is_served_under_its_contents_version(self):
-        """No page may run a module from another deploy: every import, preload and script carries the
-        hash of the file, through the import map for the modules' own imports."""
-        page = parse(self.client.get("/").text)
-        for module in (HOME_STATIC / "src").glob("*.js"):
-            url = f"/static/home/src/{module.name}"
-            self.assertEqual(page.importmap["imports"][url], versioned(url))
-        for href in page.preloads:
-            self.assertEqual(href, versioned(plain(href)))
-            self.assertEqual(self.client.get(href).status_code, 200)
-        url = "/static/site/field/polydiff.js"   # me.js and silk.js import it
-        self.assertEqual(parse(self.client.get("/me").text).importmap["imports"][url], versioned(url))
+        for href in parse(self.client.get("/").text).preloads:
+            self.assertEqual(self.client.get(href).status_code, 200, href)
+        name = "site/field/polydiff.js"   # me.js and silk.js import it
+        self.assertEqual(parse(self.client.get("/me").text).importmap["imports"][f"/assets/{name}"], versioned(f"/static/{name}"))
 
     def test_asset_version_follows_the_content(self):
         with tempfile.TemporaryDirectory() as folder, self.app.test_request_context():
@@ -324,11 +341,9 @@ class HomeTests(unittest.TestCase):
         for path in ("/", "/contact"):
             html = self.client.get(path).text
             rules = json.loads(re.search(r'<script type="speculationrules">(.*?)</script>', html).group(1))
-            where = rules["prefetch"][0]["where"]["and"]
-            paths = where[0]["href_matches"]
+            paths = rules["prefetch"][0]["where"]["href_matches"]
             self.assertTrue({"/", "/me", "/blog", "/contact"} <= set(paths))
             self.assertFalse([p for p in paths if not p.startswith("/") or p.startswith(("//", "/static", "/resume", "/admin"))])
-            self.assertIn({"not": {"selector_matches": ".themes a"}}, where)   # a theme link sets a cookie
 
     def test_link_previews_show_the_homepage(self):
         for path in ("/", "/contact"):
@@ -412,7 +427,7 @@ class HomeTests(unittest.TestCase):
             self.assertIn(f'href="{app["href"]}"', html)
             if app["href"].startswith("/"):
                 self.assertEqual(self.client.get(app["href"]).status_code, 200, app["href"])
-        for src in re.findall(r'(?:src|data-icon|data-relief|data-three)="(/static/[^"]+)"', html):
+        for src in re.findall(r'(?:src|data-icon|data-relief|data-three)="(/(?:static|assets)/[^"]+)"', html):
             with self.client.get(src) as response:
                 self.assertEqual(response.status_code, 200, src)
 

@@ -18,23 +18,27 @@
 // alone, every other face keeping the key's grey with the light only added: red never lies over
 // grey (src/monument.js). Its hold on the stone never breathes.
 //
-// Under reduced motion the clock is frozen, so once everything has landed and nothing is
-// pending the picture is drawn once more and then the renderer is left alone until an intent
-// marks the picture dirty. With motion
-// allowed the idle life (grain, dust, the breathing light, the drifting air) changes the
-// picture every frame but slowly, so a settled scene is drawn at a fraction of the rAF rate;
-// an intent, a travel or an idle beat (src/idle.js) brings it back to full rate at once.
+// At rest the loop sleeps. The idle life (grain, dust, the breathing light, the drifting air)
+// is a film's: its grain is struck MOTION.restHz times a second and the rest of it is slower, so a
+// settled scene is woken for each of those pictures by a timer and does nothing between them, on a
+// display of any rate. Under reduced motion the clock is frozen, so once everything has landed there
+// is no next picture and nothing runs at all. Whatever the visitor does (`stir`) or an intent changes (`mark`)
+// asks for the very next frame, so the answer comes as soon as it did from a loop that never stopped.
+// And while springs are still creeping the last thousandth home, with nothing to see of it
+// (src/sight.js), only the film's pictures are drawn too.
 import { Mat3, Quat, Vec3 } from 'flint';
-import { DIM, MOTION, TRADE, INTRO, IMPACT, SHADING, UI, RECOVERY, PALETTE, SOUND } from './config.js';
+import { DIM, MOTION, TRADE, INTRO, IMPACT, LANTERN, SHADING, UI, RECOVERY, PALETTE, SOUND } from './config.js';
 import { Spring, easeOutCubic, smoothstep } from './spring.js';
 import { tiltToward } from './tribar.js';
 import { newFrame, doorFrame, toDoor, fromDoor, lightFor, insideness, createPath, slideOn, cavityLight } from './door.js';
 import { createHold } from './hold.js';
-import { createPace } from './pace.js';
+import { createFence, createPace } from './pace.js';
+import { createSight } from './sight.js';
 import { THEME } from './theme.js';
 
 const LANTERN_Z = 150;   // world z of the drawn light: in front of everything (it has no depth test anyway)
 const SEAM_BEHIND = 0.05; // beams: how far behind the far start a hidden near-end fragment stands (clear of depth precision)
+const TOUCHES = ['pointermove', 'pointerdown', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'focusin'];   // what wakes the loop
 const LEAN_HOME = 0.004;  // share of its lean below which the light leaning in is home (well under a pixel)
 
 /**
@@ -49,7 +53,11 @@ export function createFrame(parts, hooks) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const dim = new Spring(0, MOTION.dimOmega, 1);
   let arrivedAt = voyage.position, stoneMoving = false;
-  let lastStamp = 0, raf = 0, ticks = 0, drawn = false;
+  let lastStamp = 0, raf = 0, drawn = false;
+  // The rest: the timer that wakes the loop, whether something asked for a frame sooner, when the next picture of the film is due.
+  let nap = 0, asleep = false, stirred = false, due = 0, runs = false, lively = -1;
+  const FILM = 1000 / MOTION.restHz, EARLY = 4, AHEAD = 11;   // ms: a frame this little before its time is it; the timer goes off this much before, to meet the display's next one
+  const sight = createSight(64 + tribar.blocks.length * 16);
   let started = false, away = false, contextDown = false, restoreTimer = 0, drew = false;
   // The last hit test, reused while neither the pointer nor the stone has moved (the pose, the
   // tilt, every lift and the shake all still, this frame and the last): the idle life's swell
@@ -136,7 +144,20 @@ export function createFrame(parts, hooks) {
   const structToWorld = (p, out) => stage.stageToWorld(stage.structToStage(p, v3), out);
 
   // ---- effects ---------------------------------------------------------------------------
-  function mark() { state.dirty = true; }
+  function mark() { state.dirty = true; stir(); }
+  /** The visitor did something: the next frame answers it, whether or not the loop was asleep. */
+  function stir() {
+    stirred = true;
+    if (!asleep) return;
+    asleep = false; clearTimeout(nap);
+    if (!raf && runs) raf = requestAnimationFrame(tick);
+  }
+  /** Nothing moves: until the film's next picture there is nothing to do, and with a still clock there is none. */
+  function sleep() {
+    asleep = true; raf = 0;
+    if (state.calm) return;
+    nap = setTimeout(() => { if (asleep && !raf) raf = requestAnimationFrame(tick); }, Math.max(0, due - AHEAD - performance.now()));
+  }
   let hush = 0;   // the picture held dark while the whole loop is up (TRADE.hush)
   function strike(scale) { impact.age = 0; impact.scale = scale; sound.thud(scale); }
   /** Where a structure point lies across the screen, for the sound (-1 left .. 1 right, held in from the edges). */
@@ -163,8 +184,10 @@ export function createFrame(parts, hooks) {
   // ---- layout ----------------------------------------------------------------------------
   let reserve = 0;   // portrait: what the caption and the strip need below the light (measured)
   let ceiling = 0;   // portrait: where the masthead ends (measured)
+  let fresh = true;           // the drawing buffer has been made since the last frame
   function resize() {
     if (away) return;         // the canvas is not on the page: there is nothing to measure
+    fresh = true;
     let layout = stage.resize(reserve, ceiling);
     ui.setLayout(layout);
     if (layout.portrait) {
@@ -188,7 +211,16 @@ export function createFrame(parts, hooks) {
     mark();
   }
   const resizeObserver = new ResizeObserver(resize);
-  const pace = createPace({ dpr: () => stage.layout.dpr, draw: (dpr) => { stage.setSharpest(dpr); resize(); }, of: THEME.name, most: stage.reserved });
+  // How sharp: the picture at rest as the machine can, in motion as it can in time (src/pace.js).
+  const pace = createPace({ start: stage.first, of: THEME.name, most: stage.reserved }), fence = createFence(stage.gl);
+  let stillFor = 0, quiet = false;   // s since a frame last showed motion; whether this one is the picture at rest
+  function sharpen(dpr) {
+    if (!stage.sharpen(dpr)) return;
+    fresh = true;
+    dust.uniforms.uPixelRatio.value = stage.layout.dpr;
+    lantern.trailUniforms.uPixelsPerBeam.value = stage.layout.ppu * stage.layout.dpr;
+    backdrop.sharpen(stage.layout.dpr);
+  }
 
   // ---- the frame, in order ---------------------------------------------------------------
   function advanceArrival(dt) {
@@ -417,7 +449,7 @@ export function createFrame(parts, hooks) {
     // Going in, it leaves the outside stone: inside the wall it reaches it only through the opening.
     const outside = lanternPower * smoothstep(0.5, 1, 1 - inside);
     lantern.setLight(lightWorld, farWorld, LANTERN_Z, lanternPower, blend);
-    if (inside > 0) { outline(ho); lantern.setMask(inside, cornerW[0], cornerW[1], cornerW[2]); } else lantern.setMask(0);
+    if (inside > 0 && !monument.clear?.(door.block)) { outline(ho); lantern.setMask(inside, cornerW[0], cornerW[1], cornerW[2]); } else lantern.setMask(0);
     lantern.uniforms.uTime.value = clock;
     const comet = state.calm || departure.t > 0 ? 0 : Math.min(1, Math.abs(light.velocity) / MOTION.trailFullSpeed) * lanternPower;
     if (comet > 0 || trailDrawn) {     // at rest the comet is invisible and its points are left alone
@@ -572,20 +604,28 @@ export function createFrame(parts, hooks) {
   }
 
   function tick(stamp) {
+    const wasAsleep = asleep;
+    asleep = false;
+    if (wasAsleep && !stirred && stamp < due - EARLY) { asleep = true; raf = requestAnimationFrame(tick); return; }   // the film's next picture is not due on this one
     raf = requestAnimationFrame(tick);
-    // ?slow=k scales the clock here, before anything integrates.
-    const dt = Math.min(MOTION.maxFrame, lastStamp ? (stamp - lastStamp) / 1000 : 1 / 60) / flags.slow;
-    if (drew && lastStamp) pace.frame(stamp - lastStamp);   // only frames in a row: at rest most are skipped
-    lastStamp = stamp;
-    drew = advance(dt);
+    const since = lastStamp ? stamp - lastStamp : 1000 / 60;
+    // ?slow=k scales the clock here, before anything integrates. (Woken by the visitor, the scene has only just begun to answer:
+    // what it slept through is not motion it has missed.)
+    const dt = Math.min(MOTION.maxFrame, (wasAsleep && stirred ? Math.min(since, 1000 / 60) : since) / 1000) / flags.slow;
+    if (drew && !quiet && lastStamp && !wasAsleep) pace.frame(since);   // only frames in a row
+    lastStamp = stamp; stirred = false;
+    // The film's pictures are due on its own beat, not so long after the last: a display whose frames do not divide it still shows them all.
+    const film = stamp >= due - EARLY;
+    if (film) { const every = Math.max(FILM, pace.breath); due = Math.max(due + every, stamp + every / 2); }
+    drew = advance(dt, film);
+    if (state.settled && !state.dirty && !stirred) { cancelAnimationFrame(raf); sleep(); }
   }
-  /** One step of everything, then a render when the picture can have changed. @returns whether it rendered */
+  /** One step of everything, then a render when the picture can have changed.
+   *  @param film whether the idle life's next picture is due  @returns whether it rendered */
   let measuring = false;     // cost() draws for itself
-  let confirmed = true;      // the picture at rest has been drawn once more (see the frame loop)
-  function advance(dt) {
+  function advance(dt, film = true) {
     const { calm } = state;
     if (!calm) state.clock += dt;       // reduced motion freezes every time-driven effect, grain included
-    ticks++;
 
     now.calm = calm; now.clock = state.clock; now.dragging = pointer.dragging;
     now.hold = now.quiet = state.phase === 'intro';
@@ -648,21 +688,47 @@ export function createFrame(parts, hooks) {
     const doorStill = door.open === want.open && door.block === want.block && departure.t < 0 && !pinned && lean.resting;
     state.settled = state.phase !== 'intro' && !voyage.scrubbing && !pointer.dragging && doorStill
       && light.resting && stone.resting && tilt.resting && splay.resting && trade.resting && echo.resting && dim.resting && lifts.resting && idle.resting
-      && impact.age > IMPACT.life && !(!calm && dust.bursting(state.clock));   // a calm clock never expires a burst
-    const due = state.dirty || !state.settled || (!calm && ticks % MOTION.idleRenderEvery === 0);
+      && impact.age > IMPACT.life && !monument.wobbling && !(!calm && (state.clock < lively || dust.bursting(state.clock)));   // a calm clock never expires a burst
     if (measuring) return false;
-    if (!due) {
-      // One frame more once the picture has come to rest. The frame before it may have been the first drawn into a
-      // drawing buffer just made (a load, a resize), and on some cards that one is not to be trusted: seen on an
-      // NVIDIA card under ANGLE, where with antialiasing the stencil marks of such a frame came out wrong in places and
-      // blocks were misdrawn at the seam, or left out. With motion allowed the idle frames would paint over it; under
-      // reduced motion nothing would, and it would stay. The frame after it is right.
-      if (!confirmed) { confirmed = true; stage.render(); state.renders++; return true; }
-      return false;
-    }
-    stage.render(); state.renders++; state.dirty = false; confirmed = false;
+    const moves = !state.settled && differs();
+    stillFor = moves ? 0 : stillFor + dt;
+    if (!moves && !state.dirty && !(film && !calm)) return false;
+    // In motion a frame has to be ready in time; once it has all come to rest (a lift hanging in the air has not) the next picture is as sharp as they come.
+    quiet = calm || (!moves && !pointer.dragging && idle.block < 0 && stillFor >= MOTION.sharpAfter);
+    sharpen(quiet ? pace.still : pace.moving);
+    stage.render(); state.renders++; look(); sight.keep();
+    // The first frame drawn into a drawing buffer just made (a load, a resize, another sharpness) is not to be trusted on some
+    // cards: seen on an NVIDIA card under ANGLE, where with antialiasing the stencil marks of such a frame came out wrong in
+    // places and blocks were misdrawn at the seam, or left out. The frame after it is right, so it is asked for at once: with
+    // motion allowed the film's next would paint over it, but only then, and under reduced motion nothing would.
+    state.dirty = fresh; fresh = false;
+    if (quiet ? pace.rests : pace.asks) fence.time(quiet ? pace.rested : pace.drawn);
     if (!drawn) { drawn = true; ui.drawn(); }   // the first real frame exists: fade the canvas up
     return true;
+  }
+  /** Whether this frame shows anything the last one drawn did not, the slow idle life aside. */
+  function differs() {
+    if (arrival.sample || state.phase === 'intro' || trade.airborne || idle.swellAmp > 0 || departure.t >= 0 || pinned || state.clock < lively || monument.wobbling
+      || dust.flying(state.clock) || !echo.resting) return true;
+    for (let i = 0; i < trade.waves.length; i++) if (trade.waves[i][2] > 0) return true;
+    look();
+    return sight.changed();
+  }
+  /** Everything else that moves the picture, written down in what the eye can catch (src/sight.js). */
+  function look() {
+    const { ppu } = stage.layout, across = tribar.radius * ppu, u = monument.uniforms;
+    sight.begin();
+    const e = stage.stageRot.elements, q = stage.rig.quaternion, p = stage.rig.position;
+    for (let k = 0; k < 9; k++) sight.px(e[k] * across);
+    sight.px(q.x * 2 * across); sight.px(q.y * 2 * across); sight.px(p.x * ppu); sight.px(p.y * ppu);
+    sight.px(light.value * ppu); sight.px(drawnWorld.x * ppu); sight.px(drawnWorld.y * ppu); sight.px(lean.value * ppu);
+    sight.px(door.open * SHADING.doorHeight * ppu); sight.px(door.block * 1e3); sight.px(state.selected * 1e3);
+    sight.beams(lifts.now, ppu); sight.beams(trade.offset, ppu); sight.beams(trade.twist, 2 * ppu);
+    sight.lights(lifts.emphasis, 0.16); sight.lights(trade.heat, 1); sight.lights(faceOwn, 2);
+    sight.light(dim.value * SHADING.dimSelected); sight.light(u.uExposure.value);
+    // The light's power without its breath, which is the idle life's.
+    sight.light(impact.scale * Math.exp(-impact.age * IMPACT.flashDecay) * IMPACT.flashLantern); sight.light(Math.exp(-impact.age * IMPACT.igniteRate));
+    sight.light(Math.min(1, Math.abs(light.velocity) / MOTION.trailFullSpeed) * LANTERN.trailGain);
   }
   /** The works changing places, and what each moment of it does to the rest of the scene. */
   function exchange(dt) {
@@ -697,10 +763,11 @@ export function createFrame(parts, hooks) {
     echo.step(dt, stage.view, stage.stageRot);
   }
   function setRunning(run) {
-    cancelAnimationFrame(raf);
-    lastStamp = 0; drew = false;
+    cancelAnimationFrame(raf); clearTimeout(nap);
+    lastStamp = raf = due = 0; drew = asleep = false;
     pace.rest();
-    if (run && started && !contextDown && !away) raf = requestAnimationFrame(tick);
+    runs = run && started && !contextDown && !away;
+    if (runs) raf = requestAnimationFrame(tick);
   }
   const onVisibility = () => { mark(); setRunning(!document.hidden); awaitContext(); };
   /** A lost context has this long to come back, counted only in view: a hidden page may get it back when shown. */
@@ -713,7 +780,7 @@ export function createFrame(parts, hooks) {
   return {
     mark, strike,
     /** The theme has changed what it is made of: with a still clock nothing else would have the air painted again. */
-    remade() { if (state.calm) backdrop.renew(); mark(); },
+    remade() { if (state.calm) backdrop.renew(); else lively = state.clock + MOTION.remadeFor; mark(); },
     /** The block the light is at, by its place in the loop. */
     blockAt: () => blockOf(voyage.current()),
     /** The visitor takes a body in the hand at CSS pixel (x, y). @returns whether it came */
@@ -762,6 +829,7 @@ export function createFrame(parts, hooks) {
       resize();
       document.addEventListener('visibilitychange', onVisibility);
       reducedMotion.addEventListener('change', onMotionPreference);
+      for (const type of TOUCHES) window.addEventListener(type, stir, { capture: true, passive: true });
       setRunning(!document.hidden);
     },
     // The GL context: pause while it is gone, give up if it never comes back.
@@ -772,8 +840,8 @@ export function createFrame(parts, hooks) {
       awaitContext();
     },
     contextRestored() {
-      contextDown = false;
-      backdrop.renew();
+      contextDown = false; fresh = true;
+      backdrop.renew(); fence.forget();
       clearTimeout(restoreTimer);
       mark();
       setRunning(!document.hidden);
@@ -867,7 +935,7 @@ export function createFrame(parts, hooks) {
       return { ms, blocks: ms - middle(noBlocks), air: ms - middle(noAir), bare: middle(bare), script: middle(all.map((r) => r[1])), calls: gpu.stats.calls, triangles: gpu.stats.triangles, programs: gpu.programs, dpr: stage.layout.dpr };
     },
     /** Test hook: draw at so many device pixels to a CSS pixel from now on, whatever the pace would have. */
-    sharpness(dpr) { pace.close(); stage.setSharpest(dpr); resize(); return stage.layout.dpr; },
+    sharpness(dpr) { pace.fix(dpr); sharpen(dpr); resize(); return stage.layout.dpr; },
     /** QA: hold the light at a door-frame point (x out of the riser, y up, z along the wall; beams),
      *  or let it go (null). Only while a door is open; the light is drawn and lights there. */
     doorPin(at) { pinned = at ? at.slice(0, 3) : null; mark(); return !!(door.block >= 0 && door.open > 0); },
@@ -1102,6 +1170,7 @@ export function createFrame(parts, hooks) {
       setRunning(false); resizeObserver.disconnect(); clearTimeout(restoreTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       reducedMotion.removeEventListener('change', onMotionPreference);
+      for (const type of TOUCHES) window.removeEventListener(type, stir, { capture: true });
       monument.dispose(); lantern.dispose(); echo.dispose(); dust.dispose(); backdrop.dispose(); stage.dispose();
     },
   };

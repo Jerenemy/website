@@ -2,6 +2,7 @@ import os
 from flask import Flask
 from dotenv import load_dotenv
 from . import design
+from .assets import bp as assets_bp
 from .blueprints.public import bp as public_bp
 from .blueprints.api import bp as api_bp
 from .blueprints.api.leaderboard import remove_command as remove_score_command
@@ -63,6 +64,7 @@ def create_app():
     app.register_blueprint(dew_bp)          # /dew: Dew's page, the plant watering app
     app.register_blueprint(dont_fret_bp)    # /dont-fret/listening-test and its results in /admin
     app.register_blueprint(machines_bp)     # /admin/machines: what is running on which of my machines
+    app.register_blueprint(assets_bp)       # /assets/: the files of /static/, kept for a year (app/assets.py)
     app.register_blueprint(seo_bp)          # /sitemap.xml, /robots.txt, and every public page's search tags
     for command in (init_wtt_command, init_command, sync_command, verify_command, backfill_command, set_wins_command, portfolio_copy_command, remove_score_command):
         app.cli.add_command(command)

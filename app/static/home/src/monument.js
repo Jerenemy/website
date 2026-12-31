@@ -339,8 +339,11 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
     // Loop units: block index plus the fraction along the block's travel, which is the
     // direction the light goes; the loop wraps, so the crest closes on itself at the seam.
     float along = 0.5 + 0.5 * dot(vBox, travel) / max(dot(vHalf, travel), 1.0e-4);
-    float behind = mod(blockIndex + along - uSwell.x + ${(count / 2).toFixed(1)}, ${count.toFixed(1)}) - ${(count / 2).toFixed(1)};
-    float crest = uSwell.y * exp(-behind * behind / ${(MOTION.swellWidth * MOTION.swellWidth).toFixed(3)});
+    float crest = 0.0;
+    if (uSwell.y != 0.0) {
+      float behind = mod(blockIndex + along - uSwell.x + ${(count / 2).toFixed(1)}, ${count.toFixed(1)}) - ${(count / 2).toFixed(1)};
+      crest = uSwell.y * exp(-behind * behind / ${(MOTION.swellWidth * MOTION.swellWidth).toFixed(3)});
+    }
     tone *= 1.0 + ${MOTION.swellGain.toFixed(2)} * crest * (${MOTION.swellFace.toFixed(2)} + 2.0 * bevelLine + 1.5 * wear);
     // A glossy material (the theme's) catches the key in a highlight, seen from straight ahead.
     vec3 V = vec3(0.0, 0.0, 1.0);
@@ -414,7 +417,7 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
     // Leaving its slot a block's arrises fill with the light it stood in, a line of it runs along the
     // block, and where one lands the light goes round the loop's arrises both ways, dying as it goes.
     float wave = 0.0;
-    for (int i = 0; i < 4; i++) {
+    if (max(max(uWave[0].z, uWave[1].z), max(uWave[2].z, uWave[3].z)) > 0.0) for (int i = 0; i < 4; i++) {
       if (uWave[i].z <= 0.0) continue;
       float away = abs(mod(blockIndex + along - uWave[i].x + ${(count / 2).toFixed(1)}, ${count.toFixed(1)}) - ${(count / 2).toFixed(1)}) - uWave[i].y;
       wave += uWave[i].z * exp(-away * away / 0.5);
@@ -588,7 +591,11 @@ export function createMonument(tribar, glyphs, only = null) {
       let moved = !uploaded.lifts;
       for (let i = 0; i < blocks.length && !moved; i++) moved = lift[i] !== uploaded.lift[i] || emphasis[i] !== uploaded.emphasis[i];
       // The splay is uniforms: nothing to upload by hand, and nothing to do while the blocks are home.
-      const apart = !!splay && (splay.some((v) => v !== 0) || twist.some((v, k) => k % 4 !== 3 && v !== 0));
+      let apart = false;
+      if (splay) {
+        for (let k = 0; k < splay.length && !apart; k++) apart = splay[k] !== 0;
+        for (let k = 0; k < twist.length && !apart; k++) apart = k % 4 !== 3 && twist[k] !== 0;
+      }
       if (apart || uploaded.splayed) {
         for (let i = 0; i < blocks.length; i++) {
           uniforms.uSplay.value[i].fromArray(splay, i * 3);
@@ -597,7 +604,7 @@ export function createMonument(tribar, glyphs, only = null) {
       }
       if (trade) {
         for (let i = 0; i < blocks.length; i++) uniforms.uForm.value[i].set(trade.stretch[i], trade.size[i], trade.aloft[i], trade.skin[i] + Math.min(trade.heat[i], 0.99));
-        trade.waves.forEach((w, i) => uniforms.uWave.value[i].fromArray(w));
+        for (let i = 0; i < trade.waves.length; i++) uniforms.uWave.value[i].fromArray(trade.waves[i]);
       }
       if (moved || apart || uploaded.splayed) {
         uploaded.lifts = true;

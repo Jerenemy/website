@@ -9,7 +9,7 @@ import { hook, VOID_MOTE } from './theme.js';
 
 const AMBIENT_COUNT = DUST.ambientCount;
 const BURST_COUNT = DUST.burstCount;
-const BURST_LIFE = DUST.burstLife;
+const BURST_LIFE = DUST.burstLife, BURST_FLIES = 1;   // s: the drag (3.2/s, below) has all but spent the throw by then
 const f = (v) => v.toFixed(4);
 
 export function createDust() {
@@ -134,6 +134,8 @@ export function createDust() {
     },
     /** True while a burst is still in the air. */
     bursting: (time) => time - uniforms.uBurstTime.value < BURST_LIFE,
+    /** True while it is still thrown rather than sinking: after that it drifts and fades as slowly as the motes do. */
+    flying: (time) => time - uniforms.uBurstTime.value < BURST_FLIES,
     dispose() { geometry.dispose(); },
   };
 }

@@ -20,7 +20,7 @@ class DewPageTests(unittest.TestCase):
             self.assertIn(">Dew</h1>", response.text)
 
     def test_every_file_the_page_names_is_there(self):
-        paths = set(re.findall(r"/static/dew/[\w./-]+", self.client.get("/dew").text))
+        paths = set(re.findall(r"/(?:static|assets)/dew/[\w./-]+", self.client.get("/dew").text))
         self.assertGreater(len(paths), 15)
         for path in paths:
             with self.client.get(path) as response:

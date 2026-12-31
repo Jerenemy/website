@@ -140,7 +140,7 @@ class PictureTests(unittest.TestCase):
             with self.subTest(p['file']):
                 self.assertTrue((pictures.FOLDER / p['file']).is_file())
                 self.assertTrue(p['alt'])
-                self.assertIn(f"/static/img/scic/{p['file']}", html)
+                self.assertIn(f"/assets/img/scic/{p['file']}", html)
         for p in pictures.FOUND:
             self.assertIn(escape(p['credit']['href']), html)
         for img in re.findall(r'<img[^>]+>', html):

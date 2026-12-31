@@ -63,7 +63,13 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
   const base = new Vec3();      // the rig's untilted position: where the picture rests
   const view = VIEW_AXIS.slice();        // toward the eye, structure space, tilt included
   const pivot = tribar.pivot;
-  let sharpest = firstGuess(THEME.name, context, LAYOUT.maxDpr, lite ? LAYOUT.liteDpr : LAYOUT.maxDpr);   // device pixels per CSS pixel, at most (src/pace.js lowers it on a slow machine)
+  const first = firstGuess(THEME.name, context, LAYOUT.maxDpr, lite ? LAYOUT.liteDpr : LAYOUT.maxDpr);   // device pixels per CSS pixel, in motion and at rest (src/pace.js)
+  let sharpest = first.moving;   // what it is drawn at now, at most
+  /** The drawing buffer, at its size: made anew only when that has changed (setting it, even to what it was, clears it). */
+  function buffer() {
+    const { width, height, dpr } = layout;
+    if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) gpu.resize(width, height, dpr);
+  }
 
   /**
    * @param reserve portrait: CSS px the interface needs below the light (at least LAYOUT.tall.below)
@@ -110,7 +116,7 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
     layout.restPx.x = restX; layout.restPx.y = restY;
     layout.rest.x = (restX - width / 2) / ppu; layout.rest.y = (height / 2 - restY) / ppu;
     layout.dir.x = Math.cos(layout.restAngle); layout.dir.y = Math.sin(layout.restAngle);
-    gpu.resize(width, height, dpr);
+    buffer();
     camera.left = -width / (2 * ppu); camera.right = width / (2 * ppu);
     camera.top = height / (2 * ppu); camera.bottom = -height / (2 * ppu);
     camera.update();
@@ -235,10 +241,20 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
     /** What is painted aside before a frame is drawn (src/backdrop.js). */
     aside: null,
     render() { if (!primed) prime(); stage.aside?.paint(gpu); gpu.render(draws, { camera }); },
+    first,
     /** The resolution it could have, when it starts below that (a phone); or 0. */
-    get reserved() { const most = Math.min(LAYOUT.maxDpr, window.devicePixelRatio || 1); return sharpest > 1 && sharpest < most ? most : 0; },
-    /** The resolution's ceiling from the next resize on. */
-    setSharpest(dpr) { sharpest = dpr; },
+    get reserved() { const most = Math.min(LAYOUT.maxDpr, window.devicePixelRatio || 1); return first.moving > 1 && first.moving < most ? most : 0; },
+    /** Draw at this resolution, at most, from now on: the same picture and the same layout, in more pixels or fewer. @returns whether that is a change */
+    sharpen(dpr) {
+      sharpest = dpr;
+      const next = Math.min(window.devicePixelRatio || 1, dpr);
+      if (next === layout.dpr) return false;
+      layout.dpr = next; buffer();
+      return true;
+    },
+    /** Hands programs to the driver now, before there is anything to draw with them: it works at them while the page goes on.
+     *  @param parts what has a name, a vertex and a fragment shader: a Draw, or a word of one to come */
+    ahead(...parts) { gpu.compile(parts); },
     /** Builds every shader off the main thread before the first frame needs one, where the browser
      *  can (elsewhere the first frame builds them). Resolves either way, within `limit` seconds. */
     warm(limit) {

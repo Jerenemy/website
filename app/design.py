@@ -72,12 +72,33 @@ def theme_shelf(static_folder: str, settings: dict) -> set[str]:
     return set(settings.get("theme_shelf") or ()) & open_ or set(SHELF) & open_
 
 
+def theme_files(static_folder: str, theme: str) -> list[str]:
+    """What a page in another theme needs that this one has not got, to be fetched while its link is only pointed at
+    (templates/partials/_prefetch.html)."""
+    folder = f"site/themes/{theme}"
+    return [asset_url(f"{folder}/{name}") for name in ("theme.css", "head.js", "scene.js") if (Path(static_folder) / folder / name).is_file()]
+
+
+@lru_cache(maxsize=64)
+def _font_in(path: str, _mtime_ns: int) -> str | None:
+    found = re.search(r'url\("([^"/:]+\.woff2)"\)', Path(path).read_text(encoding="utf-8"))
+    return found.group(1) if found else None
+
+
+def theme_font(static_folder: str, theme: str) -> str | None:
+    """The face a theme's titles are set in, so that a page can ask for it at once: a browser learns of it only from the
+    stylesheet, and only when it has something to write in it (templates/layout.html)."""
+    css = Path(static_folder) / "site" / "themes" / theme / "theme.css"
+    file = _font_in(str(css), css.stat().st_mtime_ns) if css.is_file() else None
+    return asset_url(f"site/themes/{theme}/{file}") if file else None
+
+
 def theme_choices(static_folder: str, current: str, order: list[str] | tuple = (), shelf: set[str] | None = None) -> list[dict]:
     """The themes to choose from, in the order chosen in /admin/settings: those on the shelf, for the
     switcher (templates/partials/_themes.html), or with none given all but the hidden, for the gallery.
-    The current theme is always among them, so it reads as chosen."""
+    The current theme is always among them, so it reads as chosen. `ahead`: what its pages need (the switcher's alone)."""
     offered = set(theme_names(static_folder)) - hidden_themes(static_folder) if shelf is None else shelf
-    return [{"name": name, "current": name == current} for name in theme_names(static_folder, order)
+    return [{"name": name, "current": name == current, "ahead": theme_files(static_folder, name) if shelf is not None and name != current else []} for name in theme_names(static_folder, order)
             if name == current or name in offered]
 
 
@@ -92,6 +113,19 @@ def theme_gallery(static_folder: str, current: str, settings: dict) -> list[dict
     return [{**row, "scene": theme_scene(static_folder, row["name"]), "still": picture(row["name"]), "sky": picture(f"{row['name']}-sky"),
              **theme_world(static_folder, row["name"])}
             for row in theme_choices(static_folder, current, settings.get("theme_order") or ())]
+
+
+# The shapes of window a theme's still is made for, narrowest first, and the widest window (width / height) each is for.
+STILLS = (("tall", "55/100"), ("stout", "64/100"), ("tablet", "105/100"), ("square", "145/100"), ("wide", "170/100"), ("broad", None))
+
+
+def theme_still(static_folder: str, theme: str) -> dict | None:
+    """A theme's air with nothing in it yet, for the homepage's first moment (templates/home.html;
+    design/homepage-demo/tools/stills.mjs makes them); None: it has none to show."""
+    path = f"site/stills/{theme}-"
+    if not (Path(static_folder) / f"{path}{STILLS[-1][0]}.webp").is_file():
+        return None
+    return {"path": path, "shapes": STILLS[:-1], "last": STILLS[-1][0]}
 
 
 def _form_names(theme: str) -> set[str]:
@@ -165,7 +199,11 @@ def _digest(path: str, mtime_ns: int, size: int) -> str:
 def asset_url(filename: str) -> str:
     """A stylesheet's or script's URL with its content in it (?v=<hash>), so a page never runs a
     file from another deploy: Cloudflare lets browsers keep /static/ for hours whatever nginx says,
-    and one old module beside a new one stops the homepage's scene."""
+    and one old module beside a new one stops the homepage's scene. This site serves them from
+    /assets/, to be kept for a year (app/assets.py); EAR, which loads this file by itself, from /static/."""
+    if "assets" in current_app.blueprints:
+        from .assets import address
+        return address(filename)
     file = Path(current_app.static_folder) / filename
     try:
         stat = file.stat()
@@ -177,8 +215,9 @@ def asset_url(filename: str) -> str:
 def module_map(*folders: str) -> dict[str, str]:
     """Import map entries for the modules of static folders: `import './x.js'` inside them
     resolves to the plain URL, which the map turns into the versioned one."""
+    plain = "assets.asset" if "assets" in current_app.blueprints else "static"
     names = [f"{folder}/{p.name}" for folder in folders for p in sorted((Path(current_app.static_folder) / folder).glob("*.js"))]
-    return {url_for("static", filename=name): asset_url(name) for name in names}
+    return {url_for(plain, filename=name): asset_url(name) for name in names}
 
 
 def prefetch_paths(works: list[dict], links: list[dict]) -> list[str]:
@@ -215,6 +254,11 @@ def site_theme(static_folder: str, settings: dict) -> str:
 
 def _site_theme() -> str:
     return site_theme(current_app.static_folder, _settings())
+
+
+def _only_pointed_at() -> bool:
+    """The browser asks for this page in case it is wanted (partials/_prefetch.html): nothing is chosen by that."""
+    return request.headers.get("Sec-Purpose", "").startswith("prefetch")
 
 
 def _requested_theme() -> str:
@@ -281,14 +325,17 @@ def init_app(app: Flask) -> None:
             "module_map": module_map,
             "prefetch_paths": prefetch_paths(works, frame["links"]),
             "site_theme": theme,
+            "theme_unkept": "theme" in request.args and _only_pointed_at(),   # the page has it kept once it is shown (_prefetch.html)
             # What a theme must settle before first paint (partials/_theme.html).
             "site_theme_head": asset_url(f"site/themes/{theme}/head.js") if (Path(static_folder) / "site" / "themes" / theme / "head.js").is_file() else None,
             "site_theme_css": None if theme == DEFAULT_THEME else asset_url(f"site/themes/{theme}/theme.css"),
+            "site_theme_font": theme_font(static_folder, theme),
             # The scene's side of the theme (static/home/src/theme.js loads it); None: the scene's own world.
             "site_theme_scene": theme_scene(static_folder, theme),
             "site_themes": theme_choices(static_folder, theme, settings.get("theme_order") or (), theme_shelf(static_folder, settings)),
             "theme_gallery": lambda: theme_gallery(static_folder, theme, settings),   # the homepage's alone
             "site_forms": theme_forms(theme),
+            "home_still": theme_still(static_folder, theme),
             "site_theme_meta": theme_meta(static_folder, theme),
             "frame": frame,
             "work_nav": _work_nav(works),
@@ -320,7 +367,7 @@ def init_app(app: Flask) -> None:
     @app.after_request
     def keep_theme_preview(response):
         chosen = request.args.get("theme")
-        if chosen is None:
+        if chosen is None or _only_pointed_at():
             return response
         if chosen == _site_theme():
             response.delete_cookie(THEME_COOKIE)

@@ -121,6 +121,8 @@ for f in app/static/home/src/*.js app/static/home/*.css app/static/flint/flint.j
   printf '%s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' "https://jeremyzay.com/${f#app/}")" "$f"; done | grep -v '^200 ' || echo 'all 200'
 curl -s -o /dev/null -D - -H 'Accept-Encoding: gzip' https://jeremyzay.com/static/home/src/main.js | grep -iE 'content-encoding|cache-control'
 #   content-encoding: gzip / cache-control: no-cache
+curl -s -o /dev/null -D - -H 'Accept-Encoding: br' "https://jeremyzay.com$(curl -s https://jeremyzay.com/ | grep -o '/assets/home/built/main-[^"]*' | head -1)" | grep -iE '^HTTP|content-encoding|cache-control'
+#   200 / content-encoding: br / cache-control: public, max-age=31536000, immutable   (app/assets.py; no such address: the build is older than its sources)
 curl -s -o /dev/null -D - https://jeremyzay.com/ | grep -ci cache-control      # 0: pages are not cached
 curl -s -o /dev/null -D - https://jeremyzay.com/wtt | grep -i cache-control    # exactly one line: no-store
 ```

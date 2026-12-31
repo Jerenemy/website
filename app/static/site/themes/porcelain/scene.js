@@ -368,9 +368,10 @@ export default {
       float grains = 0.0, shine = 0.0;
       for (int i = 0; i < 2; i++) {
         float size = (i == 0 ? 3.2 : 6.5) * fine, k = float(i) * 31.0;
-        vec2 g = a.frag / size, cell = floor(g), at = 0.3 + 0.4 * vec2(hash12(cell + 3.0 + k), hash12(cell + 11.0 + k));
-        float here = step(1.0 - (i == 0 ? 0.62 : 0.16) * bank - 0.002, hash12(cell + k)), r = 0.17 + 0.16 * hash12(cell + 23.0 + k);
-        here *= smoothstep(0.5 / size, -0.5 / size, length(g - cell - at) - r);
+        vec2 g = a.frag / size, cell = floor(g);
+        if (hash12(cell + k) < 1.0 - (i == 0 ? 0.62 : 0.16) * bank - 0.002) continue;      // most cells are empty
+        vec2 at = 0.3 + 0.4 * vec2(hash12(cell + 3.0 + k), hash12(cell + 11.0 + k));
+        float r = 0.17 + 0.16 * hash12(cell + 23.0 + k), here = smoothstep(0.5 / size, -0.5 / size, length(g - cell - at) - r);
         shine = mix(shine, 0.45 + 0.75 * pow(0.5 + 0.5 * sin(hash12(cell + 7.0 + k) * 60.0 + a.time * 0.5 + p.x * 4.0), 3.0), here);
         grains = max(grains, here);
       }

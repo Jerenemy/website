@@ -46,21 +46,24 @@
       };
       addEventListener('error', function (e) {
         if (window.__demo) return;
-        var own = e.target && e.target !== window ? e.target.id === 'scene' : /\/static\/(home|site\/themes)\//.test(e.filename || '');
+        var own = e.target && e.target !== window ? e.target.id === 'scene' : /\/(static|assets)\/(home|flint|site\/themes)\//.test(e.filename || '');
         if (own) window.__retry();
       }, true);
     })();
   </script>
-  {#- What draws the scene (static/flint/flint.js), imported by its bare name. #}
+  {%- if not home_built %}
+  {#- The modules as they are written import what draws the scene (static/flint/flint.js) by its bare name and each other by
+      plain name; the map gives each its version (app/design.py). Built (app/assets.py), they are a few files that name each
+      other by their contents. #}
   {%- set flint = asset_url('flint/flint.js') %}
-  {#- The modules import each other by plain name; the map gives each its version (app/design.py). #}
   <script type="importmap">{{ {"imports": dict({"flint": flint}, **module_map("home/src", "site/works"))} | tojson }}</script>
-  {#- Every module up front, so the browser fetches them together instead of one import depth at a time. #}
   {%- if home_view != "list" %}
   <link rel="modulepreload" href="{{ flint }}">
   {%- endif %}
+  {%- endif %}
+  {#- Every module up front, so the browser fetches them together instead of one import depth at a time. #}
   {%- for module in home_modules %}
-  <link rel="modulepreload" href="{{ asset_url('home/src/' ~ module) }}">
+  <link rel="modulepreload" href="{{ module }}">
   {%- endfor %}
   {%- if site_theme_scene and home_view != "list" %}
   <link rel="modulepreload" href="{{ site_theme_scene }}">
@@ -73,6 +76,12 @@
 <body>
   {#- Everything below is server-rendered from the portfolio store; static/home/src/interface.js
       adopts it. Without JavaScript or WebGL this markup, styled as a list, is the whole page. #}
+  {#- The place, empty: shown at once, and the live scene laid over it when it can move (design/homepage-demo/tools/stills.mjs). #}
+  {%- if home_still and home_view != "list" %}
+  <picture class="still" aria-hidden="true">
+    {%- for shape, widest in home_still.shapes %}<source media="(max-aspect-ratio: {{ widest }})" srcset="{{ asset_url(home_still.path ~ shape ~ '.webp') }}">{% endfor -%}
+    <img src="{{ asset_url(home_still.path ~ home_still.last ~ '.webp') }}" alt="" fetchpriority="high" decoding="async"></picture>
+  {%- endif %}
   <canvas id="stage" aria-hidden="true"></canvas>
 
   <header class="masthead" id="masthead">

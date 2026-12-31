@@ -40,6 +40,18 @@
 // to the place (the door, the joints, who its neighbours are) is keyed by the slot. A flight is drawn nearer the
 // eye than it is, by its `depth`: springs and restatement leave that out.
 //
+// WHAT HAS NO BODY (a theme's `sheer`): lightning, a flame, wind. Such a block is no solid with see-through paint on it: nothing of
+// it is drawn but strands of light and veils, each a strip of a few triangles that the theme lays through the block's room and turns
+// to the eye. They come after everything solid, farthest first, over it as a picture with clear parts is laid over a page
+// (premultiplied, its alpha never less than its light, so it is the same on a canvas of its own); the depth is asked and never
+// written. So between two strands there is what there is: the air, another block, the far side of its own. The seam:
+//   4. all of them but the near end's, where they stand;
+//   5. the far start's solid blocks restated once more, in depth alone, and the near end's strands against that;
+//   6. the far start's strands restated, where the stencil has a solid of the near end.
+// Such a block may also be a volume (sheer.volume): its room is looked into through one rectangle that faces the eye, laid down
+// before its strands, and marched in the block's own axes, a few steps, through noise that was made once (stirTexture).
+// A block with no body shades nothing beside it and throws no shadow (standBeside).
+//
 // Paradox rule: as in the stone. What a look is given is the block's own (its rest position, its normal,
 // the light as that block sees it, and its loop neighbours as they stand round it: across the seam where the picture
 // has them, so the shadows close too), the screen position, and directions; never a distance along the view.
@@ -49,7 +61,8 @@ import { GRADE } from './glsl.js';
 import { DOOR_GLSL } from './door.js';
 import { THEME, AIR, NOISE_GLSL, BODY_GLSL, ofTheme } from './theme.js';
 import { lite } from './lite.js';
-import { glyphGLSL } from './glyphTexture.js';
+import { GLYPH_SIZE, glyphGLSL } from './glyphTexture.js';
+import { REACH } from './glyphs.js';
 
 const ROW = 21;                 // texels per block in the state texture (see `write` below)
 const BESIDE = 12;              // ...of which the last, from here, are what stands beside it (standBeside)
@@ -61,7 +74,10 @@ const VERTEX_BUDGET = 90000;    // soft grids together: many works get coarser g
 const LENS_APART = 0.02;        // the arrival's lens past which the two ends hang apart and nothing is restated
 const SPRING_STEP = 1 / 240;    // s: the soft bodies' springs are integrated at least this finely
 const NEAR = [-1, 1, 2];        // the loop neighbours a body is shaded by: round a corner, the one beyond the next stands over a side's last step
+const ROUNDED = 0.0004;         // beams: how far the facets of a round may stand inside it: an eighth of a pixel on the sharpest screens
+const FLAT = 1e-4;              // beams: how far off the line between its neighbours a row of a carved face may lie and not be needed
 const PLAIN = 0.012;            // beams: an edge rounded by no more than this is under two of a phone's pixels
+const AWAY = -0.99;             // ...and of one on the flat of a face that looks straight away from it
 const UNSEEN = -0.5;            // the sum of a normal's parts under which the eye, (1, 1, 1) give or take the tilt, is behind it (17 degrees behind)
 const f = (v) => Number(v).toFixed(5);
 
@@ -72,20 +88,23 @@ const f = (v) => Number(v).toFixed(5);
  * its centre: [along the travel, up the tread normal, across along the wall axis]. Every piece takes
  * `part`, four numbers of the theme's own that its look reads back (BodyIn.part).
  */
-function createKit(out, index, { half, step }, lite) {
+function createKit(out, index, { half, step }, lite, moves) {
   // On a phone a round has fewer facets, and a carved face fewer cells: at its size on that screen the outline is the same.
   const less = (n, least, by = 0.6) => (lite ? Math.max(Math.min(n, least), Math.round(n * by)) : n);
-  let part = [0, 0, 0, 0];
+  /** Segments an edge rounded by r is worth, over the 45 degrees each of its two faces has of it: a finer one looks the same. */
+  const enough = (r, seg) => Math.min(seg, Math.max(1, Math.ceil(Math.PI / 8 / Math.acos(1 - Math.min(ROUNDED / r, 1)))));
+  let part = [0, 0, 0, 0], loose = false;
   // `hold`: the place along the travel this vertex keeps its distance from when the brick is drawn longer or
   // shorter than it was built (a side's steps have their own length): an edge stays round, a stud stays a stud.
-  const vertex = (p, n, hold) => { out.position.push(...p); out.normal.push(...n); out.block.push(index); out.hold.push(hold); out.part.push(...part); return out.block.length - 1; };
+  const vertex = (p, n, hold) => { out.position.push(p[0], p[1], p[2]); out.normal.push(n[0], n[1], n[2]); out.block.push(index); out.hold.push(hold); out.part.push(part[0], part[1], part[2], part[3]); out.loose.push(loose); return out.block.length - 1; };
   // (travel, up, across) is a left-handed triple of structure axes on every side: triangles are turned over.
   const quad = (i, j, k, l) => out.index.push(i, k, j, i, l, k);
-  const use = (o) => { part = [0, 1, 2, 3].map((k) => (o.part && o.part[k]) || 0); };
+  const use = (o) => { part = [0, 1, 2, 3].map((k) => (o.part && o.part[k]) || 0); loose = false; patch(); };
+  const patch = () => out.patch.push(out.index.length);      // what is drawn in one run (meshGeometry below sets the runs nearest first)
   return {
     /** A box with rounded edges. at: its centre; half: its half extents; r: the edges' radius; seg: segments of the round. */
     box({ at, half, r = 0.02, seg = 3, ...o }) {
-      use(o); seg = less(seg, 2);
+      use(o); seg = enough(r, less(seg, 2));
       // Each face is a grid whose rows bunch into the rounded border: a rounded cube, one patch per face.
       // (On a phone an edge too fine to be seen round is a plain one: a ninth of the triangles.)
       const plain = lite && r <= PLAIN && Math.max(...half) < 0.4, stops = plain ? [[-1, 1], [1, 1]] : [];
@@ -97,6 +116,7 @@ function createKit(out, index, { half, step }, lite) {
       for (let face = 0; face < 6; face++) {
         const x = face >> 1, s = face & 1 ? 1 : -1, y = (x + 1) % 3, z = (x + 2) % 3;
         const at0 = out.block.length, n = stops.length;
+        patch();
         for (const [sv, fv] of stops) for (const [su, fu] of stops) {
           // The face's border runs to the middle of the round (45 degrees), where its neighbour takes over.
           const au = Math.tan((1 - fu) * Math.PI / 4) * su, av = Math.tan((1 - fv) * Math.PI / 4) * sv;
@@ -124,9 +144,9 @@ function createKit(out, index, { half, step }, lite) {
       for (let i = 0; i <= seg; i++) stops.push([-1, i / seg]);
       for (let i = 1; i < grid; i++) stops.push([2 * i / grid - 1, 1]);
       for (let i = seg; i >= 0; i--) stops.push([1, i / seg]);
-      const e = 1e-3, n = stops.length;
+      const e = 1e-3, n = stops.length, points = [];      // [place, normal], by face, row and column
       for (let face = 0; face < 6; face++) {
-        const x = face >> 1, s = face & 1 ? 1 : -1, y = (x + 1) % 3, z = (x + 2) % 3, at0 = out.block.length;
+        const x = face >> 1, s = face & 1 ? 1 : -1, y = (x + 1) % 3, z = (x + 2) % 3;
         for (const [sv, fv] of stops) for (const [su, fu] of stops) {
           const au = fu === 1 ? 0 : Math.tan((1 - fu) * Math.PI / 4) * su, av = fv === 1 ? 0 : Math.tan((1 - fv) * Math.PI / 4) * sv;
           const l = Math.hypot(1, au, av), nrm = [0, 0, 0], p = [0, 0, 0];
@@ -134,11 +154,38 @@ function createKit(out, index, { half, step }, lite) {
           p[x] = s * (half[x] - r) + r * nrm[x]; p[y] = su * (half[y] - r) + r * nrm[y]; p[z] = sv * (half[z] - r) + r * nrm[z];
           const slope = () => { const here = field(p), g = [0, 1, 2].map((j) => { const q = p.slice(); q[j] += e; return field(q) - here; }), m = Math.hypot(...g) || 1; return g.map((c) => c / m); };
           for (let k = 0; k < 2; k++) { const g = slope(), d = field(p); for (let j = 0; j < 3; j++) p[j] -= g[j] * d; }
-          vertex(p, slope(), p[0]);   // drawn longer or shorter, it is stretched evenly
+          points.push([p, slope()]);
         }
-        for (let v = 0; v < n - 1; v++) for (let u = 0; u < n - 1; u++) {
-          const i = at0 + v * n + u;
-          if (s > 0) quad(i, i + 1, i + n + 1, i + n); else quad(i + 1, i, i + n, i + n + 1);
+      }
+      // A row nothing bends at is left out, on all four faces it crosses together, so no edge comes apart: the sides of a
+      // piece of land are flat, however its top rolls.
+      const at = (face, u, v) => points[(face * n + v) * n + u];
+      const straight = (a, b, c) => {
+        const d = [0, 1, 2].map((k) => c[0][k] - a[0][k]), w = [0, 1, 2].map((k) => b[0][k] - a[0][k]), t = (d[0] * w[0] + d[1] * w[1] + d[2] * w[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1);
+        return Math.hypot(...w.map((c_, k) => c_ - t * d[k])) < FLAT && Math.hypot(...b[1].map((c_, k) => c_ - a[1][k])) < 2e-3 && Math.hypot(...b[1].map((c_, k) => c_ - c[1][k])) < 2e-3;
+      };
+      const kept = [0, 1, 2].map((axis) => {
+        if (moves) return stops.map((_, k) => k);      // (a skin that ripples needs every row it asked for)
+        const rows = [0];
+        for (let k = 1; k < n - 1; k++) {
+          let needed = false;
+          for (let face = 0; face < 6 && !needed; face++) {
+            const x = face >> 1;
+            if (x === axis) continue;
+            const across = (x + 1) % 3 === axis, from = rows[rows.length - 1];
+            for (let i = 0; i < n && !needed; i++) needed = across ? !straight(at(face, from, i), at(face, k, i), at(face, k + 1, i)) : !straight(at(face, i, from), at(face, i, k), at(face, i, k + 1));
+          }
+          if (needed) rows.push(k);
+        }
+        return rows.concat(n - 1);
+      });
+      for (let face = 0; face < 6; face++) {
+        const x = face >> 1, us = kept[(x + 1) % 3], vs = kept[(x + 2) % 3], at0 = out.block.length, w = us.length;
+        patch();
+        for (const v of vs) for (const u of us) { const [p, normal] = at(face, u, v); vertex(p, normal, p[0]); }   // drawn longer or shorter, it is stretched evenly
+        for (let v = 0; v < vs.length - 1; v++) for (let u = 0; u < w - 1; u++) {
+          const i = at0 + v * w + u;
+          if (face & 1) quad(i, i + 1, i + w + 1, i + w); else quad(i + 1, i, i + w, i + w + 1);
         }
       }
     },
@@ -155,7 +202,7 @@ function createKit(out, index, { half, step }, lite) {
     },
     /** A ball of radius 1 about the block's middle, for the theme's `move` to put somewhere and make something of. */
     ball({ seg = 8, round = 5, ...o }) {
-      use(o); seg = less(seg, 6, 0.7); round = less(round, 4);
+      use(o); loose = true; seg = less(seg, 6, 0.7); round = less(round, 4);
       const at0 = out.block.length;
       for (let i = 0; i <= round; i++) for (let k = 0; k <= seg; k++) {
         const a = (i / round) * Math.PI, c = (k / seg) * 2 * Math.PI, p = [Math.sin(a) * Math.cos(c), Math.cos(a), Math.sin(a) * Math.sin(c)];
@@ -184,7 +231,7 @@ function createKit(out, index, { half, step }, lite) {
 
 /** @param moves the theme moves its vertices: which way they face is not known here  @param only the one block to build, or null */
 function meshGeometry(tribar, build, lite, moves, only) {
-  const out = { position: [], normal: [], block: [], hold: [], part: [], index: [], from: [] };
+  const out = { position: [], normal: [], block: [], hold: [], part: [], index: [], loose: [], patch: [], from: [] };
   tribar.blocks.forEach((blk, i) => {
     out.from.push(out.index.length);
     if (only !== null && i !== only) return;
@@ -193,7 +240,7 @@ function meshGeometry(tribar, build, lite, moves, only) {
       index: i, count: tribar.blocks.length, side: blk.side, step: blk.step, steps: tribar.counts[blk.side],
       half: [blk.half[blk.travel], blk.half[blk.tread], blk.half[wall]], lite,
     };
-    build(createKit(out, i, block, lite), block);
+    build(createKit(out, i, block, lite, moves), block);
   });
   out.from.push(out.index.length);
   const attributes = {
@@ -202,14 +249,31 @@ function meshGeometry(tribar, build, lite, moves, only) {
   };
   // Two indexes: every triangle, and those an eye out along (1, 1, 1), or anywhere the tilt takes it from there, could
   // see. Nearly half of them never are while the blocks sit square, and a corner that is not drawn is not worked out.
-  const facing = [], from = [];
+  // Both are laid nearest first, block by block, and in a block face by face: along (1, 1, 1) that order is known once and
+  // for all, so what lies under something (a core under its bricks, an end against the next block) is turned away unlit.
+  // (A theme that moves its skin turns it too, but never the flat of an away face round to the eye; its loose balls go anywhere.)
   const seen = (t) => {
-    if (moves) return true; for (let k = 0; k < 3; k++) { const o = out.index[t + k] * 3; if (out.normal[o] + out.normal[o + 1] + out.normal[o + 2] > UNSEEN) return true; } return false; };
-  out.from.forEach((start, i) => {
-    from.push(facing.length);
-    for (let t = start; t < (out.from[i + 1] ?? start); t += 3) if (seen(t)) facing.push(out.index[t], out.index[t + 1], out.index[t + 2]);
-  });
-  const whole = { from: out.from, index: new Buffer(new Uint32Array(out.index), 1, { index: true }) }, front = { from, index: new Buffer(new Uint32Array(facing), 1, { index: true }) };
+    for (let k = 0; k < 3; k++) { const o = out.index[t + k], n = o * 3; if (moves && out.loose[o] || out.normal[n] + out.normal[n + 1] + out.normal[n + 2] > (moves ? AWAY : UNSEEN)) return true; }
+    return false;
+  };
+  const depth = (c) => c[0] + c[1] + c[2], last = (b) => (b.side === 2 && b.step >= 0 ? 1 : 0), starts = [...new Set(out.patch)];
+  // (the near end's blocks are a draw of their own, so they stand together at the end)
+  const near = tribar.blocks.map((b, i) => [last(b), -depth(b.center), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((k) => k[2]);
+  const rank = []; near.forEach((i, k) => { rank[i] = k; });
+  const every = { from: [], list: [] }, facing = { from: [], list: [] };
+  for (const i of near) {
+    every.from.push(every.list.length); facing.from.push(facing.list.length);
+    const end = out.from[i + 1], runs = starts.filter((t) => t >= out.from[i] && t < end).map((t, k, of) => {
+      const stop = of[k + 1] ?? end; let d = 0;
+      for (let q = t; q < stop; q++) { const o = out.index[q] * 3; d += out.position[o] + out.position[o + 1] + out.position[o + 2]; }
+      return [d / (stop - t), t, stop];
+    }).sort((a, b) => b[0] - a[0]);
+    for (const [, t0, stop] of runs) for (let t = t0; t < stop; t += 3) {
+      const three = [out.index[t], out.index[t + 1], out.index[t + 2]];
+      every.list.push(...three); if (seen(t)) facing.list.push(...three);
+    }
+  }
+  const [whole, front] = [every, facing].map(({ from, list }) => ({ from: [...from, list.length], index: new Buffer(new Uint32Array(list), 1, { index: true }) }));
   return {
     make() { return new Geometry({ attributes, index: whole.index, ranges: [] }); },
     dispose() { whole.index.dispose(); front.index.dispose(); },
@@ -218,7 +282,7 @@ function meshGeometry(tribar, build, lite, moves, only) {
       const { from: start, index } = square ? front : whole;
       g.index = index;
       g.ranges = [];
-      const order = bodies.slice().sort((a, b) => a - b);
+      const order = bodies.map((i) => rank[i]).sort((a, b) => a - b);
       for (let i = 0; i < order.length;) {
         let j = i;
         while (j + 1 < order.length && order[j + 1] === order[j] + 1) j++;
@@ -255,6 +319,54 @@ function listSoft(g, slots) {
   if (same) return;
   g.instances = slots.length;
   a.needsUpdate = true;
+}
+
+/** What stirs in a block with no body (sheer.volume): a cube of noise that tiles, smooth, made once: four fields of it, the same one
+ *  read from four places, so a look gets a push each way and a thickness for one read of a texture. */
+const STIR = 32;
+let stirred = null;     // its numbers: the page's own scene and the gallery each hand them to a card of their own
+function stirTexture() {
+  if (!stirred) stirred = stirData();
+  return new Texture({ data: stirred, width: STIR, height: STIR, depth: STIR, repeat: true });
+}
+function stirData() {
+  const N = STIR, field = new Float32Array(N ** 3); let seed = 7;
+  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (const [cells, weight] of [[4, 1], [8, 0.5]]) {
+    // Slopes at the corners of cells x cells x cells, and between them a smooth way from one to the next.
+    const slope = Float32Array.from({ length: cells ** 3 * 3 }, () => random() * 2 - 1), step = N / cells;
+    const low = new Uint8Array(N), high = new Uint8Array(N), part = new Float32Array(N), ease = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const x = (i + 0.5) / step; low[i] = x; high[i] = (low[i] + 1) % cells; const t = part[i] = x - low[i]; ease[i] = t * t * t * (t * (t * 6 - 15) + 10); }
+    const dot = (x, y, z, a, b, c) => { const o = (x + cells * (y + cells * z)) * 3; return slope[o] * a + slope[o + 1] * b + slope[o + 2] * c; };
+    for (let z = 0, o = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, o++) {
+      const x0 = low[x], x1 = high[x], y0 = low[y], y1 = high[y], z0 = low[z], z1 = high[z], a = part[x], b = part[y], c = part[z], u = ease[x], v = ease[y], w = ease[z];
+      const row = (Y, Z, B, C) => { const l = dot(x0, Y, Z, a, B, C); return l + u * (dot(x1, Y, Z, a - 1, B, C) - l); };
+      const near = row(y0, z0, b, c), far = row(y0, z1, b, c - 1), n = near + v * (row(y1, z0, b - 1, c) - near), f = far + v * (row(y1, z1, b - 1, c - 1) - far);
+      field[o] += weight * (n + w * (f - n));
+    }
+  }
+  const data = new Uint8Array(N ** 3 * 4), M = N - 1;
+  for (let z = 0, o = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (const k of [0, 11, 19, 26]) {
+    const v = field[((x + k) & M) + N * (((y + k * 5) & M) + N * ((z + k * 3) & M))];
+    data[o++] = 255 * Math.min(1, Math.max(0, 0.5 + 0.62 * v));
+  }
+  return data;
+}
+
+/** The strands of a block with no body: `strands` strips of `steps` pieces, four points across (the glow's edge, the core's two, the
+ *  glow's other edge), one instance a block. position: how far along (0..1), across (-1..1), which strand. */
+const sheerOf = (body, lite) => (lite ? { ...body.sheer, ...body.sheer.lite } : body.sheer);
+function sheerGeometry({ strands, steps, core = 0.14, volume }) {
+  const position = [], index = [], across = [-1, -core, core, 1];
+  // Under them all, the window its volume is looked at through: a rectangle, strand -1.
+  if (volume) { for (const [x, y] of [[0, -1], [1, -1], [1, 1], [0, 1]]) position.push(x, y, -1); index.push(0, 1, 2, 0, 2, 3); }
+  for (let k = 0; k < strands; k++) for (let i = 0; i <= steps; i++) {
+    const at = position.length / 3;
+    for (const v of across) position.push(i / steps, v, k);
+    if (i < steps) for (let j = 0; j < 3; j++) index.push(at + j, at + j + 1, at + j + 5, at + j, at + j + 5, at + j + 4);
+  }
+  const at = new Buffer(new Float32Array(position), 3), idx = new Buffer(new Uint16Array(index), 1, { index: true });
+  return (most) => new Geometry({ attributes: { position: at, aBlock: new Buffer(new Float32Array(most), 1, { instanced: true, dynamic: true }) }, index: idx, instances: 0, ranges: [[0, index.length]] });
 }
 
 // ---------------------------------------------------------------- the shaders
@@ -417,13 +529,15 @@ const passingChunk = (count) => /* glsl */ `
   vec3 toScreen(vec3 v) { return uRigRot * (uStageRot * v); }
   vec3 fromScreen(vec3 v) { return (v * uRigRot) * uStageRot; }
   float crestAt(float loop) {
+    if (uSwell.y == 0.0) return 0.0;
     float behind = mod(loop - uSwell.x + ${f(count / 2)}, ${f(count)}) - ${f(count / 2)};
     return uSwell.y * exp(-behind * behind / ${f(MOTION.swellWidth * MOTION.swellWidth)});
   }
   /** The light a landing sends round the loop, passing here. */
   float waveAt(float loop) {
     float s = 0.0;
-    for (int i = 0; i < 4; i++) {
+    // (asked first whether there is any: most of the time there is none, and a loop is walked whatever it finds)
+    if (max(max(uWave[0].z, uWave[1].z), max(uWave[2].z, uWave[3].z)) > 0.0) for (int i = 0; i < 4; i++) {
       if (uWave[i].z <= 0.0) continue;
       float away = abs(mod(loop - uWave[i].x + ${f(count / 2)}, ${f(count)}) - ${f(count / 2)}) - uWave[i].y;
       s += uWave[i].z * exp(-away * away / 0.5);
@@ -538,6 +652,120 @@ const softVertexShader = (body, count) => /* glsl */ `
     ${projectChunk()}
     vPlace = vec4(vWorld.xy - uFocus, mix(trade.y, theirs.y, blend) + 0.85 * waveAt(along), crestAt(along));
     vView = fromScreen(vec3((uLensAt - vWorld.xy) * uLens, 1.0 - uLens * vWorld.z));
+  }
+`;
+
+// ---- what has no body: its strands laid out, and lit
+const sheerVaryings = /* glsl */ `
+  varying vec2 vAlong;         // along the strand (0..1), across it (-1..1)
+  varying vec3 vOwn;           // the point, in the block's own axes [travel, up, across]
+  varying vec4 vOne, vTwo;     // the theme's own
+  varying vec2 vPlace;         // screen x, y from the clearest air
+  flat varying vec4 vWhose;    // which body it is; its slot; how awake it is; the light's nearness
+`;
+// ...and what the window of a volume tells its pixels of the block it is in (src/theme.js VolumeIn).
+const volumeVaryings = (body) => (body.sheer.volume ? /* glsl */ `
+  flat varying vec4 vExt;      // the half extents; 1: this is such a window
+  flat varying vec3 vRight, vRise;
+` : '');
+const sheerVertexShader = (body, count, lite) => /* glsl */ `
+  ${lite ? '#define LITE 1' : ''}
+  #define STRANDS ${sheerOf(body, lite).strands}.0
+  #define STEPS ${sheerOf(body, lite).steps}.0
+  ${stateChunk(false, body, count)}
+  uniform vec3 uPivot;
+  uniform float uSeamNear;
+  uniform float uRestated;
+  uniform vec2 uFocus;
+  uniform vec3 uKeyDir;
+  uniform float uSelected;
+  uniform float uLantern;
+  ${passingChunk(count)}
+  attribute float aBlock;      // a slot
+  ${sheerVaryings}${volumeVaryings(body)}
+  ${noteChunk(body)}
+  ${ofTheme('body.sheer.strand', body.sheer.strand)}
+  void main() {
+    int i = int(aBlock + 0.5);
+    vec4 own = texel(i, 0), q = texel(i, 1), axes = texel(i, 4), ext = texel(i, 3), trade = texel(i, 10);
+    vec3 A = axisVec(axes.x), U = axisVec(axes.y), W_ = 1.0 - A - U;
+    #define INTO(v) vec3(dot(v, A), dot(v, U), dot(v, W_))
+    vec3 toLight = texel(i, 5).xyz - own.xyz;
+    StrandIn s;
+    s.strand = position.z; s.along = position.x; s.side = position.y;
+    s.size = texel(i, 11).z; s.ext = INTO(ext.xyz) / s.size;
+    s.right = INTO(unturn(q, fromScreen(vec3(1.0, 0.0, 0.0)))); s.rise = INTO(unturn(q, fromScreen(vec3(0.0, 1.0, 0.0)))); s.eye = INTO(unturn(q, fromScreen(vec3(0.0, 0.0, 1.0))));
+    s.key = INTO(unturn(q, uKeyDir)); s.toLight = INTO(unturn(q, toLight)) / s.size;
+    s.block = trade.x; s.isStep = ext.w; s.time = uTime;
+    s.near = uLantern * 1.25 / (1.0 + 1.6 * dot(toLight, toLight));
+    s.wake = clamp(s.near, 0.0, 1.0) + 0.30 * axes.w + 0.55 * crestAt(float(i) + 0.5) + trade.y + 0.85 * waveAt(float(i) + 0.5) + 0.25 * (1.0 - min(abs(float(i) - uSelected), 1.0));
+    vec3 at = vec3(0.0);
+    vOne = vTwo = vec4(0.0);
+    strandAt(s, at, vOne, vTwo);
+    ${body.sheer.volume ? /* glsl */ `
+    vExt = vec4(s.ext, 0.0); vRight = s.right; vRise = s.rise;
+    if (position.z < -0.5 && at != vec3(0.0)) {
+      // How far past the block's outline it reaches (at: to the sides, down, up); it hangs a little before the block's middle: behind
+      // any solid block that is nearer than this one, before any that is farther (their corners stand 0.29 beams apart).
+      vec2 span = vec2(dot(s.ext, abs(s.right)), dot(s.ext, abs(s.rise)));
+      at = s.right * (position.x * 2.0 - 1.0) * (span.x + at.x) + s.rise * (position.y < 0.0 ? -span.y - at.y : span.y + at.z) + s.eye * 0.29;
+      vExt.w = 1.0;
+    }` : ''}
+    vOwn = at; vAlong = position.xy; vWhose = vec4(trade.x, float(i), s.wake, s.near);
+    vec3 vP = turn(q, (A * at.x + U * at.y + W_ * at.z) * s.size);
+    vec3 vWorld;
+    ${projectChunk()}
+    vPlace = vWorld.xy - uFocus;
+  }
+`;
+const sheerFragmentShader = (body, count, lite) => /* glsl */ `
+  ${lite ? '#define LITE 1' : ''}
+  ${stateChunk(false, body, count)}
+  uniform vec3 uAccent;
+  uniform vec3 uMist;
+  uniform float uExposure;
+  uniform float uDim;
+  uniform float uSelected;
+  ${sheerVaryings}${volumeVaryings(body)}
+  ${glyphGLSL(count)}
+  /** How far off the edge of the work's mark a point of the tread is (below 0: in a stroke), and never more than MARK_FAR. */
+  const float MARK_FAR = ${f(REACH * GLYPH_SIZE / 24)};
+  float markAt(vec3 own, float block, float isStep) {
+    vec4 axes = texel(int(vWhose.y + 0.5), 4), ext = texel(int(vWhose.y + 0.5), 3);
+    vec3 A = axisVec(axes.x), U = axisVec(axes.y);
+    float fit = glyphFit(ext.xyz, A);
+    return isStep < 0.5 ? MARK_FAR : glyphAt(block, glyphPlace(A * own.x + U * own.y + (1.0 - A - U) * own.z, A, U), fit) / fit;
+  }
+  ${body.sheer.volume ? /* glsl */ `
+  precision highp sampler3D;
+  uniform sampler3D uStir;
+  /** What stirs at a point: four smooth fields, 0..1, that repeat every 1.0; a swell is a quarter of that across. */
+  vec4 stirAt(vec3 p) { return textureLod(uStir, p, 0.0); }
+  /** Where a ray is inside a box: from x to y along it (x > y: nowhere). */
+  vec2 insideOf(vec3 o, vec3 d, vec3 E) { vec3 k = 1.0 / (d + vec3(1.0e-5)), a = -o * k, b = E * abs(k); vec3 n = a - b, f_ = a + b; return vec2(max(n.x, max(n.y, n.z)), min(f_.x, min(f_.y, f_.z))); }
+  ${ofTheme('body.sheer.volume', body.sheer.volume)}` : ''}
+  ${ofTheme('body.sheer.look', body.sheer.look)}
+  void main() {
+    vec4 ext = texel(int(vWhose.y + 0.5), 3);
+    vec4 c;
+    ${body.sheer.volume ? /* glsl */ `
+    if (vExt.w > 0.5) {
+      VolumeIn v;
+      v.ext = vExt.xyz; v.right = vRight; v.rise = vRise; v.eye = cross(vRight, vRise);
+      v.at = vec2(dot(vOwn, vRight), dot(vOwn, vRise)); v.from = v.right * v.at.x + v.rise * v.at.y; v.way = -v.eye;
+      v.one = vOne; v.two = vTwo; v.block = vWhose.x; v.wake = vWhose.z; v.near = vWhose.w; v.time = uTime; v.isStep = ext.w;
+      v.grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      c = volumeAt(v);
+    } else` : ''} {
+    SheerIn s;
+    s.along = vAlong.x; s.side = vAlong.y; s.own = vOwn; s.one = vOne; s.two = vTwo;
+    s.block = vWhose.x; s.wake = vWhose.z; s.near = vWhose.w; s.time = uTime; s.isStep = ext.w;
+    c = sheerAt(s);
+    }
+    float mist = mix(1.0, uMist.z, smoothstep(uMist.x, uMist.y, length(vPlace)));
+    float dim = 1.0 - ${f(SHADING.dimSelected)} * uDim * min(abs(vWhose.y - uSelected), 1.0);
+    vec3 light = min(toSRGB(c.rgb * mist * dim * uExposure), 1.0);
+    gl_FragColor = vec4(light, max(clamp(c.a, 0.0, 1.0) * min(uExposure, 1.0), max(light.r, max(light.g, light.b))));
   }
 `;
 
@@ -671,7 +899,55 @@ const fragmentShader = (soft, body, count, lite) => /* glsl */ `
   ${body.clear ? `uniform sampler2D uAir;      // the air as last painted (src/backdrop.js), and the frame it fills
   uniform vec2 uAirFrame;
   /** What of the air is behind this pixel, linear light, looked for aside by so many heights of the frame. */
-  vec3 airBehind(vec2 bent) { return pow(textureLod(uAir, gl_FragCoord.xy / uAirFrame + bent * vec2(uAirFrame.y / uAirFrame.x, 1.0), 0.0).rgb, vec3(2.2)); }` : ''}
+  vec3 airBehind(vec2 bent) { return pow(textureLod(uAir, gl_FragCoord.xy / uAirFrame + bent * vec2(uAirFrame.y / uAirFrame.x, 1.0), 0.0).rgb, vec3(2.2)); }
+  // THROUGH A CLEAR BLOCK. A line of sight goes in at the skin, bent; crosses; meets a far wall, whose edges are rounded as the
+  // block's are, and goes out there bent again, or is thrown back by it (past the critical angle) and leaves by the next. What it
+  // sees then is a neighbour, or the air that way. All of it is worked out in the block's own axes, on one point of its skin and
+  // directions alone: nothing in it is a distance along the view, so the paradox holds.
+  struct Crossing {
+    float far;         // beams of the stuff it went through
+    vec3 at, wall;     // where it first met a far wall; the way that wall faces
+    vec3 from, way;    // where it left, and which way it went on
+    float held;        // how far the first wall kept it in (0..1)
+  };
+  float wallAhead(vec3 p, vec3 d, vec3 ext) { vec3 t = (sign(d) * ext - p) / (abs(d) + 1.0e-4) * sign(d); return max(min(t.x, min(t.y, t.z)), 0.0); }
+  vec3 wallNormal(vec3 q, vec3 ext, float round_) { vec3 e = max(abs(q) - ext + round_, 0.0); e *= e; return normalize(e * sign(q) + 1.0e-6); }
+  /** @param p, n  a point of the skin and its normal  @param v the way from the eye  (all in the block's box axes)
+   *  @param round_ how wide the bend of a far edge is  @param ior how much the stuff bends light */
+  Crossing cross_(vec3 p, vec3 n, vec3 v, vec3 ext, float round_, float ior) {
+    Crossing c; vec3 r = refract(v, n, 1.0 / ior);
+    c.far = wallAhead(p, r, ext); c.at = p + r * c.far; c.wall = wallNormal(c.at, ext, round_);
+    float a = max(dot(r, c.wall), 0.0), k = 1.0 - ior * ior * (1.0 - a * a);
+    c.held = smoothstep(0.10, -0.02, k); c.from = c.at; c.way = ior * r + (sqrt(max(k, 0.0)) - ior * a) * c.wall;
+    if (c.held > 0.5) {
+      vec3 b = reflect(r, -c.wall); float t = wallAhead(c.at * 0.999, b, ext); c.far += t; c.from = c.at + b * t;
+      vec3 w = wallNormal(c.from, ext, round_); a = max(dot(b, w), 0.0); k = 1.0 - ior * ior * (1.0 - a * a);
+      c.way = k > 0.0 ? ior * b + (sqrt(k) - ior * a) * w : reflect(b, -w);
+    }
+    c.way = normalize(c.way);
+    return c;
+  }
+  /** Which neighbour stands that way: 0 none, else its number in the loop and one (skinOf(which - 1) is the body there); how it
+   *  faces there, and how far off it is. */
+  float besideThat(vec3 p, vec3 d, out int slot, out vec3 n, out float off) {
+    vec3 inv = inverse_(d); float home = 0.0; off = 1.0e3; n = vec3(0.0); slot = 0;
+    ${NEAR.map((k, i) => `if (near${i}.w > 0.0) { vec3 h = wide${i}.xyz, m = (near${i}.xyz - p) * inv, w = h * abs(inv), lo = m - w, hi = m + w; float t0 = max(lo.x, max(lo.y, lo.z)), t1 = min(hi.x, min(hi.y, hi.z)); if (t1 > max(t0, 0.0) && t0 < off) { off = max(t0, 0.0); home = near${i}.w * smoothstep(0.0, 0.06, t1 - max(t0, 0.0)); n = -sign(d) * step(vec3(t0 - 1.0e-4), lo); slot = (SLOT + ${k} + COUNT) % COUNT; } }`).join('\n    ')}
+    return home;
+  }
+  /** The air that way (the screen's axes, z to the eye), linear light: as far aside of what is straight behind as the way leans
+   *  (and less far down than up: a picture of the air is darkest at its foot, and it is the sky that is looked for). */
+  vec2 airPlace(vec3 d, float reach) { d.y *= d.y < 0.0 ? 0.45 : 1.0; vec2 at = gl_FragCoord.xy / uAirFrame + d.xy / (abs(d.z) + 0.55) * reach * vec2(uAirFrame.y / uAirFrame.x, 1.0); return 1.0 - abs(1.0 - abs(at)); }
+  vec3 linearNear(vec3 c) { return c * c * (0.8 + 0.2 * c); }      // (2.2, near enough, without the three powers)
+  vec3 airThatWay(vec3 d) { return linearNear(textureLod(uAir, airPlace(d, 0.26), 0.0).rgb); }
+  /** The same, its colours a little parted, as an edge parts them. */
+  vec3 airParted(vec3 d, float much) {
+    #ifdef LITE
+    return airThatWay(d);
+    #else
+    vec4 c = vec4(textureLod(uAir, airPlace(d, 0.26 * (1.0 - much)), 0.0).rg, textureLod(uAir, airPlace(d, 0.26 * (1.0 + much)), 0.0).gb);
+    return linearNear(vec3(c.x, 0.5 * (c.y + c.z), c.w));
+    #endif
+  }` : ''}
   ${glyphGLSL(count)}
   ${ofTheme('body.look', body.look)}
   ${soft ? SOFT_POINT : MESH_POINT}
@@ -771,8 +1047,9 @@ function createSprings(count, motion) {
 }
 
 // ---------------------------------------------------------------- the renderer
-/** @param glyphs the works' marks, by body (src/glyphTexture.js createGlyphs)  @param alone the one block that is ever drawn, by the first mesh (src/blocks.js) */
-export function createBody(tribar, glyphs, alone = null) {
+/** @param glyphs the works' marks, by body (src/glyphTexture.js createGlyphs)  @param alone the one block that is ever drawn, by the first mesh (src/blocks.js)
+ *  @param ahead takes the bodies' material before they are built, to have its program begun (src/stage.js) */
+export function createBody(tribar, glyphs, alone = null, ahead = null) {
   const body = THEME.body, soft = body.kind === 'soft';
   const { blocks, gap, pivot, sideCentre } = tribar, count = blocks.length;
 
@@ -805,6 +1082,7 @@ export function createBody(tribar, glyphs, alone = null) {
   const away = new Vec3(), turnBack = new Quat(), key = new Vec3(...SHADING.keyDir).normalize(), sun = new Vec3(), lamp = new Vec3();
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const EDGE = 0.012, seat = body.seat ?? 0;
+  const bare = new Float32Array(count);   // per slot: how far what stands there has no body (the theme's `sheer`): 0 a solid, 1 nothing but light
   function standBeside(shift) {
     for (let i = 0; i < count; i++) {
       const o = i * ROW * 4, at = o + BESIDE * 4, sunAt = at + NEAR.length * 8, lampAt = sunAt + 4, lampBy = sunAt + 8;
@@ -821,7 +1099,7 @@ export function createBody(tribar, glyphs, alone = null) {
         away.set(data[p] - data[o] + over * shift.x, data[p + 1] - data[o + 1] + over * shift.y, data[p + 2] - data[o + 2] + over * shift.z).applyQuaternion(turnBack);
         // Two along, only what stands round a corner is near enough to matter.
         const counts = k === 2 && blocks[i].side === blocks[j].side ? 0 : 1;
-        const home = counts * (1 - data[o + 43]) * (1 - data[p + 43]);
+        const home = counts * (1 - data[o + 43]) * (1 - data[p + 43]) * (1 - bare[j]);
         let bySun = home, byLamp = home, gap = 0, deepest = -Infinity;
         for (let c = 0; c < 3; c++) {
           const x = away.getComponent(c), h = data[p + 12 + c] - seat, own = data[o + 12 + c], s = sun.getComponent(c), l = lamp.getComponent(c);
@@ -879,6 +1157,9 @@ export function createBody(tribar, glyphs, alone = null) {
   const near = all.filter((i) => blocks[i].side === 2 && blocks[i].step >= 0), far = all.filter((i) => blocks[i].side === 0);
   const rest = all.filter((i) => !near.includes(i));
   if (alone !== null) { rest.splice(0, rest.length, alone); near.length = far.length = 0; }
+  const fragment = fragmentShader(soft, body, count, lite);
+  const vertex = (soft ? softVertexShader : meshVertexShader)(body, count);
+  ahead?.({ name: 'bodies', vertex, fragment });
   let geometryOf, bricks = null;
   if (soft) {
     const wanted = Math.round((body.detail ?? 18) * (lite ? 0.7 : 1));
@@ -889,8 +1170,6 @@ export function createBody(tribar, glyphs, alone = null) {
     const depth = (i) => blocks[i].center[0] + blocks[i].center[1] + blocks[i].center[2];
     for (const list of [rest, near, far]) list.sort((a, b) => depth(b) - depth(a));
     bricks = meshGeometry(tribar, body.mesh, lite, !!body.move, alone); geometryOf = (list) => { const g = bricks.make(); bricks.list(g, list); return g; }; }
-  const fragment = fragmentShader(soft, body, count, lite);
-  const vertex = (soft ? softVertexShader : meshVertexShader)(body, count);
   // The near end marks the pixels it holds; the far start, restated, is drawn only on those (a soft one leaves the marks as they are).
   const mark = { ref: 1, test: 'always', pass: 'replace' }, only = { ref: 1, test: 'equal', pass: 'keep', ...(soft ? { mask: 0 } : {}) };
   const lists = [rest, near, far];   // slots
@@ -900,8 +1179,8 @@ export function createBody(tribar, glyphs, alone = null) {
   const span = (i) => Math.hypot(data[(i * ROW + 3) * 4], data[(i * ROW + 3) * 4 + 1], data[(i * ROW + 3) * 4 + 2]) * 1.35 + 0.2;
   function listBodies(view) {
     for (let i = 0; i < count; i++) { const o = i * ROW * 4; depthOf[i] = data[o] * view[0] + data[o + 1] * view[1] + data[o + 2] * view[2]; }
-    listSoft(draws[0].geometry, rest.sort(order));
-    listSoft(draws[1].geometry, near.sort(order));
+    listSoft(solids[0].geometry, rest.sort(order));
+    listSoft(solids[1].geometry, near.sort(order));
     shown.length = 0;
     for (const i of far.sort(order)) {
       const over = near.some((j) => {
@@ -910,20 +1189,64 @@ export function createBody(tribar, glyphs, alone = null) {
       });
       if (over) shown.push(i);
     }
-    listSoft(draws[2].geometry, shown);
+    listSoft(solids[2].geometry, shown);
   }
   // One program for all three: they differ by a number (uRestated) and by what they do with the marks.
-  const draws = [['bodies', false, null], ['bodies: near end', false, mark], ['bodies: far start, restated', true, only]].map(([name, restated, stencil], order) => new Draw({
+  const solids = [['bodies', false, null], ['bodies: near end', false, mark], ['bodies: far start, restated', true, only]].map(([name, restated, stencil], order) => new Draw({
     name, order,   // after the halo, before the dust and the light
     uniforms: { ...uniforms, uRestated: { value: restated ? 1 : 0 } }, geometry: geometryOf(lists[order]), vertex, fragment, stencil,
   }));
+
+  // What has no body: the header's draws 4 to 6.
+  const veils = body.sheer ? createVeils() : null, draws = veils ? [...solids, ...veils.draws] : solids;
+  function createVeils() {
+    const make = sheerGeometry(sheerOf(body, lite)), strands = sheerVertexShader(body, count, lite), light = sheerFragmentShader(body, count, lite);
+    const stir = body.sheer.volume ? stirTexture() : null;
+    const of = (name, order, slots, restated, marks) => ({ slots, list: [], draw: new Draw({
+      name, order, geometry: make(Math.max(1, slots.length)), vertex: strands, fragment: light, stencil: marks,
+      uniforms: { ...uniforms, uRestated: { value: restated }, ...(stir ? { uStir: { value: stir } } : {}) },
+      depth: { test: true, write: false }, blend: 'over', twoSided: true, visible: false,
+    }) });
+    // (After the solids, 0 to 2, and what a flight leaves behind it; before the dust, 5, and the light's core, 10.)
+    const parts = [of('veils', 3, rest.concat(far.filter((i) => !rest.includes(i))), 0, null)];
+    if (alone !== null) return { parts, hold: null, stir, draws: parts.map((p) => p.draw) };
+    parts.push(of('veils: near end', 3.4, near, 0, null), of('veils: far start, restated', 3.6, far, 1, { ...only, mask: 0 }));
+    const hold = new Draw({
+      name: 'veils: the far start in depth', order: 3.2, geometry: geometryOf(far), vertex, fragment: 'void main() { gl_FragColor = vec4(1.0); }',
+      uniforms: { ...uniforms, uRestated: { value: 1 } }, colour: false, visible: false,
+    });
+    return { parts, hold, stir, draws: [...parts.map((p) => p.draw), hold] };
+  }
+  let bareWas = '';
+  /** What each slot holds now, solid or not. @returns whether the solid ones are not the ones they were */
+  function strip(view) {
+    let key = '';
+    for (let i = 0; i < count; i++) { bare[i] = body.sheer.of(skin[i], uniforms.uTime.value); key += bare[i] >= 1 ? '1' : '0'; }
+    for (let i = 0; i < count; i++) { const o = i * ROW * 4; depthOf[i] = data[o] * view[0] + data[o + 1] * view[1] + data[o + 2] * view[2]; }
+    const open = uniforms.uLens.value > LENS_APART;
+    for (const part of veils.parts) {
+      part.list.length = 0;
+      for (const i of part.slots) if (bare[i] > 0) part.list.push(i);
+      part.list.sort((a, b) => depthOf[a] - depthOf[b]);
+      part.draw.visible = part.list.length > 0;
+      if (part.draw.visible) {
+        listSoft(part.draw.geometry, part.list);
+        // Of the strands, as many as the one that asks for most of them (sheer.few); the window of the volume is before them.
+        const whole = sheerOf(body, lite), most = body.sheer.few ? Math.max(...part.list.map((i) => body.sheer.few(skin[i], uniforms.uTime.value) ?? whole.strands)) : whole.strands;
+        part.draw.geometry.ranges[0][1] = (body.sheer.volume ? 6 : 0) + most * whole.steps * 18;
+      }
+    }
+    if (veils.hold) { veils.hold.visible = veils.parts[1].draw.visible && !open; if (open) veils.parts[2].draw.visible = false; }
+    const changed = key !== bareWas; bareWas = key;
+    return changed;
+  }
 
   // ---- how the blocks move ---------------------------------------------------------------
   const springs = soft ? createSprings(count, body.motion) : null;
   const at = new Float32Array(count * 3), splayed = new Float32Array(count * 3), velocity = new Float32Array(count * 3);   // per body
   const skin = blocks.map((_, i) => i), flew = new Uint8Array(count);   // per slot: the body in it; per body: away last frame
   const axesOf = blocks.map((b) => [b.travel, b.tread, 3 - b.travel - b.tread]);
-  let clock = NaN, first = true, wasSquare = false;
+  let clock = NaN, first = true, wasSquare = false, wobble = 0;
   const speed = [0, 0, 0], v = new Vec3(), q = new Quat(), side = new Quat();
   const identity = (m) => { const e = m.elements; return e[0] === 1 && e[4] === 1 && e[8] === 1; };
 
@@ -931,8 +1254,12 @@ export function createBody(tribar, glyphs, alone = null) {
     draws, uniforms, count,
     /** How the body's door is drawn, for the light's mask (src/lantern.js). */
     door: body.door,
+    /** Whether the block in slot i has no body to go into: the light is seen in it (src/lantern.js). */
+    clear: (i) => i >= 0 && bare[i] > 0.5,
     /** Whether a flight leaves the outlines of a box behind it (src/echo.js). */
     echo: body.echo !== false,
+    /** Soft bodies ring on after what struck them has come to rest: whether it can still be seen (half a hundredth of a block). */
+    get wobbling() { return wobble > 0.005; },
     /**
      * @param {Float32Array} lift per block, beams along its tread  @param {Float32Array} emphasis per block
      * @param seam     the seam solved for this frame (src/seam.js)
@@ -944,7 +1271,8 @@ export function createBody(tribar, glyphs, alone = null) {
     setDynamics(lift, emphasis, seam, splay, splayVel, twist, trade = null) {
       const dt = Math.min(uniforms.uTime.value - clock, MOTION.maxFrame);
       const moving = dt > 0 && !first;
-      const apart = !uniforms.uSideRot.value.every(identity) || uniforms.uSideOff.value.some((o) => o.lengthSq() > 0);
+      let apart = false;
+      for (let k = 0; k < 3; k++) if (!identity(uniforms.uSideRot.value[k]) || uniforms.uSideOff.value[k].lengthSq() > 0) apart = true;
       let traded = false;
       for (let i = 0; i < count; i++) {
         const b = blocks[i], o = i * 3, axes = axesOf[i];
@@ -982,21 +1310,30 @@ export function createBody(tribar, glyphs, alone = null) {
         }
       }
       note(uniforms.uTime.value);
-      if (trade) trade.waves.forEach((w, i) => uniforms.uWave.value[i].fromArray(w));
+      if (trade) for (let i = 0; i < trade.waves.length; i++) uniforms.uWave.value[i].fromArray(trade.waves[i]);
       if (traded) skin.forEach((b, i) => { data[(b * ROW + 11) * 4] = i; });
       if (bricks) {
         const square = !apart && uniforms.uLens.value === 0 && !(twist && twist.some((c, k) => k % 4 !== 3 && Math.abs(c) > 1e-3));
-        if (traded || square !== wasSquare) { wasSquare = square; draws.forEach((d, k) => bricks.list(d.geometry, lists[k].map((i) => skin[i]), square)); }
+        const stripped = veils ? strip(seam.view) : false;
+        if (traded || stripped || square !== wasSquare) {
+          wasSquare = square;
+          const solid = (slots) => slots.filter((i) => bare[i] < 1).map((i) => skin[i]);
+          solids.forEach((d, k) => bricks.list(d.geometry, solid(lists[k]), square));
+          if (veils?.hold) bricks.list(veils.hold.geometry, solid(far), square);
+        }
       }
       if (springs) {
         if (moving) springs.step(dt, velocity, skin); else if (uniforms.uTime.value === clock) springs.still();   // a frozen clock: no wobble
         const { grow, lag, ripple, phase, from, most, soft: ease } = springs;
+        wobble = 0;
         for (let i = 0; i < count; i++) {
           const n = skin[i], o = n * 3, r = i * ROW * 4;
           axesOf[i].forEach((axis, k) => {   // from the body's own axes to the slot's
             data[r + 28 + axis] = ease(grow[o + k], most.grow); data[r + 32 + axis] = ease(lag[o + k], most.lag); data[r + 36 + axis] = from[o + k];
           });
           data[r + 31] = ripple[n]; data[r + 35] = phase[n];
+          for (let k = 0; k < 3; k++) wobble = Math.max(wobble, Math.abs(grow[o + k]), Math.abs(lag[o + k]));
+          wobble = Math.max(wobble, 2 * ripple[n]);
         }
       }
       clock = uniforms.uTime.value; first = false;
@@ -1032,6 +1369,6 @@ export function createBody(tribar, glyphs, alone = null) {
       if (!soft) standBeside(uniforms.uSeamShift.value);
       send();
     },
-    dispose() { draws.forEach((d) => d.geometry.dispose()); bricks?.dispose(); texture.dispose(); notes?.dispose(); glyphs.dispose(); },
+    dispose() { draws.forEach((d) => d.geometry.dispose()); bricks?.dispose(); texture.dispose(); veils?.stir?.dispose(); notes?.dispose(); glyphs.dispose(); },
   };
 }

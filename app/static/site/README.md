@@ -75,6 +75,21 @@ behind is a picture too. Both are kept in `static/site/gallery/`; make them agai
 
 A theme without a still stands there as its icon. Which corner a theme shows is `TAKEN` in `blocks.js`.
 
+### What a page loads
+
+Pages ask for files at `/assets/<file>?v=<its contents>` (`app/assets.py`), which a browser keeps for a year; a stylesheet loses its
+comments on the way. The homepage's modules, the themes' `scene.js` and Flint go out built, a few small files made by
+
+    npm ci --prefix design/homepage-demo && node design/homepage-demo/tools/build.mjs
+
+which are in git (`static/home/built/`): the server builds nothing. Run it after any change to `static/home/src/` or a theme's
+`scene.js`, and after a merge that touches either (take whichever side of `built/`, then build). Until then the page falls back to the
+sources, so work in progress needs no build; `tests/test_assets.py` is what stops an old build from being deployed.
+
+The homepage opens on a still of the theme's air (`static/site/stills/`), with the live scene faded in over it. When a theme's air changes:
+
+    node design/homepage-demo/tools/stills.mjs wood --url http://localhost:5000
+
 ### A theme in several forms
 
 `elements` can be made of any one kind of bending. The names and their grouping are `FORMS` in `app/design.py`, in the same order as `FORMS`
@@ -96,6 +111,19 @@ loop, and across the seam they stand where the picture shows them, so the shadin
 * `kit.tenon({ deep, long, part })` puts a joint between a block and the one before it, so rounded blocks are held
   together and no air shows between them. Wood has a walnut tongue there, porcelain a bead of gold.
 
+### Blocks that are seen through
+
+* **Clear** (`body.clear: true`): the `look` may ask `airBehind(bent)` for the air behind the block, `bent` screens to the side.
+  The air is already painted aside, so refraction costs a read, not a second picture. `cross_` follows the ray in at the skin and out
+  at the far side, and `besideThat` says which neighbour stands there, so the next block shows through too. Water, ice, crystal,
+  glass and jelly are clear.
+* **No body at all** (`body.sheer`): the block is drawn as strands of light, and as a volume the ray is walked through: lightning,
+  fire, air, healing. `sheer.of` says which blocks, so solid and bodiless ones can stand in one triangle. Their marks are drawn
+  in the same way, and must stay readable against both the brightest and the darkest part of the air.
+
+The hooks and what each is given are in the header of `static/home/src/theme.js`. Skip the empty part of a volume before asking the
+noise for anything: `sheer.few` leaves out strands a kind of block does not need, and `sheer.lite` is what a phone gets.
+
 ### Speed
 
 `design/homepage-demo/tools/speed-budget.json` says what a frame of each theme may cost, and `tools/bench.mjs` checks it:
@@ -112,14 +140,26 @@ real graphics card. On a phone, or in any browser, `await __demo.cost()` in the 
 
 What keeps a frame cheap, and what a new theme should not undo:
 
-* The air is painted aside, a third of the screen a frame, and shown when a picture is whole (`backdrop.js`). It moves about
-  twenty times a second, so draw nothing fast in `airAt`.
+* The air is painted aside, a band a frame, and shown when a picture is whole (`backdrop.js`). It moves about ten times a
+  second, so draw nothing fast in `airAt`.
+* At rest a new picture is drawn 24 times a second, the grain's own rate, and the page sleeps in between (`frame.js`). Any
+  touch wakes it for the next frame. While things settle, a frame that would show nothing new is not drawn (`sight.js`): a new
+  thing that moves on its own has to be named in `differs`, or it moves at 24.
+* A machine that cannot keep up draws motion in fewer pixels and the picture at rest in all of them (`pace.js`).
 * A touch device gets less of everything (`src/lite.js`): it starts at 1.5 pixels to the point and goes up only if its frames
   are quick (`pace.js`), its blocks have fewer triangles, and a look can test `LITE` to leave something out.
 * What is the same for every pixel of a block is worked out once, in script, and read from the state texture.
-* Mesh blocks are drawn nearest first, and while they stand square their backs are not drawn at all.
+* Mesh blocks are drawn nearest first, and in a block the nearest faces first, so a core under its bricks costs nothing.
+  While they stand square their backs are not drawn at all.
+* A picture of many layers in `airAt` is asked for from the front: start at the nearest layer, keep how much is still open, and
+  stop where one covers the pixel (`worlds`, `elements`). Skip a small thing outside its own reach before working it out.
+* Skip with an `if` around the work. A loop that finds nothing to do on each turn still costs all its turns.
+* The kit gives a round no more segments than can be seen, and leaves out the rows of a carved face where nothing bends.
 * `valueNoise3` gives three noises for little more than the price of one. A `look` with several faces should work out only
   the one it is on.
+
+`tools/feel.mjs` measures the other half, what a hand feels: pictures and pixels a second at rest, in a sweep, a drag and a
+scroll, and the wait from an event to the picture after it.
 
 ### Glyphs
 

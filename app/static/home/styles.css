@@ -133,6 +133,12 @@ html.gl #stage { display: block; position: fixed; inset: 0; width: 100%; height:
    the void: never an empty canvas, never a half-built frame. */
 html.gl #stage { opacity: 0; transition: opacity 0.24s linear; }
 html.gl.is-drawn #stage { opacity: 1; }
+/* Under it until then, the same air as a picture: the place is there from the first paint, and the blocks come into it. */
+.still { display: none; }
+html.gl .still { display: block; position: fixed; inset: 0; pointer-events: none; }
+html.gl.is-drawn .still { visibility: hidden; transition: visibility 0s linear 0.3s; }
+.still img { display: block; width: 100%; height: 100%; object-fit: cover; }
+html[data-theme="ukiyo"] .still img { object-fit: fill; }   /* a print has its edge all round */
 /* The light has gone through the door: the scene fades to the void before the link is
    followed, and the page goes with it as one: nothing is left pointing at a dark canvas. */
 html.gl.is-drawn.is-leaving #stage { opacity: 0; transition-duration: var(--door-fade); }
@@ -382,6 +388,7 @@ html.gl.is-low .open--more { margin-left: 16px; }
 
 /* The monument's far corner may stand behind the masthead: there the picture thins to the air behind it. */
 html.gl.is-tall #stage { -webkit-mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); }
+@media (max-aspect-ratio: 105/100) { html.gl .still { -webkit-mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); } }
 /* On a phone every row spared is stone: a short screen (a browser with its bars showing) hangs the
    caption close under the light. */
 @media (max-height: 760px) {

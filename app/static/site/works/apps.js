@@ -52,6 +52,7 @@ async function open() {
     W = document.documentElement.clientWidth; H = box.height + PAD * 2;
     canvas.style.cssText = `left:${-box.left}px;top:${-PAD}px;width:${W}px;height:${H}px`;
     deep = drawer.size(W, H, Math.min(devicePixelRatio || 1, 2, Math.sqrt((touch ? 3.2e6 : 9e6) / (W * H))) * scale);
+    sharp = canvas.width / W;
     field.size(W, H, deep);
     for (const c of cubes) {
       const r = c.stage.getBoundingClientRect(), x = r.left + r.width / 2 - W / 2, y = H / 2 - (r.top - box.top + PAD + r.height / 2);
@@ -77,11 +78,26 @@ async function open() {
     c.link.addEventListener('focus', () => { if (c.link.matches(':focus-visible')) field.nod(c); });
   }
 
-  function draw() {
-    // Only those near the window: the wall is several windows tall on a phone.
-    const top = canvas.getBoundingClientRect().top, view = steadyHeight(), shown = [];
+  // What was last drawn, and whether anything would be seen to have moved since: at rest the cubes only sway, a few pixels
+  // a second, and most frames would show the same picture again.
+  const NEAR = 0.25;   // of a pixel of the screen
+  let drawnAt = NaN, sharp = 1;
+  function moved() {
+    if (canvas.getBoundingClientRect().top !== drawnAt) return true;
     for (const c of cubes) {
       if (!c.ready || c.wait > 0) continue;
+      const w = c.was; if (!w) return true;
+      const a = c.half * sharp, turn = 2 * Math.hypot(c.q.x - w[3], c.q.y - w[4], c.q.z - w[5], c.q.w - w[6]);
+      if (Math.max(Math.abs(c.at.x - w[0]), Math.abs(c.at.y - w[1]), Math.abs(c.at.z - w[2])) * sharp + (turn + Math.abs(c.dent - w[7])) * a > NEAR || c.born !== w[8]) return true;
+    }
+    return false;
+  }
+  function draw() {
+    // Only those near the window: the wall is several windows tall on a phone.
+    const top = drawnAt = canvas.getBoundingClientRect().top, view = steadyHeight(), shown = [];
+    for (const c of cubes) {
+      if (!c.ready || c.wait > 0) continue;
+      const w = c.was ||= []; w[0] = c.at.x; w[1] = c.at.y; w[2] = c.at.z; w[3] = c.q.x; w[4] = c.q.y; w[5] = c.q.z; w[6] = c.q.w; w[7] = c.dent; w[8] = c.born;
       const y = top + H / 2 - c.at.y; if (y < -view * 0.7 || y > view * 1.7) continue;
       field.place(c, light ? 0.42 : 0.3);
       shown.push(c);
@@ -90,15 +106,16 @@ async function open() {
   }
 
   // ---------------------------------------------------------------- the clock
-  let frame = 0, then = 0, seen = false, pace = 16, frames = 0, tried = 0;
+  let frame = 0, then = 0, seen = false, inRow = false, pace = 16, frames = 0, tried = 0;
   function tick(now) {
     frame = requestAnimationFrame(tick);
     const ms = now - then, dt = Math.min(0.05, ms / 1000); then = now;
     const parts = Math.max(1, Math.ceil(dt / 0.009)); for (let k = 0; k < parts; k++) field.step(dt / parts);
-    draw();
+    const drew = moved(), again = drew && inRow; inRow = drew;
+    if (drew) draw();
     // Where they cannot be drawn in time they are drawn a little coarser, unless that turns out not to help
     // (a phone saving power shows thirty frames a second however little there is to draw).
-    if (tried === Infinity || ms > 250) return;
+    if (!again || tried === Infinity || ms > 250) return;   // (only frames in a row say how long one takes)
     pace += (ms - pace) * 0.05;
     if (++frames < 50) return;
     if (tried && pace > tried * 0.85) { scale = Math.min(1, scale / 0.75); tried = Infinity; size(); }

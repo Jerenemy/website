@@ -235,8 +235,10 @@ export const MOTION = {
   swellFace: 0.4,         // the crest's share on a plain face (arrises and worn edges add their own)
   swellCentre: 0.5,       // the crest starts half a block past the visitor's own, so it leaves from under the light
   swellEnvelope: 8,       // the crest fades in and out over an eighth of the lap
-  idleRenderEvery: 2,     // frames: while everything is settled and motion is allowed the frame is drawn
-                          // every n-th rAF (grain reseeds at 24 Hz and the rest of the idle life is slow)
+  restHz: 24,             // pictures a second while nothing moves: the grain's own rate (src/glsl.js); the rest of the
+                          // idle life is slower still (src/frame.js sleeps between them)
+  sharpAfter: 0.2,        // s without motion before a machine that draws motion in fewer pixels gives the picture all of them
+  remadeFor: 2.5,         // s a theme that changes what it is made of (src/theme.js choose) is drawn at full rate for
   breatheHz: 0.21,
   breatheDepth: 0.07,
   arriveEps: 0.012,       // stations: closer than this to its target the stone counts as there...

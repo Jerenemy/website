@@ -59,8 +59,8 @@ export function createBlocks(canvas) {
       const module = url ? await import(new URL(`${url}${url.includes('?') ? '&' : '?'}own`, document.baseURI).href) : null, theme = module ? module.default ?? module.theme : {};
       const index = TAKEN[name] ?? USUAL, block = tribar.blocks[index];
       const made = wearing(theme, name, () => { const glyphs = createGlyphs(tribar, []); return theme.body ? createBody(tribar, glyphs, index) : createMonument(tribar, glyphs, index); });
-      const mesh = made.draws[0], camera = new Camera({ left: -1, right: 1, top: 1, bottom: -1, near: 1, far: 2 * EYE, distance: EYE }), u = made.uniforms;
-      for (const key in AIR) if (mesh.uniforms[key]) mesh.uniforms[key] = air[key];
+      const { draws } = made, camera = new Camera({ left: -1, right: 1, top: 1, bottom: -1, near: 1, far: 2 * EYE, distance: EYE }), u = made.uniforms;
+      for (const draw of draws) for (const key in AIR) if (draw.uniforms[key]) draw.uniforms[key] = air[key];
       const stage = facing(block), back = new Quat().setFromMatrix3(stage).invert(), forth = back.clone().invert();
       u.uStageRot.value.copy(stage); u.uPivot.value.set(...block.center); u.uMist.value.set(1e5, 1e6, 1);
       const splay = new Float32Array(count * 3).fill(FAR), twist = new Float32Array(count * 4), emphasis = new Float32Array(count);
@@ -70,7 +70,7 @@ export function createBlocks(canvas) {
       if (lamp) { own[index * 3 + lamp[2]] = 1; u.uLantern.value = 1; if (accent) u.uAccent.value.set(...[1, 3, 5].map((k) => linear(parseInt(accent.slice(k, k + 2), 16) / 255))); }
       const at = new Vec3(), q = new Quat();
       const one = {
-        name, theme, mesh, index,
+        name, theme, draws, index,
         /**
          * @param x, y, z  CSS px from the middle of the page, up and to the reader  @param turn its turn from how it stands at home, on the screen
          * @param beam CSS px  @param time s  @param lit 0..1: how much it is pointed at
@@ -84,11 +84,11 @@ export function createBlocks(canvas) {
           made.setDynamics(none, emphasis, seam, splay, null, twist, loose);
           camera.left = -W / 2 / beam; camera.right = W / 2 / beam; camera.top = H / 2 / beam; camera.bottom = -H / 2 / beam; camera.update();
         },
-        draw: () => gpu.render([mesh], { camera, clear: 'depth' }),   // over those before it, whatever their depth
+        draw: () => gpu.render(draws, { camera, clear: 'depth' }),   // over those before it, whatever their depth
         dispose: () => made.dispose(),
       };
       one.place({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }, 100, 0);   // at rest, and small enough to be all there
-      await gpu.compile([mesh]);
+      await gpu.compile(draws);
       all.push(one);
       return one;
     },

@@ -105,7 +105,10 @@ function createApp(canvas, context) {
   const state = createState({ calm, skipArrival: flags.skipIntro || calm || represent >= 0 || revisit, arrivalDuration: INTRO.duration });
   const stage = createStage(canvas, context, tribar, { onContextLost: () => frame.contextLost(), onContextRestored: () => frame.contextRestored() });
   const glyphs = createGlyphs(tribar, works);
-  const monument = THEME.body ? createBody(tribar, glyphs) : createMonument(tribar, glyphs), lantern = createLantern(), dust = createDust(), backdrop = createBackdrop();
+  // The two big programs, the air's and the blocks', are handed to the driver before the blocks are built: it works at them meanwhile.
+  const backdrop = createBackdrop();
+  stage.ahead(...backdrop.painted);
+  const monument = THEME.body ? createBody(tribar, glyphs, null, stage.ahead) : createMonument(tribar, glyphs), lantern = createLantern(), dust = createDust();
   stage.add(backdrop.draw, dust.draw, ...lantern.draws);
   stage.addToRig(...monument.draws);
   stage.aside = backdrop;

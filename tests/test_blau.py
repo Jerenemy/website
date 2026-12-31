@@ -25,7 +25,7 @@ class BlauPageTests(unittest.TestCase):
 
     def test_every_file_the_page_names_is_there(self):
         html = self.client.get("/blau").text
-        paths = set(re.findall(r"/static/blau/[\w./-]+", html))
+        paths = set(re.findall(r"/(?:static|assets)/blau/[\w./-]+", html))
         self.assertGreater(len(paths), 60)
         for path in paths:
             with self.client.get(path) as response:

@@ -4,6 +4,7 @@ from pathlib import Path
 from flask import abort, current_app, make_response, redirect, render_template, request, send_from_directory, url_for
 from werkzeug.exceptions import NotFound
 
+from ... import assets
 from ...blog import get_blog_store
 from ...design import asset_url
 from ...portfolio import get_portfolio_store
@@ -97,9 +98,13 @@ def index():
     }
     view = _home_view()
     # The list needs neither the scene's modules nor its theme: they are fetched when it is asked for.
-    modules = _home_modules(current_app.static_folder) if view != "list" else ("view.js", "glyphs.js")
+    # As built, or, with a source newer than the build, as they are (app/assets.py).
+    if manifest := assets.built():
+        modules = [asset_url(f"home/built/{name}") for name in manifest["preload"]["list" if view == "list" else "scene"]]
+    else:
+        modules = [asset_url(f"home/src/{name}") for name in (_home_modules(current_app.static_folder) if view != "list" else ("view.js", "glyphs.js"))]
     response = make_response(render_template("home.html", works=works, person=person, site_settings=settings,
-                                             site_data=site_data, home_view=view, home_modules=modules))
+                                             site_data=site_data, home_view=view, home_modules=modules, home_built=bool(manifest)))
     if request.args.get("view") in HOME_VIEWS:   # kept for the next visit; view.js writes the same cookie, so it is not HttpOnly
         response.set_cookie(VIEW_COOKIE, view, max_age=60 * 60 * 24 * 365, samesite="Lax")
     return response
