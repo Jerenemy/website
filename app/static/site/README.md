@@ -133,7 +133,12 @@ What keeps a frame cheap, and what a new theme should not undo:
 * A touch device gets less of everything (`src/lite.js`): it starts at 1.5 pixels to the point and goes up only if its frames
   are quick (`pace.js`), its blocks have fewer triangles, and a look can test `LITE` to leave something out.
 * What is the same for every pixel of a block is worked out once, in script, and read from the state texture.
-* Mesh blocks are drawn nearest first, and while they stand square their backs are not drawn at all.
+* Mesh blocks are drawn nearest first, and in a block the nearest faces first, so a core under its bricks costs nothing.
+  While they stand square their backs are not drawn at all.
+* A picture of many layers in `airAt` is asked for from the front: start at the nearest layer, keep how much is still open, and
+  stop where one covers the pixel (`worlds`, `elements`). Skip a small thing outside its own reach before working it out.
+* Skip with an `if` around the work. A loop that finds nothing to do on each turn still costs all its turns.
+* The kit gives a round no more segments than can be seen, and leaves out the rows of a carved face where nothing bends.
 * `valueNoise3` gives three noises for little more than the price of one. A `look` with several faces should work out only
   the one it is on.
 
