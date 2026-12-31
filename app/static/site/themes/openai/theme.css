@@ -1,0 +1,37 @@
+/* THEME: openai. Black, white and one soft light. Loaded after static/site/tokens.css, it overrides only what it changes;
+   see that file for the contract. The world (the satin blocks, the cloud of light behind them, the white dot) is scene.js
+   beside this file. The pages keep out of the way: neutral greys on near-black, titles at an even, ordinary weight. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0b0b0c;
+  --surface: #151517;
+  --surface-2: #1f1f22;
+
+  --ink: #f2f2f3;
+  --ink-2: #b3b3b8;
+  --ink-3: #85858c;
+  --tick: #5c5c63;
+
+  --hair: rgba(242, 242, 243, 0.28);
+  --rule: rgba(242, 242, 243, 0.11);
+
+  /* The one light, white; its colours are kept for inside the blocks. */
+  --accent: #ffffff;
+
+  --world-bg: #08080a;
+  --world-ink: #f2f2f3;
+  --world-ink-2: #b3b3b8;
+  --world-ink-3: #8b8b92;
+  --world-tick: #66666d;
+  --world-hair: rgba(242, 242, 243, 0.32);
+  --world-rule: rgba(242, 242, 243, 0.13);
+
+  --title-weight: 400;
+  --title-track: -0.032em;
+  --title-size: clamp(38px, 5.6vw, 76px);
+  --title-lead: 1.06;
+  --heading-weight: 500;
+
+  --radius: 10px;
+}

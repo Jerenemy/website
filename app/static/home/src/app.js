@@ -211,8 +211,8 @@ window.__demo = {
   /** The door and the step in front as drawn (no sprite): rose pixels, the riser, the tread, the spill (src/frame.js).
    *  Resolves to the result, as doorProbe. */
   doorLook: async (options) => { const probe = await qa(); return app ? app.frame.doorLook(options, probe) : { error: 'no scene' }; },
-  /** A face of a block, square on (src/probe.js facePicture). */
-  faceLook: async (options) => { const probe = await qa(); return app ? app.frame.faceLook(options, probe) : { error: 'no scene' }; },
+  /** The air alone (src/probe.js skyPicture). */
+  skyLook: async (options) => { const probe = await qa(); return app ? app.frame.skyLook(options, probe) : { error: 'no scene' }; },
   /** The light's pool against the stone with the light off, along rays from the light (src/frame.js, src/probe.js). */
   poolLook: async (options) => { const probe = await qa(); return app ? app.frame.poolLook(options, probe) : { error: 'no scene' }; },
 };

@@ -73,9 +73,10 @@
 //            asked at the grid's points and nowhere else, and what it answers is smoothed between them, so a shape's
 //            own waves must be broad beside a cell of it (about 5 degrees, seen from the centre).
 //
-//   notes    { count, at(block, k, time) => [x, y, z, w] }: up to `count` things a look must know of each body
+//   notes    { count, at(block, k, time, now) => [x, y, z, w] }: up to `count` things a look must know of each body
 //            and would otherwise work out again at every pixel (where its bubbles are). Asked once a frame, read
-//            back with noteOf(b.block, k). `changed()`, optional: true once when they have changed while time stood still.
+//            back with noteOf(b.block, k). `now`: { lift, emphasis, aloft }, what the body is doing this frame, for a theme whose bodies
+//            remember it. `changed()`, optional: true once when they have changed while time stood still.
 //
 //   kind 'mesh': a rigid body per block, built once.
 //   mesh     (kit, block) => void, called per block with { index, count, side, step (-1: a corner), steps,
@@ -527,6 +528,28 @@ export function applyTheme(theme, name = 'theme') {
   if (theme.choose) THEME.choose = theme.choose;
   THEME.name = name;
   return THEME;
+}
+
+// What a page has on: every object of src/config.js, and THEME. `kept` copies the settings; `putBack` lays a copy over the same
+// objects, which others hold on to. What THEME points at (a theme's own body) is never copied, nor written to.
+const kept = (o) => Object.fromEntries(Object.entries(o).map(([key, value]) => [key, isPlain(value) ? kept(value) : value]));
+function putBack(o, was) {
+  for (const key of Object.keys(o)) if (!(key in was)) delete o[key];
+  for (const [key, value] of Object.entries(was)) if (isPlain(value) && isPlain(o[key])) putBack(o[key], value); else o[key] = isPlain(value) ? kept(value) : value;
+}
+const settings = () => Object.fromEntries(Object.entries(CONFIG).filter(([, value]) => isPlain(value)));
+const worn = () => ({ ...THEME, glsl: { ...THEME.glsl } });
+function wear(it) { for (const key of Object.keys(THEME)) delete THEME[key]; Object.assign(THEME, it, { glsl: { ...it.glsl } }); }
+const BARE = { config: kept(settings()), theme: worn() };   // before any theme is laid over them
+
+/** Calls make() as if the page wore another theme, and puts everything back as it was (src/blocks.js). make() must not wait for anything. */
+export function wearing(theme, name, make) {
+  const config = settings(), was = { config: kept(config), theme: worn() };
+  try {
+    putBack(config, BARE.config); wear(BARE.theme);
+    applyTheme(theme, name);
+    return make();
+  } finally { putBack(config, was.config); wear(was.theme); }
 }
 
 /** Loads the page's theme, if it has a scene module; resolves either way. */

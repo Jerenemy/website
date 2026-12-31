@@ -1,0 +1,42 @@
+/* THEME: polaroid. White frames, faded afternoons, tan leather. Loaded after static/site/tokens.css, it overrides only
+   what it changes; see that file for the contract. The world (the photographs, the leather, the flash) is scene.js beside
+   this file. The homepage's interface is cream on the leather; the pages are the frame's own card, with ink a felt pen's
+   warm black. */
+:root {
+  color-scheme: light;
+
+  --bg: #f8f4ec;
+  --surface: #eee8dc;
+  --surface-2: #e4dbca;
+
+  --ink: #241d1a;
+  --ink-2: #544842;
+  --ink-3: #6f6158;
+  --tick: #b7a898;
+
+  --hair: rgba(36, 29, 26, 0.34);
+  --rule: rgba(36, 29, 26, 0.13);
+
+  /* The warmth left in the flash. */
+  --accent: #ff8a2b;
+
+  --select-bg: #1f6f7a;
+  --select-ink: #fdfaf3;
+
+  --world-bg: #643818;
+  --world-ink: #fff6e8;
+  --world-ink-2: #fbead6;
+  --world-ink-3: #f3d8ba;
+  --world-tick: #d3a47c;
+  --world-hair: rgba(255, 246, 232, 0.44);
+  --world-rule: rgba(255, 246, 232, 0.20);
+
+  --title-weight: 500;
+  --title-track: -0.035em;
+  --title-size: clamp(38px, 6vw, 80px);
+  --heading-weight: 500;
+  --strong-weight: 600;
+
+  --radius: 3px;
+  --shadow-device: 0 34px 80px -40px rgba(70, 36, 14, 0.5), 0 0 0 1px var(--rule);
+}

@@ -44,7 +44,7 @@ def _home_modules(static_folder: str) -> tuple[str, ...]:
     """The scene's modules (static/home/src), main.js first, for home.html to preload. probe.js
     is a test hook that app.js imports only when a test asks, so visitors never fetch it; gallery.js
     is fetched when a visitor goes for the themes."""
-    names = [p.name for p in (Path(static_folder) / "home" / "src").glob("*.js") if p.name not in ("probe.js", "gallery.js")]
+    names = [p.name for p in (Path(static_folder) / "home" / "src").glob("*.js") if p.name not in ("probe.js", "gallery.js", "blocks.js")]
     return tuple(sorted(names, key=lambda name: (name != "main.js", name)))
 
 

@@ -479,8 +479,8 @@ const fragmentShader = ({ phantoms, count, pass }) => /* glsl */ `
   }
 `;
 
-/** @param glyphs the works' marks, by block (src/glyphTexture.js createGlyphs) */
-export function createMonument(tribar, glyphs) {
+/** @param glyphs the works' marks, by block (src/glyphTexture.js createGlyphs)  @param only the one block that is ever drawn (src/blocks.js) */
+export function createMonument(tribar, glyphs, only = null) {
   const { blocks, gap, phantomSources, seamBlocks, sideCentre } = tribar;
   const count = blocks.length;
   const phantoms = phantomSources.length;
@@ -524,7 +524,7 @@ export function createMonument(tribar, glyphs) {
     });
     return { geometry, aDyn, aLight, aOwn, list };
   }
-  const sets = [instances(blocks.map((_, i) => i)), instances(seamBlocks)];
+  const sets = [instances(only === null ? blocks.map((_, i) => i) : [only]), instances(only === null ? seamBlocks : [])];
   // What setDynamics last handed the GPU.
   const uploaded = { lifts: false, splayed: false, lift: new Float32Array(blocks.length), emphasis: new Float32Array(blocks.length), seam: -1, light: new Float32Array(blocks.length * 3), own: new Float32Array(blocks.length * 3) };
 

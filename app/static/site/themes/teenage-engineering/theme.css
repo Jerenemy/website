@@ -1,0 +1,39 @@
+/* THEME: teenage-engineering. Light grey instruments on orange. Loaded after static/site/tokens.css, it overrides only what
+   it changes; see that file for the contract. The world (the bodies, their keys and knobs, the orange) is scene.js beside
+   this file. The pages are a manual: the grey of the paint, black print, thin type, and one point of orange. */
+:root {
+  color-scheme: light;
+
+  --bg: #ecece8;
+  --surface: #e1e1dc;
+  --surface-2: #d5d5cf;
+
+  --ink: #141414;
+  --ink-2: #46463f;
+  --ink-3: #62625b;
+  --tick: #a5a59d;
+
+  --hair: rgba(20, 20, 20, 0.36);
+  --rule: rgba(20, 20, 20, 0.14);
+
+  --accent: #ff4a12;
+
+  --select-bg: #ff4a12;
+  --select-ink: #141414;
+
+  /* Black print on the orange. */
+  --world-bg: #ec4a14;
+  --world-ink: #140904;
+  --world-ink-2: #230f06;
+  --world-ink-3: #2a1108;
+  --world-tick: #6b2910;
+  --world-hair: rgba(20, 9, 4, 0.50);
+  --world-rule: rgba(20, 9, 4, 0.20);
+
+  --title-weight: 300;
+  --title-track: -0.045em;
+  --title-size: clamp(42px, 7vw, 96px);
+  --title-lead: 0.98;
+
+  --shadow-device: 0 30px 70px -40px rgba(20, 20, 16, 0.45), 0 0 0 1px var(--rule);
+}
