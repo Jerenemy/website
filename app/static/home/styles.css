@@ -412,39 +412,45 @@ html.gl.is-tall #stage { -webkit-mask-image: linear-gradient(transparent 52px, r
 @media (forced-colors: active) { html.gl .rail a::before { background: CanvasText; } }
 
 /* ---------------------------------------------------------------- all the themes
-   A block of each over its name (templates/partials/_gallery.html, src/gallery.js), in the air of the one pointed at. The
-   script measures the window and gives each its --cell; without it they are as wide as they need. */
-.gallery {
-  position: fixed; inset: 0; z-index: 20; overflow: hidden auto; overscroll-behavior: contain; display: grid; align-items: safe center;
-  background: var(--sky-bg, var(--void)); color: var(--sky-ink, var(--stone)); transition: opacity 0.3s var(--ease), background-color 0.6s var(--ease), color 0.6s var(--ease);
-  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
-}
+   A block of each over its name (templates/partials/_gallery.html, src/gallery.js), in the air of the theme the site has now. The
+   script measures the window and gives each its --cell; without it they are as wide as they need. Only opacity and transform
+   ever change here, so that a phone has nothing to lay out or to paint again while anything moves. */
+.gallery { --in: cubic-bezier(0.2, 0.9, 0.25, 1); position: fixed; inset: 0; z-index: 20; overflow: hidden auto; overscroll-behavior: contain; display: grid; align-items: safe center; outline: none; color: var(--sky-ink, var(--stone)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .gallery[hidden] { display: none; }
-.gallery.is-away { opacity: 0; }
-.gallery__sky, .gallery__sky img { position: fixed; inset: 0; width: 100%; height: 100%; }
-.gallery__sky img { object-fit: cover; opacity: 0; transition: opacity 0.6s var(--ease); }
-.gallery__sky img.is-on { opacity: 1; }
+.gallery__sky, .gallery__next { position: fixed; inset: 0; background: var(--sky-bg, var(--void)) center / cover no-repeat; }
+.gallery__sky { opacity: 0; transition: opacity 0.26s linear; }
+.gallery.is-open .gallery__sky { opacity: 1; }
+.gallery.is-returning .gallery__sky { transition: opacity 0.24s linear 0.26s; }
 /* A veil of its own ground, so that the names are read on any air. */
-.gallery__sky::after { content: ""; position: absolute; inset: 0; background: var(--sky-bg, var(--void)); opacity: 0.42; transition: background-color 0.6s var(--ease); }
-.gallery canvas { position: fixed; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.gallery__sky::after { content: ""; position: absolute; inset: 0; background: var(--sky-bg, var(--void)); opacity: 0.42; }
 .gallery__themes { position: relative; display: flex; flex-wrap: wrap; justify-content: center; max-width: calc(var(--cols, 6) * var(--cell, 148px)); margin: 0 auto; padding: 48px 0 32px; }
 .gallery__themes li { position: relative; width: var(--cell, 148px); }
 .gallery__themes a { display: block; text-align: center; touch-action: pan-y; }
 .gallery__themes a:focus-visible { outline: none; }
 .gallery__themes a:focus-visible .gallery__name { outline: 1px solid currentColor; outline-offset: 5px; }
-.gallery__block { position: relative; display: grid; place-items: center; width: var(--cell, 148px); height: var(--cell, 148px); }
-.gallery__block svg { width: 62%; height: 62%; }
-/* A still of a block, two and a half blocks wide (src/blocks.js STILL), and a block 0.524 of its place (gallery.js SHARE). */
-.gallery__block img, .gallery__block svg { will-change: transform, translate; }
-.gallery__block .is-back { transition: opacity 0.24s linear; }
-.gallery li:has(.is-back) { z-index: 3; }
-.gallery__block img { position: absolute; left: -15.5%; top: -15.5%; width: 131%; height: 131%; max-width: none; pointer-events: none; }
-.gallery__name { position: relative; display: inline-block; opacity: 0.86; text-shadow: 0 0 10px var(--sky-bg, var(--void)), 0 0 3px var(--sky-bg, var(--void)); transition: opacity 0.25s var(--ease); }
-.gallery__themes a:hover .gallery__name, .gallery__themes a:focus-visible .gallery__name, .gallery__themes .is-hot .gallery__name, .gallery__themes a[aria-current="true"] .gallery__name { opacity: 1; }
+.gallery__block { position: relative; display: block; width: var(--cell, 148px); height: var(--cell, 148px); }
+/* A picture of a block is two and a half blocks wide and its film two (theme-gallery.mjs); a block is 0.524 of its place (gallery.js SHARE). */
+.gallery__one { position: absolute; inset: 0; display: grid; place-items: center; will-change: transform; pointer-events: none; }
+.gallery__one svg { width: 62%; height: 62%; }
+.gallery__one img { position: absolute; left: -15.5%; top: -15.5%; width: 131%; height: 131%; max-width: none; }
+.gallery__film { position: absolute; left: -2.4%; top: -2.4%; width: 104.8%; height: 104.8%; }
+/* Its own air, in a round behind it. */
+.gallery__air { position: absolute; inset: 0; border-radius: 50%; background: center / cover no-repeat; opacity: 0; transform: scale(0.5); transition: opacity 0.22s linear, transform 0.42s var(--in); }
+.is-hot .gallery__air { opacity: 1; transform: none; }
+.gallery__themes .is-hot { z-index: 1; }
+.gallery__themes .is-chosen { z-index: 2; }
+.gallery__name { position: relative; display: inline-block; opacity: 0; transition: opacity 0.14s linear; }
+.gallery.is-open .gallery__name { opacity: 0.74; transition: opacity 0.3s linear 0.4s; }
+.gallery.is-there .gallery__name { transition: opacity 0.2s linear; }
+.gallery.is-open a[aria-current="true"] .gallery__name { opacity: 1; }
+.gallery.is-open .is-hot .gallery__name, .gallery.is-open a:focus-visible .gallery__name { opacity: 1; transition: opacity 0.16s linear; }
 .gallery__themes a[aria-current="true"] .gallery__name::after { content: ""; position: absolute; left: 50%; top: 100%; width: 4px; height: 4px; margin: 4px 0 0 -2px; border-radius: 50%; background: currentColor; }
-.gallery__close { position: fixed; z-index: 3; top: max(calc(var(--margin) - 14px), env(safe-area-inset-top)); right: calc(var(--margin) - 14px); width: 44px; height: 44px; padding: 13px; transition: opacity 0.25s var(--ease); }
+.gallery__close { position: fixed; z-index: 3; top: max(calc(var(--margin) - 14px), env(safe-area-inset-top)); right: calc(var(--margin) - 14px); width: 44px; height: 44px; padding: 13px; opacity: 0; transition: opacity 0.2s linear; }
+.gallery.is-open .gallery__close { opacity: 1; }
 .gallery__close svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; }
-.gallery .is-taken, .gallery .is-hot { z-index: 1; }
-.gallery.is-flying .gallery__close, .gallery.is-flying .gallery__themes li a .gallery__name { opacity: 0; }
-.gallery.is-flying .gallery__themes, .gallery.is-flying .gallery__close { pointer-events: none; }
+.gallery.is-taken .gallery__themes li a .gallery__name, .gallery.is-taken .gallery__close, .gallery.is-taken .gallery__air { opacity: 0; transition: opacity 0.14s linear; }
+.gallery.is-taken, .gallery.is-returning { pointer-events: none; }
 .gallery.is-held, .gallery.is-held a { cursor: grabbing; }
+/* The one chosen, on its own theme's page until the scene is there (src/carried.js). */
+#carried { position: fixed; z-index: 1; left: 50%; top: 50%; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); max-width: none; pointer-events: none; animation: hang 1.5s cubic-bezier(0.37, 0, 0.63, 1) 0.1s infinite alternate; }
+@keyframes hang { to { transform: translateY(-10px); } }

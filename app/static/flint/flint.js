@@ -596,20 +596,21 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
     if (t._made !== made || t._width !== t.width || t._height !== t.height) {
       if (t._made === made) gl.deleteTexture(t._handle);
       t._handle = gl.createTexture(); t._made = made; t._gpu = api; t._width = t.width; t._height = t.height;
-      bind(0, t._handle, target);
+      bind(0, t._handle, target, true);
       if (t.depth) gl.texStorage3D(target, 1, internal, t.width, t.height, t.depth); else gl.texStorage2D(target, 1, internal, t.width, t.height);
       const filter = t.filter === 'nearest' ? gl.NEAREST : gl.LINEAR, edge = t.repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
       gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, filter);
       gl.texParameteri(target, gl.TEXTURE_WRAP_S, edge); gl.texParameteri(target, gl.TEXTURE_WRAP_T, edge);
       if (t.depth) gl.texParameteri(target, gl.TEXTURE_WRAP_R, edge);
-    } else bind(0, t._handle, target);
+    } else bind(0, t._handle, target, true);
     if (t.data && t.depth) gl.texSubImage3D(target, 0, 0, 0, 0, t.width, t.height, t.depth, format, type, t.data);
     else if (t.data) gl.texSubImage2D(target, 0, 0, 0, t.width, t.height, format, type, t.data);
     t.needsUpdate = false;
     return t._handle;
   }
-  function bind(unit, handle, target = gl.TEXTURE_2D) {
-    if (now.units[unit] === handle) return;
+  /** @param write  it is written to next, which goes to the unit in use: so that unit is made this one, even where it holds it already */
+  function bind(unit, handle, target = gl.TEXTURE_2D, write = false) {
+    if (now.units[unit] === handle && !(write && now.unit !== unit)) return;
     if (now.unit !== unit) { gl.activeTexture(gl.TEXTURE0 + unit); now.unit = unit; }
     gl.bindTexture(target, handle); now.units[unit] = handle;
   }
@@ -648,7 +649,7 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
     const tex = t.texture;
     if (tex._made !== made || tex._width !== width || tex._height !== height) tex.needsUpdate = true;
     const handle = texture(tex);       // (bound on unit 0 by this when it was made anew)
-    bind(0, handle);
+    bind(0, handle, undefined, true);
     if (scissor) gl.disable(gl.SCISSOR_TEST);
     gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
     if (scissor) gl.enable(gl.SCISSOR_TEST);

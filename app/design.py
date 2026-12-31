@@ -104,13 +104,13 @@ def theme_choices(static_folder: str, current: str, order: list[str] | tuple = (
 
 def theme_gallery(static_folder: str, current: str, settings: dict) -> list[dict]:
     """Every theme for the homepage's gallery (templates/partials/_gallery.html): its scene (None: the void's own stone), a still
-    of its block and one of its air (design/homepage-demo/tools/theme-gallery.mjs makes them; None: its icon stands in), and
-    the ink that air is written on in."""
+    of its block, one from nearer by, a film of it turning and its air (design/homepage-demo/tools/theme-gallery.mjs makes them;
+    None: its icon stands in), and the ink that air is written on in."""
     def picture(name: str) -> str | None:
         file = f"site/gallery/{name}.webp"
         return asset_url(file) if (Path(static_folder) / file).is_file() else None
 
-    return [{**row, "scene": theme_scene(static_folder, row["name"]), "still": picture(row["name"]), "sky": picture(f"{row['name']}-sky"),
+    return [{**row, "scene": theme_scene(static_folder, row["name"]), "still": picture(row["name"]), **{kind: picture(f"{row['name']}-{kind}") for kind in ("near", "turn", "sky")},
              **theme_world(static_folder, row["name"])}
             for row in theme_choices(static_folder, current, settings.get("theme_order") or ())]
 

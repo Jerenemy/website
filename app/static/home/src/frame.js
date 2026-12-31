@@ -860,7 +860,7 @@ export function createFrame(parts, hooks) {
     },
     /** The middle of every block as it is drawn, and half a beam, CSS px. */
     blockPoints() {
-      const at = tribar.blocks.map((b, i) => stage.project(b.center.map((c, k) => c + trade.offset[i * 3 + k]), { x: 0, y: 0 }));
+      const at = tribar.blocks.map((b, i) => stage.project(b.center.map((c, k) => c + trade.offset[i * 3 + k]), { x: 0, y: 0, bare: b.step < 0 }));
       return { at, half: stage.layout.ppu / 2 };
     },
     /** A point on every face the true view can see, by block and axis (tests): its centre, but beside a tread's glyph. */

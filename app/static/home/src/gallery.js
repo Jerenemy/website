@@ -1,84 +1,78 @@
 // Every theme at once, over the homepage (#gallery, templates/partials/_gallery.html): the triangle comes apart, and each of
-// its blocks flies to a place of its own as a block of another theme, as that theme draws it (src/blocks.js). They are bodies
-// (static/site/works/bodies.js, as /apps' are): brush one and it spins, throw one and it knocks the others about. The air is
-// that of the one pointed at. A press takes the site there: the block comes to the visitor, and its page opens behind it.
-// Closed, they fly back and are the triangle again.
+// its blocks glides to a place of its own as a block of another theme. The one pointed at comes forward and makes a quarter turn, in
+// front of a round of its own air, and those about it make room; it can be taken by the hand, and springs back. A press takes the
+// site there: the round opens until it is the page, the block comes to the middle of it, and there it waits on the new page
+// (src/carried.js) until the scene is ready and it can take its place in the triangle.
 //
-// The scene sleeps meanwhile, or, for one who came straight here, waits to be fetched until this is closed. The stills in
-// the page are pictures of the same blocks, by the same shaders, in the same pose (design/homepage-demo/tools/theme-gallery.mjs).
-// They are what hangs here, flies in and floats, which costs no script and no drawing: the browser moves a finished picture.
-// A block is drawn for real only while a picture would not do: pointed at, held, or set spinning. Home and at rest again, it is
-// its picture. So nothing runs while nothing is touched, and no block's shaders are built before it is wanted (a card needs
-// seconds for all of them). For a reader who wants nothing to move, the stills are all there is. One unit is one CSS pixel;
-// x right, y up, z to the reader.
-import { V, Q } from '../../site/works/turn.js';
-import { body, clamp, createBodies } from '../../site/works/bodies.js';
+// NOTHING IS DRAWN HERE. The blocks are the themes' own, but as pictures and films made ahead (design/homepage-demo/tools/theme-gallery.mjs):
+// building one theme's shaders takes a card anything up to seconds, and that is a frozen page under the visitor's hand. So the flights are
+// the browser's own animations, which run even while the script is busy; what follows the hand is a spring or two a block; and
+// once nothing moves nothing runs. The scene behind sleeps from the first moment, its last picture still on its canvas, and is woken only
+// when the way back is over. design/homepage-demo/tools/gallery-speed.mjs measures each of these moments.
+//
+// For a reader who wants nothing to move, the pictures are all there is.
+import { CARRIED } from './carried.js';
 
-const touch = matchMedia('(pointer: coarse)').matches;
-const SQUARE = 12;            // how square a block is to the hand (bodies.js n)
-const SHARE = 0.262;          // half a block, as a share of its place (styles.css sizes the stills by it)
-const NEARER = 1000;          // px toward the reader that make a block twice as large
-const APART = 0.028;          // s between one block leaving the triangle and the next
-const BACK = 0.62;            // s they are given to be the triangle again
-const TAKEN = 0.72;           // s from a press to the new page
-const LOOKS = 90;             // ms a block is pointed at before the air is its own
-const VEIL = 0.42;            // of its own ground over a theme's air (styles.css .gallery__sky::after)
-const SLOW = 0.024;           // s a frame may take before the blocks are drawn less finely, and then fewer of them
-const REAL = touch ? 4 : 10;  // how many are real at once
-const HELD = 0.18;            // s a finger holds a block before that is no press, and it is made real
-const FADE = 0.24;            // s a block that has come to rest takes to be its picture again (styles.css .is-back)
-const FLOAT = 3.5;            // s from the lowest a picture floats to the highest, and
-const SWING = 0.055;          // how far that is from its middle, as a share of half a block
-const SPARE = 260;            // ms with nothing moving before a card with nothing to do makes the next block ready
-const LONG = 1400;            // ms one may take to make: a card that needs longer is not asked for any that are not wanted
-const HOME = new Q().euler(0.6155, -Math.PI / 4, 0);   // how a block of the triangle stands, seen from the homepage
-const BACK_HOME = HOME.clone().back();
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const SHARE = 0.524;          // a block, as a share of its place (styles.css sizes the pictures by it)
+const STILL = 2.5;            // blocks across a picture (src/blocks.js)
+const TURN = { across: 6, frames: 24, size: 400 };   // the film of a block's quarter turn, as theme-gallery.mjs lays it out
+const KEPT = 6;               // films held unpacked at once (15 MB each)
+const OUT = { seen: 110, ms: 640, apart: 9, ease: 'cubic-bezier(0.2, 0.9, 0.25, 1)' };          // the way in: each a little after the last
+const BACK = { ms: 460, apart: 5, ease: 'cubic-bezier(0.6, 0, 0.2, 1)' };            // and back
+const TAKE = { ms: 520, go: 400, ease: 'cubic-bezier(0.45, 0, 0.15, 1)' };           // one is chosen; when the page is asked for
+const GROWS = 0.12;           // how much larger the one under the hand is
+const ROOM = 0.1;             // how far the ones about it move aside, as a share of a place (and up or down less: a name is there)
+const FOLLOW = { k: 170, c: 21 }, LEFT = { k: 120, c: 13 }, HAND = { k: 420, c: 34 };   // springs: after the pointer, let go, held
+const ROUND = { k: 95, c: 17 };                      // the turn's
+const DRAG = 6;               // px a press may move and still be a press
+const HOLD = 180;             // ms a finger rests on one before it turns for it
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(pointer: coarse)').matches;
 
 const root = document.getElementById('gallery'), list = root.querySelector('.gallery__themes'), air = root.querySelector('.gallery__sky'), shut = document.getElementById('gallery-close');
-const slots = [...list.children];
-const picture = (src) => { const image = new Image(); image.decoding = 'async'; image.src = src; return image; };
-const nap = (ms) => new Promise((r) => setTimeout(r, ms));
-const free = () => new Promise((r) => (window.requestIdleCallback ?? setTimeout)(r, window.requestIdleCallback ? { timeout: 400 } : 30));
+const nap = (ms) => new Promise((r) => setTimeout(r, ms)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const blocks = [...list.children].map((slot, i) => {
+  const one = slot.querySelector('.gallery__one');
+  return { i, slot, one, image: one.firstElementChild, round: slot.querySelector('.gallery__air'), x: 0, y: 0, s: 1, vx: 0, vy: 0, vs: 0, turn: 0, vt: 0, hx: 0, hy: 0, shown: -1, set: '', free: false, film: null, sheet: null, screen: null };
+});
+const here = blocks.find((b) => b.slot.querySelector('[aria-current]')) ?? blocks[0];
 
-// ---------------------------------------------------------------- made once, on the way here
-const bodies = slots.map((slot, i) => Object.assign(body(i, HOME.clone()), { slot, still: 0, stage: slot.querySelector('.gallery__block'), image: slot.querySelector('img, svg'), real: null, asked: false, flat: true, back: 0, drawnAt: '', float: null, ready: true, seen: true, wait: 0, born: 1, quick: 4, lit: 0 }));
-let made = null;                     // the real blocks' drawing, once one is wanted
-/** Begun when the visitor reaches for the themes: their pictures. */
-export function warm() { for (const { image } of bodies) if (image.decode) { image.loading = 'eager'; image.decode().catch(() => {}); } }
-/** What draws the real ones. They are made one at a time, the one wanted last first. */
-async function build() {
-  const canvas = document.createElement('canvas'); canvas.setAttribute('aria-hidden', 'true'); canvas.hidden = true;
-  const drawn = (await import('./blocks.js')).createBlocks(canvas);
-  if (!drawn) return null;
-  const wanted = [], set = { canvas, drawn, lost: false, busy: false, tired: touch || !drawn.aside, changed: () => {},
-    want(c) {
-      if (c.real || c.asked || set.lost) return;
-      c.asked = true; wanted.push(c); if (!set.busy) next();
-    } };
-  async function next() {
-    const c = wanted.pop(); set.busy = !!c && !set.lost; if (!set.busy) return;
-    const from = performance.now(), { theme: name, scene: url, accent } = c.slot.dataset;
-    try { const real = await drawn.add({ name, url, accent }); if (!set.lost) { if (canvas.hidden) drawn.draw([real]); c.real = real; set.changed(c); } } catch (err) { console.error(name, err); /* its still stays */ }
-    set.tired ||= performance.now() - from > LONG;
-    next();
+// ---------------------------------------------------------------- the films
+const unpacked = [];
+/** Fetches a block's film, once, and unpacks it, away from the page's own thread. */
+async function film(b) {
+  if (!b.slot.dataset.turn || !window.createImageBitmap) return;
+  const blob = await (b.film ??= fetch(b.slot.dataset.turn, { priority: 'low' }).then((r) => (r.ok ? r.blob() : null)).catch(() => (b.film = null)));
+  return blob;
+}
+async function unpack(b) {
+  if (b.sheet || b.unpacking) return;
+  b.unpacking = true;
+  try {
+    const blob = await film(b), sheet = blob && await createImageBitmap(blob); if (!sheet) return;
+    b.sheet = sheet; unpacked.push(b);
+    while (unpacked.length > KEPT) { const at = unpacked.findIndex((o) => o !== b && !(o.turn > 0)); if (at < 0) break; const [o] = unpacked.splice(at, 1); o.sheet.close(); o.sheet = null; }
+  } catch { /* it does not turn */ } finally { b.unpacking = false; }
+}
+/** Shows a block `t` of the way round (0..1): a mix of the two frames it is between, or at 0 its picture. */
+function show(b, t) {
+  if (t <= 0 || !b.sheet) { if (b.shown > 0) { b.image.style.visibility = ''; b.screen.style.visibility = 'hidden'; b.shown = 0; } return; }
+  // (The frames lie close together at both ends: where in the film `t` is, from smoothstep(u) = t.)
+  const at = (0.5 - Math.sin(Math.asin(1 - 2 * t) / 3)) * (TURN.frames - 1);
+  if (Math.abs(at - b.shown) < 0.02) return;
+  if (!b.screen) {
+    b.screen = Object.assign(document.createElement('canvas'), { width: TURN.size, height: TURN.size, className: 'gallery__film' }); b.one.append(b.screen);
+    b.on = b.screen.getContext('2d');
   }
-  canvas.addEventListener('webglcontextlost', () => { set.lost = true; made = null; for (const c of bodies) { c.real = null; c.asked = false; } canvas.remove(); set.changed(null); });
-  return set;
+  const n = TURN.size, i = Math.min(TURN.frames - 1, Math.floor(at)), part = at - i, { on } = b;
+  const frame = (k, share) => { on.globalAlpha = share; on.drawImage(b.sheet, (k % TURN.across) * n, Math.floor(k / TURN.across) * n, n, n, 0, 0, n, n); };
+  on.globalCompositeOperation = 'copy'; frame(i, 1 - part);
+  if (part > 0) { on.globalCompositeOperation = 'lighter'; frame(i + 1, part); }
+  if (!(b.shown > 0)) { b.screen.style.visibility = ''; b.image.style.visibility = 'hidden'; }
+  b.shown = at;
 }
 
-// ---------------------------------------------------------------- the air
-let shown = '', turning = 0, breath = null;
-function breathe(slot) {
-  if (!slot || slot.dataset.theme === shown) return;
-  const { theme, sky, bg, ink } = slot.dataset; shown = theme;
-  root.style.setProperty('--sky-bg', bg); root.style.setProperty('--sky-ink', ink);
-  let next = [...air.children].find((image) => image.dataset.of === theme);
-  if (!next && sky) { next = picture(sky); next.alt = ''; next.dataset.of = theme; air.append(next); }
-  const turn = () => { if (shown !== theme) return; for (const image of air.children) image.classList.toggle('is-on', image === next); breath = { image: next?.naturalWidth ? next : null, bg }; };
-  if (next) next.decode().then(() => requestAnimationFrame(turn), turn); else turn();
-}
-const lookAt = (slot) => { clearTimeout(turning); if (slot) turning = setTimeout(breathe, LOOKS, slot); };
+/** Begun when the visitor reaches for the themes: their pictures. */
+export function warm() { for (const { image } of blocks) if (image.decode) { image.loading = 'eager'; image.decode().catch(() => {}); } if (here.slot.dataset.sky) new Image().src = here.slot.dataset.sky; }
 
 // ---------------------------------------------------------------- open, and shut
 let open_ = null;
@@ -91,182 +85,136 @@ let open_ = null;
 export async function open({ scene = () => null, begin = () => {}, from = null, pushed = false } = {}) {
   if (open_) return;
   const stops = new AbortController(), on = (target, type, fn, options = {}) => target.addEventListener(type, fn, { signal: stops.signal, ...options });
-  const here = slots.find((slot) => slot.querySelector('[aria-current]')) ?? slots[0], others = [...document.body.children].filter((e) => e !== root && !e.inert && e.tagName !== 'SCRIPT');
-  const before = root.hidden ? scene()?.blocks?.() : null, button = from?.getBoundingClientRect(), moves = !calm.matches;
-  let W = 1, H = 1, set = null, stirred = false, frame = 0, then = 0, clock = 0, leaving = false, asleep = false, front = null, gone = false;
-  let sharp = 1, most = Infinity, many = REAL, frames = 0, spent = 0;      // how finely and how many are drawn, and what that costs
-  let holding = 0, seenAt = 0, air_ = null, spare = 0, high = 0, wide = 0;
+  const others = [...document.body.children].filter((e) => e !== root && !e.inert && e.tagName !== 'SCRIPT');
+  const triangle = root.hidden ? scene()?.blocks?.() : null, moves = !calm.matches;
+  let cell = 148, high = 0, wide = 0, frame = 0, then = 0, leaving = false, asleep = false, gone = false, hot = null, held = null, near = null, pressed = null, holding = 0, dragged = false, idle = 0;
   open_ = { close };
-  root.classList.toggle('is-away', root.hidden); root.classList.remove('is-flying'); root.hidden = false; root.scrollTop = 0;
+  root.classList.remove('is-open', 'is-taken', 'is-there'); root.hidden = false; root.scrollTop = 0;
   others.forEach((e) => { e.inert = true; });
   document.documentElement.classList.add('is-gallery');
-  warm(); made?.then((got) => { if (got && !gone && !set) take_(got); });
-  breathe(here);
-  const field = createBodies({
-    cubes: bodies, n: SQUARE, wake: () => wake(), held: (on_) => root.classList.toggle('is-held', on_),
-    over: (c) => { if (c) want(c); root.style.cursor = c ? 'grab' : ''; for (const one of bodies) one.slot.classList.toggle('is-hot', one === c); if (c) lookAt(c.slot); },
-  });
-  field.sides = false; field.swing = 0;            // (the browser floats them: float(), below)
-  field.turns = (c) => { if (stirred) want(c); return stirred && live(c); };      // (on the way in they only jostle)
+  warm();
+  ground();
 
-  // ---------------------------------------------------------------- a picture, or the block itself
-  /** Asks for the real one. A finger that only presses goes on to the theme's own page: it wants none. */
-  function want(c) {
-    if (gone || leaving || c.real || (touch && !(c === field.held && (field.dragged || holding > HELD)))) return;
-    if (!set) { made ??= build().catch((err) => { console.error('the blocks could not be drawn', err); return null; }); made.then((got) => { if (got && !gone && !set) { take_(got); want(c); } }); return; }
-    set.want(c);
-  }
-  function take_(got) {
-    set = got; set.changed = (c) => { if (set?.lost) { set = null; bodies.forEach(picture_); } wake(); };
-    root.append(set.canvas); air_ = null; grain();
-  }
-  /** The block takes over from its picture, as it stands. @returns whether it could */
-  function live(c) {
-    if (!c.flat) return true;
-    if (!set || !c.real || (leaving && c === front) || bodies.reduce((n, one) => n + !one.flat, 0) >= many) return false;
-    c.flat = false; c.back = c.tilt = 0; return true;
-  }
-  function picture_(c) { c.flat = true; c.back = 0; c.tilt = 0; c.image.classList.remove('is-back'); c.image.style.visibility = c.image.style.opacity = ''; }
-  /** Home, upright and still, it fades into its picture; touched meanwhile, it stays. */
-  function settle(c, dt) {
-    const at_rest = c !== field.held && c !== field.hot && c !== front && c.lit < 0.02 && c.w.length < 0.04 && c.v.length < 2.5 && Math.abs(c.dent) < 0.01
-      && Math.hypot(c.at.x - c.home.x, c.at.y - c.home.y, c.at.z - c.home.z) < 0.6 && Math.abs(turn.copy(c.rest).back().then(c.q).w) > 0.99999;
-    if (!at_rest) { if (c.back) { c.back = 0; c.image.classList.remove('is-back'); c.image.style.opacity = '0'; } return; }
-    if (!c.back) { c.image.style.visibility = ''; c.image.classList.add('is-back'); c.image.style.opacity = '1'; }
-    if ((c.back += dt) > FADE) picture_(c);
-  }
-
-  /** As many to a row as lets them be largest and still all be seen. */
-  function fit() {
-    W = root.clientWidth; H = root.clientHeight;
-    // A phone's browser puts its bars away and brings them back: the blocks do not change size for that.
-    if (touch && W === wide && Math.abs(H - high) < 130) return;
-    wide = W; high = H;
-    const n = slots.length, room = { w: Math.min(W - 24, 1320), h: H - 92 };
-    let best = { cell: 0, cols: 3 };
-    for (let cols = 2; cols <= n; cols++) { const cell = Math.min(room.w / cols, room.h / Math.ceil(n / cols) - 20, 230); if (cell > best.cell + 0.5) best = { cell, cols }; }
-    list.style.setProperty('--cell', `${Math.floor(Math.max(92, best.cell))}px`); list.style.setProperty('--cols', best.cols);
-  }
-  /** How finely the real ones are drawn. */
-  function grain() { if (set) { sharp = Math.min(devicePixelRatio || 1, 2, most, Math.sqrt((touch ? 1.6e6 : 5e6) / (W * H))); set.drawn.size(W, H, sharp); } }
-  function size() {
-    fit();
-    field.size(W, H, 1e5);            // seen from afar, as the homepage is: a block is not seen from its side at the edge of the window
-    if (!moves) return;
-    grain(); air_ = null; seenAt = root.scrollTop;
-    const places = bodies.map((c) => c.stage.getBoundingClientRect());      // (all read, then all written)
-    bodies.forEach((c, i) => {
-      const r = places[i], x = r.left + r.width / 2 - W / 2, y = H / 2 - r.top - r.height / 2;
-      c.x = x; c.y = y; c.wide = r.width * SHARE;
-      if (leaving) return;
-      c.at.x += x - c.home.x; c.at.y += y - c.home.y; c.home.set(x, y, 0); c.goal = c.wide;
-    });
-    draw();
-  }
-  /** The page has gone up or down: the pictures went with it, and what is drawn follows. */
-  function scrolled() {
-    const by = root.scrollTop - seenAt; seenAt = root.scrollTop; if (!by || !moves) return;
-    for (const c of bodies) { c.y += by; if (!leaving) { c.at.y += by; c.home.y += by; } }
-    if (bodies.some((c) => !c.flat)) draw();
-  }
-  /** Each floats a little where it hangs. A picture does it by itself (an animation the browser runs aside from the script);
-   *  a real one is drawn where its picture would be. */
-  function float() {
-    bodies.forEach((c, i) => {
-      const far = `${(SWING * SHARE / (c.image.tagName === 'IMG' ? 1.31 : 0.62) * 100).toFixed(2)}%`;
-      c.float ??= c.image.animate?.({ translate: [`0 -${far}`, `0 ${far}`] }, { duration: FLOAT * 1000, delay: -i * 1870, direction: 'alternate', iterations: Infinity, easing: 'cubic-bezier(0.37, 0, 0.63, 1)' });
-      c.float?.play();
-    });
-  }
-  const floated = (c) => (1 - 2 * (c.float?.effect.getComputedTiming().progress ?? 0.5)) * SWING * c.wide;
-
-  const pageOf = (e) => new V(e.clientX - W / 2, H / 2 - e.clientY, 0);
-  const turn = new Q(), spot = new V();
-  /** The real ones on the canvas, furthest first; a picture where it has got to. */
-  function draw() {
-    const real = [];
-    for (const c of bodies) {
-      c.half = c.full; const beam = 2 * c.half * (1 + c.at.z / NEARER);
-      if (c.flat || c.back) {
-        const to = `translate(${(c.at.x - c.x).toFixed(2)}px, ${(c.y - c.at.y).toFixed(2)}px) rotate(${(-c.tilt).toFixed(4)}rad) scale(${(beam / 2 / c.wide).toFixed(4)})`;
-        if (to !== c.drawnAt) c.image.style.transform = c.drawnAt = to;
-      }
-      if (!c.flat && Math.abs(c.at.y) < H * 0.5 + beam && Math.abs(c.at.x) < W * 0.5 + beam) {
-        spot.copy(c.at).y += floated(c); c.real.place(spot, turn.copy(BACK_HOME).then(c.q), beam, clock, c.lit); real.push(c);
-      }
-    }
-    if (!set) return;
-    if (set.canvas.hidden === !!real.length) set.canvas.hidden = !real.length;
-    if (!real.length) return;
-    if (air_ !== breath && breath) { air_ = breath; set.drawn.sky(breath.image, breath.bg, VEIL); }      // what a clear one shows behind it
-    set.drawn.draw(real.sort((a, b) => (a === front) - (b === front) || a.at.z - b.at.z).map((c) => c.real));
-    for (const c of real) if (!c.back && c.image.style.visibility !== 'hidden') { c.image.style.visibility = 'hidden'; c.image.style.opacity = '0'; }
-  }
-  function tick(now) {
-    frame = requestAnimationFrame(tick);
-    const real = (now - then) / 1000, dt = Math.min(0.05, real); then = now; clock += dt;
-    holding = field.held ? holding + dt : 0; const at = field.held ?? field.hot; if (at) { want(at); live(at); }
-    for (const c of bodies) { if (!(c.still > 0)) c.full += (c.goal - c.full) * (1 - Math.exp(-dt * c.quick)); c.lit += ((field.hot === c || front === c ? 1 : 0) - c.lit) * (1 - Math.exp(-dt * 9)); }
-    const parts = Math.max(1, Math.ceil(dt / 0.009)); for (let k = 0; k < parts; k++) field.step(dt / parts);
-    for (const c of bodies) if (!c.flat) settle(c, dt);
-    draw();
-    if (still_()) { sleep(); return; }
-    // Too much for this card (and not only a block being made): drawn less finely, and where even that is slow, fewer of them.
-    if (!set || set.busy || bodies.every((c) => c.flat)) { frames = spent = 0; return; }
-    spent += Math.min(real, 0.25); if (++frames < 16) return;
-    const each = spent / frames; frames = spent = 0;
-    if (each < SLOW) return;
-    if (sharp > 1) { most = Math.max(1, sharp * 0.75); grain(); } else many = Math.max(1, many >> 1);
-  }
-  /** All of them pictures, each in its place: there is nothing to do until one is touched. */
-  function still_() {
-    if (leaving || field.held || field.hot) return false;
-    for (const c of bodies) if (!c.flat || c.still > 0 || c.v.length > 1.5 || Math.abs(c.w.z) > 0.02 || Math.abs(c.tilt) > 0.002 || Math.abs(c.goal - c.full) > 0.05 || Math.hypot(c.at.x - c.home.x, c.at.y - c.home.y, c.at.z) > 0.3) return false;
-    for (const c of bodies) { c.at.copy(c.home); c.v.set(0, 0, 0); c.w.set(0, 0, 0); c.tilt = c.lit = c.dent = c.dentV = 0; c.full = c.goal; }
-    draw(); return true;
-  }
-  const wake = () => { clearTimeout(spare); if (!frame && moves && !document.hidden) { then = performance.now(); frames = spent = 0; frame = requestAnimationFrame(tick); } };
-  const sleep = () => { cancelAnimationFrame(frame); frame = 0; clearTimeout(spare); if (!gone && !leaving && !touch) spare = setTimeout(prepare, SPARE); };
-  /** With a mouse, and nothing going on, the next block is made ready for when it is pointed at. */
-  async function prepare() {
-    if (frame || gone || document.hidden) return;
-    if (!set) { const got = await (made ??= build().catch(() => null)); if (!got || gone || frame) return; if (!set) take_(got); }
-    const c = set.tired || set.busy ? null : bodies.find((one) => !one.asked);
-    if (c) { await free(); if (!frame && !gone) set.want(c); }
+  /** The air of the theme the site has now, for as long as this is open. */
+  function ground() {
+    const { sky, bg, ink } = here.slot.dataset;
+    root.style.setProperty('--sky-bg', bg); root.style.setProperty('--sky-ink', ink);
+    air.style.backgroundImage = sky ? `url("${sky}")` : '';
   }
   const rest = (on_) => { const at = scene(); if (!at || on_ === asleep) return; asleep = on_; if (on_) at.putAway(); else at.bringBack(document.querySelector('#rail a[aria-current="true"]')?.dataset.id); };
 
-  /** Where each block of the gallery stands in the triangle: every so many of its blocks, all the way round. */
-  function placesInTriangle() {
-    const at = before?.at, n = bodies.length;
-    if (!at) { const x = button?.width ? button.left + button.width / 2 : W / 2, y = button?.width ? button.top + button.height / 2 : H / 2; return { half: 3, at: bodies.map((_, i) => new V(x - W / 2 + Math.cos(i) * 9, H / 2 - y + Math.sin(i) * 9, 0)) }; }
-    return { half: before.half, at: bodies.map((_, i) => { const p = at[Math.round((i * at.length) / n) % at.length]; return new V(p.x - W / 2, H / 2 - p.y, 0); }) };
+  /** As many to a row as lets them be largest and still all be seen. */
+  function fit() {
+    const W = root.clientWidth, H = root.clientHeight;
+    // A phone's browser puts its bars away and brings them back: the blocks do not change size for that.
+    if (!(touch && W === wide && Math.abs(H - high) < 130)) {
+      wide = W; high = H;
+      const n = blocks.length, room = { w: Math.min(W - 24, 1320), h: H - 92 };
+      let best = { cell: 0, cols: 3 };
+      for (let cols = 2; cols <= n; cols++) { const size = Math.min(room.w / cols, room.h / Math.ceil(n / cols) - 20, 230); if (size > best.cell + 0.5) best = { cell: size, cols }; }
+      cell = Math.floor(Math.max(92, best.cell));
+      list.style.setProperty('--cell', `${cell}px`); list.style.setProperty('--cols', best.cols);
+    }
+    const from_ = root.scrollTop, places = blocks.map((b) => b.round.parentElement.getBoundingClientRect());
+    blocks.forEach((b, i) => { b.hx = places[i].left + places[i].width / 2; b.hy = places[i].top + places[i].height / 2 + from_; });
   }
+
+  // ---------------------------------------------------------------- after the hand
+  const wake = () => { if (!frame && moves && !gone && !document.hidden) { then = performance.now(); frame = requestAnimationFrame(tick); } };
+  const sleep = () => { cancelAnimationFrame(frame); frame = 0; };
+  function tick(now) {
+    frame = requestAnimationFrame(tick);
+    const dt = Math.min(0.05, (now - then) / 1000), parts = Math.max(1, Math.ceil(dt / 0.008)), h = dt / parts, top = root.scrollTop; then = now;
+    // Where they make room: under the hand, or about the one it holds, or about the one the keyboard is on.
+    const spot = leaving ? null : held ? { x: held.hx + held.x, y: held.hy + held.y } : near ? { x: near.x, y: near.y + top } : hot ? { x: hot.hx, y: hot.hy } : null;
+    let busy = false;
+    for (const b of blocks) {
+      let x = 0, y = 0, s = 1; const mine = b === held;
+      if (mine) { x = near.x - held.gx - b.hx; y = near.y + top - held.gy - b.hy; s = 1 + GROWS; }
+      else if (spot && b.free) {
+        const dx = b.hx - spot.x, dy = b.hy - spot.y, d = Math.hypot(dx, dy) / cell, push = b === hot ? 0 : ROOM * cell * Math.exp(-((d - 0.9) ** 2) * 1.6);
+        if (d > 0) { x = dx / (d * cell) * push; y = dy / (d * cell) * push * 0.4; }
+        s = b === hot ? 1 + GROWS : 1;
+      }
+      const { k, c } = mine ? HAND : b.thrown ? LEFT : FOLLOW, to = b === hot && !leaving && b.sheet ? 1 : 0;
+      for (let p = 0; p < parts; p++) {
+        b.vx += ((x - b.x) * k - b.vx * c) * h; b.vy += ((y - b.y) * k - b.vy * c) * h; b.vs += ((s - b.s) * k - b.vs * c) * h;
+        b.x += b.vx * h; b.y += b.vy * h; b.s += b.vs * h;
+        b.vt += ((to - b.turn) * ROUND.k - b.vt * ROUND.c) * h; b.turn = clamp(b.turn + b.vt * h, 0, 1);
+      }
+      const there = Math.abs(x - b.x) < 0.05 && Math.abs(y - b.y) < 0.05 && Math.abs(s - b.s) < 0.0005 && Math.hypot(b.vx, b.vy) < 1 && Math.abs(b.vs) < 0.01;
+      if (there) { b.x = x; b.y = y; b.s = s; b.vx = b.vy = b.vs = 0; b.thrown = false; } else busy = true;
+      if (Math.abs(to - b.turn) < 0.0008 && Math.abs(b.vt) < 0.01) { b.turn = to; b.vt = 0; } else busy = true;
+      if (b.free) { const set = there && x === 0 && y === 0 && s === 1 ? '' : `translate(${b.x.toFixed(2)}px, ${b.y.toFixed(2)}px) scale(${b.s.toFixed(4)})`; if (set !== b.set) b.one.style.transform = b.set = set; }
+      show(b, b.turn);
+    }
+    if (!busy) sleep();
+  }
+  /** The one the hand, or the keyboard, is on. */
+  function point(b) {
+    if (b === hot || leaving) return;
+    hot?.slot.classList.remove('is-hot'); hot = b; hot?.slot.classList.add('is-hot');
+    if (hot) { airOf(hot); if (moves) { const one = hot; unpack(one).then(() => { if (one === hot) wake(); }); } }
+    wake();
+  }
+  function airOf(b) { const { sky, bg } = b.slot.dataset; if (!b.aired) { b.aired = true; b.round.style.backgroundColor = bg; if (sky) b.round.style.backgroundImage = `url("${sky}")`; } }
+  /** With a mouse and nothing else to do, the films are fetched before they are asked for, one after another. */
+  async function ahead() {
+    if (touch || !moves || navigator.connection?.saveData) return;
+    for (const b of blocks) { if (gone || leaving) return; airOf(b); await film(b); }
+  }
+
+  // ---------------------------------------------------------------- the flights
+  /** Which place in the triangle each comes out of: those nearest to their own, no two ways crossing more than they must. */
+  function places() {
+    if (!triangle) return null;
+    const { at, half } = triangle, n = blocks.length, from_ = blocks.map((_, i) => at[Math.round((i * at.length) / n) % at.length]), way = (b, p) => (b.hx - p.x) ** 2 + (b.hy - root.scrollTop - p.y) ** 2;
+    for (let better = true, tries = 0; better && tries < 40; tries++) {
+      better = false;
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (way(blocks[i], from_[j]) + way(blocks[j], from_[i]) < way(blocks[i], from_[i]) + way(blocks[j], from_[j]) - 1) { [from_[i], from_[j]] = [from_[j], from_[i]]; better = true; }
+    }
+    return blocks.map((b, i) => `translate(${(from_[i].x - b.hx).toFixed(1)}px, ${(from_[i].y - b.hy + root.scrollTop).toFixed(1)}px) scale(${(2 * half / (SHARE * cell)).toFixed(4)})`);
+  }
+  let flights = [];
+  const fly = (b, frames, timing) => { const a = b.one.animate(frames, { fill: 'both', ...timing }); flights.push(a); return a; };
+  function arrive() {
+    const from_ = places(), order = [...blocks].sort((a, b) => a.hy - b.hy || a.hx - b.hx);
+    order.forEach((b, k) => {
+      // (All of them are there at once, in the triangle's stead; then they leave it one after another.)
+      const start = from_?.[b.i], all = OUT.seen + k * OUT.apart + OUT.ms, a = start
+        ? fly(b, [{ transform: start, opacity: 0, easing: 'linear' }, { transform: start, opacity: 1, offset: OUT.seen / all, easing: 'linear' }, { transform: start, opacity: 1, offset: (all - OUT.ms) / all, easing: OUT.ease }, { transform: 'none', opacity: 1 }], { duration: all })
+        : fly(b, [{ transform: 'translate(0, 14px) scale(0.86)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: k * 12, easing: OUT.ease });
+      a.finished.then(() => { if (leaving) return; a.cancel(); b.free = true; wake(); }, () => {});
+    });
+  }
+  /** Where each is now, for a flight that sets out from there. */
+  const standing = () => blocks.map((b) => { const { transform, opacity } = getComputedStyle(b.one); return { transform, opacity }; });
+  const land = () => { flights.forEach((a) => a.cancel()); flights = []; };
 
   // ---------------------------------------------------------------- the way out
   /** @param at_once without the flight: the page is being left, or was come back to */
   async function close({ at_once = false } = {}) {
     if (leaving) return;
-    leaving = true; clearTimeout(turning); breathe(here);
-    root.classList.add('is-flying');
-    if (moves && !at_once) {
-      const { half, at } = placesInTriangle();
-      field.letGo(); field.walls = field.knocks = false; field.home = 58; field.homeDamp = 11;
-      bodies.forEach((c, i) => { c.home.copy(at[i]); c.goal = half; c.quick = 9; c.still = i * 0.012; });
-      wake();
-      await nap(BACK * 500); rest(false);
-      await nap(BACK * 500);
-    } else rest(false);
-    if (!scene()) begin();
-    root.classList.add('is-away');
-    if (!at_once) await nap(calm.matches ? 0 : 300);
+    leaving = true; held = near = null; hot?.slot.classList.remove('is-hot'); hot = null; wake();
+    if (!at_once) {
+      if (moves) {
+        const now = standing(), to = places(); land();
+        blocks.forEach((b, i) => (to
+          ? fly(b, [now[i], { transform: to[i], opacity: 1, offset: 0.86, easing: 'linear' }, { transform: to[i], opacity: 0 }], { duration: BACK.ms, delay: i * BACK.apart, easing: BACK.ease })
+          : fly(b, [now[i], { transform: 'scale(0.9)', opacity: 0 }], { duration: 220, delay: i * 5, easing: 'ease-in' })));
+        root.classList.remove('is-open'); root.classList.toggle('is-returning', !!to);
+        if (!scene()) begin();
+        await nap(to ? BACK.ms + blocks.length * BACK.apart : 340);
+      } else { root.classList.remove('is-open'); if (!scene()) begin(); }
+    } else if (!scene()) begin();
     finish();
   }
   function finish() {
-    gone = true; sleep(); stops.abort(); if (set) { set.changed = () => {}; set.canvas.remove(); } for (const c of bodies) { picture_(c); c.float?.cancel(); } root.hidden = true; root.style.cursor = '';
-    root.classList.remove('is-away', 'is-flying', 'is-held'); document.documentElement.classList.remove('is-gallery');
+    gone = true; clearTimeout(idle); clearTimeout(holding); sleep(); stops.abort(); land(); root.hidden = true; root.style.cursor = '';
+    for (const b of blocks) { Object.assign(b, { x: 0, y: 0, s: 1, vx: 0, vy: 0, vs: 0, turn: 0, vt: 0, free: false, thrown: false, set: '' }); b.one.style.transform = ''; show(b, 0); }
+    root.classList.remove('is-open', 'is-returning', 'is-held', 'is-taken', 'is-there'); document.documentElement.classList.remove('is-gallery');
     others.forEach((e) => { e.inert = false; });
-    open_ = null;
+    open_ = null; rest(false);
     (from?.checkVisibility?.({ visibilityProperty: true }) ? from : document.getElementById('themes-button'))?.focus({ preventScroll: true });
   }
   function leave() {
@@ -277,73 +225,92 @@ export async function open({ scene = () => null, begin = () => {}, from = null, 
   }
 
   // ---------------------------------------------------------------- one is chosen
-  function take(slot) {
+  function take(b) {
     if (leaving) return;
-    if (slot === here) { leave(); return; }
-    leaving = true; clearTimeout(turning); breathe(slot);
-    const url = new URL(location.href); url.searchParams.delete('themes'); url.searchParams.delete('bending'); url.searchParams.set('theme', slot.dataset.theme);
+    if (b === here) { leave(); return; }
+    const { theme, bg, sky, near: closer } = b.slot.dataset, W = root.clientWidth, H = root.clientHeight;
+    const url = new URL(location.href); url.searchParams.delete('themes'); url.searchParams.delete('bending'); url.searchParams.set('theme', theme);
     // Back, from there, is the page this was opened on.
     const go = () => location.replace(url);
+    airOf(b); b.slot.classList.add('is-hot');
+    leaving = true; held = near = hot = null;
     if (!moves) { go(); return; }
-    const c = front = bodies.find((one) => one.slot === slot); if (c.flat) c.image.style.willChange = 'auto';      // (drawn anew as it grows, not enlarged)
-    root.classList.add('is-flying'); slot.classList.add('is-taken');
-    field.letGo(); field.walls = false;
-    for (const other of bodies) if (other !== c) {
-      const away = other.at.clone().sub(c.at); away.z = 0; if (away.length < 1) away.set(1, 0, 0); away.unit();
-      other.home.copy(other.at).add(away, W + H); other.v.add(away, 900); other.w.add(new V(-away.y, away.x, 0.3), 5);
-    }
-    c.home.set(0, 0, 0); c.goal = Math.min(W, H) * 0.2; c.quick = 5; c.w.add(new V(0, 0.82, 0.58), 9); field.home = 30; field.homeDamp = 7;
+    // What the new page needs, asked for now.
+    for (const [rel, href, as] of [['modulepreload', b.slot.dataset.scene], ['preload', closer, 'image']]) if (href) document.head.append(Object.assign(document.createElement('link'), as ? { rel, as, href } : { rel, href }));
+    const beam = clamp(Math.min(W, H) * 0.3, 110, 250), top = root.scrollTop, now = standing(); land();
+    const middle = `translate(${(W / 2 - b.hx).toFixed(1)}px, ${(H / 2 - b.hy + top).toFixed(1)}px) scale(${(beam / (SHARE * cell)).toFixed(4)})`;
+    root.classList.add('is-taken'); b.slot.classList.add('is-chosen');
+    blocks.forEach((o, i) => {
+      if (o === b) { fly(o, [now[i], { transform: middle, opacity: 1 }], { duration: TAKE.ms, easing: TAKE.ease }); return; }
+      const far = Math.hypot(o.hx - b.hx, o.hy - b.hy) / Math.hypot(W, H), a = o.one.animate([now[i], { transform: `${now[i].transform === 'none' ? '' : now[i].transform} scale(0.8)`, opacity: 0 }], { duration: 200, delay: far * 160, easing: 'ease-in', fill: 'both' }); flights.push(a);
+    });
+    // The round of its air opens from where it is until it is the page.
+    const veil = Object.assign(document.createElement('div'), { className: 'gallery__next' }), x = b.hx, y = b.hy - top, reach = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) + 20;
+    veil.style.backgroundColor = bg; if (sky) veil.style.backgroundImage = `url("${sky}")`;
+    air.after(veil);
+    veil.animate([{ clipPath: `circle(${(0.5 * cell).toFixed(0)}px at ${x.toFixed(0)}px ${y.toFixed(0)}px)` }, { clipPath: `circle(${reach.toFixed(0)}px at ${x.toFixed(0)}px ${y.toFixed(0)}px)` }], { duration: TAKE.ms, easing: TAKE.ease, fill: 'both' });
+    try { sessionStorage.setItem(CARRIED, JSON.stringify({ theme, src: closer || b.image.src, sky, wide: Math.round(beam * STILL), at: Date.now() })); } catch { /* it is not carried over */ }
     wake();
-    setTimeout(go, TAKEN * 1000);
+    setTimeout(go, TAKE.go);
   }
 
+  // ---------------------------------------------------------------- the hand, and the keys
+  const of = (e) => { const slot = e.target.closest?.('.gallery__themes li'); return slot ? blocks.find((b) => b.slot === slot) : null; };
   on(shut, 'click', (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); leave(); });
   on(list, 'click', (e) => {
-    if (field.dragged && e.detail) { e.preventDefault(); field.dragged = false; return; }
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-    // A block may be away from its place when it is pressed.
-    const slot = (e.detail && moves && field.under(pageOf(e))?.c.slot) || e.target.closest('li');
-    if (slot) { e.preventDefault(); take(slot); }
+    if (dragged && e.detail) { e.preventDefault(); dragged = false; return; }
+    const b = of(e); if (!b || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault(); take(b);
   });
-  on(root, 'pointerdown', (e) => { if (moves && !leaving && !(e.button || e.ctrlKey || e.metaKey || shut.contains(e.target))) field.down(e, pageOf(e)); });
-  // (A hand that has only just pressed the button has not pointed at anything here.)
-  on(window, 'pointermove', (e) => { if (!stirred && e.movementX ** 2 + e.movementY ** 2 < 5) return; stirred = true; if (moves && !leaving && e.isPrimary && (field.held || e.pointerType === 'mouse')) field.moved(e, pageOf(e)); }, { passive: true });
-  on(window, 'pointerup', (e) => field.up(e)); on(window, 'pointercancel', (e) => field.up(e));
+  on(root, 'pointerdown', (e) => {
+    dragged = false; const b = of(e); if (!b || leaving || e.button || e.ctrlKey || e.metaKey) return;
+    if (e.pointerType !== 'mouse') { airOf(b); b.slot.classList.add('is-hot'); pressed = b; clearTimeout(holding); holding = setTimeout(() => { if (pressed === b) point(b); }, HOLD); return; }
+    if (moves && b.free) b.grip = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  let stirred = false;
+  on(root, 'pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || leaving) return;
+    // (A hand that has only just pressed the button has not pointed at anything here.)
+    if (!stirred && e.movementX ** 2 + e.movementY ** 2 < 2) return; stirred = true;
+    near = { x: e.clientX, y: e.clientY };
+    const gripped = hot?.grip;
+    if (gripped && !held && Math.hypot(near.x - gripped.x, near.y - gripped.y) > DRAG) {
+      held = hot; dragged = true; held.gx = gripped.x - held.hx - held.x; held.gy = gripped.y + root.scrollTop - held.hy - held.y; root.classList.add('is-held'); root.setPointerCapture(e.pointerId);
+    }
+    if (!held) point(of(e)); wake();
+  }, { passive: true });
+  const letGo = (e) => {
+    for (const b of blocks) b.grip = null;
+    if (e.pointerType !== 'mouse') { clearTimeout(holding); if (pressed && !leaving) { if (pressed !== hot) pressed.slot.classList.remove('is-hot'); point(null); } pressed = null; return; }
+    if (!held) return;
+    held.thrown = true; held = null; root.classList.remove('is-held'); wake();
+  };
+  on(window, 'pointerup', letGo); on(window, 'pointercancel', letGo);
+  on(root, 'pointerleave', () => { if (held) return; near = null; point(null); });
   on(list, 'dragstart', (e) => e.preventDefault());
-  on(document.documentElement, 'pointerleave', () => field.left());
-  // Touched, a wall that all fits is for throwing, not for scrolling.
-  on(root, 'touchmove', (e) => { if (e.cancelable && field.held && (field.dragged || root.scrollHeight <= root.clientHeight + 1)) e.preventDefault(); }, { passive: false });
-  on(list, 'pointerover', (e) => { if (stirred && e.pointerType === 'mouse' && !field.held) lookAt(e.target.closest('li')); });
-  on(list, 'focusin', (e) => { const slot = e.target.closest('li'); if (!e.target.matches(':focus-visible')) return; lookAt(slot); const c = bodies.find((one) => one.slot === slot); if (c && moves) field.nod(c); });
+  on(list, 'contextmenu', (e) => { if (pressed) e.preventDefault(); });      // (a held finger is not asking for the link's menu)
+  on(list, 'focusin', (e) => { if (e.target.matches(':focus-visible')) { near = null; point(of(e)); } });
   on(window, 'keydown', (e) => {
     if (e.key === 'Escape') leave();
     else {
-      const at = slots.findIndex((slot) => slot.contains(document.activeElement)), across = Math.max(1, slots.filter((slot) => slot.offsetTop === slots[0].offsetTop).length);
+      const slots = blocks.map((b) => b.slot), at = slots.findIndex((slot) => slot.contains(document.activeElement)), across = Math.max(1, slots.filter((slot) => slot.offsetTop === slots[0].offsetTop).length);
       const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: across, ArrowUp: -across }[e.key];
       if (!step) { e.stopPropagation(); return; }
-      slots[at < 0 ? slots.indexOf(here) : clamp(at + step, 0, slots.length - 1)].querySelector('a').focus();
+      slots[at < 0 ? here.i : clamp(at + step, 0, slots.length - 1)].querySelector('a').focus();
     }
     e.preventDefault(); e.stopPropagation();   // these keys are the scene's otherwise (src/input.js)
   }, { capture: true });
   on(window, 'popstate', () => close());
-  on(window, 'pageshow', (e) => { if (e.persisted) { leaving = false; close({ at_once: true }); } });
-  on(window, 'resize', size);
-  on(root, 'scroll', scrolled, { passive: true });
+  on(window, 'pageshow', (e) => { if (e.persisted) { leaving = false; root.querySelector('.gallery__next')?.remove(); root.querySelector('.is-chosen')?.classList.remove('is-chosen'); close({ at_once: true }); } });
+  on(window, 'resize', () => { fit(); wake(); });
   on(document, 'visibilitychange', () => (document.hidden ? sleep() : wake()));
 
   // ---------------------------------------------------------------- the way in
-  root.classList.remove('is-taken'); for (const slot of slots) slot.classList.remove('is-taken', 'is-hot');
-  size();
-  if (moves) {
-    const { half, at } = placesInTriangle();
-    bodies.forEach((c, i) => {
-      c.v.set(0, 0, 0); c.dent = c.dentV = c.lit = c.tilt = 0; c.quick = 4; c.at.copy(at[i]); c.full = half; c.still = 0.12 + i * APART;
-      c.q.copy(HOME); c.w.set(0, 0, 0); c.image.style.willChange = '';
-    });
-    float(); draw(); wake();
-  }
-  requestAnimationFrame(() => root.classList.remove('is-away'));
-  here.querySelector('a').focus({ preventScroll: true });
   rest(true);
+  fit();
+  if (moves) arrive();
+  root.focus({ preventScroll: true });
+  requestAnimationFrame(() => root.classList.add('is-open'));
+  idle = setTimeout(() => { root.classList.add('is-there'); ahead(); }, 1200);
 }
 export const close = () => open_?.close();

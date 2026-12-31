@@ -1,8 +1,8 @@
 {
  "about": "Made by design/homepage-demo/tools/build.mjs. Do not edit: edit the sources and run it again.",
  "files": {
-  "home/src/main.js": "main-YP2PF6ZZ.js",
-  "home/src/view.js": "view-NCF5TSIG.js",
+  "home/src/main.js": "main-RK2V2XML.js",
+  "home/src/view.js": "view-2PDOSNCQ.js",
   "site/themes/agate/scene.js": "agate-3501896dd9.js",
   "site/themes/anthropic/scene.js": "anthropic-6f24c2647f.js",
   "site/themes/apple/scene.js": "apple-79ec9acc08.js",
@@ -30,37 +30,37 @@
  },
  "preload": {
   "scene": [
-   "main-YP2PF6ZZ.js",
+   "main-RK2V2XML.js",
    "part-AJJ3ULMT.js",
-   "part-RDNFSQ2W.js",
-   "part-NMOBTRPY.js",
+   "part-FIXGBXAV.js",
+   "part-UTNMMXXR.js",
    "part-DIMBRA3N.js",
-   "part-XGKK7GBU.js",
-   "part-HQQ6N6GN.js",
+   "part-ZFKJTN2U.js",
    "part-YODDRM2D.js",
    "part-QCGFJMPV.js",
-   "view-NCF5TSIG.js"
+   "part-D5AF5O6L.js",
+   "view-2PDOSNCQ.js"
   ],
   "list": [
-   "view-NCF5TSIG.js",
+   "view-2PDOSNCQ.js",
    "part-YODDRM2D.js",
    "part-AJJ3ULMT.js"
   ]
  },
  "from": {
-  "flint/flint.js": "51a240d948",
-  "home/src/app.js": "88c509a53b",
+  "flint/flint.js": "6dac9f14c7",
+  "home/src/app.js": "7776e5b3ae",
   "home/src/backdrop.js": "b73ff43e58",
   "home/src/bending.js": "474f905ccc",
-  "home/src/blocks.js": "11e7341e8e",
   "home/src/body.js": "0ed067e6d1",
+  "home/src/carried.js": "6f3cc63f42",
   "home/src/config.js": "300ef5711b",
   "home/src/content.js": "aae4db9487",
   "home/src/door.js": "83207b66ab",
   "home/src/dust.js": "43c8afb1f8",
   "home/src/echo.js": "e70e92d042",
-  "home/src/frame.js": "ffc976307b",
-  "home/src/gallery.js": "f5283561fa",
+  "home/src/frame.js": "cfe155f3fb",
+  "home/src/gallery.js": "92c7f35698",
   "home/src/glsl.js": "a9a4591c43",
   "home/src/glyphTexture.js": "328e6ec2aa",
   "home/src/glyphs.js": "7c94b6cbee",
@@ -116,8 +116,6 @@
   "site/themes/ukiyo/scene.js": "92fcb133f4",
   "site/themes/velvet/scene.js": "1f053cfbaf",
   "site/themes/wood/scene.js": "71b33a4ce9",
-  "site/themes/worlds/scene.js": "050e4dfc1e",
-  "site/works/bodies.js": "d598dab158",
-  "site/works/turn.js": "75197340ed"
+  "site/themes/worlds/scene.js": "050e4dfc1e"
  }
 }

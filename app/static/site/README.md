@@ -64,22 +64,29 @@ a head of its own includes it before its stylesheets.
 ### All themes
 
 The switcher's last button opens the gallery (`templates/partials/_gallery.html`, `static/home/src/gallery.js`): the triangle
-comes apart and each block becomes one of another theme, to brush, throw or press. They are the themes' real blocks:
-`static/home/src/blocks.js` builds one corner block of each with the same code as the homepage. The physics is that of `/apps`
-(`static/site/works/bodies.js`).
+comes apart and each block glides to a place of its own as one of another theme. The one pointed at makes a quarter turn in front
+of a round of its own air, and can be dragged and let go; on a phone a finger held on one turns it. When one is chosen its round
+opens until it is the page, and the block waits in the middle of the new page (`static/home/src/carried.js`) until the scene is ready.
 
-What hangs there is a still of each block, floated by the browser itself, so at rest the page draws nothing. The real block is
-built when a hand goes for it, takes the still's place while it is held or spinning, and gives it back when it has come to rest.
-The scene behind sleeps meanwhile, and on a page opened at `?themes=all` it is not fetched until the gallery is closed. The air
-behind is a picture too. Stills and air are kept in `static/site/gallery/`; make them again when a theme's look changes:
+Nothing is drawn in WebGL there. The blocks are the themes' real ones, but as pictures and films made ahead, because building a
+theme's shaders can freeze a page for a second. For each theme `static/site/gallery/` holds:
+
+* `<theme>.webp`: its block, and `<theme>-near.webp`, the same larger, for when it is chosen;
+* `<theme>-turn.webp`: a sheet of 24 pictures of it making a quarter turn, fetched while the visitor looks about (with a finger: only
+  the one it rests on);
+* `<theme>-sky.webp`: its air.
+
+`static/home/src/blocks.js` builds one corner block of each with the same code as the homepage, for these pictures only. Make them
+again when a theme's look changes:
 
     node design/homepage-demo/tools/theme-gallery.mjs wood --url http://localhost:5055
 
-What the screen costs a phone is checked by
+The scene behind sleeps while the gallery is open, and on a page opened at `?themes=all` it is not fetched until the gallery is
+closed. What every part of it costs, the way in, rest, pointing, the way out and a choice, is checked on a slowed-down computer and phone by
 
     node design/homepage-demo/tools/gallery-speed.mjs --url http://localhost:5055
 
-A theme without a still stands there as its icon. Which corner a theme shows is `TAKEN` in `blocks.js`.
+A theme without pictures stands there as its icon. Which corner a theme shows is `TAKEN` in `blocks.js`.
 
 ### What a page loads
 

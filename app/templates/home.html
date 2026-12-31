@@ -83,6 +83,18 @@
     <img src="{{ asset_url(home_still.path ~ home_still.last ~ '.webp') }}" alt="" fetchpriority="high" decoding="async"></picture>
   {%- endif %}
   <canvas id="stage" aria-hidden="true"></canvas>
+  {#- The block chosen among all the themes stands here at once, while the scene is built (static/home/src/carried.js). #}
+  <script>
+    (function () {
+      var root = document.documentElement, kept;
+      try { kept = JSON.parse(sessionStorage.getItem('tribar:carried')); sessionStorage.removeItem('tribar:carried'); } catch (e) { return; }
+      if (!kept || kept.theme !== root.dataset.theme || Date.now() - kept.at > 20000 || !root.classList.contains('gl')) return;
+      var image = new Image(); image.id = 'carried'; image.alt = ''; image.decoding = 'sync'; image.style.setProperty('--wide', kept.wide + 'px'); image.src = kept.src;
+      document.body.appendChild(image);
+      var still = document.querySelector('.still');      // (its air as the last page left it, until the place itself is there)
+      if (still && kept.sky) still.style.background = 'center / cover url(' + JSON.stringify(kept.sky) + ')';
+    })();
+  </script>
 
   <header class="masthead" id="masthead">
     <h1 class="name"><a href="{{ url_for('public.index') }}" id="home" aria-label="{{ person.name }}, home">{{ person.name }}</a></h1>
