@@ -105,6 +105,10 @@
 //              look     vec4 sheerAt(SheerIn s): its light (linear), and how much of what is behind it hides. Never less than the
 //                       light itself hides: so it shows on a pale sky too. markAt(own, block, isStep) is how far the work's mark is.
 //            Lay the far strands down first: they are drawn in order.
+//              volume   vec4 volumeAt(VolumeIn v), if it has one: what fills the block's room, as one pixel sees through it: its light (linear) and
+//                       how much it hides, as sheerAt. It lies under the strands. strandAt is asked for it too, as strand -1: `at` is then how far
+//                       past the block's outline it reaches (to each side, down, up: none of it 0), or left at 0 for none; one and two are the same all over.
+//                       It can ask insideOf(from, way, box) for where the ray is in a box, and stirAt(p) for noise at the price of one read of a texture.
 //
 //   echo     false: a flight leaves no outlines of its box in the air (src/echo.js); a form that is no box wants none
 //
@@ -389,6 +393,16 @@ export const BODY_GLSL = /* glsl */ `
     vec3 own;                // the point, in the block's own axes
     vec4 one, two;           // what strandAt said
     float block, isStep, time, near, wake;
+  };
+  // A pixel of the window on a block's volume (sheer.volume), in the block's own axes. Every ray goes the same way; nothing here says how far off the block is.
+  struct VolumeIn {
+    vec3 from, way;          // the ray: where it crosses the plane through the block's middle that faces the eye, and which way it goes on
+    vec2 at;                 // the same point on the screen, beams from the block's middle: right, up
+    vec3 ext;                // the block's half extents
+    vec3 right, rise, eye;   // the screen's right, its up, the way to the eye
+    vec4 one, two;           // what strandAt said
+    float block, isStep, time, near, wake;
+    float grain;             // 0..1, another in each pixel: where its steps start, so that they do not show as shells
   };
   // What it gives back, in linear light. The scene dims the tone when another work is presented, never the glow.
   struct Lit {

@@ -48,6 +48,8 @@
 //   4. all of them but the near end's, where they stand;
 //   5. the far start's solid blocks restated once more, in depth alone, and the near end's strands against that;
 //   6. the far start's strands restated, where the stencil has a solid of the near end.
+// Such a block may also be a volume (sheer.volume): its room is looked into through one rectangle that faces the eye, laid down
+// before its strands, and marched in the block's own axes, a few steps, through noise that was made once (stirTexture).
 // A block with no body shades nothing beside it and throws no shadow (standBeside).
 //
 // Paradox rule: as in the stone. What a look is given is the block's own (its rest position, its normal,
@@ -329,11 +331,44 @@ function listSoft(g, slots) {
   a.needsUpdate = true;
 }
 
+/** What stirs in a block with no body (sheer.volume): a cube of noise that tiles, smooth, made once: four fields of it, the same one
+ *  read from four places, so a look gets a push each way and a thickness for one read of a texture. */
+const STIR = 32;
+let stirred = null;
+function stirTexture() {
+  if (stirred) return stirred;
+  const N = STIR, field = new Float32Array(N ** 3); let seed = 7;
+  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (const [cells, weight] of [[4, 1], [8, 0.5]]) {
+    // Slopes at the corners of cells x cells x cells, and between them a smooth way from one to the next.
+    const slope = Float32Array.from({ length: cells ** 3 * 3 }, () => random() * 2 - 1), step = N / cells;
+    const low = new Uint8Array(N), high = new Uint8Array(N), part = new Float32Array(N), ease = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const x = (i + 0.5) / step; low[i] = x; high[i] = (low[i] + 1) % cells; const t = part[i] = x - low[i]; ease[i] = t * t * t * (t * (t * 6 - 15) + 10); }
+    const dot = (x, y, z, a, b, c) => { const o = (x + cells * (y + cells * z)) * 3; return slope[o] * a + slope[o + 1] * b + slope[o + 2] * c; };
+    for (let z = 0, o = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, o++) {
+      const x0 = low[x], x1 = high[x], y0 = low[y], y1 = high[y], z0 = low[z], z1 = high[z], a = part[x], b = part[y], c = part[z], u = ease[x], v = ease[y], w = ease[z];
+      const row = (Y, Z, B, C) => { const l = dot(x0, Y, Z, a, B, C); return l + u * (dot(x1, Y, Z, a - 1, B, C) - l); };
+      const near = row(y0, z0, b, c), far = row(y0, z1, b, c - 1), n = near + v * (row(y1, z0, b - 1, c) - near), f = far + v * (row(y1, z1, b - 1, c - 1) - far);
+      field[o] += weight * (n + w * (f - n));
+    }
+  }
+  const data = new Uint8Array(N ** 3 * 4), M = N - 1;
+  for (let z = 0, o = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (const k of [0, 11, 19, 26]) {
+    const v = field[((x + k) & M) + N * (((y + k * 5) & M) + N * ((z + k * 3) & M))];
+    data[o++] = 255 * Math.min(1, Math.max(0, 0.5 + 0.62 * v));
+  }
+  stirred = new THREE.Data3DTexture(data, N, N, N);
+  stirred.minFilter = stirred.magFilter = THREE.LinearFilter; stirred.wrapS = stirred.wrapT = stirred.wrapR = THREE.RepeatWrapping; stirred.needsUpdate = true;
+  return stirred;
+}
+
 /** The strands of a block with no body: `strands` strips of `steps` pieces, four points across (the glow's edge, the core's two, the
  *  glow's other edge), one instance a block. position: how far along (0..1), across (-1..1), which strand. */
 const sheerOf = (body, lite) => (lite ? { ...body.sheer, ...body.sheer.lite } : body.sheer);
-function sheerGeometry({ strands, steps, core = 0.14 }) {
+function sheerGeometry({ strands, steps, core = 0.14, volume }) {
   const position = [], index = [], across = [-1, -core, core, 1];
+  // Under them all, the window its volume is looked at through: a rectangle, strand -1.
+  if (volume) { for (const [x, y] of [[0, -1], [1, -1], [1, 1], [0, 1]]) position.push(x, y, -1); index.push(0, 1, 2, 0, 2, 3); }
   for (let k = 0; k < strands; k++) for (let i = 0; i <= steps; i++) {
     const at = position.length / 3;
     for (const v of across) position.push(i / steps, v, k);
@@ -643,6 +678,11 @@ const sheerVaryings = /* glsl */ `
   varying vec2 vPlace;         // screen x, y from the clearest air
   flat varying vec4 vWhose;    // which body it is; its slot; how awake it is; the light's nearness
 `;
+// ...and what the window of a volume tells its pixels of the block it is in (src/theme.js VolumeIn).
+const volumeVaryings = (body) => (body.sheer.volume ? /* glsl */ `
+  flat varying vec4 vExt;      // the half extents; 1: this is such a window
+  flat varying vec3 vRight, vRise;
+` : '');
 const sheerVertexShader = (body, count, lite) => /* glsl */ `
   ${lite ? '#define LITE 1' : ''}
   #define STRANDS ${sheerOf(body, lite).strands}.0
@@ -657,7 +697,7 @@ const sheerVertexShader = (body, count, lite) => /* glsl */ `
   uniform float uLantern;
   ${passingChunk(count)}
   attribute float aBlock;      // a slot
-  ${sheerVaryings}
+  ${sheerVaryings}${volumeVaryings(body)}
   ${noteChunk(body)}
   ${body.sheer.strand}
   void main() {
@@ -677,6 +717,15 @@ const sheerVertexShader = (body, count, lite) => /* glsl */ `
     vec3 at = vec3(0.0);
     vOne = vTwo = vec4(0.0);
     strandAt(s, at, vOne, vTwo);
+    ${body.sheer.volume ? /* glsl */ `
+    vExt = vec4(s.ext, 0.0); vRight = s.right; vRise = s.rise;
+    if (position.z < -0.5 && at != vec3(0.0)) {
+      // How far past the block's outline it reaches (at: to the sides, down, up); it hangs a little before the block's middle: behind
+      // any solid block that is nearer than this one, before any that is farther (their corners stand 0.29 beams apart).
+      vec2 span = vec2(dot(s.ext, abs(s.right)), dot(s.ext, abs(s.rise)));
+      at = s.right * (position.x * 2.0 - 1.0) * (span.x + at.x) + s.rise * (position.y < 0.0 ? -span.y - at.y : span.y + at.z) + s.eye * 0.29;
+      vExt.w = 1.0;
+    }` : ''}
     vOwn = at; vAlong = position.xy; vWhose = vec4(trade.x, float(i), s.wake, s.near);
     vec3 vP = turn(q, (A * at.x + U * at.y + W_ * at.z) * s.size);
     vec3 vWorld;
@@ -692,7 +741,7 @@ const sheerFragmentShader = (body, count, lite) => /* glsl */ `
   uniform float uExposure;
   uniform float uDim;
   uniform float uSelected;
-  ${sheerVaryings}
+  ${sheerVaryings}${volumeVaryings(body)}
   ${glyphGLSL(count)}
   /** How far off the edge of the work's mark a point of the tread is (below 0: in a stroke), and never more than MARK_FAR. */
   const float MARK_FAR = ${f(REACH * GLYPH_SIZE / 24)};
@@ -702,13 +751,32 @@ const sheerFragmentShader = (body, count, lite) => /* glsl */ `
     float fit = glyphFit(ext.xyz, A);
     return isStep < 0.5 ? MARK_FAR : glyphAt(block, glyphPlace(A * own.x + U * own.y + (1.0 - A - U) * own.z, A, U), fit) / fit;
   }
+  ${body.sheer.volume ? /* glsl */ `
+  precision highp sampler3D;
+  uniform sampler3D uStir;
+  /** What stirs at a point: four smooth fields, 0..1, that repeat every 1.0; a swell is a quarter of that across. */
+  vec4 stirAt(vec3 p) { return textureLod(uStir, p, 0.0); }
+  /** Where a ray is inside a box: from x to y along it (x > y: nowhere). */
+  vec2 insideOf(vec3 o, vec3 d, vec3 E) { vec3 k = 1.0 / (d + vec3(1.0e-5)), a = -o * k, b = E * abs(k); vec3 n = a - b, f_ = a + b; return vec2(max(n.x, max(n.y, n.z)), min(f_.x, min(f_.y, f_.z))); }
+  ${body.sheer.volume}` : ''}
   ${body.sheer.look}
   void main() {
     vec4 ext = texel(int(vWhose.y + 0.5), 3);
+    vec4 c;
+    ${body.sheer.volume ? /* glsl */ `
+    if (vExt.w > 0.5) {
+      VolumeIn v;
+      v.ext = vExt.xyz; v.right = vRight; v.rise = vRise; v.eye = cross(vRight, vRise);
+      v.at = vec2(dot(vOwn, vRight), dot(vOwn, vRise)); v.from = v.right * v.at.x + v.rise * v.at.y; v.way = -v.eye;
+      v.one = vOne; v.two = vTwo; v.block = vWhose.x; v.wake = vWhose.z; v.near = vWhose.w; v.time = uTime; v.isStep = ext.w;
+      v.grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      c = volumeAt(v);
+    } else` : ''} {
     SheerIn s;
     s.along = vAlong.x; s.side = vAlong.y; s.own = vOwn; s.one = vOne; s.two = vTwo;
     s.block = vWhose.x; s.wake = vWhose.z; s.near = vWhose.w; s.time = uTime; s.isStep = ext.w;
-    vec4 c = sheerAt(s);
+    c = sheerAt(s);
+    }
     float mist = mix(1.0, uMist.z, smoothstep(uMist.x, uMist.y, length(vPlace)));
     float dim = 1.0 - ${f(SHADING.dimSelected)} * uDim * min(abs(vWhose.y - uSelected), 1.0);
     vec3 light = min(toSRGB(c.rgb * mist * dim * uExposure), 1.0);
@@ -1153,7 +1221,7 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
     const make = sheerGeometry(sheerOf(body, lite)), vertexShader = sheerVertexShader(body, count, lite), light = sheerFragmentShader(body, count, lite);
     const over = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
     const of = (slots, restated, more) => {
-      const mesh = new THREE.Mesh(make(Math.max(1, slots.length)), new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRestated: { value: restated } }, vertexShader, fragmentShader: light, ...over, ...more }));
+      const mesh = new THREE.Mesh(make(Math.max(1, slots.length)), new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRestated: { value: restated }, ...(body.sheer.volume ? { uStir: { value: stirTexture() } } : {}) }, vertexShader, fragmentShader: light, ...over, ...more }));
       return { mesh, slots, list: [] };
     };
     const parts = [of(rest.concat(far.filter((i) => !rest.includes(i))), 0, {})];
