@@ -351,6 +351,8 @@ export const INTRO = {
 
 export const LAYOUT = {
   maxDpr: 2,
+  liteDpr: 1.5,        // where a phone starts: up to maxDpr once its frames have proved quick (src/pace.js)
+  liteAir: 0.7,        // on a phone the air, all of it slow and most of it soft, is painted at this share of that
   portraitBelow: 1.05,    // aspect ratio under which the portrait layout is used
   // Landscape: the light rests left of the monument, on the caption's baseline.
   wide: {

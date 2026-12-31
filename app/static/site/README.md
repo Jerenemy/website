@@ -35,8 +35,8 @@ a head of its own includes it before its stylesheets.
   the visit, and choosing the site's own theme clears it. The standalone demo (`design/homepage-demo`)
   takes the same `?theme=<name>` (without one it shows the void).
 * New theme: a folder `themes/<name>/` with a `theme.css` whose `:root { … }` overrides only what
-  changes; it appears in the switcher at once (an empty file named `hidden` beside it keeps it
-  out of the switcher while `?theme=<name>` still shows it). The homepage's interface is drawn in `--world-*`
+  changes; it appears among All themes at once, and in the switcher when it is ticked in `/admin/settings` (an empty file
+  named `hidden` beside it keeps it out of both while `?theme=<name>` still shows it). The homepage's interface is drawn in `--world-*`
   over the scene's air, so a theme whose air is bright sets them dark (`--world-bg` is also what
   the canvas fades from and to, so it should sit near the air's tone), and the light in the scene
   is `--accent`.
@@ -58,6 +58,23 @@ a head of its own includes it before its stylesheets.
   function that builds each block from rounded boxes, studs and carved solids (`lego`, `worlds`). Both light themselves in
   one chunk, `look`. A theme without a `body` is a stone's box, with its own `surface`.
 
+### All themes
+
+The switcher's last button opens the gallery (`templates/partials/_gallery.html`, `static/home/src/gallery.js`): the triangle
+comes apart and each block becomes one of another theme, to brush, throw or press. The physics and the drawing are those of
+`/apps` (`static/site/works/bodies.js` and `cubes.js`). No theme is loaded for it. A block is three pictures of the theme's own
+faces, and the air behind is one more. They are kept in `static/site/gallery/`; make them again when a theme's look changes:
+
+    node design/homepage-demo/tools/theme-cubes.mjs wood --url http://localhost:5055
+
+A theme without pictures stands there as its icon.
+
+### A theme in several forms
+
+`elements` can be made of any one kind of bending. The names and their grouping are `FORMS` in `app/design.py`, in the same order as `FORMS`
+in the theme's `scene.js` (a test compares them). The picker is `templates/partials/_bending.html`; `static/home/src/bending.js` passes the
+choice to the scene's `choose(name, { block, calm })`, which changes the blocks without a reload, starting from `block`. A cookie keeps it.
+
 ### Light and shadow
 
 Shadows are cast by hand, never by a shadow map, because of the paradox rule. Each block knows its neighbours in the
@@ -78,6 +95,10 @@ loop, and across the seam they stand where the picture shows them, so the shadin
 `design/homepage-demo/tools/speed-budget.json` says what a frame of each theme may cost, and `tools/bench.mjs` checks it:
 
     node design/homepage-demo/tools/bench.mjs --url http://localhost:5000
+    node design/homepage-demo/tools/bench.mjs --url http://localhost:5000 --phone
+
+`--phone` measures the picture a phone gets, against its own budgets, and how long the page takes to open on a processor four
+times slower. Give it a few themes at a time (`--themes worlds,glass`), and nothing else to do on the machine.
 
 The cost is in units: the frame's time over the time the same machine takes for a fixed drawing. That makes the
 numbers comparable between machines. `--against old.json` compares with a run saved by `--save old.json`, and `--gpu` uses the
@@ -87,6 +108,8 @@ What keeps a frame cheap, and what a new theme should not undo:
 
 * The air is painted aside, a third of the screen a frame, and shown when a picture is whole (`backdrop.js`). It moves about
   twenty times a second, so draw nothing fast in `airAt`.
+* A touch device gets less of everything (`src/lite.js`): it starts at 1.5 pixels to the point and goes up only if its frames
+  are quick (`pace.js`), its blocks have fewer triangles, and a look can test `LITE` to leave something out.
 * What is the same for every pixel of a block is worked out once, in script, and read from the state texture.
 * Mesh blocks are drawn nearest first, and while they stand square their backs are not drawn at all.
 * `valueNoise3` gives three noises for little more than the price of one. A `look` with several faces should work out only

@@ -120,6 +120,23 @@ function choose(view) {
 }
 for (const b of buttons) b.addEventListener('click', () => choose(b.dataset.view));
 
+// ---------------------------------------------------------------- all the themes
+// The gallery (src/gallery.js) over either view, fetched when a visitor goes for the themes.
+const all = document.getElementById('themes-all');
+const gallery = () => import('./gallery.js');
+async function openGallery(from) {
+  const pushed = !!from;
+  if (pushed) { const url = new URL(location.href); url.searchParams.set('themes', 'all'); history.pushState(history.state, '', url); }
+  try { await (await gallery()).open({ scene: root.classList.contains('gl') ? main?.scene : null, from, pushed }); } catch (err) { console.error(err); if (from) location.reload(); }
+}
+all?.addEventListener('click', (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  openGallery(all);
+});
+document.getElementById('themes')?.addEventListener('pointerenter', () => gallery().then((module) => module.warm()), { once: true });
+if (/[?&]themes=all(&|$)/.test(location.search)) openGallery(null);
+
 show();
 if (listed()) {
   drawMarks();

@@ -35,12 +35,12 @@ poetry install --no-root
 The whole site, homepage world included, can wear a different look. A theme is a folder,
 `app/static/site/themes/<name>/`: `theme.css` overrides the design tokens (`app/static/site/tokens.css`)
 and an optional `scene.js` themes the homepage scene (its blocks' material, its air, its light and its
-dust) through the contract in `app/static/home/src/theme.js`. Every theme on disk appears in the
-switcher at the bottom of the homepage and in every page's foot; `?theme=<name>` on any URL switches
-too, and a cookie keeps the choice for the visit (choosing the site's own theme clears it). `SITE_THEME=<name>` in the
-environment sets the site's theme (`chalk` when unset). A folder holding a file named `hidden` sits out of the switcher but
+dust) through the contract in `app/static/home/src/theme.js`. The switcher, at the bottom of the homepage and in
+every page's foot, holds the few themes ticked in `/admin/settings` (`SHELF` in `app/design.py` until some are). Its last
+button, All themes, opens every theme over the homepage (`/?themes=all`). `?theme=<name>` on any URL switches too, and a cookie keeps the choice for the visit (choosing the site's own theme clears it). `SITE_THEME=<name>` in the
+environment sets the site's theme (`chalk` when unset). A folder holding a file named `hidden` sits out of both but
 still answers to `?theme=<name>` (`nature` and `ice` are hidden this way). Shipped: `chalk` (the default: the void inverted, a light theme), `void` (tokens.css alone, no folder), `wood`, `nature`,
-`ice`, `minecraft`. The guide, with the contract and the rules a theme must keep, is
+`ice`, `minecraft`, `worlds`, `lego`, `jelly`, `glass`, `lantern`, `porcelain`, `ukiyo`, `elements`, `spirit`. The guide, with the contract and the rules a theme must keep, is
 `app/static/site/README.md`, "Themes".
 
 ## Homepage (TRIBAR)

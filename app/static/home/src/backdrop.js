@@ -15,12 +15,14 @@
 // aside, a band a frame, SWEEP bands to a picture, and the frame lays down the last finished one: the air moves some
 // twenty times a second, whole (never half of one moment and half of the next), and costs a frame a third as much.
 import * as THREE from 'three';
-import { PLACE } from './config.js';
+import { PLACE, LAYOUT } from './config.js';
+import { lite } from './lite.js';
 import { GRADE } from './glsl.js';
-import { hook, THEME, VOID_AIR } from './theme.js';
+import { hook, THEME, AIR, VOID_AIR } from './theme.js';
 
 const SWEEP = 3;          // frames a new picture of the air is painted over...
 const EVERY = 1 / 22;     // s: ...and never oftener than this (a fast display takes more frames, not more pictures)
+const SHARE = lite ? LAYOUT.liteAir : 1;   // device pixels it is painted with, a side, of those the frame has
 const f = (v) => v.toFixed(5);
 
 export function createBackdrop() {
@@ -70,18 +72,20 @@ export function createBackdrop() {
   const plane = new THREE.PlaneGeometry(2, 2), lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), studio = new THREE.Scene();
   const painter = new THREE.Mesh(plane, material);
   painter.frustumCulled = false; studio.add(painter);
-  const pictures = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }));
+  const pictures = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }));
   let shown = 0, band = 0, begun = NaN, painted = 0, stale = true;
   const lay = new THREE.ShaderMaterial({
-    uniforms: { uPicture: { value: pictures[0].texture } }, depthTest: false, depthWrite: false,
+    uniforms: { uPicture: { value: pictures[0].texture }, uFrame: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false,
     vertexShader: /* glsl */ `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: /* glsl */ `
       precision highp float;
       precision highp sampler2D;
       uniform sampler2D uPicture;
-      void main() { gl_FragColor = vec4(texelFetch(uPicture, ivec2(gl_FragCoord.xy), 0).rgb, 1.0); }
+      uniform vec2 uFrame;
+      void main() { gl_FragColor = vec4(textureLod(uPicture, gl_FragCoord.xy / uFrame, 0.0).rgb, 1.0); }
     `,
   });
+  AIR.uAir.value = pictures[0].texture; AIR.uAirFrame.value = lay.uniforms.uFrame.value;
   const mesh = new THREE.Mesh(plane, lay);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
@@ -105,7 +109,7 @@ export function createBackdrop() {
       renderer.autoClear = clear;
       uniforms.uTime.value = now;
       band = stale ? 0 : (band + 1) % SWEEP;
-      if (band === 0) { shown = 1 - shown; lay.uniforms.uPicture.value = target.texture; }
+      if (band === 0) { shown = 1 - shown; AIR.uAir.value = lay.uniforms.uPicture.value = target.texture; }
       stale = false;
     },
     /** Its program, built ahead of the first frame (which a target of its own needs, not the page's). */
@@ -120,9 +124,11 @@ export function createBackdrop() {
     /** @param layout the stage layout  @param cx, cy monument centre in CSS px (y down)  @param radius bounding radius in CSS px */
     place(layout, cx, cy, radius) {
       stale = true;
-      uniforms.uViewport.value.set(layout.width * layout.dpr, layout.height * layout.dpr);
-      uniforms.uCenter.value.set(cx * layout.dpr, (layout.height - cy) * layout.dpr);
-      uniforms.uRadius.value = radius * layout.dpr;
+      const dpr = layout.dpr * SHARE;
+      uniforms.uViewport.value.set(layout.width * dpr, layout.height * dpr);
+      uniforms.uCenter.value.set(cx * dpr, (layout.height - cy) * dpr);
+      uniforms.uRadius.value = radius * dpr;
+      lay.uniforms.uFrame.value.set(Math.ceil(layout.width * dpr) / SHARE, Math.ceil(layout.height * dpr) / SHARE);
     },
     dispose() { plane.dispose(); material.dispose(); lay.dispose(); pictures.forEach((p) => p.dispose()); },
   };

@@ -19,6 +19,7 @@ def _default_settings() -> dict:
         "resume_filename": "resume.pdf",
         "theme_default": "",   # empty: the SITE_THEME setting (app/design.py)
         "theme_order": [],     # the switcher's order; themes left out follow (app/design.py)
+        "theme_shelf": [],     # the few the switcher holds; empty: design.py's own few
     }
 
 
@@ -42,6 +43,10 @@ def _merge_defaults(data: dict) -> dict:
     theme_order = data.get("theme_order")
     if isinstance(theme_order, list):
         merged["theme_order"] = [name for name in theme_order if isinstance(name, str)]
+
+    theme_shelf = data.get("theme_shelf")
+    if isinstance(theme_shelf, list):
+        merged["theme_shelf"] = [name for name in theme_shelf if isinstance(name, str)]
 
     updated_at = data.get("updated_at")
     if isinstance(updated_at, str) and updated_at.strip():
@@ -71,6 +76,8 @@ class SiteSettingsStore:
                 current["theme_default"] = str(updates["theme_default"])
             if "theme_order" in updates and updates["theme_order"] is not None:
                 current["theme_order"] = [str(name) for name in updates["theme_order"]]
+            if "theme_shelf" in updates and updates["theme_shelf"] is not None:
+                current["theme_shelf"] = [str(name) for name in updates["theme_shelf"]]
 
             current["updated_at"] = _timestamp()
             self._write(current)

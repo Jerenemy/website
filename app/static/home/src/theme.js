@@ -75,7 +75,7 @@
 //
 //   notes    { count, at(block, k, time) => [x, y, z, w] }: up to `count` things a look must know of each body
 //            and would otherwise work out again at every pixel (where its bubbles are). Asked once a frame, read
-//            back with noteOf(b.block, k).
+//            back with noteOf(b.block, k). `changed()`, optional: true once when they have changed while time stood still.
 //
 //   kind 'mesh': a rigid body per block, built once.
 //   mesh     (kit, block) => void, called per block with { index, count, side, step (-1: a corner), steps,
@@ -84,6 +84,11 @@
 //            travel, up the tread, across]; kit.carve({ half, field, r, seg, grid, part }) a box no machine made, its
 //            surface wherever field(p), a signed distance near a rounded box's, is 0; kit.tenon({ deep, long, r, seg, part })
 //            the joint that holds the block to the one before it: `deep` inside its faces, `long` past its end. `part`, four numbers, comes back as BodyIn.part.
+//
+//            kit.ball({ seg, round, part }) a ball of radius 1 at the block's middle, for `move` to place.
+//   move     void moveAt(inout vec3 at, inout vec3 n, inout vec4 part, MoveIn m): moves the mesh's points, every frame, in
+//            the same axes as the mesh. m.ext is the half size, m.rise the way up on the screen, m.block, m.time; noteOf works here too.
+//   clear    true: the look may ask airBehind(bent) for the air behind it, `bent` screens to the side
 //
 //   echo     false: a flight leaves no outlines of its box in the air (src/echo.js); a form that is no box wants none
 //
@@ -109,6 +114,9 @@
 // x, y, z or b.rest, or the marks jump on the way. Keep a body near its box: pointing at a work and the arrival's proofs
 // (tools/check-splay.mjs) use the boxes.
 //
+// A theme in several forms exports choose(name, { block, calm }) too: the visitor picked `name` (src/bending.js), and the
+// change should start from `block`, or be there at once when calm. <html data-bending> has the first choice.
+//
 // What a theme must keep, so the paradox still reads and the interface still works:
 //   * The paradox rule. Nothing in a surface may depend on distance along the view: a block's
 //     look is a function of the block itself (rest position, face, index, time), the air of
@@ -132,6 +140,8 @@
 // is logged and ignored: the scene keeps its own world rather than breaking.
 import * as CONFIG from './config.js';
 
+/** The air as last painted, for a body one can see through (body.clear): src/backdrop.js keeps it. */
+export const AIR = { uAir: { value: null }, uAirFrame: { value: { x: 1, y: 1 } } };
 export const THEME = {
   name: 'void',
   glsl: { surface: '', glyph: '', air: '', light: '', mote: '' },
@@ -514,6 +524,7 @@ export function applyTheme(theme, name = 'theme') {
     THEME.paint = theme.paint;
   }
   if (theme.uniforms) THEME.uniforms = theme.uniforms;
+  if (theme.choose) THEME.choose = theme.choose;
   THEME.name = name;
   return THEME;
 }

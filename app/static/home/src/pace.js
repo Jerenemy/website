@@ -17,6 +17,7 @@ const STEEP = 0.5;         // ...and at least this
 const LOWEST = 1;          // device pixels per CSS pixel: never fewer...
 const LAST = 0.75;         // ...unless a frame is still slower than HARD there: soft and moving beats sharp and stuck
 const HARD = 1000 / 28;
+const QUICK = 1000 / 52;   // ms: a machine that started below its best is tried at it only when it is this quick, and stays only while it is
 const HELPED = 0.88;       // a step has helped when the typical frame is at most this share of what it was
 const LOOK_BACK = 4000;    // ms of good frames before the one look back up
 const KEPT = 'tribar:pace';   // sessionStorage: "<theme> <resolution>", what this machine draws in time
@@ -24,8 +25,8 @@ const KEPT = 'tribar:pace';   // sessionStorage: "<theme> <resolution>", what th
 const recall = (of) => { try { const [name, dpr] = (sessionStorage.getItem(KEPT) || '').split(' '); return name === of && dpr > 0 ? Number(dpr) : 0; } catch { return 0; } };
 const keep = (of, dpr) => { try { sessionStorage.setItem(KEPT, `${of} ${dpr}`); } catch { /* storage may be off */ } };
 
-/** Where to start: what this visit has already found; on a machine that draws in software, the least there is. */
-export function firstGuess(of, context, most) {
+/** Where to start: what this visit has already found; on a machine that draws in software, the least there is; else `start`. */
+export function firstGuess(of, context, most, start = most) {
   const found = recall(of);
   if (found) return Math.min(most, found);
   let by = '';
@@ -35,13 +36,14 @@ export function firstGuess(of, context, most) {
     const longer = /^webkit webgl$/i.test(by) && context.getExtension('WEBGL_debug_renderer_info');
     if (longer) by = String(context.getParameter(longer.UNMASKED_RENDERER_WEBGL));
   } catch { /* it will not say */ }
-  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(by) ? LOWEST : most;
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(by) ? LOWEST : Math.min(most, start);
 }
 
-/** @param dpr() the resolution drawn now; @param draw(dpr) draw at this one from now on; @param of the theme drawn */
-export function createPace({ dpr, draw, of = '' }) {
+/** @param dpr() the resolution drawn now; @param draw(dpr) draw at this one from now on; @param of the theme drawn
+ *  @param most the resolution it would have, when it starts below it: tried once, after a while of quick frames; or 0 */
+export function createPace({ dpr, draw, of = '', most = 0 }) {
   const times = [];
-  let spent = 0, passed = 0, skip = SETTLE, slow = 0, before = null, closed = false, good = 0, back = 0, looked = !!recall(of);
+  let spent = 0, passed = 0, skip = SETTLE, slow = 0, before = null, closed = false, good = 0, back = most, looked = !!recall(of), slowed = false;
   const set = (next, why) => { before = why; skip = AFTER; slow = 0; good = 0; draw(next); };
   return {
     /** Input: ms since the last frame, for a frame that followed a drawn one directly. */
@@ -56,14 +58,14 @@ export function createPace({ dpr, draw, of = '' }) {
       if (before) {
         const { typical: was, dpr: from, up } = before;
         before = null;
-        if (up && typical > SLOW) { closed = true; draw(from); return; }          // the look back up: it was the machine
+        if (up && typical > (up === true ? SLOW : up)) { closed = true; keep(of, from); draw(from); return; }          // the look back up: it was the machine
         if (up) { keep(of, now); return; }
         if (typical > was * HELPED) { closed = true; draw(from); return; }
         keep(of, now);
       }
       if (typical <= SLOW) {
-        slow = 0; good += span;
-        if (!looked && good > LOOK_BACK && back) { looked = true; const up = back; back = 0; set(up, { dpr: now, up: true }); }
+        slow = 0; good += slowed || typical <= QUICK ? span : 0;
+        if (!looked && good > LOOK_BACK && back) { looked = true; const up = back; back = 0; set(up, { dpr: now, up: slowed ? true : Math.max(QUICK, typical * 1.15) }); }
         return;
       }
       good = 0;
@@ -72,9 +74,11 @@ export function createPace({ dpr, draw, of = '' }) {
       const least = typical > HARD && now <= LOWEST ? LAST : Math.min(now, LOWEST);
       const next = Math.max(least, now * Math.min(MILD, Math.max(STEEP, Math.sqrt(GOAL / typical))));
       if (next >= now) { slow = 0; closed = now <= LAST; return; }
-      back = back || now;
+      back = slowed ? back : now; slowed = true;
       set(next, { typical, dpr: now });
     },
+    /** No more changes (a measurement sets its own resolution). */
+    close() { closed = true; },
     /** The frames stopped (a hidden tab, a lost context): what was measured no longer counts. */
     rest() { times.length = 0; spent = 0; skip = SETTLE; slow = 0; good = 0; },
   };

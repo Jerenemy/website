@@ -5,7 +5,7 @@
 {% block description %}Every app by Jeremy Zay for iPhone, iPad and Mac: {{ (on_store + in_testing) | map(attribute="name") | join(", ") }}.{% endblock %}
 {% block head %}
   <link rel="stylesheet" href="{{ asset_url('site/works/apps.css') }}">
-  {%- for part in ("apps", "cubes", "turn") %}
+  {%- for part in ("apps", "bodies", "cubes", "turn") %}
   <link rel="modulepreload" href="{{ asset_url('site/works/' ~ part ~ '.js') }}">
   {%- endfor %}
 {% endblock %}
