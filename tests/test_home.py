@@ -651,7 +651,8 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(self.client.post("/admin/settings", data=form).status_code, 302)
         saved = json.loads(Path(self.app.config["SITE_SETTINGS_PATH"]).read_text())
         self.assertEqual(saved["theme_default"], "wood")
-        self.assertEqual(saved["theme_order"][:3], ["wood", "chalk", "void"])
+        # (Only the themes the form named: one it did not name keeps its place, which may be between them.)
+        self.assertEqual([name for name in saved["theme_order"] if name in ("wood", "chalk", "void")], ["wood", "chalk", "void"])
         self.assertEqual(saved["theme_shelf"], [])            # none ticked: the site's own few
         form["theme_shelf"] = ["void", "chalk", "../tokens"]
         self.client.post("/admin/settings", data=form)
