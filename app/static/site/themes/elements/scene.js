@@ -381,155 +381,282 @@ const LOOK = /* glsl */ `${KINDS}
 `;
 
 // ---------------------------------------------------------------- what has no body
+// Each of these fills a block's room and turns at its bounds; none draws the block's lines. What is a mass (flame, smoke, a curtain of
+// light, water-light, cloud) is a volume, VOLUME below. What is truly a line is a strand: a bolt, a ribbon of wind, a bird.
 const STRAND = /* glsl */ `${KINDS}
   vec3 knot(float x, float seed) { float i = floor(x), f_ = x - i; return mix(hash33(vec3(i * 1.7 + 0.3, seed, 3.1)), hash33(vec3(i * 1.7 + 2.0, seed, 3.1)), f_) - 0.5; }
-  /** A discharge's way from a to b: it breaks at every knot, and again between, and again. */
-  vec3 broken(vec3 a, vec3 b, float u, float seed, float wild, float fine) {
-    float hold = min(1.0, 7.0 * min(u, 1.0 - u)), x = u * STEPS;
-    return mix(a, b, u) + hold * wild * (knot(x / 7.0, seed) + 0.60 * knot(x / 2.5, seed + 40.0) + fine * 0.46 * knot(x, seed + 80.0));
-  }
-  // The twelve edges, the farthest from the eye first.
-  void edge(float k, vec3 E, out vec3 a, out vec3 b) {
-    float axis = mod(k, 3.0), n = floor(k / 3.0); vec2 s = n < 0.5 ? vec2(-1.0) : n < 1.5 ? vec2(1.0, -1.0) : n < 2.5 ? vec2(-1.0, 1.0) : vec2(1.0);
-    a = axis < 0.5 ? vec3(-1.0, s) : axis < 1.5 ? vec3(s.x, -1.0, s.y) : vec3(s, -1.0); b = a + (axis < 0.5 ? vec3(2.0, 0.0, 0.0) : axis < 1.5 ? vec3(0.0, 2.0, 0.0) : vec3(0.0, 0.0, 2.0)); a *= E; b *= E;
-  }
-  /** A strip that lies across the eye's way: from before to after, core its half width in the middle, wide at its glow's edge. */
-  /** How far a line lies across the eye's way, and not along it: one seen on end is nothing but a knot, and is let go. */
-  float broad(vec3 a, vec3 b, vec3 eye) { float d = dot(normalize(b - a), eye); return smoothstep(0.32, 0.60, sqrt(max(1.0 - d * d, 0.0))); }
   vec3 across_(vec3 before, vec3 after, vec3 eye) { vec3 c = cross(after - before, eye); return c / max(length(c), 1.0e-4); }
-  /** One bolt: the light in it hangs on the jagged way, the glow round it on the way it takes on the whole. */
-  void bolt(StrandIn s, vec3 a, vec3 b, float seed, float wild, float core, float glow, inout vec3 at) {
-    float u = s.along, e = 1.0 / STEPS;
+  /** A discharge's way from a to b in n pieces: it breaks at every knot, and again between, and again. */
+  vec3 broken(vec3 a, vec3 b, float u, float n, float seed, float wild, float fine, vec3 E) {
+    float hold = min(1.0, 6.0 * min(u, 1.0 - u)), x = u * n;
+    // (Kept in the room: where it would leave, it runs on along the wall.)
+    return clamp(mix(a, b, u) + hold * wild * (knot(u * 3.7, seed) + 0.42 * knot(u * n * 0.27, seed + 40.0) + fine * (0.24 * knot(x * 0.5, seed + 60.0) + 0.13 * knot(x, seed + 80.0))), -E, E);
+  }
+  // One bolt, or a part of it (u: where on the whole of it): the light in it hangs on the jagged way, the glow round it on the way it takes on the whole.
+  void bolt(StrandIn s, vec3 a, vec3 b, float u, float n, float seed, float wild, float core, float glow, inout vec3 at) {
+    float e = 1.0 / n;
     if (abs(s.side) > 0.5) {
-      vec3 p = broken(a, b, u, seed, wild * 0.9, 0.0), q0 = broken(a, b, max(u - 3.0 * e, 0.0), seed, wild * 0.6, 0.0), q1 = broken(a, b, min(u + 3.0 * e, 1.0), seed, wild * 0.6, 0.0);
-      at = p + across_(q0, q1, s.eye) * s.side * glow;
+      // (Three places on it, a little apart, taken together: a glow does not turn at every kink.)
+      vec3 q0 = broken(a, b, max(u - 4.0 * e, 0.0), n, seed, wild, 0.0, s.ext), q1 = broken(a, b, min(u + 4.0 * e, 1.0), n, seed, wild, 0.0, s.ext), p = 0.5 * broken(a, b, u, n, seed, wild, 0.0, s.ext) + 0.25 * (q0 + q1);
+      at = p + across_(mix(q0, a, 0.5), mix(q1, b, 0.5), s.eye) * s.side * glow;
     } else {
-      vec3 p = broken(a, b, u, seed, wild, 1.0), q0 = broken(a, b, max(u - e, 0.0), seed, wild, 1.0), q1 = broken(a, b, min(u + e, 1.0), seed, wild, 1.0);
+      vec3 p = broken(a, b, u, n, seed, wild, 1.0, s.ext), q0 = broken(a, b, max(u - e, 0.0), n, seed, wild, 1.0, s.ext), q1 = broken(a, b, min(u + e, 1.0), n, seed, wild, 1.0, s.ext);
       at = p + across_(q0, q1, s.eye) * sign(s.side) * core;
     }
   }
-  /** The way of a current: round the block's own square, by an angle, and up it. w: where it starts, how far round it goes, how high, how far it climbs. */
-  vec3 wind(float u, vec4 w, float reach, float axis, vec3 E, float t) {
-    float a = w.x + w.y * u, c = cos(a), s = sin(a); vec2 q = vec2(c, s), o = q * q; o *= o * o; q *= reach / pow(o.x + o.y, 0.16667);
-    float h = w.z + w.w * u + 0.035 * sin(a * 3.0 + t * 0.9); q *= 1.0 - 0.03 * sin(a * 2.0 - t * 0.7 + w.z * 3.0);
-    return (axis < 0.5 ? vec3(q.x, h, q.y) : vec3(h, q)) * E;
+  /** A strike's light, x its age in its own life: it lights, sinks, is struck again twice down the same way, and goes out slowly. */
+  float struck(float x) { return smoothstep(0.0, 0.02, x) * (0.62 * exp(-x * 9.0) + 0.45 * smoothstep(0.13, 0.15, x) * exp(-(x - 0.13) * 7.0) + 0.40 * smoothstep(0.30, 0.32, x) * exp(-(x - 0.30) * 4.0) + 0.16 * smoothstep(1.0, 0.55, x)); }
+
+  // The ways of the wind. n: which ribbon; u: where along it. The first winds up the whole room, near its walls; the second comes
+  // round the other way, low down, and in to the middle.
+  vec3 wind(float n, float u, vec4 h, vec3 E, float t, float lift) {
+    float turns = n < 0.5 ? 7.9 : 5.0, a = h.x * 6.2832 + n * 3.6 + (n < 0.5 ? 1.0 : -1.0) * (t * 0.32 + u * turns), c = cos(a), s = sin(a);
+    // It goes round as a square with soft corners goes round.
+    vec2 q = vec2(c, s), o = q * q; o *= o; q /= pow(o.x + o.y, 0.25);
+    float reach = n < 0.5 ? mix(0.70, 0.98, smoothstep(0.0, 0.30, u)) : mix(0.94, 0.12, smoothstep(0.30, 1.0, u));
+    float y = (n < 0.5 ? mix(-0.94, 0.94, u) : mix(-0.62, 0.30, smoothstep(0.35, 1.0, u))) + 0.08 * sin(a * 1.5 + t * 0.4 + n) + lift * (u - 0.3);
+    return vec3(q.x * reach, y, q.y * reach) * E;
   }
+
   void strandAt(StrandIn s, inout vec3 at, inout vec4 one, inout vec4 two) {
     vec4 note = noteOf(s.block, 0);
     float kind = note.x, full = 1.0, k = s.strand, id = s.block, t = s.time, u = s.along, v = s.side; vec3 E = s.ext;
     if (note.z > 0.0) { bool a = bodiless(note.x), b = bodiless(note.y); kind = !a ? note.y : !b ? note.x : note.z < 0.5 ? note.x : note.y; full = !a ? smoothstep(0.35, 1.0, note.z) : !b ? smoothstep(0.65, 0.0, note.z) : abs(2.0 * note.z - 1.0); }
     if (!bodiless(kind) || full <= 0.0) return;
     one.w = kind;
+    float strike = t / 2.3 + hash12(vec2(id, 3.0));
+    if (k < -0.5) {
+      // Its volume, and how far that reaches past its outline.
+      one.x = full; one.y = max(struck(fract(strike)), struck(fract(strike + 0.5))); at = IS(FIRE) || IS(BLUE) ? vec3(0.30, 0.05, 0.75) : IS(COMBUSTION) ? vec3(0.22, 0.12, 0.16) : IS(AIR) ? vec3(0.0) : IS(FLIGHT) ? vec3(0.16, 0.12, 0.0) : vec3(0.02);
+      return;
+    }
     // The last of them is the work's mark, over the tread.
     if (k > STRANDS - 1.5) { if (s.isStep > 0.5) { at = vec3((u - 0.5) * 0.98, E.y + 0.004, v * 0.49); one.x = full * smoothstep(0.05, 0.16, abs(s.eye.y)); one.z = 9.0; } return; }
     if (IS(LIGHTNING)) {
-      const float ARCS = 24.0, CORNERS = STRANDS - 9.0;
-      if (k < ARCS) {
-        // Along each edge two at a time: one is struck as the other fades, so the block never goes out and never flashes.
-        float e = mod(k, 12.0), gen = floor(k / 12.0); vec3 h = hash33(vec3(e * 3.1, id * 1.7 + 1.0, 4.0));
-        float x = t / (1.10 + 0.90 * h.x) + h.y + 0.5 * gen, n = floor(x), f_ = x - n, on = smoothstep(0.0, 0.05, f_) * (1.0 - 0.35 * smoothstep(0.05, 0.40, f_)) * smoothstep(1.0, 0.52, f_), seed = n * 7.3 + e * 13.7 + id * 3.1 + gen * 91.0;
-        vec3 a, b; edge(e, E * 0.99, a, b); float close_ = 0.5 + 0.5 * dot(0.5 * (a + b), s.eye) / dot(E, abs(s.eye)) * 1.5; close_ = clamp(close_, 0.0, 1.0);
-        bolt(s, a, b, seed, 0.088, (0.0030 + 0.0085 * on * hash12(vec2(floor(u * STEPS + 0.5), seed))) * (0.75 + 0.45 * close_), 0.07 + 0.05 * close_, at);
-        one.x = on * full * (0.50 + 0.55 * close_) * broad(a, b, s.eye); one.y = h.z * h.z;
-      } else if (k < CORNERS) {
-        // Through the room between them, from one edge to another; and what breaks off those, and dies away.
-        float c = k - ARCS, few = floor((CORNERS - ARCS) * 0.45); bool branch = c > few - 0.5; float of_ = mod(c, few);
-        vec3 h = hash33(vec3(of_ * 5.3 + 2.0, id * 2.3 + 1.0, 9.0)); float x = t / (0.80 + 0.90 * h.x) + h.y, n = floor(x), f_ = x - n, seed = n * 5.9 + of_ * 17.3 + id * 7.7;
-        vec3 r = hash33(vec3(seed, 1.3, 2.7)), r2 = hash33(vec3(seed, 8.1, 5.5)), a, b, c_, d; float e1_ = floor(r.x * 11.99), axis = mod(e1_, 3.0);
-        // (From an edge to the one straight across the block from it, or to one that crosses its way.)
-        edge(e1_, E * 0.99, a, b); edge(r2.y < 0.5 ? mod(11.0 - e1_ + axis * 2.0 - 2.0, 12.0) : mod(e1_ + 4.0 + floor(r.y * 5.0), 12.0), E * 0.99, c_, d);
-        a = mix(a, b, 0.10 + 0.80 * r.z); b = mix(c_, d, 0.10 + 0.80 * r2.x);
-        float on = smoothstep(0.0, 0.05, f_) * smoothstep(0.95, 0.10, f_), wild = 0.20 * length(b - a), taper = 1.0;
-        if (!branch) bolt(s, a, b, seed, wild, (0.002 + 0.009 * on * hash12(vec2(floor(u * STEPS + 0.5), seed))), 0.085, at);
-        else {
-          vec3 q = hash33(vec3(c * 3.7, seed, 6.1)); float from_ = 0.18 + 0.60 * q.x;
-          vec3 root = broken(a, b, floor(from_ * STEPS) / STEPS, seed, wild, 1.0), tip = root + (normalize(b - a) * 0.8 + (hash33(vec3(seed, c, 7.7)) - 0.5) * 1.5) * (0.20 + 0.25 * q.y); tip = clamp(tip, -E, E);
-          taper = 1.0 - u; bolt(s, root, tip, seed + c * 3.0, 0.17 * length(tip - root), (0.0015 + 0.0050 * on * taper), 0.045, at); taper = 0.2 + 0.8 * taper;
-        }
-        one.x = on * full * taper * (branch ? 0.60 : 0.85); one.y = r2.z * r2.z;
-      } else {
-        // Where edges meet it stands and burns.
-        float c = k - CORNERS; vec3 p = vec3(mod(c, 2.0), mod(floor(c * 0.5), 2.0), floor(c * 0.25)) * 2.0 - 1.0; float close_ = 0.62 + 0.38 * dot(p * E, s.eye) / dot(E, abs(s.eye));
-        at = p * E * 0.99 + (s.right * (u * 2.0 - 1.0) + s.rise * v) * 0.13 * close_; one = vec4((0.80 + 0.20 * sin(t * (2.0 + c * 0.37) + c * 2.0 + id)) * full * close_, 0.2, 1.0, kind);
-      }
-      one.x *= 0.86 + 0.40 * min(s.wake, 1.6);
+      // Two strikes at a time, the one lit as the other goes out. Each: a channel through the room from corner to corner, what forks off
+      // it to the walls and thins on the way, and what creeps on over the walls from where it struck.
+      const float EACH = 17.0; float of_ = floor(k / EACH), j = k - of_ * EACH; if (of_ > 1.5) return;
+      float x = strike + 0.5 * of_, n = floor(x), age = x - n, seed = n * 7.3 + id * 13.7 + of_ * 51.0, on = struck(age) * full * (0.85 + 0.35 * min(s.wake, 1.6));
+      vec3 r = hash33(vec3(seed, 1.3, 2.7)), d = sign(r - 0.5); if (abs(dot(normalize(d * E), s.eye)) > 0.75) d.x = -d.x;      // (not the corner that looks at us: a channel seen on end is a knot)
+      vec3 a = -d * E * vec3(0.96), b = d * E * 0.96; if (a.y < b.y) { vec3 c = a; a = b; b = c; d = -d; }
+      const float MAIN = STEPS * 2.0, WILD = 0.66;
+      if (j < 1.5) { float w = (u + j) * 0.5; bolt(s, a, b, w, MAIN, seed, WILD, 0.0085 + 0.0110 * hash12(vec2(floor(w * MAIN * 0.5 + 0.5), seed)) * on, 0.190, at); one = vec4(on * 1.25, 0.0, 0.0, kind); }
+      else if (j < 10.5) {
+        bool twig = j > 7.5; float of2 = twig ? j - 6.0 : j; vec3 h = hash33(vec3(of2 * 3.7, seed, 6.1)), g = hash33(vec3(seed, of2, 7.7)) * 2.0 - 1.0;
+        float from_ = floor((0.10 + 0.13 * (of2 - 2.0) + 0.08 * h.x) * MAIN) / MAIN; vec3 root = broken(a, b, from_, MAIN, seed, WILD, 1.0, E);
+        // It makes for a wall, on ahead of where it leaves.
+        vec3 way = normalize(g + normalize(b - a) * 0.55), hit = (sign(way) * E * 0.98 - root) / (way + 1.0e-4); vec3 tip = root + way * clamp(min(hit.x, min(hit.y, hit.z)), 0.10, 0.55 + 0.45 * h.y);
+        float wild = 0.55 * length(tip - root);
+        if (twig) { vec3 r2 = broken(root, tip, floor(0.45 * STEPS) / STEPS, STEPS, seed + of2 * 3.0, wild, 1.0, E); tip = clamp(r2 + (tip - root) * 0.35 + g.zxy * 0.26, -E, E); root = r2; wild = 0.5 * length(tip - root); of2 += 20.0; }
+        float thin = 1.0 - u; bolt(s, root, tip, u, STEPS, seed + of2 * 3.0, wild, (twig ? 0.0022 : 0.0030) + 0.0055 * thin * thin * on, twig ? 0.045 : 0.070, at);
+        one = vec4(on * (0.10 + 0.90 * thin) * (twig ? 0.55 : 0.80), h.z, 0.0, kind);
+      } else if (j < 14.5) {
+        // Over the walls: from where it struck, two at each end.
+        float q = j - 11.0; vec3 from_ = q < 1.5 ? b : a, h = hash33(vec3(q, seed, 9.9)), to_ = from_ * (h * 1.5 - 0.75); float w = mod(q + n, 3.0); if (w < 0.5) to_.x = from_.x; else if (w < 1.5) to_.y = from_.y; else to_.z = from_.z;
+        float thin = 1.0 - u; bolt(s, from_, to_, u, STEPS, seed + q * 5.0, 0.32 * length(to_ - from_), 0.0030 + 0.0050 * thin * on, 0.060, at); vec3 e = to_; if (w < 0.5) at.x = mix(at.x, from_.x, 0.85); else if (w < 1.5) at.y = mix(at.y, from_.y, 0.85); else at.z = mix(at.z, from_.z, 0.85);
+        one = vec4(on * (0.08 + 0.80 * thin), 0.55 + 0.45 * h.y, 0.0, kind);
+      } else { vec3 p = j < 15.5 ? a : b; at = p + (s.right * (u * 2.0 - 1.0) + s.rise * v) * (0.10 + 0.09 * on); one = vec4(on, 0.25, 1.0, kind); }
+      return;
     }
-    else if (IS(FIRE) || IS(BLUE)) {
-      // The twelve edges burn: from each a sheet of flame climbs the screen, whichever way the block
-      // lies, tall from its foot and short from its head. An edge that climbs already has it on both its sides.
-      vec3 h = hash33(vec3(k * 3.7 + 1.0, id * 5.1, 2.0)), a, b;
-      if (k > 26.5) return;
-      if (k < 11.5) {
-        edge(k, E * 0.975, a, b);
-        vec3 root = mix(a, b, u); vec3 way_ = b - a; way_ -= s.eye * dot(way_, s.eye); float climbs = smoothstep(0.88, 0.99, abs(dot(way_, s.rise)) / max(length(way_), 1.0e-3)), top = 0.5 + 0.5 * dot(0.5 * (a + b), s.rise) / dot(E, abs(s.rise));
-        float col = v < -0.5 ? -0.10 : v < 0.0 ? 0.18 : v < 0.5 ? 0.52 : 1.0, tall = mix(0.72, 0.40, top) * (0.9 + 0.2 * h.x) * (0.80 + 0.20 * sin(3.14159 * u));
-        float way = t * 3.1 + k * 2.0, lick = col * col * 0.055 * (sin(u * 9.0 + col * 3.0 - way) + 0.6 * sin(u * 17.0 - way * 1.6));
-        at = mix(root + s.rise * col * tall + s.right * lick, root + across_(a, b, s.eye) * v * 0.115 * (0.45 + 0.75 * sin(3.14159 * pow(u, 0.7))) + s.rise * 0.05, climbs);
-        one = vec4(full * broad(a, b, s.eye), k * 3.7 + id * 1.9, 0.0, kind); two = vec4(0.5 + 0.5 * dot(root, s.eye) / dot(E, abs(s.eye)), col, climbs, dot(at, s.right));
-        return;
-      }
-      float life = fract(t * (0.30 + 0.35 * h.x) + h.y), spark = step(21.5, k); a = (h.zxy * 2.0 - 1.0) * E * 0.86;
-      if (spark > 0.5) { at = a + s.rise * (life * 0.80) + s.right * 0.07 * sin(t * 3.0 + k * 2.0) + (s.right * (u * 2.0 - 1.0) + s.rise * v) * 0.030 * (1.0 - life); one = vec4(full * smoothstep(0.0, 0.1, life) * (1.0 - life), 0.0, 1.0, kind); return; }
-      // And tongues let go of, on their way up through the middle.
-      float tall = 0.26 + 0.26 * h.z, way = t * (3.6 + h.x) + k * 2.4;
-      at = a + s.rise * (u * tall + life * 0.45 - 0.2) + s.right * (0.08 * u * (sin(u * 5.0 - way) + 0.5 * sin(u * 9.0 - way * 1.7)) + v * (0.055 + 0.04 * h.x) * sin(3.14159 * pow(u, 0.65)));
-      one = vec4(full * smoothstep(0.0, 0.25, life) * smoothstep(1.0, 0.5, life), k * 0.731 + id * 1.9, 3.0, kind); two = vec4(0.5, u, tall, 0.0);
-    } else if (IS(COMBUSTION)) {
-      // A burst, held in the shape of a block: it goes out from the middle without end, and burns where it strikes the walls.
-      float RAYS = STRANDS - 18.0; vec3 h = hash33(vec3(k * 4.3 + 1.0, id * 3.3, 7.0));
-      if (k < 11.5) {
-        vec3 a, b; edge(k, E * 0.985, a, b); float hot = 0.55 + 0.45 * sin(t * (0.9 + 0.5 * h.x) + h.y * 6.28 + 3.0 * u);
-        bolt(s, a, b, k * 9.1 + id, 0.030, 0.0045 + 0.0055 * hash12(vec2(floor(u * STEPS), k)), 0.10, at); one = vec4(full * hot * broad(a, b, s.eye), h.z, 2.0, kind);
-      } else if (k < RAYS + 11.5) {
-        vec3 d = h * 2.0 - 1.0, w = abs(d); d /= max(w.x, max(w.y, w.z)); if (h.x + h.y > 1.1) { d = sign(d) * mix(abs(d), vec3(1.0), 0.75); } d *= E * 0.97;
-        float life = fract(t * (0.20 + 0.14 * h.z) + h.y * 7.0), head = 1.0 - pow(1.0 - life, 2.8), tail = head * (0.12 + 0.70 * life * life), x = mix(tail, head, u);
-        vec3 side_ = across_(vec3(0.0), d, s.eye), bend = side_ * 0.14 * (h.x - 0.5) * sin(x * 4.0 + k);
-        at = d * x + bend + side_ * v * 0.034 * (0.35 + 0.65 * u); one = vec4(full * smoothstep(0.0, 0.10, life) * pow(1.0 - life, 0.6), h.z, 3.0, kind);
-      } else if (k < STRANDS - 1.5) {
-        // The burst itself, a small cloud of fire that turns over in the middle.
-        float r = 0.17 + 0.09 * h.x, a = k * 2.4 + t * 0.12; vec3 c = (s.right * cos(a) + s.rise * sin(a)) * 0.13 * step(RAYS + 12.5, k) + s.rise * 0.02 * sin(t + k);
-        at = c + (s.right * (u * 2.0 - 1.0) + s.rise * v) * r * (1.0 + 0.10 * sin(t * 0.9 + k)); one = vec4(full, k * 1.7 + id, 4.0, kind);
-      }
-    } else if (IS(FLIGHT)) {
-      // Cloud, piled into a block: a heap of soft places, the farthest first whichever way it is turned.
-      if (k > 35.5) return;
-      float n = mod(k, 27.0); bool small_ = k > 26.5;
-      vec3 c = small_ ? vec3(1.0) : vec3(mod(n, 3.0), mod(floor(n / 3.0), 3.0), floor(n / 9.0)) - 1.0;
-      vec3 way = sign(s.eye + 1.0e-4), h; c *= way; h = hash33(c * 3.3 + vec3(id * 1.7 + 5.0, id, small_ ? k : 1.0));
-      if (small_) { vec3 a, b; edge(mod(k * 5.0, 12.0), E, a, b); c = mix(a, b, 0.1 + 0.8 * h.x) / E; }
-      float r = (small_ ? 0.13 : 0.225 + 0.06 * h.x) * (1.0 + 0.035 * sin(t * 0.7 + h.y * 9.0));
-      at = c * (E - r * 0.62) + (h - 0.5) * 0.10 + 0.012 * sin(vec3(0.31, 0.27, 0.23) * t + h * 6.0);
-      vec3 out_ = c * c * c; two = vec4(0.10 + 0.90 * dot(out_, s.key) / max(length(out_), 0.3) + (small_ ? 0.22 : 0.0), dot(at, s.eye) / dot(E, abs(s.eye)), h.xy); at += (s.right * (u * 2.0 - 1.0) + s.rise * v) * r; one = vec4(full, k + id * 40.0, 5.0, kind);
-    } else {
-      // Currents that go round a block's own shape: about its rims, up its corners, and wound through its middle.
-      float M = STRANDS - 9.0, own_ = k - M; vec3 h = hash33(vec3(k * 2.9 + 3.0, id * 4.7, 6.0));
-      if (IS(SPIRIT) && k < 11.5) {
-        vec3 a, b; edge(k, E * 0.98, a, b); at = mix(a, b, u) + across_(a, b, s.eye) * v * 0.055; one = vec4(full * (0.55 + 0.45 * dot(0.5 * (a + b), s.eye) / dot(E, abs(s.eye))), h.x, 6.0, kind); two = vec4(fract(t * 0.13 + h.y) * 1.6 - 0.3, 0.0, 0.0, s.wake); return;
-      }
-      if (own_ > -0.5) {
-        // What they carry: drops, a few leaves, stars.
-        vec3 c = (h * 2.0 - 1.0) * E * 0.95; float a = t * (0.25 + 0.3 * h.x) + k; vec4 w = vec4(a, 0.0, h.y * 1.9 - 0.95, 0.0); if (!IS(SPIRIT)) c = wind(0.0, w, 1.02 + 0.10 * h.z, 0.0, E, t);
-        float size = IS(SPIRIT) ? 0.030 + 0.045 * h.z * h.z : IS(AIR) ? 0.040 : 0.012 + 0.026 * h.z * h.z;
-        if (IS(AIR)) { float b_ = t * 1.7 + k * 2.0; vec3 l = s.right * cos(b_) + s.rise * sin(b_) * 0.8 + s.eye * 0.4, g = normalize(cross(l, s.eye + s.rise * 0.6 * sin(b_ * 0.7))); at = c + (l * (u - 0.5) * 1.9 + g * v * 0.42 * sin(3.14159 * pow(u, 0.8))) * size; }
-        else at = c + (s.right * (u * 2.0 - 1.0) + s.rise * v) * size;
-        one = vec4(full * (IS(SPIRIT) ? 0.45 + 0.55 * sin(t * (0.8 + h.x) + k * 2.0) : 1.0), h.y, 7.0, kind); return;
-      }
-      float n = IS(SPIRIT) ? k - 12.0 : k; if (n > (IS(SPIRIT) ? 15.5 : IS(AIR) ? 15.5 : 14.5)) return;
-      float axis = n < 6.0 ? 0.0 : n < 10.0 ? 1.0 : 0.0, dir = h.x < 0.5 && n > 9.5 ? -1.0 : 1.0, reach = n < 9.5 ? 0.97 + 0.05 * h.y : 0.55 + 0.42 * h.y; bool rim = n < 9.5;
-      vec4 w = rim ? vec4(n * 2.09 + h.x + t * (0.34 + 0.12 * h.z), 2.0 + 0.9 * h.y, (mod(n, 2.0) * 2.0 - 1.0) * (0.98 - 0.05 * h.z), 0.0) : vec4(h.z * 6.28 + dir * t * (0.22 + 0.22 * h.x), dir * (2.4 + 1.6 * h.z), -0.88 + 0.35 * (n - 10.0) * 0.5, 0.45 + 0.35 * h.y);
-      vec3 p = wind(u, w, reach, axis, E, t); float e = 1.0 / STEPS, taper = pow(max(sin(3.14159 * u), 0.0), 0.6);
-      if (IS(SPIRIT)) {
-        // A curtain of light, hung along the way it goes.
-        float tall = (rim ? 0.20 : 0.34) * (0.8 + 0.4 * h.y); vec3 up_ = axis < 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0); up_ *= rim ? -sign(w.z) : 1.0;
-        at = p * 0.97 + up_ * (v * 0.5 + 0.5) * tall * (0.6 + 0.4 * taper); one = vec4(full * taper * (rim ? 1.0 : 0.80), h.z, 8.0, kind); two = vec4(k, w.y * reach, 0.0, s.wake); return;
-      }
-      float wide = IS(AIR) ? (rim ? 0.052 : 0.080) * (0.7 + 0.8 * h.z) : (rim ? 0.040 : 0.060) * (0.8 + 0.5 * h.z);
-      at = p + across_(wind(u - e, w, reach, axis, E, t), wind(u + e, w, reach, axis, E, t), s.eye) * v * wide * (0.12 + 0.88 * taper);
-      one = vec4(full * smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u), k * 3.1 + id, 2.0, kind); two = vec4(0.5 + 0.5 * dot(p, s.eye) / dot(E, abs(s.eye)), abs(w.y) * reach, t * (rim ? 0.5 : 0.3), s.wake);
+    vec3 h = hash33(vec3(k * 4.3 + 1.0, id * 3.3, 7.0));
+    if (IS(FIRE) || IS(BLUE) || IS(COMBUSTION)) {
+      // A few embers, let go of and carried off.
+      if (k > (IS(BLUE) ? 3.5 : 8.5)) return;
+      float life = fract(t * (0.22 + 0.22 * h.x) + h.y), size = 0.010 + 0.016 * h.z * h.z; vec3 c = (h.zxy * 2.0 - 1.0) * E * 0.75;
+      at = c + s.rise * (life * 1.25 - 0.15) + s.right * (0.10 * sin(t * 1.6 + k * 2.0) * life + (h.x - 0.5) * 0.35 * life) + (s.right * (u * 2.0 - 1.0) * 0.8 + s.rise * v * 1.3) * size * (1.0 - 0.6 * life);
+      one = vec4(full * smoothstep(0.0, 0.12, life) * (1.0 - life) * (0.6 + 0.4 * sin(t * 7.0 + k * 3.0)), 0.0, 1.0, kind); return;
     }
+    if (IS(SPIRIT) || IS(HEALING)) {
+      if (k > (IS(SPIRIT) ? 5.5 : 6.5)) return;
+      // Stars among the curtains; and through the water, drops of light, rising.
+      float life = fract(t * (0.07 + 0.05 * h.x) + h.y), size = IS(SPIRIT) ? 0.030 + 0.050 * h.z * h.z : 0.014 + 0.020 * h.z; vec3 c = (h * 2.0 - 1.0) * E * 0.80 + s.rise * (life - 0.5) * (IS(SPIRIT) ? 0.12 : 0.55);
+      at = c + (s.right * (u * 2.0 - 1.0) + s.rise * v) * size; one = vec4(full * sin(3.14159 * life) * (IS(SPIRIT) ? max(0.5 + 0.5 * sin(t * (0.8 + h.x) + k * 2.0), 0.0) : 1.0), h.y, 7.0, kind); return;
+    }
+    // Wind: two ribbons, long and unbroken, each of a few strips end to end; a line that goes with each; and what they carry.
+    // (From block to block each starts a little farther round, so that round the loop they fall in with one another.)
+    const float PARTS = 3.0; float n = floor(k / PARTS), lift = IS(FLIGHT) ? 0.35 : 0.0; vec4 own_ = vec4(id * 0.17 + 0.3);
+    if (n < 4.0) {
+      float line = step(1.5, n), m = n - 2.0 * line, w = (mod(k, PARTS) + u) / PARTS, e = 0.012, go = w + line * 0.035;
+      vec3 p = wind(m, go, own_, E, t, lift), q0 = wind(m, go - e, own_, E, t, lift), q1 = wind(m, go + e, own_, E, t, lift), way = normalize(q1 - q0);
+      // It lies against the wall it runs along, and turns over slowly on its way: broad here, seen on its edge there, never less than a line.
+      float turn_ = 0.9 * sin(w * 5.0 - t * 0.5 + m * 2.0 + id), taper = pow(max(sin(3.14159 * pow(w, 0.8)), 0.0), 0.75);
+      vec3 out_ = normalize(vec3(p.x, 0.25 * p.y, p.z) + 1.0e-4), l = normalize(cross(way, out_)); out_ = cross(l, way); vec3 flat_ = l * cos(turn_) + out_ * sin(turn_), side_ = across_(q0, q1, s.eye), face = cross(flat_, way);
+      float wide = line > 0.5 ? 0.009 : (IS(AIR) ? 0.150 : 0.125) * (1.0 - 0.30 * m) * taper;
+      vec3 off = flat_ * wide; off += side_ * sign(dot(side_, off) + 1.0e-5) * 0.008; if (line > 0.5) off = side_ * wide * (0.4 + 0.6 * taper), p += flat_ * (0.19 - 0.04 * m) * taper;
+      at = p + off * v; float near_ = 0.5 + 0.5 * dot(p, s.eye) / dot(E, abs(s.eye));
+      one = vec4(full * smoothstep(0.0, 0.16, w) * smoothstep(1.0, 0.80, w) * (0.30 + 0.70 * smoothstep(0.10, 0.85, near_)), m * 3.1 + id, 2.0 + line, kind); two = vec4(w, abs(dot(face, s.eye)), dot(face * sign(dot(face, s.eye) + 1.0e-5), s.key), near_); return;
+    }
+    float c = k - 4.0 * PARTS; if (c > (IS(AIR) ? 3.5 : 2.5)) return;
+    // Leaves on the wind; and three birds, that need none.
+    float m = mod(c, 2.0), w = fract(t * 0.055 * (1.0 + 0.3 * h.x) + h.y), e = 0.01; vec3 p = wind(m, w, own_, E, t, lift), way = normalize(wind(m, w + e, own_, E, t, lift) - wind(m, w - e, own_, E, t, lift));
+    p *= 1.0 + 0.10 * h.z; float size = (IS(AIR) ? 0.075 : 0.115) + 0.030 * h.z, seen = smoothstep(0.0, 0.12, w) * smoothstep(1.0, 0.88, w);
+    if (IS(AIR)) { float b_ = t * 1.3 + k * 2.0; vec3 l = normalize(way + 0.6 * s.right * sin(b_) + 0.4 * s.rise * cos(b_ * 0.8)), g = normalize(cross(l, s.eye + s.rise * 0.7 * sin(b_ * 0.7))); at = p + (l * (u - 0.5) + g * v * 0.22 * sin(3.14159 * pow(u, 0.8)) + g * 0.10 * (u - 0.5) * (u - 0.5)) * size; one = vec4(full * seen, h.y, 7.0, kind); return; }
+    float x = u * 2.0 - 1.0, wing = abs(x), beat = sin(t * 5.2 + k * 2.0) * (0.55 + 0.45 * sin(t * 0.9 + k)), bank = dot(way, s.right) * 0.5; vec3 l = normalize(s.right + s.rise * bank), g = normalize(cross(s.eye, l));
+    at = p + (l * x + g * (0.42 * wing - (0.62 - 0.35 * beat) * wing * wing + 0.10 * beat) + g * v * 0.11 * (1.0 - wing) * (0.35 + 1.0 * smoothstep(0.35, 0.0, wing) + 0.8 * wing)) * size; one = vec4(full * seen, h.y, 7.0, kind);
   }
 `;
-const SHEER = /* glsl */ `${KINDS}
+const VOLUME = /* glsl */ `${KINDS}
+  /** The colour of a flame at a heat: nothing, deep red, orange, gold, pale. */
+  vec3 ember(float h, float blue) {
+    vec3 a = mix(mix(vec3(0.20, 0.006, 0.001), vec3(0.95, 0.075, 0.004), smoothstep(0.05, 0.38, h)), mix(vec3(1.55, 0.34, 0.014), vec3(2.0, 1.45, 0.52), smoothstep(0.62, 0.98, h)), smoothstep(0.32, 0.66, h));
+    vec3 b = mix(mix(vec3(0.004, 0.012, 0.20), vec3(0.008, 0.10, 0.95), smoothstep(0.05, 0.38, h)), mix(vec3(0.03, 0.52, 1.60), vec3(0.85, 1.50, 2.0), smoothstep(0.62, 0.98, h)), smoothstep(0.32, 0.66, h));
+    return mix(a, b, blue);
+  }
+  /** The block's outline over a place on the screen: its floor and its ceiling there (floor over ceiling: outside it). */
+  struct Outline { vec3 slope, half_; float side; };      // (side: how far out it goes)
+  Outline outlineOf(VolumeIn v) {
+    vec3 a = v.ext * v.right, b = v.ext * v.rise; a += mix(vec3(-1.0e-3), vec3(1.0e-3), step(0.0, a));
+    vec3 reach = vec3(abs(a.x * b.y - a.y * b.x) + abs(a.x * b.z - a.z * b.x), abs(a.x * b.y - a.y * b.x) + abs(a.y * b.z - a.z * b.y), abs(a.x * b.z - a.z * b.x) + abs(a.y * b.z - a.z * b.y));
+    return Outline(b / a, reach / abs(a), dot(abs(a), vec3(1.0)));
+  }
+  vec2 columnAt(Outline o, float x) { vec3 m = o.slope * x, lo = m - o.half_, hi = m + o.half_; return vec2(max(lo.x, max(lo.y, lo.z)), min(hi.x, min(hi.y, hi.z))); }
+  // A flame is a few sheets that burn one behind another, each with its own tongues. The near ones stand on the block's near edges and
+  // end where its lid begins, the far ones stand farther up and end at its top: so what burns is a block, and has no line round it.
+  vec4 flame(VolumeIn v, float blue) {
+    #ifdef LITE
+    const int N = 5;
+    #else
+    const int N = 7;
+    #endif
+    float t = v.time * mix(1.0, 0.8, blue) + v.block * 2.7, deep = dot(v.ext, abs(v.eye));
+    Outline o = outlineOf(v);
+    float left = 1.0; vec3 light = vec3(0.0), flow = -v.rise * t;
+    float h = v.at.y, loose = smoothstep(-0.55, 0.75, h);
+    for (int i = 0; i < N; i++) {
+      float back = (float(i) + 0.5) / float(N);                                 // nearest first
+      vec3 p = v.from + v.eye * (0.8 - 1.6 * back) * deep;
+      vec4 big = stirAt((p - v.rise * h * 0.45) * 0.34 + flow * 0.15 + v.block * 0.37);
+      float x = v.at.x + (big.x - 0.5) * (0.10 + 0.85 * loose) * mix(1.0, 0.55, blue);
+      vec4 fine = stirAt((p + v.right * (x - v.at.x) - v.rise * h * mix(0.55, 0.78, blue)) * mix(0.85, 1.25, blue) + flow * mix(0.42, 0.34, blue) + big.zwx * 0.20);
+      x += (fine.w - 0.5) * mix(0.40, 0.16, blue) * loose;
+      vec2 s = columnAt(o, x); float whole = s.y - s.x; if (whole <= 0.0) continue;
+      s.x += whole * 0.36 * back * back; s.y -= whole * 0.42 * (1.0 - back);
+      float up = h - s.x, tall = s.y - s.x, side = o.side - abs(x), wide = smoothstep(0.0, 0.50, whole) * (0.30 + 0.70 * smoothstep(0.0, 0.26, side));
+      // Its tips: where the burning stops, over the floor of its column. Between two tongues it stops low.
+      float tongue = fine.x * 0.75 + big.w * 0.25, reach = wide * (tall * (0.45 + 0.75 * tongue) + 1.7 * max(tongue - 0.45, 0.0));
+      float f_ = reach - up - max(abs(fine.y - 0.5) - 0.08, 0.0) * (0.75 + 1.9 * loose);
+      float a = smoothstep(0.0, 0.04 + 0.05 * loose, f_) * smoothstep(-0.02, 0.10, up + 0.14 * (fine.z - 0.5)) * smoothstep(0.0, 0.07 + 0.05 * fine.z, side);
+      vec2 e = (v.at + vec2(0.0, 0.26)) * vec2(1.0, 1.25); float heart = exp(-dot(e, e) * 6.0);
+      float heat = 0.12 + 0.42 * smoothstep(0.0, 0.70, f_) + 0.42 * heart * smoothstep(0.0, 0.35, f_) + 0.75 * (fine.z - 0.5) + 0.35 * (big.z - 0.5) - 0.16 * smoothstep(0.16, 0.0, up);
+      a *= mix(0.45, 0.85, smoothstep(0.2, 0.75, heat));
+      light += left * a * ember(heat, blue); left *= 1.0 - a; if (left < 0.04) break;
+    }
+    return vec4(light, (1.0 - left) * 0.85);
+  }
+  /** How far inside its outline, softened: what fills a block and turns at its bounds is thinned by this. */
+  float roomAt(Outline o, vec2 at) { vec2 s = columnAt(o, at.x); return min(min(at.y - s.x, s.y - at.y) * 0.85, o.side - abs(at.x)); }
+
+  // A blast that is held: a core that breathes and bursts, a ring that runs out from it, and smoke that keeps a block's shape, lit from inside.
+  vec4 blast(VolumeIn v) {
+    #ifdef LITE
+    const int N = 5;
+    #else
+    const int N = 7;
+    #endif
+    float t = v.time, age = fract(t / 3.6 + v.block * 0.381), burst = smoothstep(0.0, 0.035, age) * exp(-age * 4.2), hot = 0.50 + 0.08 * sin(t * 2.1 + v.block) + 1.15 * burst + 0.25 * v.wake;
+    float r = length(v.at), ring = 1.05 * (1.0 - pow(1.0 - age, 2.6)), deep = dot(v.ext, abs(v.eye));
+    Outline o = outlineOf(v); float left = 1.0; vec3 light = vec3(0.0);
+    for (int i = 0; i < N; i++) {
+      float back = (float(i) + 0.5) / float(N); vec3 p = v.from + v.eye * (0.75 - 1.5 * back) * deep;
+      vec4 big = stirAt(p * 0.30 - v.rise * t * 0.030 + v.block * 0.29), fine = stirAt(p * 0.62 + big.xyz * 0.30 - v.rise * t * 0.055 + big.w * 0.1);
+      // Smoke in round heaps: the noise folded, so that it swells outward and is creased where two heaps meet.
+      float heap = abs(fine.x * 2.0 - 1.0) * 1.5 + 0.5 * abs(fine.y * 2.0 - 1.0), room = roomAt(o, v.at + (big.xy - 0.5) * 0.30), d = length(p + (big.yzw - 0.5) * 0.25);
+      if (i == N / 2) {
+        // The core, among the smoke: what is before it veils it.
+        vec4 lick = stirAt(p * 0.85 - v.eye * t * 0.16 + big.xyz * 0.35); float c = 0.23 + 0.13 * hot + 0.55 * (lick.x - 0.5) + 0.25 * (lick.y - 0.5) - r, k = smoothstep(0.0, 0.07, c);
+        light += left * k * ember(0.30 + 2.1 * c + 0.18 * hot + 0.30 * (lick.z - 0.5), 0.0); left *= 1.0 - 0.92 * k;
+      }
+      float f_ = min(room, 0.30) * 2.1 + min(room, 0.0) * 2.6 + 0.55 * (heap - 0.62) + 1.0 * (big.z - 0.55) - 0.55 * smoothstep(0.42, 0.10, r) * step(back, 0.5);
+      float a = smoothstep(0.0, 0.14, f_) * (0.30 + 0.45 * smoothstep(0.0, 0.7, f_));
+      float lit = hot * exp(-d * d * 3.4) * (0.30 + 1.1 * heap), high = smoothstep(-0.7, 0.9, v.at.y) * (0.3 + 0.7 * heap);
+      vec3 c = mix(vec3(0.014, 0.010, 0.016), vec3(0.085, 0.060, 0.075), high) + vec3(1.35, 0.17, 0.012) * lit * 1.5 + vec3(1.9, 0.95, 0.16) * lit * lit * 1.3;
+      light += left * a * c; left *= 1.0 - a; if (left < 0.04) break;
+    }
+    float front = exp(-pow((r - ring) * mix(30.0, 12.0, age), 2.0)) * pow(1.0 - age, 2.4) * smoothstep(0.02, 0.12, age) * smoothstep(-0.12, 0.12, roomAt(o, v.at)); light += vec3(1.9, 0.72, 0.15) * front * 0.9; left *= 1.0 - 0.4 * front;
+    return vec4(light + vec3(1.0, 0.16, 0.010) * hot * exp(-r * r * 6.0) * 0.30, 1.0 - left);
+  }
+
+  // Curtains of light that hang in a block's room and fold. A curtain is where a slow noise, asked only for its place on the floor, passes
+  // its middle: seen edge on, at a fold, it is bright, and rays stand up in it from a bright foot and go out. How much of one lies between
+  // two steps is worked out, not sampled, and so is where: a few steps do, and none of them shows.
+  float bell(float a, float b, float wide) { a /= wide; b /= wide; float d = b - a, m = 0.5 * (a + b); return abs(d) < 0.02 ? pow(1.0 + m * m, -1.5) : (b / sqrt(1.0 + b * b) - a / sqrt(1.0 + a * a)) / d; }
+  vec4 aurora(VolumeIn v) {
+    #ifdef LITE
+    const int N = 7;
+    #else
+    const int N = 11;
+    #endif
+    vec2 c = insideOf(v.from, v.way, v.ext); if (c.x > c.y) return vec4(0.0);
+    float dt = (c.y - c.x) / float(N), t = v.time + v.block * 7.0, hides = 0.0; vec3 sum = vec3(0.0), base = v.rise * v.at.y, drift = vec3(0.017, 0.013, 0.021) * t + v.block * 0.31;
+    vec3 p0 = v.from + v.way * c.x; vec4 f0 = stirAt((p0 - base) * 0.29 + drift);
+    for (int i = 0; i < N; i++) {
+      vec3 p1 = p0 + v.way * dt; vec4 f1 = stirAt((p1 - base) * 0.29 + drift);
+      vec2 a = f0.xw - vec2(0.5, 0.47), b = f1.xw - vec2(0.5, 0.47); const float WIDE = 0.030;
+      vec2 k2 = vec2(bell(a.x, b.x, WIDE), bell(a.y, b.y, WIDE)), at = clamp(a / (a - b + vec2(1.0e-5)), 0.0, 1.0); float k = k2.x + k2.y, u = dot(at, k2) / max(k, 1.0e-4);
+      if (k > 0.03) {
+        vec3 p = mix(p0, p1, u); vec4 fold = mix(f0, f1, u), ray = stirAt((p - base) * 1.35 + fold.zwx * 0.5 + v.rise * 0.035 * t);
+        vec2 s = insideOf(p, v.rise, v.ext); float up = -s.x - 0.55 * max(fold.y - 0.42, 0.0), tall = 0.35 + 0.95 * fold.z;
+        k *= smoothstep(-0.07, 0.03, up) * exp(-max(up, 0.0) * 1.55 / tall) * (0.15 + 2.0 * ray.x * ray.x) * smoothstep(0.0, 0.16, s.y) * dt;
+        vec3 hue = mix(mix(vec3(0.06, 0.80, 0.90), vec3(0.16, 0.24, 1.45), smoothstep(0.02, 0.34, up)), vec3(0.70, 0.14, 1.15), smoothstep(0.25, 0.95, up));
+        sum += (hue + vec3(0.65, 0.85, 0.95) * smoothstep(0.08, 0.0, abs(up - 0.02))) * k; hides += k;
+      }
+      p0 = p1; f0 = f1;
+    }
+    return vec4(sum * 2.5 * (0.85 + 0.35 * v.wake), min(hides * 1.1, 0.75)) * smoothstep(0.0, 0.22, c.y - c.x);
+  }
+
+  // Water-light: the net that moving water throws, on the walls of a block's own room; the far ones, seen through it, and faintly the near.
+  float net(vec3 p, float t, float fine) { vec4 a = stirAt(p * 0.36 + vec3(0.030, -0.022, 0.026) * t), b = stirAt(p.zxy * 0.44 * fine + a.xyz * 0.30 - vec3(0.022, 0.030, -0.018) * t); float w = max(1.0 - min(abs(a.x - 0.5), abs(b.y - 0.5)) * 7.5, 0.0); return w * w * (0.45 + 0.55 * w) * (0.35 + 1.3 * b.w); }
+  vec4 shoal(VolumeIn v) {
+    vec4 slow = stirAt(v.from * 0.26 + vec3(0.030, 0.045, 0.024) * v.time + v.block * 0.21); vec2 push = (slow.xy - 0.5) * 0.12;
+    vec3 from = v.from + v.right * push.x + v.rise * push.y; vec2 c = insideOf(from, v.way, v.ext); if (c.x > c.y) return vec4(0.0);
+    float t = v.time + v.block * 3.0, long_ = c.y - c.x, soft_ = smoothstep(0.0, 0.75, long_); soft_ *= soft_ * (3.0 - 2.0 * soft_); vec3 far_ = from + v.way * c.y, near_ = from + v.way * c.x, a = abs(far_) / v.ext, b = abs(near_) / v.ext;
+    vec3 wall = step(vec3(0.9995), a), tone_ = vec3(0.62, 1.0, 0.40); float tone = dot(wall, tone_) / max(dot(wall, vec3(1.0)), 1.0);
+    // A slow ring goes out from the middle, as from a hand laid on it.
+    float age = fract(t / 5.0), r = length(v.at), ring = exp(-pow((r - 1.05 * age) * 8.0, 2.0)) * (1.0 - age) * smoothstep(0.0, 0.2, age), heart = exp(-dot(v.at, v.at) * 9.0) * (0.75 + 0.25 * sin(t * 1.2));
+    float n = net(far_, t, 1.0) * tone, m = net(near_ + 3.0, t * 0.8, 0.8) * 0.30;
+    vec3 light = vec3(0.000, 0.030, 0.060) * (0.4 + tone) + vec3(0.005, 0.15, 0.27) * n + vec3(0.50, 0.95, 0.85) * n * n * 0.9 + vec3(0.01, 0.16, 0.24) * m + vec3(0.10, 0.62, 0.52) * heart * 0.42 + vec3(0.04, 0.36, 0.38) * ring * 0.30;
+    return vec4(light * (0.85 + 0.3 * v.wake), 0.22 + 0.30 * tone + 0.30 * n + 0.25 * heart) * soft_;
+  }
+
+  // Cloud, gathered at the foot of a block: heaps behind heaps, white where the key is, the sky's own shade beneath.
+  vec4 cloud(VolumeIn v) {
+    #ifdef LITE
+    const int N = 4;
+    #else
+    const int N = 5;
+    #endif
+    Outline o = outlineOf(v); float left = 1.0, t = v.time + v.block * 4.0; vec3 light = vec3(0.0);
+    for (int i = 0; i < N; i++) {
+      float back = (float(i) + 0.5) / float(N); vec3 p = v.from + v.eye * (0.8 - 1.6 * back) * dot(v.ext, abs(v.eye));
+      vec4 big = stirAt(p * 0.27 + v.right * t * 0.012 + v.block * 0.23), fine = stirAt(p * 0.66 + big.yzw * 0.22 + v.right * t * 0.020);
+      float heap = abs(fine.x * 2.0 - 1.0) * 1.2 + 0.4 * abs(fine.y * 2.0 - 1.0); vec2 at = v.at + (big.xy - 0.5) * 0.16, s = columnAt(o, at.x);
+      float up = at.y - s.x - 0.42 * back, top = 0.10 + 0.42 * big.z, room = roomAt(o, at), f_ = min(min(room + 0.02, 0.30) * 1.6 + min(room, 0.0) * 2.8 + 0.40 * (heap - 0.55), top + 0.42 * (heap - 0.35) - up);
+      float a = smoothstep(0.0, 0.12, f_) * 0.60, lit = clamp(0.95 * smoothstep(-0.05, 0.50, up + 0.25 * heap) + 0.55 * (heap - 0.35), 0.0, 1.0);
+      light += left * a * mix(vec3(0.12, 0.20, 0.42), mix(vec3(0.40, 0.48, 0.70), vec3(1.0, 0.88, 0.78), smoothstep(0.45, 1.0, lit)), smoothstep(0.0, 0.6, lit)); left *= 1.0 - a; if (left < 0.04) break;
+    }
+    return vec4(light, 1.0 - left);
+  }
+
+  // The air in a block between two strikes: charged, and lit by them from inside.
+  vec4 charge(VolumeIn v) {
+    Outline o = outlineOf(v); vec4 a = stirAt(v.from * 0.34 + vec3(0.03, 0.05, -0.02) * v.time + v.block * 0.27); float room = roomAt(o, v.at + (a.xy - 0.5) * 0.14); if (room <= 0.0) return vec4(0.0);
+    vec4 b = stirAt(v.from * 0.95 + a.yzw * 0.6 - v.eye * 0.05 * v.time); float mist = smoothstep(0.0, 0.45, room) * smoothstep(0.38, 0.85, a.w * 0.6 + b.x * 0.6) * (1.0 - 0.45 * smoothstep(0.2, 0.7, room));
+    return vec4(mix(vec3(0.012, 0.030, 0.20), vec3(0.060, 0.022, 0.21), a.z) * mist * (0.16 + 1.6 * v.one.y), 0.22 * mist);
+  }
+
+  vec4 volumeAt(VolumeIn v) {
+    float kind = floor(v.one.w + 0.5); vec4 c = vec4(0.0);
+    if (IS(FIRE) || IS(BLUE)) c = flame(v, IS(BLUE) ? 1.0 : 0.0);
+    else if (IS(COMBUSTION)) c = blast(v);
+    else if (IS(SPIRIT)) c = aurora(v);
+    else if (IS(HEALING)) c = shoal(v);
+    else if (IS(FLIGHT)) c = cloud(v);
+    else if (IS(LIGHTNING)) c = charge(v);
+    return c * v.one.x;
+  }
+`;
+const SHEER = /* glsl */ `
   vec4 sheerAt(SheerIn s) {
     float kind = floor(s.one.w + 0.5), what = s.one.z, on = s.one.x, x = s.side, v = abs(x), y = s.along, t = s.time;
     vec2 disc = vec2(y * 2.0 - 1.0, x);
@@ -538,64 +665,30 @@ const SHEER = /* glsl */ `${KINDS}
       vec3 hot, hue; float hush = 0.80;
       if (IS(FIRE) || IS(COMBUSTION)) { hot = vec3(1.9, 1.62, 0.95); hue = vec3(1.30, 0.17, 0.008); } else if (IS(LIGHTNING) || IS(BLUE)) { hot = vec3(1.15, 1.30, 1.75); hue = vec3(0.10, 0.28, 1.45); }
       else if (IS(SPIRIT)) { hot = vec3(1.25, 1.18, 1.75); hue = vec3(0.30, 0.13, 1.10); } else if (IS(HEALING)) { hot = vec3(1.0, 1.35, 1.40); hue = vec3(0.01, 0.42, 0.62); }
-      else if (IS(FLIGHT)) { hot = vec3(0.030, 0.235, 0.52); hue = vec3(0.9); hush = 0.0; } else { hot = vec3(1.1); hue = vec3(0.045, 0.115, 0.170); hush = 0.6; }
+      else if (IS(FLIGHT)) { hot = vec3(0.014, 0.050, 0.130); hue = vec3(0.95, 0.86, 0.78); hush = 0.85; } else { hot = vec3(1.1); hue = vec3(0.045, 0.115, 0.170); hush = 0.6; }
       float d = markAt(s.own, s.block, s.isStep), w = 0.7 * fwidth(d) + 1.0e-4, in_ = smoothstep(w, -w, d), off = clamp(d / MARK_FAR * 1.03, 0.0, 1.0), near = (1.0 - off) * (1.0 - off);
       return vec4(hot * in_ + hue * (hush > 0.0 ? 0.75 : 0.0) * near * (1.0 - in_), max(in_, hush * near)) * on;
     }
     if (IS(LIGHTNING)) {
-      vec3 hue = mix(vec3(0.10, 0.36, 1.70), vec3(0.62, 0.20, 1.60), s.one.y);
-      if (what > 0.5) { float r = length(disc), fall = max(1.0 - r, 0.0); fall *= fall; return vec4((hue * 0.75 * fall * fall + vec3(1.0, 1.15, 1.6) * smoothstep(0.20, 0.04, r)) * on, 0.0); }
-      float core = smoothstep(0.150, 0.050, v), fall = max(1.0 - v, 0.0), end = smoothstep(0.0, 0.04, y) * smoothstep(1.0, 0.96, y), f2 = fall * fall;
-      return vec4(vec3(1.35, 1.55, 2.3) * core * sqrt(on) + hue * (0.10 * f2 * fall + 0.95 * f2 * f2 * f2) * on * mix(0.55, 1.0, end), core * on);
+      vec3 hue = mix(vec3(0.10, 0.34, 1.70), vec3(0.62, 0.20, 1.60), s.one.y);
+      if (what > 0.5) { float r = length(disc), fall = max(1.0 - r, 0.0); fall *= fall; return vec4((hue * 0.9 * fall * fall + vec3(1.0, 1.15, 1.6) * smoothstep(0.16, 0.02, r)) * on, 0.0); }
+      float core = smoothstep(0.150, 0.050, v), fall = max(1.0 - v, 0.0), f2 = fall * fall;
+      return vec4(vec3(1.40, 1.60, 2.3) * core * smoothstep(0.0, 0.42, on) + hue * (0.13 * f2 * fall + 1.05 * f2 * f2 * f2 * f2) * on, 0.8 * core * smoothstep(0.0, 0.42, on));
     }
-    if (IS(FIRE) || IS(BLUE)) {
-      if (what > 0.5) { float r = length(disc); return vec4((IS(FIRE) ? vec3(1.9, 0.75, 0.12) : vec3(0.25, 0.8, 1.9)) * smoothstep(1.0, 0.1, r) * on, 0.0); }
-      // How hot it is here: full at the root, torn toward the tip by what streams up through it.
-      bool free_ = what > 2.5; float h = free_ ? abs(y * 2.0 - 0.7) * 0.75 : mix(max(s.two.y, -s.two.y * 9.0), v * 1.1, s.two.z), across = free_ ? x * 0.12 + s.one.y : s.two.w + s.one.y, up_ = free_ ? y * s.two.z : 0.0;
-      up_ += free_ ? 0.0 : mix(s.two.y * 0.55, y * 0.9, s.two.z);
-      float bend = 0.10 * sin(up_ * 9.0 - t * 3.0 + s.one.y), n = vnoise(vec2((across + bend) * 6.5, up_ * 3.0 - t * 1.9 + s.one.y)), m = vnoise(vec2((across + bend * 1.4) * 15.0 + n * 1.5, up_ * 6.5 - t * 3.3));
-      float hot = 0.94 - 1.10 * h + ((n - 0.5) * 1.35 + (m - 0.5) * 0.75) * (0.40 + 0.85 * h) - (free_ ? 0.30 * v + 0.10 : 0.0);
-      hot *= smoothstep(1.02, 0.70, h) * (free_ ? smoothstep(1.0, 0.5, v) : smoothstep(0.0, 0.24, min(y, 1.0 - y) + 0.22 * (n - 0.40) - 0.05 * v * s.two.z) * smoothstep(0.0, 0.07, min(y, 1.0 - y)));
-      float body = smoothstep(0.06, 0.52, hot), tone = 0.16 + 0.74 * hot + (free_ ? 0.0 : 0.30 * smoothstep(0.10, 0.0, h) * smoothstep(0.35, 0.7, m));
-      vec3 c = IS(FIRE) ? mix(vec3(0.42, 0.022, 0.002), vec3(1.45, 0.19, 0.010), smoothstep(0.20, 0.46, tone)) : mix(vec3(0.004, 0.030, 0.42), vec3(0.015, 0.22, 1.40), smoothstep(0.20, 0.46, tone));
-      c = mix(c, IS(FIRE) ? vec3(1.85, 0.66, 0.06) : vec3(0.12, 0.80, 1.85), smoothstep(0.44, 0.72, tone)); c = mix(c, IS(FIRE) ? vec3(2.0, 1.50, 0.55) : vec3(1.0, 1.55, 2.0), smoothstep(0.72, 1.05, tone));
-      return vec4(c, 0.35) * body * on * (0.55 + 0.45 * s.two.x);
-    }
-    if (IS(COMBUSTION)) {
-      if (what > 3.5) {
-        float n = vnoise(disc * 2.2 + s.one.y * 3.0 - t * 0.35), m = vnoise(disc * 5.5 + s.one.y + n * 2.0 + t * 0.55), r = length(disc) + 0.5 * (n - 0.5) + 0.25 * (m - 0.5), hot = clamp(1.05 - r + 0.5 * (m - 0.35), 0.0, 1.3), a = smoothstep(0.92, 0.45, r);
-        vec3 c = mix(vec3(0.16, 0.030, 0.012), vec3(1.40, 0.18, 0.008), smoothstep(0.18, 0.50, hot)); c = mix(c, vec3(1.9, 0.75, 0.08), smoothstep(0.50, 0.80, hot)); return vec4(mix(c, vec3(2.0, 1.6, 0.7), smoothstep(0.80, 1.10, hot)), 1.0) * a * on;
-      }
-      if (what > 2.5) { float a = max(1.0 - v, 0.0), hot = y * y * y; a *= a; return vec4((mix(vec3(1.3, 0.13, 0.004), vec3(1.9, 0.75, 0.10), hot) * a * (0.25 + 0.75 * hot) + vec3(1.9, 1.5, 0.7) * smoothstep(0.30, 0.05, v) * hot) * on * smoothstep(1.0, 0.94, y), 0.0); }
-      float core = smoothstep(0.15, 0.04, v), fall = max(1.0 - v, 0.0), f2 = fall * fall; f2 *= f2 * smoothstep(0.0, 0.09, min(y, 1.0 - y) + 0.03 * (1.0 - v)); return vec4(vec3(1.9, 0.80, 0.16) * core * on + vec3(1.35, 0.13, 0.004) * f2 * 0.65 * (0.35 + 0.65 * on), core * on * 0.8);
-    }
-    if (IS(FLIGHT)) {
-      float n = vnoise(disc * 2.1 + s.one.y * 3.7 + vec2(0.0, t * 0.03)), m = vnoise(disc * 5.3 + s.one.y * 1.9 - vec2(t * 0.04, 0.0)), r = length(disc) + 0.42 * (n - 0.5) + 0.26 * (m - 0.5);
-      float a = smoothstep(0.92, 0.50, r), z = sqrt(max(1.0 - r * r, 0.0)), lit = clamp(0.50 + 0.42 * (disc.y * 0.75 - disc.x * 0.45) + 0.20 * z - 0.20 + 0.52 * s.two.x + 0.24 * (m - 0.5), 0.0, 1.0);
-      vec3 c = mix(vec3(0.150, 0.215, 0.40), vec3(0.56, 0.64, 0.82), smoothstep(0.05, 0.55, lit)); c = mix(c, vec3(1.02, 0.985, 0.95), smoothstep(0.45, 0.95, lit)); return vec4(c * a, a) * on;
-    }
-    if (what > 7.5) {
-      // A curtain: its foot is a bright line, and rays stand up from it and go out.
-      float h = x * 0.5 + 0.5, at = y * s.two.y * 4.0 + s.two.x * 5.0, fold = vnoise(vec2(at + t * 0.10, s.two.x)), ray = vnoise(vec2(at * 6.0 - t * 0.35 + fold * 3.0, 3.0 + h * 0.5));
-      float a = smoothstep(0.0, 0.05, h) * pow(max(1.0 - h, 0.0), 1.6) * (0.30 + 1.0 * ray * ray + 0.35 * fold), foot = smoothstep(0.07, 0.02, abs(h - 0.05));
-      return vec4((mix(vec3(0.42, 0.15, 1.45), vec3(0.10, 0.40, 1.30), smoothstep(0.15, 1.0, h * 0.6 + s.one.y * 0.6)) * a * 0.62 + vec3(0.95, 0.75, 1.7) * foot * (0.25 + 0.6 * ray)) * on, 0.0);
-    }
+    if (what < 1.5) { float r = length(disc); vec3 c = IS(BLUE) ? vec3(0.45, 1.1, 2.0) : vec3(2.0, 0.85, 0.16); return vec4(c * (smoothstep(1.0, 0.55, r) + 0.0) * on, 0.0); }
     if (what > 6.5) {
       if (IS(SPIRIT)) { float r = length(disc), star = max(0.0, 1.0 - 9.0 * abs(disc.x * disc.y) - r) + 0.5 * smoothstep(0.16, 0.0, r); return vec4(vec3(1.2, 1.1, 2.0) * star * star * max(on, 0.0), 0.0); }
-      if (IS(AIR)) { vec3 c = mix(vec3(0.62, 0.36, 0.10), vec3(0.95, 0.66, 0.24), s.one.y) * (0.75 + 0.35 * sign(x) * smoothstep(0.0, 0.08, v)); return vec4(c, 1.0) * smoothstep(1.0, 0.85, v) * on; }
-      float r = length(disc), z = sqrt(max(1.0 - r * r, 0.0)); return vec4(mix(vec3(0.02, 0.42, 0.55), vec3(0.45, 1.10, 1.15), smoothstep(0.35, 1.0, r)) * 0.75 + vec3(1.4) * smoothstep(0.30, 0.12, length(disc - vec2(-0.32, 0.36))), 0.45) * smoothstep(1.0, 0.86, r) * on;
+      if (IS(AIR)) { vec3 c = mix(vec3(0.42, 0.20, 0.06), vec3(0.98, 0.60, 0.18), s.one.y) * (0.75 + 0.35 * sign(x) * smoothstep(0.0, 0.08, v)); return vec4(c, 1.0) * smoothstep(1.0, 0.85, v) * on; }
+      if (IS(FLIGHT)) return vec4(vec3(0.020, 0.050, 0.105), 1.0) * smoothstep(1.0, 0.80, v) * on;
+      float r = length(disc), fall = max(1.0 - r, 0.0); return vec4((vec3(0.06, 0.55, 0.60) * fall * fall + vec3(0.9, 1.4, 1.3) * smoothstep(0.42, 0.20, r)) * on, 0.0);
     }
-    if (IS(SPIRIT)) { float fall = max(1.0 - v, 0.0), f2 = fall * fall, pulse = exp(-pow((y - s.two.x) * 7.0, 2.0)); return vec4((vec3(0.34, 0.17, 1.20) * f2 * f2 * 0.62 + vec3(0.95, 0.85, 1.7) * smoothstep(0.16, 0.05, v) * (0.45 + 1.1 * pulse)) * on, 0.0); }
-    if (IS(HEALING)) {
-      // A stream of it: clear, and bright where its skin turns away; light runs along inside.
-      float z = sqrt(max(1.0 - x * x, 0.0)), run = vnoise(vec2(y * s.two.y * 9.0 - s.two.z * 5.0 + s.one.y, x * 1.6 + s.one.y)), vein = smoothstep(0.10, 0.0, abs(run - 0.5) * (0.6 + 0.6 * z)), rim = smoothstep(0.45, 0.95, v), shine = smoothstep(0.12, 0.03, abs(x + 0.42 + 0.12 * (run - 0.5)));
-      vec3 c = vec3(0.008, 0.21, 0.33) * (0.5 + 0.5 * z) + vec3(0.10, 0.85, 0.95) * (0.65 * rim + 0.75 * vein) + vec3(1.2, 1.5, 1.5) * shine * 0.75;
-      return vec4(c, 0.50) * smoothstep(1.0, 0.93, v) * on * (0.55 + 0.45 * s.two.x) * (0.88 + 0.2 * min(s.two.w, 1.0));
-    }
-    // Wind: the marks of a dry brush, that part and thin out, white above and the sky's own shade beneath.
-    float hair = vnoise(vec2(x * 4.2 + s.one.y * 5.0, y * s.two.y * 1.6 - s.two.z * 1.3 + s.one.y)), fine = vnoise(vec2(x * 11.0 + s.one.y * 2.0, y * s.two.y * 2.8 - s.two.z * 1.9)), a = (1.0 - v * v) * (0.50 * hair + 0.62 * fine) * 1.6 - 0.32;
-    a = smoothstep(0.0, 0.50, a) * on * (0.35 + 0.60 * s.two.x);
-    return vec4(mix(vec3(0.34, 0.52, 0.62), vec3(1.0), smoothstep(0.25, -0.55, x + 0.9 * (hair - 0.5))) * a, a);
+    // A ribbon of wind: silk. Clear in its middle, gathered to a soft light at its edges, a few long hairs of it drawn all the way along.
+    float w = s.two.x, flat_ = s.two.y;
+    if (what > 2.5) return vec4(vec3(1.0), 1.0) * (1.0 - v * v) * on * 0.75;
+    float hair = vnoise(vec2(x * 3.2 + s.one.y * 5.0, w * 5.0 - t * 0.35 + s.one.y)), fine = vnoise(vec2(x * 9.0 + s.one.y * 2.0 + hair, w * 7.0 - t * 0.45));
+    float edge_ = smoothstep(1.0, 0.86, v), a = edge_ * (0.20 + 0.42 * v * v + 0.55 * smoothstep(0.45, 0.85, fine) * hair + 0.45 * (1.0 - flat_)) * on, lit = clamp(0.55 + 0.45 * s.two.z + 0.35 * (hair - 0.5) + 0.25 * x, 0.0, 1.0);
+    vec3 c = IS(AIR) ? mix(vec3(0.30, 0.52, 0.66), vec3(1.0, 1.02, 1.02), smoothstep(0.15, 0.80, lit)) : mix(vec3(0.62, 0.50, 0.62), vec3(1.10, 0.99, 0.84), smoothstep(0.15, 0.80, lit));
+    a = min(a, 0.92); return vec4(c * a, a);
   }
 `;
 
@@ -719,5 +812,5 @@ export default {
   uniforms: { uPlace: { value: place }, uStorm: storm },
   choose,
   body: { kind: 'mesh', mesh: block_, move: MOVE, clear: true, round: 0.09, look: LOOK, notes: { count: 1, at: noted, changed: () => { const c = changed; changed = false; return c; } }, door: 'round', echo: false,
-    sheer: { of: bodiless, strands: 46, steps: 26, lite: { strands: 40, steps: 14 }, strand: STRAND, look: SHEER } },
+    sheer: { of: bodiless, strands: 36, steps: 26, lite: { steps: 18 }, strand: STRAND, look: SHEER, volume: VOLUME } },
 };
