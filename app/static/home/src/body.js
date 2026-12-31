@@ -457,13 +457,15 @@ const passingChunk = (count) => /* glsl */ `
   vec3 toScreen(vec3 v) { return uRigRot * (uStageRot * v); }
   vec3 fromScreen(vec3 v) { return (v * uRigRot) * uStageRot; }
   float crestAt(float loop) {
+    if (uSwell.y == 0.0) return 0.0;
     float behind = mod(loop - uSwell.x + ${f(count / 2)}, ${f(count)}) - ${f(count / 2)};
     return uSwell.y * exp(-behind * behind / ${f(MOTION.swellWidth * MOTION.swellWidth)});
   }
   /** The light a landing sends round the loop, passing here. */
   float waveAt(float loop) {
     float s = 0.0;
-    for (int i = 0; i < 4; i++) {
+    // (asked first whether there is any: most of the time there is none, and a loop is walked whatever it finds)
+    if (max(max(uWave[0].z, uWave[1].z), max(uWave[2].z, uWave[3].z)) > 0.0) for (int i = 0; i < 4; i++) {
       if (uWave[i].z <= 0.0) continue;
       float away = abs(mod(loop - uWave[i].x + ${f(count / 2)}, ${f(count)}) - ${f(count / 2)}) - uWave[i].y;
       s += uWave[i].z * exp(-away * away / 0.5);
