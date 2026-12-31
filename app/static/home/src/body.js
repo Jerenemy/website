@@ -936,7 +936,7 @@ export function createBody(tribar, glyphs, alone = null) {
   const at = new Float32Array(count * 3), splayed = new Float32Array(count * 3), velocity = new Float32Array(count * 3);   // per body
   const skin = blocks.map((_, i) => i), flew = new Uint8Array(count);   // per slot: the body in it; per body: away last frame
   const axesOf = blocks.map((b) => [b.travel, b.tread, 3 - b.travel - b.tread]);
-  let clock = NaN, first = true, wasSquare = false;
+  let clock = NaN, first = true, wasSquare = false, wobble = 0;
   const speed = [0, 0, 0], v = new THREE.Vector3(), q = new THREE.Quaternion(), side = new THREE.Quaternion(), m4 = new THREE.Matrix4();
   const identity = (m) => { const e = m.elements; return e[0] === 1 && e[4] === 1 && e[8] === 1; };
 
@@ -946,6 +946,8 @@ export function createBody(tribar, glyphs, alone = null) {
     door: body.door,
     /** Whether a flight leaves the outlines of a box behind it (src/echo.js). */
     echo: body.echo !== false,
+    /** Soft bodies ring on after what struck them has come to rest: whether it can still be seen (half a hundredth of a block). */
+    get wobbling() { return wobble > 0.005; },
     /**
      * @param {Float32Array} lift per block, beams along its tread  @param {Float32Array} emphasis per block
      * @param seam     the seam solved for this frame (src/seam.js)
@@ -1004,12 +1006,15 @@ export function createBody(tribar, glyphs, alone = null) {
       if (springs) {
         if (moving) springs.step(dt, velocity, skin); else if (uniforms.uTime.value === clock) springs.still();   // a frozen clock: no wobble
         const { grow, lag, ripple, phase, from, most, soft: ease } = springs;
+        wobble = 0;
         for (let i = 0; i < count; i++) {
           const n = skin[i], o = n * 3, r = i * ROW * 4;
           axesOf[i].forEach((axis, k) => {   // from the body's own axes to the slot's
             data[r + 28 + axis] = ease(grow[o + k], most.grow); data[r + 32 + axis] = ease(lag[o + k], most.lag); data[r + 36 + axis] = from[o + k];
           });
           data[r + 31] = ripple[n]; data[r + 35] = phase[n];
+          for (let k = 0; k < 3; k++) wobble = Math.max(wobble, Math.abs(grow[o + k]), Math.abs(lag[o + k]));
+          wobble = Math.max(wobble, 2 * ripple[n]);
         }
       }
       clock = uniforms.uTime.value; first = false;
