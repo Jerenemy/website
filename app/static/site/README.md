@@ -109,8 +109,8 @@ real graphics card. On a phone, or in any browser, `await __demo.cost()` in the 
 
 What keeps a frame cheap, and what a new theme should not undo:
 
-* The air is painted aside, a third of the screen a frame, and shown when a picture is whole (`backdrop.js`). It moves about
-  twenty times a second, so draw nothing fast in `airAt`.
+* The air is painted aside, a band a frame, and shown when a picture is whole (`backdrop.js`). It moves about ten times a
+  second, so draw nothing fast in `airAt`.
 * A touch device gets less of everything (`src/lite.js`): it starts at 1.5 pixels to the point and goes up only if its frames
   are quick (`pace.js`), its blocks have fewer triangles, and a look can test `LITE` to leave something out.
 * What is the same for every pixel of a block is worked out once, in script, and read from the state texture.

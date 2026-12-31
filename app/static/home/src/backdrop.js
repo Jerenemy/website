@@ -12,16 +12,17 @@
 // mist noise) and grades what the hook returns.
 //
 // It is the largest thing on the page and the slowest: it fills every pixel, and only drifts. So it is painted
-// aside, a band a frame, SWEEP bands to a picture, and the frame lays down the last finished one: the air moves some
-// twenty times a second, whole (never half of one moment and half of the next), and costs a frame a third as much.
+// aside, a band a frame, and the frame lays down the last finished picture: the air moves some ten times a second, whole
+// (never half of one moment and half of the next). A band is as high as the time since the last one asks, so a second of
+// it costs the same however many frames are drawn in it: a frame of sixty, a sixth of a picture.
 import * as THREE from 'three';
 import { PLACE, LAYOUT } from './config.js';
 import { lite } from './lite.js';
 import { GRADE } from './glsl.js';
 import { hook, THEME, AIR, VOID_AIR } from './theme.js';
 
-const SWEEP = 3;          // frames a new picture of the air is painted over...
-const EVERY = 1 / 22;     // s: ...and never oftener than this (a fast display takes more frames, not more pictures)
+const EVERY = 0.1;        // s a new picture of the air is painted over, at rest and in motion alike...
+const MOST = 1 / 3;       // ...but never more of it than this in one frame (a slow machine's air is slower, not its frames)
 const SHARE = lite ? LAYOUT.liteAir : 1;   // device pixels it is painted with, a side, of those the frame has
 const f = (v) => v.toFixed(5);
 
@@ -73,7 +74,7 @@ export function createBackdrop() {
   const painter = new THREE.Mesh(plane, material);
   painter.frustumCulled = false; studio.add(painter);
   const pictures = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false }));
-  let shown = 0, band = 0, begun = NaN, painted = 0, stale = true;
+  let shown = 0, row = 0, last = NaN, painted = 0, stale = true;   // the rows of the next picture already painted; when the last ones were; the moment it is of
   const lay = new THREE.ShaderMaterial({
     uniforms: { uPicture: { value: pictures[0].texture }, uFrame: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false,
     vertexShader: /* glsl */ `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -91,14 +92,15 @@ export function createBackdrop() {
   mesh.renderOrder = -10;
   return {
     mesh, uniforms,
-    /** Before the frame: the next band of the next picture, or a whole one when there is none that fits. */
+    /** Before the frame: the next rows of the next picture, or a whole one when there is none that fits. */
     paint(renderer) {
       const now = uniforms.uTime.value, width = Math.ceil(uniforms.uViewport.value.x), height = Math.ceil(uniforms.uViewport.value.y);
       const target = pictures[1 - shown];
-      if (!stale && now === begun) return;                      // a still clock: the air stands
-      if (!stale && band === 0 && now - begun >= 0 && now - begun < EVERY) return;
-      if (band === 0 || stale) { begun = now; painted = now; }
-      const from = stale ? 0 : Math.round(height * band / SWEEP), to = stale ? height : Math.round(height * (band + 1) / SWEEP);
+      if (!stale && now === last) return;                      // a still clock: the air stands
+      const from = stale ? 0 : row, share = Math.min(MOST, Math.max(0, now - last) / EVERY);
+      const to = stale ? height : Math.min(height, from + Math.ceil(height * share));
+      last = now;
+      if (from === 0) painted = now;
       if (target.width !== width || target.height !== height) target.setSize(width, height);
       // Every band of a picture is of one moment: the one it was begun at.
       uniforms.uTime.value = painted;
@@ -108,8 +110,8 @@ export function createBackdrop() {
       renderer.setRenderTarget(target); renderer.render(studio, lens); renderer.setRenderTarget(before);
       renderer.autoClear = clear;
       uniforms.uTime.value = now;
-      band = stale ? 0 : (band + 1) % SWEEP;
-      if (band === 0) { shown = 1 - shown; AIR.uAir.value = lay.uniforms.uPicture.value = target.texture; }
+      row = to % height;
+      if (row === 0) { shown = 1 - shown; AIR.uAir.value = lay.uniforms.uPicture.value = target.texture; }
       stale = false;
     },
     /** Its program, built ahead of the first frame (which a target of its own needs, not the page's). */
