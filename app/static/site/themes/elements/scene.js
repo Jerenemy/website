@@ -390,13 +390,13 @@ const STRAND = /* glsl */ `${KINDS}
   vec3 broken(vec3 a, vec3 b, float u, float n, float seed, float wild, float fine, vec3 E) {
     float hold = min(1.0, 6.0 * min(u, 1.0 - u)), x = u * n;
     // (Kept in the room: where it would leave, it runs on along the wall.)
-    return clamp(mix(a, b, u) + hold * wild * (knot(u * 3.7, seed) + 0.42 * knot(u * n * 0.27, seed + 40.0) + fine * (0.24 * knot(x * 0.5, seed + 60.0) + 0.13 * knot(x, seed + 80.0))), -E, E);
+    return clamp(mix(a, b, u) + hold * wild * (knot(u * 3.7, seed) + 0.42 * knot(u * 8.3, seed + 20.0) + 0.20 * knot(x * 0.30, seed + 40.0) + fine * (0.12 * knot(x * 0.55, seed + 60.0) + 0.06 * knot(x, seed + 80.0))), -E, E);
   }
   // One bolt, or a part of it (u: where on the whole of it): the light in it hangs on the jagged way, the glow round it on the way it takes on the whole.
   void bolt(StrandIn s, vec3 a, vec3 b, float u, float n, float seed, float wild, float core, float glow, inout vec3 at) {
-    // (Which way is across is asked of the way as a whole, so that no strip folds over at a kink.)
-    float e = 1.0 / n; vec3 q0 = broken(a, b, max(u - 3.0 * e, 0.0), n, seed, wild, 0.0, s.ext), q1 = broken(a, b, min(u + 3.0 * e, 1.0), n, seed, wild, 0.0, s.ext), l = across_(mix(q0, a, 0.35), mix(q1, b, 0.35), s.eye);
-    at = abs(s.side) > 0.5 ? 0.5 * broken(a, b, u, n, seed, wild, 0.0, s.ext) + 0.25 * (q0 + q1) + l * s.side * glow : broken(a, b, u, n, seed, wild, 1.0, s.ext) + l * sign(s.side) * core;
+    // (Which way is across is asked of a longer stretch than the one drawn, so that no strip folds over at a kink; for the glow, of the way as a whole.)
+    float e = (abs(s.side) > 0.5 ? 4.0 : 1.5) / n; vec3 p0 = broken(a, b, max(u - e, 0.0), n, seed, wild, 0.0, s.ext), p1 = broken(a, b, min(u + e, 1.0), n, seed, wild, 0.0, s.ext);
+    at = abs(s.side) > 0.5 ? 0.5 * broken(a, b, u, n, seed, wild, 0.0, s.ext) + 0.25 * (p0 + p1) + across_(mix(p0, a, 0.35), mix(p1, b, 0.35), s.eye) * s.side * glow : broken(a, b, u, n, seed, wild, 1.0, s.ext) + across_(p0, p1, s.eye) * sign(s.side) * core;
   }
   /** A strike's light, x its age in its own life: it lights, sinks, is struck again twice down the same way, and goes out slowly. */
   float struck(float x) { return smoothstep(0.0, 0.02, x) * (0.62 * exp(-x * 9.0) + 0.45 * smoothstep(0.13, 0.15, x) * exp(-(x - 0.13) * 7.0) + 0.40 * smoothstep(0.30, 0.32, x) * exp(-(x - 0.30) * 4.0) + 0.16 * smoothstep(1.0, 0.55, x)); }
@@ -433,7 +433,7 @@ const STRAND = /* glsl */ `${KINDS}
       vec3 r = hash33(vec3(seed, 1.3, 2.7)), d = sign(r - 0.5); if (abs(dot(normalize(d * E), s.eye)) > 0.75) d.x = -d.x;      // (not the corner that looks at us: a channel seen on end is a knot)
       vec3 a = -d * E * vec3(0.96), b = d * E * 0.96; if (a.y < b.y) { vec3 c = a; a = b; b = c; d = -d; }
       const float MAIN = STEPS * 2.0, WILD = 0.66;
-      if (j < 1.5) { float w = (u + j) * 0.5; bolt(s, a, b, w, MAIN, seed, WILD, 0.0095 + (0.0050 + 0.0060 * vnoise(vec2(w * 9.0, seed))) * on, 0.190, at); one = vec4(on * 1.5, 0.0, 0.0, kind); }
+      if (j < 1.5) { float w = (u + j) * 0.5; bolt(s, a, b, w, MAIN, seed, WILD, 0.0080 + (0.0045 + 0.0060 * vnoise(vec2(w * 9.0, seed))) * on, 0.190, at); one = vec4(on * 1.5, 0.0, 0.0, kind); }
       else if (j < 10.5) {
         bool twig = j > 7.5; float of2 = twig ? j - 6.0 : j; vec3 h = hash33(vec3(of2 * 3.7, seed, 6.1)), g = hash33(vec3(seed, of2, 7.7)) * 2.0 - 1.0;
         float from_ = floor((0.10 + 0.13 * (of2 - 2.0) + 0.08 * h.x) * MAIN) / MAIN; vec3 root = broken(a, b, from_, MAIN, seed, WILD, 1.0, E);
