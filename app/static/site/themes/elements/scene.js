@@ -7,25 +7,38 @@
 // ---------------------------------------------------------------- what is bent
 const FORMS = ['water', 'ice', 'healing', 'plant', 'blood', 'earth', 'crystal', 'sand', 'metal', 'lava', 'fire', 'blue-fire', 'lightning', 'combustion', 'air', 'flight', 'spirit'];
 const FAMILY = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3];
+// What has no body: nothing of it is a block but the light and the wind that keep a block's shape (SHEER, below).
+const BODILESS = new Set(['healing', 'fire', 'blue-fire', 'lightning', 'combustion', 'air', 'flight', 'spirit'].map((name) => FORMS.indexOf(name)));
+// The sky over each: its own element's, but for these. The last number: how far a storm has darkened it.
+const SKIES = { fire: [0, 0, 1, 0, 0.62], 'blue-fire': [0.70, 0, 0.12, 0, 0.72], lightning: [0.95, 0, 0, 0, 1], combustion: [0, 0, 1, 0, 0.80], air: [0.25, 0, 0, 0.75, 0.30], spirit: [0.35, 0, 0, 0.55, 0.80] };
 const SPREAD = 0.055, TURNING = 0.95, DUSK = 1.6;      // s: from one block to the next; for a block to go over; for the sky to
-const place = [0, 0, 0, 0];                            // how far the sky is water's, earth's, fire's, air's (none: the painting's own)
-let count = 17, from = null, to = null, chosen = 'all', began = -1e3, start = 0, clock = 0, was = place.slice(), changed = false;
+const place = [0, 0, 0, 0], storm = { value: 0 };                            // how far the sky is water's, earth's, fire's, air's (none: the painting's own)
+let count = 17, from = null, to = null, chosen = 'all', began = -1e3, start = 0, clock = 0, was = [0, 0, 0, 0, 0], changed = false;
 const kindOf = (i, name) => (FORMS.includes(name) ? FORMS.indexOf(name) : Math.min(FORMS.length - 1, Math.floor((i * FORMS.length) / count)));
 const ease = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 const over = (i, time) => { const d = Math.abs(i - start) % count; return Math.min(1, Math.max(0, (time - began - Math.min(d, count - d) * SPREAD) / TURNING)); };
-function begin() { if (from) return; chosen = document.documentElement.dataset.bending || 'all'; to = Array.from({ length: count }, (_, i) => kindOf(i, chosen)); from = to.slice(); if (FORMS.includes(chosen)) place[FAMILY[FORMS.indexOf(chosen)]] = 1; was = place.slice(); }
+const skyOf = (name) => SKIES[name] ?? [0, 1, 2, 3, 4].map((k) => (FORMS.includes(name) && FAMILY[FORMS.indexOf(name)] === k ? 1 : 0));
+function setSky(t) { const next = skyOf(chosen); for (let k = 0; k < 4; k++) place[k] = was[k] + (next[k] - was[k]) * t; storm.value = was[4] + (next[4] - was[4]) * t; }
+function begin() { if (from) return; chosen = document.documentElement.dataset.bending || 'all'; to = Array.from({ length: count }, (_, i) => kindOf(i, chosen)); from = to.slice(); setSky(1); was = [...place, storm.value]; }
 /** Another kind of bending. @param block where the change starts  @param calm at once, for whoever asked for less motion */
 function choose(name, { block = 0, calm = false } = {}) {
   begin();
   if (name === chosen) return;
-  from = from.map((f, i) => (over(i, clock) > 0.5 ? to[i] : f)); was = place.slice();
+  from = from.map((f, i) => (over(i, clock) > 0.5 ? to[i] : f)); was = [...place, storm.value];
   chosen = name; start = block; began = calm ? -1e3 : clock; changed = true;
   to = to.map((_, i) => kindOf(i, name));
 }
 function noted(i, k, time) {
   begin(); clock = time;
-  if (i === 0) { const t = ease((time - began) / DUSK); for (let f = 0; f < 4; f++) place[f] = was[f] + ((FORMS.includes(chosen) && FAMILY[FORMS.indexOf(chosen)] === f ? 1 : 0) - was[f]) * t; }
+  if (i === 0) setSky(ease((time - began) / DUSK));
   return [from[i], to[i], over(i, time), 0];
+}
+
+/** How far a body has no body (src/theme.js sheer.of): between, it is going from one to the other. */
+function bodiless(i, time) {
+  begin();
+  const a = BODILESS.has(from[i]), b = BODILESS.has(to[i]), t = over(i, time);
+  return a === b ? +a : a ? 1 - t : t;
 }
 
 // What a block is built of: one body, whose skin moves, and loose pieces that become drops, flames, leaves, shards.
@@ -37,7 +50,8 @@ function block_(kit, block) {
 }
 
 const KINDS = /* glsl */ `
-  #define IS(k) (abs(kind - float(k)) < 0.5)
+  #define IS_(a, k) (abs(a - float(k)) < 0.5)
+  #define IS(k) IS_(kind, k)
   #define WATER 0
   #define ICE 1
   #define HEALING 2
@@ -55,11 +69,12 @@ const KINDS = /* glsl */ `
   #define AIR 14
   #define FLIGHT 15
   #define SPIRIT 16
+  bool bodiless(float k) { return IS_(k, HEALING) || k > 9.5; }
 `;
 const MOVE = /* glsl */ `${KINDS}
   /** How far a body's skin stands off its box here, along the way it faces. */
   float skinAt(float kind, vec3 p, float t, float id) {
-    if (IS(WATER) || IS(HEALING)) return -0.022 + 0.011 * (sin(p.x * 9.0 + t * 1.7 + id) + sin(p.z * 8.0 - t * 1.3) + sin(p.y * 10.0 + p.x * 4.0 + t));
+    if (IS(WATER)) return -0.022 + 0.011 * (sin(p.x * 9.0 + t * 1.7 + id) + sin(p.z * 8.0 - t * 1.3) + sin(p.y * 10.0 + p.x * 4.0 + t));
     if (IS(BLOOD)) return -0.022 + 0.014 * (sin(p.x * 6.0 + t * 0.8 + id) + sin(p.z * 5.0 - t * 0.7 + p.y * 4.0));
     if (IS(ICE)) return -0.030 * floor(valueNoise(p * 3.4 + id) * 3.2) / 3.0;
     if (IS(EARTH)) return -0.046 * floor(valueNoise(p * 4.2 + id) * 4.0) / 3.0;
@@ -68,25 +83,21 @@ const MOVE = /* glsl */ `${KINDS}
     if (IS(METAL)) return -0.004 - 0.016 * abs(sin(p.x * 5.0 + p.y * 4.0 + p.z * 6.0 + id));
     if (IS(PLANT)) return -0.030 * valueNoise(p * 7.0 + id);
     if (IS(LAVA)) return -0.034 * valueNoise(p * 4.0 + vec3(0.0, t * 0.08, id));
-    if (IS(FLIGHT)) return -0.11 + 0.10 * valueNoise(p * 3.6 + vec3(t * 0.06, id, 0.0));
-    if (IS(COMBUSTION)) return -0.055 + 0.055 * valueNoise(p * 5.0 + vec3(id, -t * 0.25, 0.0));
-    if (IS(FIRE) || IS(BLUE)) return -0.075 * valueNoise(p * 5.0 - vec3(0.0, t * 1.6, id));
     return -0.012;
   }
   void moveAt(inout vec3 at, inout vec3 n, inout vec4 part, MoveIn m) {
     vec4 note = noteOf(m.block, 0);
-    float kind = note.z < 0.5 ? note.x : note.y, full = abs(2.0 * note.z - 1.0), t = m.time, id = m.block; full *= full * (3.0 - 2.0 * full);
+    float kind = note.z < 0.5 ? note.x : note.y, there = 1.0, full = abs(2.0 * note.z - 1.0), t = m.time, id = m.block; full *= full * (3.0 - 2.0 * full);
+    // To or from something with no body: it goes in to its middle, or comes out of it.
+    if (bodiless(note.x) != bodiless(note.y)) { bool goes = bodiless(note.y); kind = goes ? note.x : note.y; there = goes ? 1.0 - smoothstep(0.0, 0.62, note.z) : smoothstep(0.38, 1.0, note.z); full = 1.0; }
     vec3 E = m.ext, rise = m.rise;
-    bool burns = IS(FIRE) || IS(BLUE);
     if (part.x < 0.5) {
       const float e = 0.03;
       vec3 a = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0))), b = cross(n, a);
       float d = skinAt(kind, at, t, id), da = skinAt(kind, at + a * e, t, id), db = skinAt(kind, at + b * e, t, id);
       vec3 to_ = normalize(n - (a * (da - d) + b * (db - d)) * full / e);
-      float up_ = max(dot(n, rise), 0.0);
       at += n * (d * full + 0.045 * sin(3.14159 * note.z));
-      if (burns) { float lick = valueNoise(at * vec3(5.5) - rise * t * 2.6 + id); at += rise * up_ * full * 0.24 * lick * lick; }
-      n = to_;
+      n = to_; at *= there;
       return;
     }
     // A loose piece: k of them, each with numbers of its own.
@@ -97,21 +108,19 @@ const MOVE = /* glsl */ `${KINDS}
     vec3 top = inside + rise * min(way.x, min(way.y, way.z)); if (top.y > E.y - 0.03 && max(abs(top.x), abs(top.z)) < 0.37) top = rim * E * vec3(0.86, 1.0, 0.86);   // ...where a thing let go would leave it, going up
     vec3 across = normalize(cross(rise, vec3(0.31, 0.52, 0.80))), away = cross(rise, across), c = vec3(0.0), o = at;
     float size = 0.0, life = 0.0;
-    if (burns || IS(LAVA) && k > 5.0) {
-      life = fract(t * (0.50 + 0.45 * q.x) + q.y); size = (0.085 + 0.075 * q.z) * smoothstep(0.0, 0.22, life) * (1.0 - 0.92 * life) * (burns ? 1.0 : 0.22);
+    if (IS(LAVA) && k > 5.0) {
+      life = fract(t * (0.50 + 0.45 * q.x) + q.y); size = (0.085 + 0.075 * q.z) * smoothstep(0.0, 0.22, life) * (1.0 - 0.92 * life) * 0.22;
       float h = dot(o, rise); vec3 thin = o - rise * h;
-      c = top + rise * (life * (burns ? 0.24 : 0.40) - 0.02) + (across * sin(t * 4.0 + k * 2.4) + away * cos(t * 3.1 + k)) * 0.035 * life;
+      c = top + rise * (life * 0.40 - 0.02) + (across * sin(t * 4.0 + k * 2.4) + away * cos(t * 3.1 + k)) * 0.035 * life;
       at = c + (thin * mix(1.0, 0.05, smoothstep(-0.45, 1.0, h)) + rise * (h * 2.0 + 0.55) + across * 0.55 * h * h * sin(t * 6.0 + k)) * size; n = normalize(thin + rise * 0.25 * h);
     } else if (IS(LAVA)) {
       life = fract(t * (0.22 + 0.2 * q.x) + q.y); size = 0.030 * (0.6 + q.z) * smoothstep(0.0, 0.12, life) * smoothstep(1.0, 0.85, life);
       c = top + rise * (0.34 * sin(3.14159 * life) - 0.02) + across * (life - 0.3) * (q.z - 0.5) * 0.6; at = c + o * size;
-    } else if (IS(WATER) || IS(HEALING) || IS(BLOOD) || IS(SPIRIT) || IS(AIR)) {
+    } else if (IS(WATER) || IS(BLOOD)) {
       // Round the block, on rings of their own.
-      float turn_ = r.x * 6.2832 + t * (IS(AIR) ? 0.9 + 0.7 * r.y : IS(BLOOD) ? 0.16 : 0.22 + 0.25 * r.y), reach = 0.64 + 0.16 * q.y;
+      float turn_ = r.x * 6.2832 + t * (IS(BLOOD) ? 0.16 : 0.22 + 0.25 * r.y), reach = 0.64 + 0.16 * q.y;
       c = across * cos(turn_) * reach + away * sin(turn_) * reach + rise * ((r.z - 0.5) * 1.05 + 0.04 * sin(t * 1.4 + k));
-      size = IS(AIR) ? 0.026 + 0.018 * q.x : IS(SPIRIT) ? 0.008 + 0.008 * q.x : 0.011 + 0.026 * q.x * q.x; if (k > 15.0 && !IS(WATER) && !IS(SPIRIT)) size = 0.0;
-      if (IS(AIR)) { float a = t * 2.0 + k * 1.7; vec3 l = across * cos(a) + rise * sin(a) * 0.7 + away * 0.3, g = normalize(cross(l, rise + away)); at = c + (l * o.y * 1.6 + g * o.x * 0.7 * (1.0 - 0.6 * abs(o.y)) + cross(l, g) * o.z * 0.10) * size; n = normalize(cross(l, g)); }
-      else at = c + o * size * (1.0 + 0.16 * sin(t * 5.0 + k + o * 3.0));
+      size = k > 15.0 && !IS(WATER) ? 0.0 : 0.011 + 0.026 * q.x * q.x; at = c + o * size * (1.0 + 0.16 * sin(t * 5.0 + k + o * 3.0));
     } else if (IS(ICE) || IS(CRYSTAL)) {
       vec2 side_ = vec2(r.x < 0.5 ? -1.0 : 1.0, r.y < 0.5 ? -1.0 : 1.0); float large = IS(CRYSTAL) ? 1.0 : 0.62;
       vec3 d = normalize(vec3(side_.x * 0.42, 1.0, side_.y * 0.42) + (q - 0.5) * 0.8), g = normalize(cross(d, vec3(0.2, 0.1, 1.0))), l = cross(d, g);
@@ -133,16 +142,8 @@ const MOVE = /* glsl */ `${KINDS}
       face = normalize(face); vec3 l = normalize(cross(face, q - 0.5) + face * (0.30 + 0.3 * q.x)), g = normalize(cross(l, face)), f_ = cross(g, l);
       size = 0.070 + 0.055 * q.y; float h = o.y * 0.5 + 0.5, leaf_ = sin(3.14159 * pow(h, 0.75)) * 0.40;
       at = c + (l * h + g * o.x * leaf_ + f_ * (o.z * 0.03 + 0.22 * h * (1.0 - h) - 0.14 * h * h + 0.12 * abs(o.x) * leaf_ + 0.02 * sin(t * 1.3 + k) * h)) * size * 1.5; n = normalize(f_ * sign(o.z + 0.001) + g * o.x * 0.3); life = h;
-    } else if (IS(COMBUSTION)) {
-      life = fract(t * 0.34 + id * 0.37); float out_ = 1.0 - pow(1.0 - life, 2.4); size = (0.012 + 0.022 * q.x) * (1.0 - life);
-      c = normalize(s) * (0.45 + (0.30 + 0.30 * q.y) * out_); at = c + o * size;
-    } else if (IS(LIGHTNING)) {
-      vec3 j = hash33(vec3(floor(t * 9.0 + k * 0.37), k, id)) * 2.0 - 1.0, v = abs(j); c = j / max(v.x, max(v.y, v.z)) * E * 1.03; size = k < 9.0 ? 0.008 : 0.0; at = c + o * size;
-    } else if (IS(FLIGHT)) {
-      bool head = s.y > 0.98; c = head ? rim * E * vec3(0.90, 0.72, 0.90) : s * E * vec3(0.80, 0.72, 0.80);
-      size = (head ? 0.12 : 0.17 + 0.09 * q.x) * (1.0 + 0.06 * sin(t * 0.7 + k * 1.9)); float puff = valueNoise(o * 2.3 + k * 3.0 + vec3(0.0, t * 0.12, 0.0)); at = c + o * size * (0.78 + 0.50 * puff);
     }
-    if (size == 0.0) at = vec3(0.0); else at = c + (at - c) * full;
+    if (size == 0.0) at = vec3(0.0); else at = (c + (at - c) * full) * there;
     part = vec4(1.0, life, r.x, q.x);
   }
 `;
@@ -190,25 +191,16 @@ const LOOK = /* glsl */ `${KINDS}
   }
   /** A thin line where a slow noise passes its middle: a strand of foam, a vein, a stroke of wind. */
   float strand(float v, float wide) { return smoothstep(wide, 0.0, abs(v - 0.5)); }
-  vec3 heat(float v) {                      // a flame's tones, few and clean
+  vec3 heat(float v) {                      // a melt's tones, few and clean
     vec3 c = mix(vec3(0.20, 0.008, 0.002), vec3(0.80, 0.055, 0.006), smoothstep(0.30, 0.38, v));
     c = mix(c, vec3(1.35, 0.30, 0.018), smoothstep(0.45, 0.52, v)); c = mix(c, vec3(1.75, 0.80, 0.090), smoothstep(0.60, 0.67, v));
     return mix(c, vec3(1.9, 1.55, 0.72), smoothstep(0.74, 0.82, v));
-  }
-  vec3 blueHeat(float v) {
-    vec3 c = mix(vec3(0.004, 0.018, 0.16), vec3(0.010, 0.100, 0.66), smoothstep(0.30, 0.38, v));
-    c = mix(c, vec3(0.030, 0.38, 1.35), smoothstep(0.45, 0.52, v)); c = mix(c, vec3(0.26, 0.95, 1.7), smoothstep(0.60, 0.67, v));
-    return mix(c, vec3(1.25, 1.65, 1.9), smoothstep(0.74, 0.82, v));
   }
   /** One layer of vines over a wall: x how far it stands up (0: none here), y whose, z which side of it this is. */
   vec3 vines(vec2 p, float turn_, float s) {
     float c = cos(turn_), n = sin(turn_); p = vec2(c * p.x - n * p.y, n * p.x + c * p.y);
     float x = p.x * 5.2 + 0.42 * sin(p.y * 5.0 + s) + 0.20 * sin(p.y * 11.0 + s * 3.0), i = floor(x), f = (x - i - 0.5) / (0.27 + 0.17 * hash12(vec2(i, s)));
     return abs(f) < 1.0 ? vec3(sqrt(1.0 - f * f), hash12(vec2(i + 9.0, s)), f) : vec3(0.0);
-  }
-  float bolt(vec3 own, vec3 along, vec3 beside, float seed) {
-    float u = dot(own, along), v = dot(own, beside), jag = (vnoise(vec2(u * 3.0, seed)) - 0.5) * 0.62 + (vnoise(vec2(u * 9.0, seed + 5.0)) - 0.5) * 0.24 + (vnoise(vec2(u * 27.0, seed + 9.0)) - 0.5) * 0.09;
-    return abs(v - jag);
   }
   Lit lookAt(BodyIn b) {
     vec3 across = 1.0 - b.travel - b.up;
@@ -227,9 +219,9 @@ const LOOK = /* glsl */ `${KINDS}
     // It goes over from one thing to another along a ragged front, bright where it is turning.
     float kind = note.x, turning = 0.0;
     if (note.z > 0.0) { float w = 0.55 * valueNoise(own * 4.6 + id) + 0.45 * (0.5 - 0.5 * high), f = note.z * 1.3 - 0.15; if (w < f) kind = note.y; turning = exp(-abs(w - f) * 26.0) * step(0.001, note.z) * step(note.z, 0.999); }
+    if (bodiless(note.x) != bodiless(note.y)) kind = bodiless(note.y) ? note.x : note.y;      // (of the two, the one with a body to be lit)
     kind = floor(kind + 0.5);
-    vec3 power_ = kind < 2.5 ? vec3(0.20, 0.72, 1.0) : IS(PLANT) ? vec3(0.45, 1.0, 0.25) : IS(BLOOD) ? vec3(1.0, 0.06, 0.05) : IS(CRYSTAL) ? vec3(0.10, 1.0, 0.38) : kind < 7.5 ? vec3(1.0, 0.70, 0.28) : IS(METAL) ? vec3(0.75, 0.88, 1.0)
-      : IS(BLUE) ? vec3(0.15, 0.55, 1.0) : IS(LIGHTNING) ? vec3(0.45, 0.70, 1.0) : kind < 13.5 ? vec3(1.0, 0.32, 0.05) : IS(SPIRIT) ? vec3(0.50, 0.38, 1.0) : vec3(0.85, 0.95, 1.0);
+    vec3 power_ = kind < 2.5 ? vec3(0.20, 0.72, 1.0) : IS(PLANT) ? vec3(0.45, 1.0, 0.25) : IS(BLOOD) ? vec3(1.0, 0.06, 0.05) : IS(CRYSTAL) ? vec3(0.10, 1.0, 0.38) : kind < 7.5 ? vec3(1.0, 0.70, 0.28) : IS(METAL) ? vec3(0.75, 0.88, 1.0) : vec3(1.0, 0.32, 0.05);
     // The light wakes what it passes.
     float wake = clamp(b.power * 1.25 / (1.0 + 2.6 * d2), 0.0, 1.0) + 0.30 * b.emphasis + 0.55 * b.crest + b.heat + 0.25 * b.selected;
     // The work's mark, on the tread: how far off its edge is; then, what each kind writes it in.
@@ -238,19 +230,14 @@ const LOOK = /* glsl */ `${KINDS}
     vec3 mark = vec3(0.9), markLit = vec3(0.0); float dull = 0.0;      // dull: how far the stuff round it is quietened
 
     if (loose) {
-      if (kind < 0.5 || IS(HEALING)) { stuff = vec3(0.10, 0.50, 0.70); lit = vec3(0.04, 0.16, 0.24) * (IS(HEALING) ? 3.4 : 1.0); gloss = 1.0; clear = 0.3; }
+      if (IS(WATER)) { stuff = vec3(0.10, 0.50, 0.70); lit = vec3(0.04, 0.16, 0.24); gloss = 1.0; clear = 0.3; }
       else if (IS(BLOOD)) { stuff = vec3(0.16, 0.004, 0.008); gloss = 1.0; }
       else if (IS(ICE) || IS(CRYSTAL)) { vec3 facet = normalize(cross(dFdx(b.box), dFdy(b.box))); facet *= sign(dot(facet, b.view)); n = OWN(facet); stuff = IS(ICE) ? vec3(0.50, 0.78, 0.92) : vec3(0.03, 0.42, 0.17); lit = (IS(ICE) ? vec3(0.05, 0.13, 0.18) : vec3(0.02, 0.30, 0.11)) * (0.5 + 0.6 * wake); gloss = 1.0; tight = 22.0; }
       else if (IS(PLANT)) { float m = b.part.w; stuff = m > 0.80 ? vec3(0.78, 0.16, 0.30) : mix(vec3(0.045, 0.20, 0.030), vec3(0.23, 0.42, 0.055), m * 1.2); stuff *= 0.82 + 0.3 * valueNoise(own * 40.0); lit = stuff * 0.10; gloss = 0.25; }
       else if (IS(EARTH)) { vec3 facet = normalize(cross(dFdx(b.box), dFdy(b.box))); n = OWN(facet * sign(dot(facet, b.view))); stuff = mix(vec3(0.34, 0.21, 0.10), vec3(0.56, 0.39, 0.21), b.part.w) * (0.8 + 0.4 * valueNoise(own * 38.0)); }
       else if (IS(SAND)) stuff = vec3(0.78, 0.56, 0.29);
       else if (IS(METAL)) { stuff = vec3(0.62, 0.66, 0.70); metal = 1.0; gloss = 0.8; }
-      else if (IS(FIRE) || IS(BLUE)) { float v = 0.60 - 0.36 * b.part.y + 0.30 * (dot(n, V) - 0.45) - 0.22 * dot(n, rise); stuff = vec3(0.0); lit = IS(FIRE) ? heat(v) : blueHeat(v); }
-      else if (IS(FLIGHT)) { float a = valueNoise(own * 7.0 + vec3(t * 0.05, id, 0.0)); stuff = mix(vec3(0.30, 0.47, 0.74), vec3(0.99, 0.985, 0.97), smoothstep(-0.75, 0.35, dot(n, rise) + 1.1 * (a - 0.5))); lit = stuff * 0.46; stuff *= 0.52; n = normalize(n + (valueNoise3(own * 9.0 + id) - 0.5) * 0.5); }
-      else if (IS(LAVA) || IS(COMBUSTION)) { stuff = vec3(0.02); lit = heat(0.90 - 0.60 * b.part.y); }
-      else if (IS(LIGHTNING)) { stuff = vec3(0.0); lit = vec3(0.9, 1.2, 1.8); }
-      else if (IS(AIR)) { stuff = mix(vec3(0.72, 0.30, 0.05), vec3(0.88, 0.58, 0.14), b.part.w); lit = stuff * 0.18; }
-      else if (IS(SPIRIT)) { stuff = vec3(0.0); lit = vec3(0.75, 0.70, 1.5); }
+      else if (IS(LAVA)) { stuff = vec3(0.02); lit = heat(0.90 - 0.60 * b.part.y); }
     }
     if (!loose && kind < 4.5) {
       if (IS(ICE)) {
@@ -275,16 +262,15 @@ const LOOK = /* glsl */ `${KINDS}
         mark = vec3(0.90, 0.72, 0.66); markLit = vec3(0.30, 0.10, 0.09) + power_ * 0.3 * wake; dull = 0.5;
       } else {
         // Water: a few flat blues, foam drawn over them in strands, a crest along its head; and through it, bent, the sky.
-        vec3 w = valueNoise3(own * 2.4 + vec3(0.0, t * 0.10, id)); bool heals = IS(HEALING);
+        vec3 w = valueNoise3(own * 2.4 + vec3(0.0, t * 0.10, id));
         float a = valueNoise((own - V * 0.10) * 4.6 + w * 1.7 + vec3(t * 0.16, id, -t * 0.12)), s1 = strand(a, 0.036); vec3 sunk = own - V * 0.07; float net = caustic((abs(wall.x) > 0.5 ? sunk.zy : abs(wall.y) > 0.5 ? sunk.xz : sunk.xy) + 0.10 * (w.xy - 0.5) + id * 0.37, t * 0.45), s2 = smoothstep(0.16, 0.42, net);
         float level = 0.52 + 0.40 * high + 0.70 * (a - 0.5), tone_ = floor(level * 4.0) / 4.0 + 0.25 * smoothstep(0.80, 1.0, fract(level * 4.0));
         stuff = mix(vec3(0.003, 0.060, 0.215), vec3(0.018, 0.375, 0.640), tone_); float crest_ = high + 0.30 * (w.x - 0.5) + 0.20 * (a - 0.5), foam = smoothstep(0.80, 0.84, crest_) + 0.6 * strand(crest_ - 0.20, 0.018);
         clear = 0.26; tint = vec3(0.30, 0.78, 1.05); gloss = 0.8; tight = 70.0; n = normalize(n + (valueNoise3(own * 6.0 + vec3(t * 0.3, id, -t * 0.2)) - 0.5) * 0.50);
-        if (heals) { stuff *= 0.55; float ring_ = pow(0.5 + 0.5 * sin(length(own - vec3(0.0, ext.y, 0.0)) * 21.0 - t * 2.4), 10.0); lit = vec3(0.16, 0.78, 0.95) * (0.08 + 0.85 * net + 0.35 * s1 + 0.60 * ring_) * (0.85 + 0.15 * sin(t * 1.7 + id)); clear = 0.12; }
-        else { float white_ = clamp(0.30 * s1 + 0.80 * s2 * smoothstep(-0.9, 0.5, high) + foam, 0.0, 1.0); stuff = mix(stuff, vec3(0.86, 0.96, 1.0), white_); clear *= 1.0 - white_; lit = vec3(0.004, 0.045, 0.060); }
-        mark = vec3(0.93, 0.98, 1.0); markLit = (heals ? vec3(0.55, 0.85, 0.90) : vec3(0.10, 0.16, 0.18)) + power_ * 0.16 * wake; dull = 0.45;
+        float white_ = clamp(0.30 * s1 + 0.80 * s2 * smoothstep(-0.9, 0.5, high) + foam, 0.0, 1.0); stuff = mix(stuff, vec3(0.86, 0.96, 1.0), white_); clear *= 1.0 - white_; lit = vec3(0.004, 0.045, 0.060);
+        mark = vec3(0.93, 0.98, 1.0); markLit = vec3(0.10, 0.16, 0.18) + power_ * 0.16 * wake; dull = 0.45;
       }
-    } else if (!loose && kind < 9.5) {
+    } else if (!loose) {
       if (IS(EARTH)) {
         vec4 c = pieces(uv * 2.9 + id * 1.7, dot(wall, vec3(3.0, 5.0, 7.0)) + id); float grit = valueNoise(own * 40.0 + id), bed = valueNoise(vec3(own.x * 2.5, own.y * 19.0, own.z * 2.5) + id);
         stuff = mix(vec3(0.30, 0.185, 0.090), vec3(0.62, 0.44, 0.235), 0.55 * c.y + 0.45 * bed) * (0.76 + 0.42 * grit); stuff *= mix(0.22, 1.0, smoothstep(0.0, 0.085, c.x + 0.03 * (grit - 0.5)));
@@ -312,46 +298,6 @@ const LOOK = /* glsl */ `${KINDS}
         stuff = vec3(0.036, 0.026, 0.026) * (0.5 + 1.0 * grit); n = normalize(n + vec3(c.z, c.y - 0.5, c.w) * 0.5 + (valueNoise3(own * 22.0) - 0.5) * 0.6); if (lid) hot *= mix(1.0, 0.45, smoothstep(0.16, 0.05, g)); lit = heat(hot) * smoothstep(0.18, 0.45, hot) * (0.85 + 0.3 * min(wake, 1.0));
         mark = vec3(0.0); markLit = heat(0.80 + 0.10 * (flow - 0.5)); dull = 0.35;
       }
-    } else if (!loose && kind < 13.5) {
-      if (IS(LIGHTNING)) {
-        // A storm in a box: cloud, dark, and what jumps about in it, drawn anew several times a second.
-        float cloud_ = valueNoise((own - V * 0.12) * 4.0 + vec3(t * 0.15, id, 0.0)) * 0.65 + valueNoise(own * 9.0 - vec3(0.0, t * 0.2, id)) * 0.35; stuff = mix(vec3(0.010, 0.012, 0.030), vec3(0.060, 0.070, 0.145), smoothstep(0.30, 0.75, cloud_)); float flash = 0.0;
-        for (int i = 0; i < 3; i++) { float k = float(i), beat = floor(t * (6.0 + k) + id * 0.7 + k * 3.3), on = step(0.30, hash12(vec2(beat, id + k * 7.0))), fade_ = 1.0 - 0.6 * fract(t * (6.0 + k) + id * 0.7 + k * 3.3);
-          float d = bolt(own - V * 0.05 * k, normalize(i == 0 ? vec3(0.7, 0.9, 0.5) : i == 1 ? vec3(-0.8, 0.5, 0.6) : vec3(0.4, -0.7, 0.9)), normalize(i == 0 ? vec3(-0.7, 0.4, 0.5) : i == 1 ? vec3(0.4, 0.8, -0.3) : vec3(0.8, 0.5, 0.1)), beat + id * 3.0 + k * 17.0);
-          lit += on * fade_ * (vec3(0.90, 1.15, 1.6) * smoothstep(0.013, 0.004, d) + vec3(0.14, 0.26, 0.85) * 0.010 / (d + 0.018)); flash += on * fade_; }
-        lit += vec3(0.030, 0.045, 0.130) * flash * cloud_; if (lid) lit *= mix(1.0, 0.35, smoothstep(0.14, 0.04, g)); gloss = 0.3; mark = vec3(0.0); markLit = vec3(0.85, 1.05, 1.5) * (0.85 + 0.12 * flash); stuff += vec3(0.05, 0.10, 0.30) * by; dull = 0.3;
-      } else if (IS(COMBUSTION)) {
-        // Struck by a thought: it bursts from the middle, a shell of fire going out through smoke.
-        float p = fract(t * 0.34 + id * 0.37), r = length(own), puff = valueNoise(own * 6.0 + vec3(id, -t * 0.25, 0.0)) * 0.6 + valueNoise(own * 14.0 - vec3(0.0, t * 0.3, id)) * 0.4, ray_ = valueNoise(normalize(own) * 8.0 + floor(t * 0.34 + id * 0.37));
-        float front_ = 0.25 + 1.0 * (1.0 - pow(1.0 - p, 2.4)), shell = exp(-pow((r + 0.20 * (puff - 0.5) - front_) * 7.0, 2.0)), rest_ = smoothstep(front_ + 0.1, front_ - 0.3, r) * (1.0 - p);
-        float hot = 0.18 + 0.62 * shell * (1.0 - 0.6 * p) + 0.42 * rest_ + 0.22 * strand(puff, 0.07) + 0.25 * smoothstep(0.62, 0.8, ray_) * (1.0 - p); stuff = mix(vec3(0.050, 0.038, 0.036), vec3(0.24, 0.185, 0.165), smoothstep(0.35, 0.72, puff)); n = normalize(n + (valueNoise3(own * 9.0 + id) - 0.5) * 0.9);
-        if (lid) hot *= mix(1.0, 0.55, smoothstep(0.14, 0.04, g)); lit = heat(hot) * smoothstep(0.26, 0.48, hot); mark = vec3(0.0); markLit = vec3(1.75, 1.10, 0.36); dull = 0.4;
-      } else {
-        // Fire: tongues that climb the screen whichever way the block lies, layer behind layer into it.
-        float v = 0.0;
-        #ifdef LITE
-        const int LAYERS = 2;
-        #else
-        const int LAYERS = 3;
-        #endif
-        for (int i = 0; i < LAYERS; i++) { float k = float(i); vec3 p = own - V * (0.02 + 0.12 * k), s = p * (5.4 - 0.6 * k) - rise * (dot(p, rise) * 3.4 + t * (2.5 - 0.4 * k)) + id + k * 5.0; s.xz += 0.35 * sin(dot(p, rise) * 9.0 + t * 2.0 + k); float a = valueNoise(s) * 0.68 + valueNoise(s * 2.3 - rise * t * 1.2) * 0.32; v = max(v, (a + 0.24 - 0.21 * dot(p, rise) / tall) * (1.0 - 0.10 * k)); }
-        v = smoothstep(0.34, 1.16, v) * 1.10 + 0.10; if (lid) v *= mix(1.0, 0.50, smoothstep(0.15, 0.03, g));
-        stuff = vec3(0.0); lit = IS(FIRE) ? heat(v) : blueHeat(v); clear = 0.75 * smoothstep(0.34, 0.20, v) * (1.0 - in_); tint = IS(FIRE) ? vec3(0.9, 0.42, 0.30) : vec3(0.35, 0.55, 1.0); lit *= 1.0 + 0.25 * min(wake, 1.0);
-        mark = vec3(0.0); markLit = IS(FIRE) ? vec3(1.9, 1.62, 0.90) : vec3(1.5, 1.8, 1.95);
-      }
-    } else if (!loose) {
-      if (IS(FLIGHT)) {
-        float a = valueNoise(own * 5.0 + vec3(t * 0.05, id, 0.0)), c = valueNoise(own * 11.0 + a * 2.0); stuff = mix(vec3(0.34, 0.51, 0.76), vec3(0.98, 0.975, 0.96), smoothstep(-0.65, 0.50, 0.55 * high + 0.5 * dot(n, rise) + 1.7 * (a - 0.5) + 0.5 * (c - 0.5))); lit = stuff * 0.46; stuff *= 0.52;
-        n = normalize(n + (valueNoise3(own * 6.0 + id) - 0.5) * 0.8); mark = vec3(0.045, 0.30, 0.62); markLit = vec3(0.02, 0.10, 0.20) + power_ * 0.12 * wake; dull = -0.7;
-      } else {
-        // Air, and what goes about in it: strokes of wind wound round the way up. One sees the sky through it.
-        vec3 e1 = normalize(cross(rise, vec3(0.31, 0.52, 0.80))), e2 = cross(rise, e1); float s = 0.0, wide = IS(AIR) ? 0.095 : 0.060;
-        for (int i = 0; i < 2; i++) { float k = float(i); vec3 p = own - V * (0.02 + 0.22 * k); float h = dot(p, rise), a = t * (0.55 - 0.2 * k) + h * 2.6 + id, c = cos(a), z = sin(a); vec2 r = vec2(dot(p, e1), dot(p, e2)); r = vec2(c * r.x - z * r.y, z * r.x + c * r.y); vec3 m = vec3(r * 1.9, h * 5.6 + 1.3 * vnoise(r * 2.0 + k * 9.0)) + k * 4.0 + id;
-          float o = valueNoise(m), dry = 0.55 + 0.45 * valueNoise(m * vec3(4.0, 4.0, 9.0)); s += (strand(o, wide) + 0.35 * strand(o - 0.13, wide * 0.4)) * dry * (1.0 - 0.45 * k); }
-        float rim_ = 1.0 - max(dot(n, V), 0.0), edge_ = smoothstep(0.085, 0.0, min(min(max(-an.x, -an.y), max(-an.y, -an.z)), max(-an.x, -an.z)));
-        if (IS(AIR)) { stuff = vec3(0.90, 0.95, 0.97) * (0.30 + 0.70 * min(s, 1.0)); lit = vec3(0.30, 0.36, 0.37) * s + vec3(0.16, 0.20, 0.21) * edge_; clear = clamp(0.94 - 0.95 * s - 0.30 * edge_, 0.0, 1.0); tint = vec3(0.56, 0.78, 0.86); mark = vec3(1.0); markLit = vec3(0.32) + power_ * 0.10 * wake; dull = 0.25; }
-        else { vec2 sp = (uv + V.xy * -0.12) * 17.0, sc = floor(sp); float star_ = smoothstep(0.90, 1.0, hash12(sc + id)) * exp(-pow(length(sp - sc - 0.3 - 0.4 * vec2(hash12(sc + 7.0), hash12(sc + 13.0))) * 7.0, 2.0)) * (0.6 + 0.4 * sin(t * 2.0 + sc.x * 3.0)); stuff = vec3(0.10, 0.07, 0.26); lit = vec3(0.34, 0.26, 1.0) * (0.95 * s + 0.35 * pow(rim_, 2.0) + 0.55 * edge_ + 0.02) + vec3(1.6, 1.6, 2.2) * star_; clear = clamp(0.80 - 0.7 * s, 0.0, 1.0); tint = vec3(0.42, 0.36, 1.05); mark = vec3(0.0); markLit = vec3(1.05, 1.05, 1.55); dull = 0.35; }
-      }
     }
     // The mark, in what this kind writes with.
     if (g < 0.4) { float hush = clamp(dull, 0.0, 1.0) * smoothstep(0.16, 0.02, g) * (1.0 - in_); stuff *= 1.0 - 0.6 * hush; lit *= 1.0 - 0.6 * hush; stuff = mix(stuff, vec3(0.9), clamp(-dull, 0.0, 1.0) * 0.35 * smoothstep(0.12, 0.02, g) * (1.0 - in_)); stuff = mix(stuff, mark, in_); lit = mix(lit, markLit, in_); clear *= 1.0 - in_; lit += power_ * by * 0.10 * (0.4 + wake); n = normalize(mix(n, no, in_ * 0.8)); }
@@ -369,6 +315,225 @@ const LOOK = /* glsl */ `${KINDS}
     glow += lit * mix(face, 1.0, in_) + power_ * turning * 1.5 + (stuff * 0.6 + 0.10) * power_ * (b.heat * 0.6 + (b.joint.x + b.joint.y) * 0.5 * exp(-5.0 * (ext.x - abs(own.x)))) * (loose ? 0.0 : 1.0);
     if (!loose) doorway(b, stuff * 0.5 + 0.12, key, tone, glow);
     return Lit(tone, glow);
+  }
+`;
+
+// ---------------------------------------------------------------- what has no body
+const STRAND = /* glsl */ `${KINDS}
+  vec3 knot(float x, float seed) { float i = floor(x), f_ = x - i; return mix(hash33(vec3(i * 1.7 + 0.3, seed, 3.1)), hash33(vec3(i * 1.7 + 2.0, seed, 3.1)), f_) - 0.5; }
+  /** A discharge's way from a to b: it breaks at every knot, and again between, and again. */
+  vec3 broken(vec3 a, vec3 b, float u, float seed, float wild, float fine) {
+    float hold = min(1.0, 7.0 * min(u, 1.0 - u)), x = u * STEPS;
+    return mix(a, b, u) + hold * wild * (knot(x / 7.0, seed) + 0.60 * knot(x / 2.5, seed + 40.0) + fine * 0.46 * knot(x, seed + 80.0));
+  }
+  // The twelve edges, the farthest from the eye first.
+  void edge(float k, vec3 E, out vec3 a, out vec3 b) {
+    float axis = mod(k, 3.0), n = floor(k / 3.0); vec2 s = n < 0.5 ? vec2(-1.0) : n < 1.5 ? vec2(1.0, -1.0) : n < 2.5 ? vec2(-1.0, 1.0) : vec2(1.0);
+    a = axis < 0.5 ? vec3(-1.0, s) : axis < 1.5 ? vec3(s.x, -1.0, s.y) : vec3(s, -1.0); b = a + (axis < 0.5 ? vec3(2.0, 0.0, 0.0) : axis < 1.5 ? vec3(0.0, 2.0, 0.0) : vec3(0.0, 0.0, 2.0)); a *= E; b *= E;
+  }
+  /** A strip that lies across the eye's way: from before to after, core its half width in the middle, wide at its glow's edge. */
+  /** How far a line lies across the eye's way, and not along it: one seen on end is nothing but a knot, and is let go. */
+  float broad(vec3 a, vec3 b, vec3 eye) { float d = dot(normalize(b - a), eye); return smoothstep(0.32, 0.60, sqrt(max(1.0 - d * d, 0.0))); }
+  vec3 across_(vec3 before, vec3 after, vec3 eye) { vec3 c = cross(after - before, eye); return c / max(length(c), 1.0e-4); }
+  /** One bolt: the light in it hangs on the jagged way, the glow round it on the way it takes on the whole. */
+  void bolt(StrandIn s, vec3 a, vec3 b, float seed, float wild, float core, float glow, inout vec3 at) {
+    float u = s.along, e = 1.0 / STEPS;
+    if (abs(s.side) > 0.5) {
+      vec3 p = broken(a, b, u, seed, wild * 0.9, 0.0), q0 = broken(a, b, max(u - 3.0 * e, 0.0), seed, wild * 0.6, 0.0), q1 = broken(a, b, min(u + 3.0 * e, 1.0), seed, wild * 0.6, 0.0);
+      at = p + across_(q0, q1, s.eye) * s.side * glow;
+    } else {
+      vec3 p = broken(a, b, u, seed, wild, 1.0), q0 = broken(a, b, max(u - e, 0.0), seed, wild, 1.0), q1 = broken(a, b, min(u + e, 1.0), seed, wild, 1.0);
+      at = p + across_(q0, q1, s.eye) * sign(s.side) * core;
+    }
+  }
+  /** The way of a current: round the block's own square, by an angle, and up it. w: where it starts, how far round it goes, how high, how far it climbs. */
+  vec3 wind(float u, vec4 w, float reach, float axis, vec3 E, float t) {
+    float a = w.x + w.y * u, c = cos(a), s = sin(a); vec2 q = vec2(c, s), o = q * q; o *= o * o; q *= reach / pow(o.x + o.y, 0.16667);
+    float h = w.z + w.w * u + 0.035 * sin(a * 3.0 + t * 0.9); q *= 1.0 - 0.03 * sin(a * 2.0 - t * 0.7 + w.z * 3.0);
+    return (axis < 0.5 ? vec3(q.x, h, q.y) : vec3(h, q)) * E;
+  }
+  void strandAt(StrandIn s, inout vec3 at, inout vec4 one, inout vec4 two) {
+    vec4 note = noteOf(s.block, 0);
+    float kind = note.x, full = 1.0, k = s.strand, id = s.block, t = s.time, u = s.along, v = s.side; vec3 E = s.ext;
+    if (note.z > 0.0) { bool a = bodiless(note.x), b = bodiless(note.y); kind = !a ? note.y : !b ? note.x : note.z < 0.5 ? note.x : note.y; full = !a ? smoothstep(0.35, 1.0, note.z) : !b ? smoothstep(0.65, 0.0, note.z) : abs(2.0 * note.z - 1.0); }
+    if (!bodiless(kind) || full <= 0.0) return;
+    one.w = kind;
+    // The last of them is the work's mark, over the tread.
+    if (k > STRANDS - 1.5) { if (s.isStep > 0.5) { at = vec3((u - 0.5) * 0.98, E.y + 0.004, v * 0.49); one.x = full * smoothstep(0.05, 0.16, abs(s.eye.y)); one.z = 9.0; } return; }
+    if (IS(LIGHTNING)) {
+      const float ARCS = 24.0, CORNERS = STRANDS - 9.0;
+      if (k < ARCS) {
+        // Along each edge two at a time: one is struck as the other fades, so the block never goes out and never flashes.
+        float e = mod(k, 12.0), gen = floor(k / 12.0); vec3 h = hash33(vec3(e * 3.1, id * 1.7 + 1.0, 4.0));
+        float x = t / (1.10 + 0.90 * h.x) + h.y + 0.5 * gen, n = floor(x), f_ = x - n, on = smoothstep(0.0, 0.05, f_) * (1.0 - 0.35 * smoothstep(0.05, 0.40, f_)) * smoothstep(1.0, 0.52, f_), seed = n * 7.3 + e * 13.7 + id * 3.1 + gen * 91.0;
+        vec3 a, b; edge(e, E * 0.99, a, b); float close_ = 0.5 + 0.5 * dot(0.5 * (a + b), s.eye) / dot(E, abs(s.eye)) * 1.5; close_ = clamp(close_, 0.0, 1.0);
+        bolt(s, a, b, seed, 0.088, (0.0030 + 0.0085 * on * hash12(vec2(floor(u * STEPS + 0.5), seed))) * (0.75 + 0.45 * close_), 0.07 + 0.05 * close_, at);
+        one.x = on * full * (0.50 + 0.55 * close_) * broad(a, b, s.eye); one.y = h.z * h.z;
+      } else if (k < CORNERS) {
+        // Through the room between them, from one edge to another; and what breaks off those, and dies away.
+        float c = k - ARCS, few = floor((CORNERS - ARCS) * 0.45); bool branch = c > few - 0.5; float of_ = mod(c, few);
+        vec3 h = hash33(vec3(of_ * 5.3 + 2.0, id * 2.3 + 1.0, 9.0)); float x = t / (0.80 + 0.90 * h.x) + h.y, n = floor(x), f_ = x - n, seed = n * 5.9 + of_ * 17.3 + id * 7.7;
+        vec3 r = hash33(vec3(seed, 1.3, 2.7)), r2 = hash33(vec3(seed, 8.1, 5.5)), a, b, c_, d; float e1_ = floor(r.x * 11.99), axis = mod(e1_, 3.0);
+        // (From an edge to the one straight across the block from it, or to one that crosses its way.)
+        edge(e1_, E * 0.99, a, b); edge(r2.y < 0.5 ? mod(11.0 - e1_ + axis * 2.0 - 2.0, 12.0) : mod(e1_ + 4.0 + floor(r.y * 5.0), 12.0), E * 0.99, c_, d);
+        a = mix(a, b, 0.10 + 0.80 * r.z); b = mix(c_, d, 0.10 + 0.80 * r2.x);
+        float on = smoothstep(0.0, 0.05, f_) * smoothstep(0.95, 0.10, f_), wild = 0.20 * length(b - a), taper = 1.0;
+        if (!branch) bolt(s, a, b, seed, wild, (0.002 + 0.009 * on * hash12(vec2(floor(u * STEPS + 0.5), seed))), 0.085, at);
+        else {
+          vec3 q = hash33(vec3(c * 3.7, seed, 6.1)); float from_ = 0.18 + 0.60 * q.x;
+          vec3 root = broken(a, b, floor(from_ * STEPS) / STEPS, seed, wild, 1.0), tip = root + (normalize(b - a) * 0.8 + (hash33(vec3(seed, c, 7.7)) - 0.5) * 1.5) * (0.20 + 0.25 * q.y); tip = clamp(tip, -E, E);
+          taper = 1.0 - u; bolt(s, root, tip, seed + c * 3.0, 0.17 * length(tip - root), (0.0015 + 0.0050 * on * taper), 0.045, at); taper = 0.2 + 0.8 * taper;
+        }
+        one.x = on * full * taper * (branch ? 0.60 : 0.85); one.y = r2.z * r2.z;
+      } else {
+        // Where edges meet it stands and burns.
+        float c = k - CORNERS; vec3 p = vec3(mod(c, 2.0), mod(floor(c * 0.5), 2.0), floor(c * 0.25)) * 2.0 - 1.0; float close_ = 0.62 + 0.38 * dot(p * E, s.eye) / dot(E, abs(s.eye));
+        at = p * E * 0.99 + (s.right * (u * 2.0 - 1.0) + s.rise * v) * 0.13 * close_; one = vec4((0.80 + 0.20 * sin(t * (2.0 + c * 0.37) + c * 2.0 + id)) * full * close_, 0.2, 1.0, kind);
+      }
+      one.x *= 0.86 + 0.40 * min(s.wake, 1.6);
+    }
+    else if (IS(FIRE) || IS(BLUE)) {
+      // The twelve edges burn: from each a sheet of flame climbs the screen, whichever way the block
+      // lies, tall from its foot and short from its head. An edge that climbs already has it on both its sides.
+      vec3 h = hash33(vec3(k * 3.7 + 1.0, id * 5.1, 2.0)), a, b;
+      if (k > 26.5) return;
+      if (k < 11.5) {
+        edge(k, E * 0.975, a, b);
+        vec3 root = mix(a, b, u); vec3 way_ = b - a; way_ -= s.eye * dot(way_, s.eye); float climbs = smoothstep(0.88, 0.99, abs(dot(way_, s.rise)) / max(length(way_), 1.0e-3)), top = 0.5 + 0.5 * dot(0.5 * (a + b), s.rise) / dot(E, abs(s.rise));
+        float col = v < -0.5 ? -0.10 : v < 0.0 ? 0.18 : v < 0.5 ? 0.52 : 1.0, tall = mix(0.72, 0.40, top) * (0.9 + 0.2 * h.x) * (0.80 + 0.20 * sin(3.14159 * u));
+        float way = t * 3.1 + k * 2.0, lick = col * col * 0.055 * (sin(u * 9.0 + col * 3.0 - way) + 0.6 * sin(u * 17.0 - way * 1.6));
+        at = mix(root + s.rise * col * tall + s.right * lick, root + across_(a, b, s.eye) * v * 0.115 * (0.45 + 0.75 * sin(3.14159 * pow(u, 0.7))) + s.rise * 0.05, climbs);
+        one = vec4(full * broad(a, b, s.eye), k * 3.7 + id * 1.9, 0.0, kind); two = vec4(0.5 + 0.5 * dot(root, s.eye) / dot(E, abs(s.eye)), col, climbs, dot(at, s.right));
+        return;
+      }
+      float life = fract(t * (0.30 + 0.35 * h.x) + h.y), spark = step(21.5, k); a = (h.zxy * 2.0 - 1.0) * E * 0.86;
+      if (spark > 0.5) { at = a + s.rise * (life * 0.80) + s.right * 0.07 * sin(t * 3.0 + k * 2.0) + (s.right * (u * 2.0 - 1.0) + s.rise * v) * 0.030 * (1.0 - life); one = vec4(full * smoothstep(0.0, 0.1, life) * (1.0 - life), 0.0, 1.0, kind); return; }
+      // And tongues let go of, on their way up through the middle.
+      float tall = 0.26 + 0.26 * h.z, way = t * (3.6 + h.x) + k * 2.4;
+      at = a + s.rise * (u * tall + life * 0.45 - 0.2) + s.right * (0.08 * u * (sin(u * 5.0 - way) + 0.5 * sin(u * 9.0 - way * 1.7)) + v * (0.055 + 0.04 * h.x) * sin(3.14159 * pow(u, 0.65)));
+      one = vec4(full * smoothstep(0.0, 0.25, life) * smoothstep(1.0, 0.5, life), k * 0.731 + id * 1.9, 3.0, kind); two = vec4(0.5, u, tall, 0.0);
+    } else if (IS(COMBUSTION)) {
+      // A burst, held in the shape of a block: it goes out from the middle without end, and burns where it strikes the walls.
+      float RAYS = STRANDS - 18.0; vec3 h = hash33(vec3(k * 4.3 + 1.0, id * 3.3, 7.0));
+      if (k < 11.5) {
+        vec3 a, b; edge(k, E * 0.985, a, b); float hot = 0.55 + 0.45 * sin(t * (0.9 + 0.5 * h.x) + h.y * 6.28 + 3.0 * u);
+        bolt(s, a, b, k * 9.1 + id, 0.030, 0.0045 + 0.0055 * hash12(vec2(floor(u * STEPS), k)), 0.10, at); one = vec4(full * hot * broad(a, b, s.eye), h.z, 2.0, kind);
+      } else if (k < RAYS + 11.5) {
+        vec3 d = h * 2.0 - 1.0, w = abs(d); d /= max(w.x, max(w.y, w.z)); if (h.x + h.y > 1.1) { d = sign(d) * mix(abs(d), vec3(1.0), 0.75); } d *= E * 0.97;
+        float life = fract(t * (0.20 + 0.14 * h.z) + h.y * 7.0), head = 1.0 - pow(1.0 - life, 2.8), tail = head * (0.12 + 0.70 * life * life), x = mix(tail, head, u);
+        vec3 side_ = across_(vec3(0.0), d, s.eye), bend = side_ * 0.14 * (h.x - 0.5) * sin(x * 4.0 + k);
+        at = d * x + bend + side_ * v * 0.034 * (0.35 + 0.65 * u); one = vec4(full * smoothstep(0.0, 0.10, life) * pow(1.0 - life, 0.6), h.z, 3.0, kind);
+      } else if (k < STRANDS - 1.5) {
+        // The burst itself, a small cloud of fire that turns over in the middle.
+        float r = 0.17 + 0.09 * h.x, a = k * 2.4 + t * 0.12; vec3 c = (s.right * cos(a) + s.rise * sin(a)) * 0.13 * step(RAYS + 12.5, k) + s.rise * 0.02 * sin(t + k);
+        at = c + (s.right * (u * 2.0 - 1.0) + s.rise * v) * r * (1.0 + 0.10 * sin(t * 0.9 + k)); one = vec4(full, k * 1.7 + id, 4.0, kind);
+      }
+    } else if (IS(FLIGHT)) {
+      // Cloud, piled into a block: a heap of soft places, the farthest first whichever way it is turned.
+      if (k > 35.5) return;
+      float n = mod(k, 27.0); bool small_ = k > 26.5;
+      vec3 c = small_ ? vec3(1.0) : vec3(mod(n, 3.0), mod(floor(n / 3.0), 3.0), floor(n / 9.0)) - 1.0;
+      vec3 way = sign(s.eye + 1.0e-4), h; c *= way; h = hash33(c * 3.3 + vec3(id * 1.7 + 5.0, id, small_ ? k : 1.0));
+      if (small_) { vec3 a, b; edge(mod(k * 5.0, 12.0), E, a, b); c = mix(a, b, 0.1 + 0.8 * h.x) / E; }
+      float r = (small_ ? 0.13 : 0.225 + 0.06 * h.x) * (1.0 + 0.035 * sin(t * 0.7 + h.y * 9.0));
+      at = c * (E - r * 0.62) + (h - 0.5) * 0.10 + 0.012 * sin(vec3(0.31, 0.27, 0.23) * t + h * 6.0);
+      vec3 out_ = c * c * c; two = vec4(0.10 + 0.90 * dot(out_, s.key) / max(length(out_), 0.3) + (small_ ? 0.22 : 0.0), dot(at, s.eye) / dot(E, abs(s.eye)), h.xy); at += (s.right * (u * 2.0 - 1.0) + s.rise * v) * r; one = vec4(full, k + id * 40.0, 5.0, kind);
+    } else {
+      // Currents that go round a block's own shape: about its rims, up its corners, and wound through its middle.
+      float M = STRANDS - 9.0, own_ = k - M; vec3 h = hash33(vec3(k * 2.9 + 3.0, id * 4.7, 6.0));
+      if (IS(SPIRIT) && k < 11.5) {
+        vec3 a, b; edge(k, E * 0.98, a, b); at = mix(a, b, u) + across_(a, b, s.eye) * v * 0.055; one = vec4(full * (0.55 + 0.45 * dot(0.5 * (a + b), s.eye) / dot(E, abs(s.eye))), h.x, 6.0, kind); two = vec4(fract(t * 0.13 + h.y) * 1.6 - 0.3, 0.0, 0.0, s.wake); return;
+      }
+      if (own_ > -0.5) {
+        // What they carry: drops, a few leaves, stars.
+        vec3 c = (h * 2.0 - 1.0) * E * 0.95; float a = t * (0.25 + 0.3 * h.x) + k; vec4 w = vec4(a, 0.0, h.y * 1.9 - 0.95, 0.0); if (!IS(SPIRIT)) c = wind(0.0, w, 1.02 + 0.10 * h.z, 0.0, E, t);
+        float size = IS(SPIRIT) ? 0.030 + 0.045 * h.z * h.z : IS(AIR) ? 0.040 : 0.012 + 0.026 * h.z * h.z;
+        if (IS(AIR)) { float b_ = t * 1.7 + k * 2.0; vec3 l = s.right * cos(b_) + s.rise * sin(b_) * 0.8 + s.eye * 0.4, g = normalize(cross(l, s.eye + s.rise * 0.6 * sin(b_ * 0.7))); at = c + (l * (u - 0.5) * 1.9 + g * v * 0.42 * sin(3.14159 * pow(u, 0.8))) * size; }
+        else at = c + (s.right * (u * 2.0 - 1.0) + s.rise * v) * size;
+        one = vec4(full * (IS(SPIRIT) ? 0.45 + 0.55 * sin(t * (0.8 + h.x) + k * 2.0) : 1.0), h.y, 7.0, kind); return;
+      }
+      float n = IS(SPIRIT) ? k - 12.0 : k; if (n > (IS(SPIRIT) ? 15.5 : IS(AIR) ? 15.5 : 14.5)) return;
+      float axis = n < 6.0 ? 0.0 : n < 10.0 ? 1.0 : 0.0, dir = h.x < 0.5 && n > 9.5 ? -1.0 : 1.0, reach = n < 9.5 ? 0.97 + 0.05 * h.y : 0.55 + 0.42 * h.y; bool rim = n < 9.5;
+      vec4 w = rim ? vec4(n * 2.09 + h.x + t * (0.34 + 0.12 * h.z), 2.0 + 0.9 * h.y, (mod(n, 2.0) * 2.0 - 1.0) * (0.98 - 0.05 * h.z), 0.0) : vec4(h.z * 6.28 + dir * t * (0.22 + 0.22 * h.x), dir * (2.4 + 1.6 * h.z), -0.88 + 0.35 * (n - 10.0) * 0.5, 0.45 + 0.35 * h.y);
+      vec3 p = wind(u, w, reach, axis, E, t); float e = 1.0 / STEPS, taper = pow(max(sin(3.14159 * u), 0.0), 0.6);
+      if (IS(SPIRIT)) {
+        // A curtain of light, hung along the way it goes.
+        float tall = (rim ? 0.20 : 0.34) * (0.8 + 0.4 * h.y); vec3 up_ = axis < 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0); up_ *= rim ? -sign(w.z) : 1.0;
+        at = p * 0.97 + up_ * (v * 0.5 + 0.5) * tall * (0.6 + 0.4 * taper); one = vec4(full * taper * (rim ? 1.0 : 0.80), h.z, 8.0, kind); two = vec4(k, w.y * reach, 0.0, s.wake); return;
+      }
+      float wide = IS(AIR) ? (rim ? 0.052 : 0.080) * (0.7 + 0.8 * h.z) : (rim ? 0.040 : 0.060) * (0.8 + 0.5 * h.z);
+      at = p + across_(wind(u - e, w, reach, axis, E, t), wind(u + e, w, reach, axis, E, t), s.eye) * v * wide * (0.12 + 0.88 * taper);
+      one = vec4(full * smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u), k * 3.1 + id, 2.0, kind); two = vec4(0.5 + 0.5 * dot(p, s.eye) / dot(E, abs(s.eye)), abs(w.y) * reach, t * (rim ? 0.5 : 0.3), s.wake);
+    }
+  }
+`;
+const SHEER = /* glsl */ `${KINDS}
+  vec4 sheerAt(SheerIn s) {
+    float kind = floor(s.one.w + 0.5), what = s.one.z, on = s.one.x, x = s.side, v = abs(x), y = s.along, t = s.time;
+    vec2 disc = vec2(y * 2.0 - 1.0, x);
+    if (what > 8.5) {
+      // The mark, in light that stands still; what is behind it is quietened, and the plate it is on never shows.
+      vec3 hot, hue; float hush = 0.80;
+      if (IS(FIRE) || IS(COMBUSTION)) { hot = vec3(1.9, 1.62, 0.95); hue = vec3(1.30, 0.17, 0.008); } else if (IS(LIGHTNING) || IS(BLUE)) { hot = vec3(1.15, 1.30, 1.75); hue = vec3(0.10, 0.28, 1.45); }
+      else if (IS(SPIRIT)) { hot = vec3(1.25, 1.18, 1.75); hue = vec3(0.30, 0.13, 1.10); } else if (IS(HEALING)) { hot = vec3(1.0, 1.35, 1.40); hue = vec3(0.01, 0.42, 0.62); }
+      else if (IS(FLIGHT)) { hot = vec3(0.030, 0.235, 0.52); hue = vec3(0.9); hush = 0.0; } else { hot = vec3(1.1); hue = vec3(0.045, 0.115, 0.170); hush = 0.6; }
+      float d = markAt(s.own, s.block, s.isStep), w = 0.7 * fwidth(d) + 1.0e-4, in_ = smoothstep(w, -w, d), off = clamp(d / MARK_FAR * 1.03, 0.0, 1.0), near = (1.0 - off) * (1.0 - off);
+      return vec4(hot * in_ + hue * (hush > 0.0 ? 0.75 : 0.0) * near * (1.0 - in_), max(in_, hush * near)) * on;
+    }
+    if (IS(LIGHTNING)) {
+      vec3 hue = mix(vec3(0.10, 0.36, 1.70), vec3(0.62, 0.20, 1.60), s.one.y);
+      if (what > 0.5) { float r = length(disc), fall = max(1.0 - r, 0.0); fall *= fall; return vec4((hue * 0.75 * fall * fall + vec3(1.0, 1.15, 1.6) * smoothstep(0.20, 0.04, r)) * on, 0.0); }
+      float core = smoothstep(0.150, 0.050, v), fall = max(1.0 - v, 0.0), end = smoothstep(0.0, 0.04, y) * smoothstep(1.0, 0.96, y), f2 = fall * fall;
+      return vec4(vec3(1.35, 1.55, 2.3) * core * sqrt(on) + hue * (0.10 * f2 * fall + 0.95 * f2 * f2 * f2) * on * mix(0.55, 1.0, end), core * on);
+    }
+    if (IS(FIRE) || IS(BLUE)) {
+      if (what > 0.5) { float r = length(disc); return vec4((IS(FIRE) ? vec3(1.9, 0.75, 0.12) : vec3(0.25, 0.8, 1.9)) * smoothstep(1.0, 0.1, r) * on, 0.0); }
+      // How hot it is here: full at the root, torn toward the tip by what streams up through it.
+      bool free_ = what > 2.5; float h = free_ ? abs(y * 2.0 - 0.7) * 0.75 : mix(max(s.two.y, -s.two.y * 9.0), v * 1.1, s.two.z), across = free_ ? x * 0.12 + s.one.y : s.two.w + s.one.y, up_ = free_ ? y * s.two.z : 0.0;
+      up_ += free_ ? 0.0 : mix(s.two.y * 0.55, y * 0.9, s.two.z);
+      float bend = 0.10 * sin(up_ * 9.0 - t * 3.0 + s.one.y), n = vnoise(vec2((across + bend) * 6.5, up_ * 3.0 - t * 1.9 + s.one.y)), m = vnoise(vec2((across + bend * 1.4) * 15.0 + n * 1.5, up_ * 6.5 - t * 3.3));
+      float hot = 0.94 - 1.10 * h + ((n - 0.5) * 1.35 + (m - 0.5) * 0.75) * (0.40 + 0.85 * h) - (free_ ? 0.30 * v + 0.10 : 0.0);
+      hot *= smoothstep(1.02, 0.70, h) * (free_ ? smoothstep(1.0, 0.5, v) : smoothstep(0.0, 0.24, min(y, 1.0 - y) + 0.22 * (n - 0.40) - 0.05 * v * s.two.z) * smoothstep(0.0, 0.07, min(y, 1.0 - y)));
+      float body = smoothstep(0.06, 0.52, hot), tone = 0.16 + 0.74 * hot + (free_ ? 0.0 : 0.30 * smoothstep(0.10, 0.0, h) * smoothstep(0.35, 0.7, m));
+      vec3 c = IS(FIRE) ? mix(vec3(0.42, 0.022, 0.002), vec3(1.45, 0.19, 0.010), smoothstep(0.20, 0.46, tone)) : mix(vec3(0.004, 0.030, 0.42), vec3(0.015, 0.22, 1.40), smoothstep(0.20, 0.46, tone));
+      c = mix(c, IS(FIRE) ? vec3(1.85, 0.66, 0.06) : vec3(0.12, 0.80, 1.85), smoothstep(0.44, 0.72, tone)); c = mix(c, IS(FIRE) ? vec3(2.0, 1.50, 0.55) : vec3(1.0, 1.55, 2.0), smoothstep(0.72, 1.05, tone));
+      return vec4(c, 0.35) * body * on * (0.55 + 0.45 * s.two.x);
+    }
+    if (IS(COMBUSTION)) {
+      if (what > 3.5) {
+        float n = vnoise(disc * 2.2 + s.one.y * 3.0 - t * 0.35), m = vnoise(disc * 5.5 + s.one.y + n * 2.0 + t * 0.55), r = length(disc) + 0.5 * (n - 0.5) + 0.25 * (m - 0.5), hot = clamp(1.05 - r + 0.5 * (m - 0.35), 0.0, 1.3), a = smoothstep(0.92, 0.45, r);
+        vec3 c = mix(vec3(0.16, 0.030, 0.012), vec3(1.40, 0.18, 0.008), smoothstep(0.18, 0.50, hot)); c = mix(c, vec3(1.9, 0.75, 0.08), smoothstep(0.50, 0.80, hot)); return vec4(mix(c, vec3(2.0, 1.6, 0.7), smoothstep(0.80, 1.10, hot)), 1.0) * a * on;
+      }
+      if (what > 2.5) { float a = max(1.0 - v, 0.0), hot = y * y * y; a *= a; return vec4((mix(vec3(1.3, 0.13, 0.004), vec3(1.9, 0.75, 0.10), hot) * a * (0.25 + 0.75 * hot) + vec3(1.9, 1.5, 0.7) * smoothstep(0.30, 0.05, v) * hot) * on * smoothstep(1.0, 0.94, y), 0.0); }
+      float core = smoothstep(0.15, 0.04, v), fall = max(1.0 - v, 0.0), f2 = fall * fall; f2 *= f2 * smoothstep(0.0, 0.09, min(y, 1.0 - y) + 0.03 * (1.0 - v)); return vec4(vec3(1.9, 0.80, 0.16) * core * on + vec3(1.35, 0.13, 0.004) * f2 * 0.65 * (0.35 + 0.65 * on), core * on * 0.8);
+    }
+    if (IS(FLIGHT)) {
+      float n = vnoise(disc * 2.1 + s.one.y * 3.7 + vec2(0.0, t * 0.03)), m = vnoise(disc * 5.3 + s.one.y * 1.9 - vec2(t * 0.04, 0.0)), r = length(disc) + 0.42 * (n - 0.5) + 0.26 * (m - 0.5);
+      float a = smoothstep(0.92, 0.50, r), z = sqrt(max(1.0 - r * r, 0.0)), lit = clamp(0.50 + 0.42 * (disc.y * 0.75 - disc.x * 0.45) + 0.20 * z - 0.20 + 0.52 * s.two.x + 0.24 * (m - 0.5), 0.0, 1.0);
+      vec3 c = mix(vec3(0.150, 0.215, 0.40), vec3(0.56, 0.64, 0.82), smoothstep(0.05, 0.55, lit)); c = mix(c, vec3(1.02, 0.985, 0.95), smoothstep(0.45, 0.95, lit)); return vec4(c * a, a) * on;
+    }
+    if (what > 7.5) {
+      // A curtain: its foot is a bright line, and rays stand up from it and go out.
+      float h = x * 0.5 + 0.5, at = y * s.two.y * 4.0 + s.two.x * 5.0, fold = vnoise(vec2(at + t * 0.10, s.two.x)), ray = vnoise(vec2(at * 6.0 - t * 0.35 + fold * 3.0, 3.0 + h * 0.5));
+      float a = smoothstep(0.0, 0.05, h) * pow(max(1.0 - h, 0.0), 1.6) * (0.30 + 1.0 * ray * ray + 0.35 * fold), foot = smoothstep(0.07, 0.02, abs(h - 0.05));
+      return vec4((mix(vec3(0.42, 0.15, 1.45), vec3(0.10, 0.40, 1.30), smoothstep(0.15, 1.0, h * 0.6 + s.one.y * 0.6)) * a * 0.62 + vec3(0.95, 0.75, 1.7) * foot * (0.25 + 0.6 * ray)) * on, 0.0);
+    }
+    if (what > 6.5) {
+      if (IS(SPIRIT)) { float r = length(disc), star = max(0.0, 1.0 - 9.0 * abs(disc.x * disc.y) - r) + 0.5 * smoothstep(0.16, 0.0, r); return vec4(vec3(1.2, 1.1, 2.0) * star * star * max(on, 0.0), 0.0); }
+      if (IS(AIR)) { vec3 c = mix(vec3(0.62, 0.36, 0.10), vec3(0.95, 0.66, 0.24), s.one.y) * (0.75 + 0.35 * sign(x) * smoothstep(0.0, 0.08, v)); return vec4(c, 1.0) * smoothstep(1.0, 0.85, v) * on; }
+      float r = length(disc), z = sqrt(max(1.0 - r * r, 0.0)); return vec4(mix(vec3(0.02, 0.42, 0.55), vec3(0.45, 1.10, 1.15), smoothstep(0.35, 1.0, r)) * 0.75 + vec3(1.4) * smoothstep(0.30, 0.12, length(disc - vec2(-0.32, 0.36))), 0.45) * smoothstep(1.0, 0.86, r) * on;
+    }
+    if (IS(SPIRIT)) { float fall = max(1.0 - v, 0.0), f2 = fall * fall, pulse = exp(-pow((y - s.two.x) * 7.0, 2.0)); return vec4((vec3(0.34, 0.17, 1.20) * f2 * f2 * 0.62 + vec3(0.95, 0.85, 1.7) * smoothstep(0.16, 0.05, v) * (0.45 + 1.1 * pulse)) * on, 0.0); }
+    if (IS(HEALING)) {
+      // A stream of it: clear, and bright where its skin turns away; light runs along inside.
+      float z = sqrt(max(1.0 - x * x, 0.0)), run = vnoise(vec2(y * s.two.y * 9.0 - s.two.z * 5.0 + s.one.y, x * 1.6 + s.one.y)), vein = smoothstep(0.10, 0.0, abs(run - 0.5) * (0.6 + 0.6 * z)), rim = smoothstep(0.45, 0.95, v), shine = smoothstep(0.12, 0.03, abs(x + 0.42 + 0.12 * (run - 0.5)));
+      vec3 c = vec3(0.008, 0.21, 0.33) * (0.5 + 0.5 * z) + vec3(0.10, 0.85, 0.95) * (0.65 * rim + 0.75 * vein) + vec3(1.2, 1.5, 1.5) * shine * 0.75;
+      return vec4(c, 0.50) * smoothstep(1.0, 0.93, v) * on * (0.55 + 0.45 * s.two.x) * (0.88 + 0.2 * min(s.two.w, 1.0));
+    }
+    // Wind: the marks of a dry brush, that part and thin out, white above and the sky's own shade beneath.
+    float hair = vnoise(vec2(x * 4.2 + s.one.y * 5.0, y * s.two.y * 1.6 - s.two.z * 1.3 + s.one.y)), fine = vnoise(vec2(x * 11.0 + s.one.y * 2.0, y * s.two.y * 2.8 - s.two.z * 1.9)), a = (1.0 - v * v) * (0.50 * hair + 0.62 * fine) * 1.6 - 0.32;
+    a = smoothstep(0.0, 0.50, a) * on * (0.35 + 0.60 * s.two.x);
+    return vec4(mix(vec3(0.34, 0.52, 0.62), vec3(1.0), smoothstep(0.25, -0.55, x + 0.9 * (hair - 0.5))) * a, a);
   }
 `;
 
@@ -394,6 +559,7 @@ export default {
       }
       return best;
     }
+    uniform float uStorm;
     uniform vec4 uPlace;       // whose sky it is: water's, earth's, fire's, air's (noted, above)
     vec3 airAt(AirIn a) {
       float vh = a.frag.y / max(a.uv.y, 1.0e-4), px = 1.0 / vh, t = a.time;
@@ -461,6 +627,8 @@ export default {
         vec3 warm_ = vec3(0.46, 0.92, 1.30) * uPlace.x + vec3(1.42, 1.02, 0.40) * uPlace.y + vec3(1.62, 0.26, 0.085) * uPlace.z + vec3(1.42, 0.95, 0.74) * uPlace.w;
         c = mix(c, l * mix(cool_, warm_, warm) / whose, min(whose, 1.0));
       }
+      // A storm: the light goes out of all of it, the moon a stain behind the cloud.
+      if (uStorm > 0.001) { float l = dot(c, vec3(0.30, 0.55, 0.15)); c = mix(c, mix(c, vec3(0.30, 0.34, 0.62) * l, 0.45) * (0.42 - 0.20 * smoothstep(0.25, 0.8, l)), uStorm); }
       float v = length((a.uv - 0.5) * vec2(1.0, 1.05));
       return c * (1.0 - 0.38 * smoothstep(0.45, 0.95, v)) * (0.97 + 0.05 * hash12(floor(a.frag * 0.5)));
     }`,
@@ -486,7 +654,8 @@ export default {
       return vec4((hue + uAccent * m.warm * 1.6) * a, 1.0);
     }`,
   },
-  uniforms: { uPlace: { value: place } },
+  uniforms: { uPlace: { value: place }, uStorm: storm },
   choose,
-  body: { kind: 'mesh', mesh: block_, move: MOVE, clear: true, round: 0.09, look: LOOK, notes: { count: 1, at: noted, changed: () => { const c = changed; changed = false; return c; } }, door: 'round', echo: false },
+  body: { kind: 'mesh', mesh: block_, move: MOVE, clear: true, round: 0.09, look: LOOK, notes: { count: 1, at: noted, changed: () => { const c = changed; changed = false; return c; } }, door: 'round', echo: false,
+    sheer: { of: bodiless, strands: 46, steps: 26, lite: { strands: 40, steps: 14 }, strand: STRAND, look: SHEER } },
 };
