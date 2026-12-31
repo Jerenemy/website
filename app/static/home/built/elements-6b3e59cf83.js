@@ -1,4 +1,4 @@
-const s=["water","ice","healing","plant","blood","earth","crystal","sand","metal","lava","fire","blue-fire","lightning","combustion","air","flight","spirit"],R=[0,0,0,0,0,1,1,1,1,1,2,2,2,2,3,3,3],S=new Set(["healing","fire","blue-fire","lightning","combustion","air","flight","spirit"].map(e=>s.indexOf(e))),P={fire:[0,0,1,0,.62],"blue-fire":[.7,0,.12,0,.72],lightning:[.95,0,0,0,1],combustion:[0,0,1,0,.8],air:[.25,0,0,.75,.3],spirit:[.35,0,0,.55,.8]},M=.055,D=.95,C=1.6,d=[0,0,0,0],p={value:0};let v=17,n=null,a=null,m="all",u=-1e3,A=0,w=0,f=[0,0,0,0,0],b=!1;const E=(e,t)=>s.includes(t)?s.indexOf(t):Math.min(s.length-1,Math.floor(e*s.length/v)),j=e=>{const t=Math.min(1,Math.max(0,e));return t*t*(3-2*t)},y=(e,t)=>{const o=Math.abs(e-A)%v;return Math.min(1,Math.max(0,(t-u-Math.min(o,v-o)*M)/D))},W=e=>P[e]??[0,1,2,3,4].map(t=>s.includes(e)&&R[s.indexOf(e)]===t?1:0);function N(e){const t=W(m);for(let o=0;o<4;o++)d[o]=f[o]+(t[o]-f[o])*e;p.value=f[4]+(t[4]-f[4])*e}function _(){n||(m=document.documentElement.dataset.bending||"all",a=Array.from({length:v},(e,t)=>E(t,m)),n=a.slice(),N(1),f=[...d,p.value])}function B(e,{block:t=0,calm:o=!1}={}){_(),e!==m&&(n=n.map((c,i)=>y(i,w)>.5?a[i]:c),f=[...d,p.value],m=e,A=t,u=o?-1e3:w,b=!0,a=a.map((c,i)=>E(i,e)))}function q(e,t,o){return _(),w=o,e===0&&N(j((o-u)/C)),[n[e],a[e],y(e,o),0]}function G(e,t){_();const o=S.has(n[e]),c=S.has(a[e]),i=y(e,t);return o===c?+o:o?1-i:i}function H(e,t){v=t.count;const[o,c,i]=t.half,r=.09,g=o-.006,k=c-.004,I=i-.004,z=t.count>30;e.carve({half:[g,k,I],r,seg:3,grid:z?8:10,part:[0,0,0,0],field:l=>{const h=[Math.abs(l[0])-g+r,Math.abs(l[1])-k+r,Math.abs(l[2])-I+r];return Math.hypot(...h.map(T=>Math.max(T,0)))+Math.min(Math.max(...h),0)-r}});for(let l=0,h=t.lite||z?14:26;l<h;l++)e.ball({seg:7,round:5,part:[1,l,0,0]})}const x=`
+const s=["water","ice","healing","plant","blood","earth","crystal","sand","metal","lava","fire","blue-fire","lightning","combustion","air","flight","spirit"],R=[0,0,0,0,0,1,1,1,1,1,2,2,2,2,3,3,3],z=new Set(["healing","fire","blue-fire","lightning","combustion","air","flight","spirit"].map(e=>s.indexOf(e))),P={fire:[0,0,1,0,.62],"blue-fire":[.7,0,.12,0,.72],lightning:[.95,0,0,0,1],combustion:[0,0,1,0,.8],air:[.25,0,0,.75,.3],spirit:[.35,0,0,.55,.8]},M=.055,D=.95,C=1.6,d=[0,0,0,0],x={value:0};let v=17,n=null,a=null,m="all",u=-1e3,E=0,w=0,f=[0,0,0,0,0],b=!1;const A=(e,t)=>s.includes(t)?s.indexOf(t):Math.min(s.length-1,Math.floor(e*s.length/v)),j=e=>{const t=Math.min(1,Math.max(0,e));return t*t*(3-2*t)},y=(e,t)=>{const o=Math.abs(e-E)%v;return Math.min(1,Math.max(0,(t-u-Math.min(o,v-o)*M)/D))},W=e=>P[e]??[0,1,2,3,4].map(t=>s.includes(e)&&R[s.indexOf(e)]===t?1:0);function N(e){const t=W(m);for(let o=0;o<4;o++)d[o]=f[o]+(t[o]-f[o])*e;x.value=f[4]+(t[4]-f[4])*e}function _(){n||(m=document.documentElement.dataset.bending||"all",a=Array.from({length:v},(e,t)=>A(t,m)),n=a.slice(),N(1),f=[...d,x.value])}function B(e,{block:t=0,calm:o=!1}={}){_(),e!==m&&(n=n.map((c,i)=>y(i,w)>.5?a[i]:c),f=[...d,x.value],m=e,E=t,u=o?-1e3:w,b=!0,a=a.map((c,i)=>A(i,e)))}function q(e,t,o){return _(),w=o,e===0&&N(j((o-u)/C)),[n[e],a[e],y(e,o),0]}function G(e,t){_();const o=z.has(n[e]),c=z.has(a[e]),i=y(e,t);return o===c?+o:o?1-i:i}function H(e,t){v=t.count;const[o,c,i]=t.half,r=.09,g=o-.006,k=c-.004,I=i-.004,S=t.count>30;e.carve({half:[g,k,I],r,seg:3,grid:S?8:10,part:[0,0,0,0],field:l=>{const h=[Math.abs(l[0])-g+r,Math.abs(l[1])-k+r,Math.abs(l[2])-I+r];return Math.hypot(...h.map(T=>Math.max(T,0)))+Math.min(Math.max(...h),0)-r}});for(let l=0,h=t.lite||S?14:26;l<h;l++)e.ball({seg:7,round:5,part:[1,l,0,0]})}const p=`
 #define IS_(a, k) (abs(a - float(k)) < 0.5)
 #define IS(k) IS_(kind, k)
 #define WATER 0
@@ -19,7 +19,7 @@ const s=["water","ice","healing","plant","blood","earth","crystal","sand","metal
 #define FLIGHT 15
 #define SPIRIT 16
 bool bodiless(float k) { return IS_(k, HEALING) || k > 9.5; }
-`,U=`${x}
+`,U=`${p}
 float skinAt(float kind, vec3 p, float t, float id) {
 if (IS(WATER)) return -0.022 + 0.011 * (sin(p.x * 9.0 + t * 1.7 + id) + sin(p.z * 8.0 - t * 1.3) + sin(p.y * 10.0 + p.x * 4.0 + t));
 if (IS(BLOOD)) return -0.022 + 0.014 * (sin(p.x * 6.0 + t * 0.8 + id) + sin(p.z * 5.0 - t * 0.7 + p.y * 4.0));
@@ -89,7 +89,7 @@ at = c + (l * h + g * o.x * leaf_ + f_ * (o.z * 0.03 + 0.22 * h * (1.0 - h) - 0.
 if (size == 0.0) at = vec3(0.0); else at = (c + (at - c) * full) * there;
 part = vec4(1.0, life, r.x, q.x);
 }
-`,V=`${x}
+`,V=`${p}
 void doorway(BodyIn b, vec3 stuff, float key, inout vec3 tone, inout vec3 glow) {
 if (b.door <= 0.0 || dot(b.nBox, b.travel) < 0.7) return;
 float hole = 0.14 * b.door, lip = hole + 0.03 * b.door;
@@ -235,7 +235,7 @@ n = normalize(n + lean * ((f - 0.5) * 0.75 + 0.30 * sin(p.y * 5.0 + i * 3.0)) + 
 mark = vec3(0.012, 0.014, 0.018); markLit = vec3(0.55, 0.85, 1.0) * (0.42 + 0.75 * wake) * smoothstep(0.004, -0.02, g); dull = -0.25; stuff *= 1.0 - 0.5 * by; metal *= 1.0 - in_; gloss *= 1.0 - in_;
 } else {
 vec3 w = valueNoise3(own * 2.2 + vec3(t * 0.025, id, 0.0)); vec4 c = pieces(uv * 2.7 + w.xy * 0.9 + id, dot(wall, vec3(3.0, 5.0, 7.0)) + id); float grit = valueNoise(own * 34.0), pool = smoothstep(0.60, 0.68, w.z + 0.10 * (0.0 - high)), crack_ = smoothstep(0.17, 0.0, c.x + 0.06 * (grit - 0.5));
-float flow = valueNoise(own * 9.0 + w * 4.0 - rise * -t * 0.35 + id), hot = max(crack_ * (0.60 + 0.35 * flow), pool * (0.50 + 0.45 * flow)); hot *= 0.90 + 0.10 * sin(t * 1.3 + c.y * 20.0);
+float flow = valueNoise(own * 9.0 + w * 4.0 + vec3(0.0, 0.35, 0.0) * t + id), hot = max(crack_ * (0.60 + 0.35 * flow), pool * (0.50 + 0.45 * flow)); hot *= 0.90 + 0.10 * sin(t * 1.3 + c.y * 20.0);
 stuff = vec3(0.036, 0.026, 0.026) * (0.5 + 1.0 * grit); n = normalize(n + vec3(c.z, c.y - 0.5, c.w) * 0.5 + (valueNoise3(own * 22.0) - 0.5) * 0.6); if (lid) hot *= mix(1.0, 0.45, smoothstep(0.16, 0.05, g)); lit = heat(hot) * smoothstep(0.18, 0.45, hot) * (0.85 + 0.3 * min(wake, 1.0));
 mark = vec3(0.0); markLit = heat(0.80 + 0.10 * (flow - 0.5)); dull = 0.35;
 }
@@ -290,7 +290,7 @@ glow += lit * mix(face, 1.0, in_) + power_ * turning * 1.5 + (stuff * 0.6 + 0.10
 if (!loose) doorway(b, stuff * 0.5 + 0.12, key, tone, glow);
 return Lit(tone, glow);
 }
-`,L=new Set(["lightning","air","flight"].map(e=>s.indexOf(e))),O=9,F=(e,t)=>L.has(q(e,0,t)[0])||L.has(a[e])?null:O,Y=`${x}
+`,L=new Set(["lightning","air","flight"].map(e=>s.indexOf(e))),O=9,F=(e,t)=>L.has(q(e,0,t)[0])||L.has(a[e])?null:O,Y=`${p}
 #define FEW ${O}.0
 vec3 knot(float x, float seed) { float i = floor(x), f_ = x - i; return mix(hash33(vec3(i * 1.7 + 0.3, seed, 3.1)), hash33(vec3(i * 1.7 + 2.0, seed, 3.1)), f_) - 0.5; }
 vec3 across_(vec3 before, vec3 after, vec3 eye) { vec3 c = cross(after - before, eye); return c / max(length(c), 1.0e-4); }
@@ -383,7 +383,7 @@ if (IS(AIR)) { float b_ = t * 1.3 + k * 2.0; vec3 l = normalize(way + 0.6 * s.ri
 float x = u * 2.0 - 1.0, wing = abs(x), beat = sin(t * 5.2 + k * 2.0) * (0.55 + 0.45 * sin(t * 0.9 + k)), bank = dot(way, s.right) * 0.5; vec3 l = normalize(s.right + s.rise * bank), g = normalize(cross(s.eye, l));
 at = p + (l * x + g * (0.42 * wing - (0.62 - 0.35 * beat) * wing * wing + 0.10 * beat) + g * v * 0.11 * (1.0 - wing) * (0.35 + 1.0 * smoothstep(0.35, 0.0, wing) + 0.8 * wing)) * size; one = vec4(full * seen, h.y, 7.0, kind);
 }
-`,K=`${x}
+`,K=`${p}
 vec3 ember(float h, float blue) {
 vec3 a = mix(mix(vec3(0.20, 0.006, 0.001), vec3(0.95, 0.075, 0.004), smoothstep(0.05, 0.38, h)), mix(vec3(1.55, 0.34, 0.014), vec3(2.0, 1.45, 0.52), smoothstep(0.62, 0.98, h)), smoothstep(0.32, 0.66, h));
 vec3 b = mix(mix(vec3(0.004, 0.012, 0.20), vec3(0.008, 0.10, 0.95), smoothstep(0.05, 0.38, h)), mix(vec3(0.03, 0.52, 1.60), vec3(0.85, 1.50, 2.0), smoothstep(0.62, 0.98, h)), smoothstep(0.32, 0.66, h));
@@ -396,6 +396,7 @@ vec3 reach = vec3(abs(a.x * b.y - a.y * b.x) + abs(a.x * b.z - a.z * b.x), abs(a
 return Outline(b / a, reach / abs(a), dot(abs(a), vec3(1.0)));
 }
 vec2 columnAt(Outline o, float x) { x = clamp(x, 0.02 - o.side, o.side - 0.02); vec3 m = o.slope * x, lo = m - o.half_, hi = m + o.half_; return vec2(max(lo.x, max(lo.y, lo.z)), min(hi.x, min(hi.y, hi.z))); }
+const vec3 SEEN_X = vec3(0.7071, 0.0, -0.7071), SEEN_Y = vec3(-0.4082, 0.8165, -0.4082), SEEN_Z = vec3(0.5774);
 vec4 flame(VolumeIn v, float blue) {
 #ifdef LITE
 const int N = 4;
@@ -404,18 +405,18 @@ const int N = 6;
 #endif
 float t = v.time * mix(1.0, 0.8, blue) + v.block * 2.7, deep = dot(v.ext, abs(v.eye));
 Outline o = outlineOf(v);
-float left = 1.0; vec3 light = vec3(0.0), flow = -v.rise * t;
+float left = 1.0; vec3 light = vec3(0.0), flow = -SEEN_Y * t;
 float h = v.at.y, loose = smoothstep(-0.55, 0.75, h);
 vec2 all_ = columnAt(o, v.at.x * 0.92); if (h < all_.x - 0.05 || h > all_.y + 0.62) return vec4(0.0);
 vec4 pair = vec4(0.0);
 for (int i = 0; i < N; i++) {
 float back = (float(i) + 0.5) / float(N);
-vec3 p = v.from + v.eye * (0.8 - 1.6 * back) * deep;
-if (i % 2 == 0) pair = stirAt((p - v.rise * h * 0.45) * 0.34 + flow * 0.15 + v.block * 0.37);
+vec3 p = SEEN_X * v.at.x + SEEN_Y * h + SEEN_Z * (0.8 - 1.6 * back) * deep;
+if (i % 2 == 0) pair = stirAt((p - SEEN_Y * h * 0.45) * 0.34 + flow * 0.15 + v.block * 0.37);
 vec4 big = i % 2 == 0 ? pair : pair.wzxy;
 float x = v.at.x + (big.x - 0.5) * (0.10 + 0.85 * loose) * mix(1.0, 0.55, blue);
 vec2 e_ = columnAt(o, x); if (abs(x) > o.side + 0.20 * loose || h - e_.y > 0.10 + 1.7 * max(0.19 + big.w * 0.25, 0.0) || h < e_.x + (e_.y - e_.x) * 0.36 * back * back - 0.12) continue;
-vec4 fine = stirAt((p + v.right * (x - v.at.x) - v.rise * h * mix(0.55, 0.78, blue)) * mix(0.85, 1.25, blue) + flow * mix(0.42, 0.34, blue) + big.zwx * 0.20);
+vec4 fine = stirAt((p + SEEN_X * (x - v.at.x) - SEEN_Y * h * mix(0.55, 0.78, blue)) * mix(0.85, 1.25, blue) + flow * mix(0.42, 0.34, blue) + big.zwx * 0.20);
 x += (fine.w - 0.5) * mix(0.40, 0.16, blue) * loose;
 vec2 s = columnAt(o, x); float whole = s.y - s.x;
 s.x += whole * 0.36 * back * back; s.y -= whole * 0.42 * (1.0 - back);
@@ -442,11 +443,11 @@ float r = length(v.at), ring = 1.05 * (1.0 - pow(1.0 - age, 2.6)), deep = dot(v.
 Outline o = outlineOf(v); float left = 1.0; vec3 light = vec3(0.0); vec4 pair = vec4(0.0); bool clear_ = roomAt(o, v.at) < -0.24;
 for (int i = 0; i < N && !clear_; i++) {
 float back = (float(i) + 0.5) / float(N); vec3 p = v.from + v.eye * (0.75 - 1.5 * back) * deep;
-if (i % 2 == 0) pair = stirAt(p * 0.30 - v.rise * t * 0.030 + v.block * 0.29); vec4 big = i % 2 == 0 ? pair : pair.wzxy; float room = roomAt(o, v.at + (big.xy - 0.5) * 0.30); if (room < -0.16) continue;
-vec4 fine = stirAt(p * 0.62 + big.xyz * 0.30 - v.rise * t * 0.055 + big.w * 0.1);
+if (i % 2 == 0) pair = stirAt(p * 0.30 - vec3(0.0, 0.030, 0.0) * t + v.block * 0.29); vec4 big = i % 2 == 0 ? pair : pair.wzxy; float room = roomAt(o, v.at + (big.xy - 0.5) * 0.30); if (room < -0.16) continue;
+vec4 fine = stirAt(p * 0.62 + big.xyz * 0.30 - vec3(0.0, 0.055, 0.0) * t + big.w * 0.1);
 float heap = abs(fine.x * 2.0 - 1.0) * 1.5 + 0.5 * abs(fine.y * 2.0 - 1.0), d = length(p + (big.yzw - 0.5) * 0.25);
 if (i == N / 2 && r < 0.75) {
-vec4 lick = stirAt(p * 0.85 - v.eye * t * 0.16 + big.xyz * 0.35); float c = 0.23 + 0.13 * hot + 0.55 * (lick.x - 0.5) + 0.25 * (lick.y - 0.5) - r, k = smoothstep(0.0, 0.07, c);
+vec4 lick = stirAt(p * 0.85 - SEEN_Z * t * 0.16 + big.xyz * 0.35); float c = 0.23 + 0.13 * hot + 0.55 * (lick.x - 0.5) + 0.25 * (lick.y - 0.5) - r, k = smoothstep(0.0, 0.07, c);
 light += left * k * ember(0.26 + 1.55 * c + 0.16 * hot + 0.55 * (lick.z - 0.5), 0.0); left *= 1.0 - 0.92 * k;
 }
 float f_ = min(room, 0.30) * 2.1 + min(room, 0.0) * 2.6 + 0.55 * (heap - 0.62) + 1.0 * (big.z - 0.55) - 0.70 * smoothstep(0.46, 0.12, r) * step(back, 0.5);
@@ -474,7 +475,7 @@ vec2 a = f0.xw - vec2(0.5, 0.47), b = f1.xw - vec2(0.5, 0.47); const float WIDE 
 vec2 k2 = vec2(bell(a.x, b.x, WIDE), bell(a.y, b.y, WIDE)), sa = sqrt(a * a + 1.0e-4), sb = sqrt(b * b + 1.0e-4), at = sa / (sa + sb); float k = k2.x + k2.y, u = dot(at, k2) / max(k, 1.0e-4);
 if (k > 0.04) {
 k *= smoothstep(0.04, 0.12, k);
-vec3 p = mix(p0, p1, u); vec4 fold = mix(f0, f1, u), ray = stirAt((p - base) * 1.35 + fold.zwx * 0.5 + v.rise * 0.035 * t);
+vec3 p = mix(p0, p1, u); vec4 fold = mix(f0, f1, u), ray = stirAt((p - base) * 1.35 + fold.zwx * 0.5 + vec3(0.0, 0.035, 0.0) * t);
 vec2 s = insideOf(p, v.rise, v.ext); float up = -s.x - 0.55 * max(fold.y - 0.42, 0.0), tall = 0.35 + 0.95 * fold.z;
 k *= smoothstep(-0.07, 0.03, up) * exp(-max(up, 0.0) * 1.55 / tall) * (0.15 + 2.0 * ray.x * ray.x) * smoothstep(0.0, 0.16, s.y) * dt;
 vec3 hue = mix(mix(vec3(0.06, 0.80, 0.90), vec3(0.16, 0.24, 1.45), smoothstep(0.02, 0.34, up)), vec3(0.70, 0.14, 1.15), smoothstep(0.25, 0.95, up));
@@ -508,7 +509,7 @@ const int N = 5;
 Outline o = outlineOf(v); float left = 1.0, t = v.time + v.block * 4.0; vec3 light = vec3(0.0);
 for (int i = 0; i < N; i++) {
 float back = (float(i) + 0.5) / float(N); vec3 p = v.from + v.eye * (0.8 - 1.6 * back) * dot(v.ext, abs(v.eye));
-vec4 big = stirAt(p * 0.27 + v.right * t * 0.012 + v.block * 0.23), fine; if (roomAt(o, v.at + (big.xy - 0.5) * 0.16) < -0.12) continue; fine = stirAt(p * 0.66 + big.yzw * 0.22 + v.right * t * 0.020);
+vec4 big = stirAt(p * 0.27 + SEEN_X * t * 0.012 + v.block * 0.23), fine; if (roomAt(o, v.at + (big.xy - 0.5) * 0.16) < -0.12) continue; fine = stirAt(p * 0.66 + big.yzw * 0.22 + SEEN_X * t * 0.020);
 float heap = abs(fine.x * 2.0 - 1.0) * 1.2 + 0.4 * abs(fine.y * 2.0 - 1.0); vec2 at = v.at + (big.xy - 0.5) * 0.16, s = columnAt(o, at.x);
 float up = at.y - s.x - 0.42 * back, top = 0.10 + 0.42 * big.z, room = roomAt(o, at), f_ = min(min(room + 0.02, 0.30) * 1.6 + min(room, 0.0) * 2.8 + 0.40 * (heap - 0.55), top + 0.42 * (heap - 0.35) - up);
 float a = smoothstep(0.0, 0.12, f_) * 0.60 * smoothstep(-0.13, 0.05, o.side - abs(at.x)), lit = clamp(0.95 * smoothstep(-0.05, 0.50, up + 0.25 * heap) + 0.55 * (heap - 0.35), 0.0, 1.0);
@@ -518,11 +519,11 @@ return vec4(light, 1.0 - left);
 }
 vec4 charge(VolumeIn v) {
 Outline o = outlineOf(v); vec4 a = stirAt(v.from * 0.34 + vec3(0.03, 0.05, -0.02) * v.time + v.block * 0.27); float room = roomAt(o, v.at + (a.xy - 0.5) * 0.14); if (room <= 0.0) return vec4(0.0);
-vec4 b = stirAt(v.from * 0.95 + a.yzw * 0.6 - v.eye * 0.05 * v.time); float mist = smoothstep(0.0, 0.40, room) * (0.22 + 0.78 * smoothstep(0.36, 0.80, a.w * 0.6 + b.x * 0.6));
+vec4 b = stirAt(v.from * 0.95 + a.yzw * 0.6 - SEEN_Z * 0.05 * v.time); float mist = smoothstep(0.0, 0.40, room) * (0.22 + 0.78 * smoothstep(0.36, 0.80, a.w * 0.6 + b.x * 0.6));
 return vec4(mix(vec3(0.007, 0.026, 0.22), vec3(0.030, 0.014, 0.22), a.z) * mist * (0.08 + 1.0 * v.one.y * (0.55 + 0.75 * exp(-dot(v.at, v.at) * 3.0))), 0.15 * mist);
 }
 vec4 breath(VolumeIn v) {
-Outline o = outlineOf(v); vec4 a = stirAt(v.from * 0.26 + v.right * 0.020 * v.time + v.block * 0.27); vec2 at = v.at + (a.xy - 0.5) * 0.12; float room = roomAt(o, at); if (room <= 0.0) return vec4(0.0);
+Outline o = outlineOf(v); vec4 a = stirAt(v.from * 0.26 + SEEN_X * 0.020 * v.time + v.block * 0.27); vec2 at = v.at + (a.xy - 0.5) * 0.12; float room = roomAt(o, at); if (room <= 0.0) return vec4(0.0);
 float low = 1.0 - smoothstep(-0.9, 0.7, at.y), m = smoothstep(0.0, 0.34, room) * (0.09 + 0.10 * low + 0.34 * max(a.z - 0.42, 0.0));
 return vec4(mix(vec3(0.42, 0.60, 0.72), vec3(0.90, 0.96, 0.98), smoothstep(-0.7, 0.8, at.y)) * m, m);
 }
@@ -537,7 +538,7 @@ else if (IS(LIGHTNING)) c = charge(v);
 else if (IS(AIR)) c = breath(v);
 return c * v.one.x;
 }
-`,$=`
+`,X=`
 vec4 sheerAt(SheerIn s) {
 float kind = floor(s.one.w + 0.5), what = s.one.z, on = s.one.x, x = s.side, v = abs(x), y = s.along, t = s.time;
 vec2 disc = vec2(y * 2.0 - 1.0, x);
@@ -570,7 +571,7 @@ float edge_ = smoothstep(1.0, 0.86, v), a = edge_ * (0.20 + 0.42 * v * v + 0.55 
 vec3 c = IS(AIR) ? mix(vec3(0.30, 0.52, 0.66), vec3(1.0, 1.02, 1.02), smoothstep(0.15, 0.80, lit)) : mix(vec3(0.62, 0.50, 0.62), vec3(1.10, 0.99, 0.84), smoothstep(0.15, 0.80, lit));
 a = min(a, 0.92); return vec4(c * a, a);
 }
-`;var J={config:{PLACE:{grain:.008,noiseScale:1.8,drift:[.014,.004]},SHADING:{ambient:.05,fill:.22,mistFloor:.96,dimSelected:.4,grainAmount:.005,doorWidth:.28},LANTERN:{haloSize:3.2,haloGain:.5,trailGain:.3},DUST:{ambientCount:80,fall:[-.004,.012],wander:.07,size:[1.2,2.4],alpha:[.08,.3],twinkle:.8}},glsl:{air:`
+`;var $={config:{PLACE:{grain:.008,noiseScale:1.8,drift:[.014,.004]},SHADING:{ambient:.05,fill:.22,mistFloor:.96,dimSelected:.4,grainAmount:.005,doorWidth:.28},LANTERN:{haloSize:3.2,haloGain:.5,trailGain:.3},DUST:{ambientCount:80,fall:[-.004,.012],wander:.07,size:[1.2,2.4],alpha:[.08,.3],twinkle:.8}},glsl:{air:`
 vec3 pillars(float x, float k) {
 vec3 best = vec3(0.0, 0.0, -1.0);
 for (int j = -1; j <= 1; j++) {
@@ -660,4 +661,4 @@ vec4 moteAt(MoteIn m) {
 float a = smoothstep(1.0, 0.2, length(m.pc)) * m.alpha, k = m.seed.z * 4.0;
 vec3 hue = k < 1.0 ? vec3(0.45, 0.80, 1.0) : k < 2.0 ? vec3(0.45, 0.95, 0.50) : k < 3.0 ? vec3(1.0, 0.45, 0.12) : vec3(1.0, 0.92, 0.75);
 return vec4((hue + uAccent * m.warm * 1.6) * a, 1.0);
-}`},uniforms:{uPlace:{value:d},uStorm:p},choose:B,body:{kind:"mesh",mesh:H,move:U,clear:!0,round:.09,look:V,notes:{count:1,at:q,changed:()=>{const e=b;return b=!1,e}},door:"round",echo:!1,sheer:{of:G,few:F,strands:36,steps:24,lite:{steps:16},strand:Y,look:$,volume:K}}};export{J as default};
+}`},uniforms:{uPlace:{value:d},uStorm:x},choose:B,body:{kind:"mesh",mesh:H,move:U,clear:!0,round:.09,look:V,notes:{count:1,at:q,changed:()=>{const e=b;return b=!1,e}},door:"round",echo:!1,sheer:{of:G,few:F,strands:36,steps:24,lite:{steps:16},strand:Y,look:X,volume:K}}};export{$ as default};

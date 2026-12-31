@@ -124,10 +124,13 @@ for (const b of buttons) b.addEventListener('click', () => choose(b.dataset.view
 // The gallery (src/gallery.js) over either view, fetched when a visitor goes for the themes.
 const all = document.getElementById('themes-all');
 const gallery = () => import('./gallery.js');
-async function openGallery(from) {
+/** @param again Forward has come back to it: its step in the browser's history is there already */
+async function openGallery(from, again = false) {
   const pushed = !!from;
-  if (pushed) { const url = new URL(location.href); url.searchParams.set('themes', 'all'); history.pushState(history.state, '', url); }
-  try { await (await gallery()).open({ scene: root.classList.contains('gl') ? main?.scene : null, from, pushed }); } catch (err) { console.error(err); if (from) location.reload(); }
+  if (pushed && !again) { const url = new URL(location.href); url.searchParams.set('themes', 'all'); history.pushState(history.state, '', url); }
+  const scene = () => (root.classList.contains('gl') ? main?.scene ?? null : null);
+  const begin = () => { if (root.classList.contains('gl')) import('./main.js').then((module) => module.scene ?? module.openScene(), () => {}); };
+  try { await (await gallery()).open({ scene, begin, from, pushed }); } catch (err) { console.error(err); if (from) location.reload(); else begin(); }
 }
 all?.addEventListener('click', (e) => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -135,7 +138,9 @@ all?.addEventListener('click', (e) => {
   openGallery(all);
 });
 document.getElementById('themes')?.addEventListener('pointerenter', () => gallery().then((module) => module.warm()), { once: true });
-if (/[?&]themes=all(&|$)/.test(location.search)) openGallery(null);
+const wanted = () => /[?&]themes=all(&|$)/.test(location.search);
+if (wanted()) openGallery(null);
+if (all) window.addEventListener('popstate', () => { if (wanted() && document.getElementById('gallery')?.hidden) openGallery(all, true); });
 
 show();
 if (listed()) {

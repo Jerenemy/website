@@ -311,7 +311,7 @@ const LOOK = /* glsl */ `${KINDS}
         mark = vec3(0.012, 0.014, 0.018); markLit = vec3(0.55, 0.85, 1.0) * (0.42 + 0.75 * wake) * smoothstep(0.004, -0.02, g); dull = -0.25; stuff *= 1.0 - 0.5 * by; metal *= 1.0 - in_; gloss *= 1.0 - in_;
       } else {
         vec3 w = valueNoise3(own * 2.2 + vec3(t * 0.025, id, 0.0)); vec4 c = pieces(uv * 2.7 + w.xy * 0.9 + id, dot(wall, vec3(3.0, 5.0, 7.0)) + id); float grit = valueNoise(own * 34.0), pool = smoothstep(0.60, 0.68, w.z + 0.10 * (0.0 - high)), crack_ = smoothstep(0.17, 0.0, c.x + 0.06 * (grit - 0.5));
-        float flow = valueNoise(own * 9.0 + w * 4.0 - rise * -t * 0.35 + id), hot = max(crack_ * (0.60 + 0.35 * flow), pool * (0.50 + 0.45 * flow)); hot *= 0.90 + 0.10 * sin(t * 1.3 + c.y * 20.0);
+        float flow = valueNoise(own * 9.0 + w * 4.0 + vec3(0.0, 0.35, 0.0) * t + id), hot = max(crack_ * (0.60 + 0.35 * flow), pool * (0.50 + 0.45 * flow)); hot *= 0.90 + 0.10 * sin(t * 1.3 + c.y * 20.0);
         stuff = vec3(0.036, 0.026, 0.026) * (0.5 + 1.0 * grit); n = normalize(n + vec3(c.z, c.y - 0.5, c.w) * 0.5 + (valueNoise3(own * 22.0) - 0.5) * 0.6); if (lid) hot *= mix(1.0, 0.45, smoothstep(0.16, 0.05, g)); lit = heat(hot) * smoothstep(0.18, 0.45, hot) * (0.85 + 0.3 * min(wake, 1.0));
         mark = vec3(0.0); markLit = heat(0.80 + 0.10 * (flow - 0.5)); dull = 0.35;
       }
@@ -525,6 +525,10 @@ const VOLUME = /* glsl */ `${KINDS}
     return Outline(b / a, reach / abs(a), dot(abs(a), vec3(1.0)));
   }
   vec2 columnAt(Outline o, float x) { x = clamp(x, 0.02 - o.side, o.side - 0.02); vec3 m = o.slope * x, lo = m - o.half_, hi = m + o.half_; return vec2(max(lo.x, max(lo.y, lo.z)), min(hi.x, min(hi.y, hi.z))); }
+  // Whatever drifts, drifts along a line that stands still in what is asked about. (Along the screen's own up, which turns in the block as
+  // the block is turned, a second's drift is a small thing and an hour's swings through the whole noise at a touch.) A flame rises on the
+  // screen however its block is turned: it is asked about as it is seen, across, up and toward the eye, in these axes.
+  const vec3 SEEN_X = vec3(0.7071, 0.0, -0.7071), SEEN_Y = vec3(-0.4082, 0.8165, -0.4082), SEEN_Z = vec3(0.5774);
   // A flame is a few sheets that burn one behind another, each with its own tongues. The near ones stand on the block's near edges and
   // end where its lid begins, the far ones stand farther up and end at its top: so what burns is a block, and has no line round it.
   vec4 flame(VolumeIn v, float blue) {
@@ -535,20 +539,20 @@ const VOLUME = /* glsl */ `${KINDS}
     #endif
     float t = v.time * mix(1.0, 0.8, blue) + v.block * 2.7, deep = dot(v.ext, abs(v.eye));
     Outline o = outlineOf(v);
-    float left = 1.0; vec3 light = vec3(0.0), flow = -v.rise * t;
+    float left = 1.0; vec3 light = vec3(0.0), flow = -SEEN_Y * t;
     float h = v.at.y, loose = smoothstep(-0.55, 0.75, h);
     vec2 all_ = columnAt(o, v.at.x * 0.92); if (h < all_.x - 0.05 || h > all_.y + 0.62) return vec4(0.0);      // (under it, and higher than it ever licks)
     vec4 pair = vec4(0.0);
     for (int i = 0; i < N; i++) {
       float back = (float(i) + 0.5) / float(N);                                 // nearest first
-      vec3 p = v.from + v.eye * (0.8 - 1.6 * back) * deep;
+      vec3 p = SEEN_X * v.at.x + SEEN_Y * h + SEEN_Z * (0.8 - 1.6 * back) * deep;
       // (The slow push is asked for once for two sheets: the second has the same four fields, each for another purpose.)
-      if (i % 2 == 0) pair = stirAt((p - v.rise * h * 0.45) * 0.34 + flow * 0.15 + v.block * 0.37);
+      if (i % 2 == 0) pair = stirAt((p - SEEN_Y * h * 0.45) * 0.34 + flow * 0.15 + v.block * 0.37);
       vec4 big = i % 2 == 0 ? pair : pair.wzxy;
       float x = v.at.x + (big.x - 0.5) * (0.10 + 0.85 * loose) * mix(1.0, 0.55, blue);
       // (What no tongue can reach is not asked about: the noise keeps between 0.15 and 0.85.)
       vec2 e_ = columnAt(o, x); if (abs(x) > o.side + 0.20 * loose || h - e_.y > 0.10 + 1.7 * max(0.19 + big.w * 0.25, 0.0) || h < e_.x + (e_.y - e_.x) * 0.36 * back * back - 0.12) continue;
-      vec4 fine = stirAt((p + v.right * (x - v.at.x) - v.rise * h * mix(0.55, 0.78, blue)) * mix(0.85, 1.25, blue) + flow * mix(0.42, 0.34, blue) + big.zwx * 0.20);
+      vec4 fine = stirAt((p + SEEN_X * (x - v.at.x) - SEEN_Y * h * mix(0.55, 0.78, blue)) * mix(0.85, 1.25, blue) + flow * mix(0.42, 0.34, blue) + big.zwx * 0.20);
       x += (fine.w - 0.5) * mix(0.40, 0.16, blue) * loose;
       vec2 s = columnAt(o, x); float whole = s.y - s.x;
       s.x += whole * 0.36 * back * back; s.y -= whole * 0.42 * (1.0 - back);
@@ -579,13 +583,13 @@ const VOLUME = /* glsl */ `${KINDS}
     Outline o = outlineOf(v); float left = 1.0; vec3 light = vec3(0.0); vec4 pair = vec4(0.0); bool clear_ = roomAt(o, v.at) < -0.24;
     for (int i = 0; i < N && !clear_; i++) {
       float back = (float(i) + 0.5) / float(N); vec3 p = v.from + v.eye * (0.75 - 1.5 * back) * deep;
-      if (i % 2 == 0) pair = stirAt(p * 0.30 - v.rise * t * 0.030 + v.block * 0.29); vec4 big = i % 2 == 0 ? pair : pair.wzxy; float room = roomAt(o, v.at + (big.xy - 0.5) * 0.30); if (room < -0.16) continue;
-      vec4 fine = stirAt(p * 0.62 + big.xyz * 0.30 - v.rise * t * 0.055 + big.w * 0.1);
+      if (i % 2 == 0) pair = stirAt(p * 0.30 - vec3(0.0, 0.030, 0.0) * t + v.block * 0.29); vec4 big = i % 2 == 0 ? pair : pair.wzxy; float room = roomAt(o, v.at + (big.xy - 0.5) * 0.30); if (room < -0.16) continue;
+      vec4 fine = stirAt(p * 0.62 + big.xyz * 0.30 - vec3(0.0, 0.055, 0.0) * t + big.w * 0.1);
       // Smoke in round heaps: the noise folded, so that it swells outward and is creased where two heaps meet.
       float heap = abs(fine.x * 2.0 - 1.0) * 1.5 + 0.5 * abs(fine.y * 2.0 - 1.0), d = length(p + (big.yzw - 0.5) * 0.25);
       if (i == N / 2 && r < 0.75) {
         // The core, among the smoke: what is before it veils it.
-        vec4 lick = stirAt(p * 0.85 - v.eye * t * 0.16 + big.xyz * 0.35); float c = 0.23 + 0.13 * hot + 0.55 * (lick.x - 0.5) + 0.25 * (lick.y - 0.5) - r, k = smoothstep(0.0, 0.07, c);
+        vec4 lick = stirAt(p * 0.85 - SEEN_Z * t * 0.16 + big.xyz * 0.35); float c = 0.23 + 0.13 * hot + 0.55 * (lick.x - 0.5) + 0.25 * (lick.y - 0.5) - r, k = smoothstep(0.0, 0.07, c);
         light += left * k * ember(0.26 + 1.55 * c + 0.16 * hot + 0.55 * (lick.z - 0.5), 0.0); left *= 1.0 - 0.92 * k;
       }
       float f_ = min(room, 0.30) * 2.1 + min(room, 0.0) * 2.6 + 0.55 * (heap - 0.62) + 1.0 * (big.z - 0.55) - 0.70 * smoothstep(0.46, 0.12, r) * step(back, 0.5);
@@ -619,7 +623,7 @@ const VOLUME = /* glsl */ `${KINDS}
       // (Where: exactly there if it is crossed, and if it is not, between the ends as they are near it, so that it never leaps from one to the other.)
       if (k > 0.04) {
         k *= smoothstep(0.04, 0.12, k);
-        vec3 p = mix(p0, p1, u); vec4 fold = mix(f0, f1, u), ray = stirAt((p - base) * 1.35 + fold.zwx * 0.5 + v.rise * 0.035 * t);
+        vec3 p = mix(p0, p1, u); vec4 fold = mix(f0, f1, u), ray = stirAt((p - base) * 1.35 + fold.zwx * 0.5 + vec3(0.0, 0.035, 0.0) * t);
         vec2 s = insideOf(p, v.rise, v.ext); float up = -s.x - 0.55 * max(fold.y - 0.42, 0.0), tall = 0.35 + 0.95 * fold.z;
         k *= smoothstep(-0.07, 0.03, up) * exp(-max(up, 0.0) * 1.55 / tall) * (0.15 + 2.0 * ray.x * ray.x) * smoothstep(0.0, 0.16, s.y) * dt;
         vec3 hue = mix(mix(vec3(0.06, 0.80, 0.90), vec3(0.16, 0.24, 1.45), smoothstep(0.02, 0.34, up)), vec3(0.70, 0.14, 1.15), smoothstep(0.25, 0.95, up));
@@ -659,7 +663,7 @@ const VOLUME = /* glsl */ `${KINDS}
     Outline o = outlineOf(v); float left = 1.0, t = v.time + v.block * 4.0; vec3 light = vec3(0.0);
     for (int i = 0; i < N; i++) {
       float back = (float(i) + 0.5) / float(N); vec3 p = v.from + v.eye * (0.8 - 1.6 * back) * dot(v.ext, abs(v.eye));
-      vec4 big = stirAt(p * 0.27 + v.right * t * 0.012 + v.block * 0.23), fine; if (roomAt(o, v.at + (big.xy - 0.5) * 0.16) < -0.12) continue; fine = stirAt(p * 0.66 + big.yzw * 0.22 + v.right * t * 0.020);
+      vec4 big = stirAt(p * 0.27 + SEEN_X * t * 0.012 + v.block * 0.23), fine; if (roomAt(o, v.at + (big.xy - 0.5) * 0.16) < -0.12) continue; fine = stirAt(p * 0.66 + big.yzw * 0.22 + SEEN_X * t * 0.020);
       float heap = abs(fine.x * 2.0 - 1.0) * 1.2 + 0.4 * abs(fine.y * 2.0 - 1.0); vec2 at = v.at + (big.xy - 0.5) * 0.16, s = columnAt(o, at.x);
       float up = at.y - s.x - 0.42 * back, top = 0.10 + 0.42 * big.z, room = roomAt(o, at), f_ = min(min(room + 0.02, 0.30) * 1.6 + min(room, 0.0) * 2.8 + 0.40 * (heap - 0.55), top + 0.42 * (heap - 0.35) - up);
       float a = smoothstep(0.0, 0.12, f_) * 0.60 * smoothstep(-0.13, 0.05, o.side - abs(at.x)), lit = clamp(0.95 * smoothstep(-0.05, 0.50, up + 0.25 * heap) + 0.55 * (heap - 0.35), 0.0, 1.0);
@@ -671,13 +675,13 @@ const VOLUME = /* glsl */ `${KINDS}
   // The air in a block between two strikes: charged, and lit by them from inside.
   vec4 charge(VolumeIn v) {
     Outline o = outlineOf(v); vec4 a = stirAt(v.from * 0.34 + vec3(0.03, 0.05, -0.02) * v.time + v.block * 0.27); float room = roomAt(o, v.at + (a.xy - 0.5) * 0.14); if (room <= 0.0) return vec4(0.0);
-    vec4 b = stirAt(v.from * 0.95 + a.yzw * 0.6 - v.eye * 0.05 * v.time); float mist = smoothstep(0.0, 0.40, room) * (0.22 + 0.78 * smoothstep(0.36, 0.80, a.w * 0.6 + b.x * 0.6));
+    vec4 b = stirAt(v.from * 0.95 + a.yzw * 0.6 - SEEN_Z * 0.05 * v.time); float mist = smoothstep(0.0, 0.40, room) * (0.22 + 0.78 * smoothstep(0.36, 0.80, a.w * 0.6 + b.x * 0.6));
     return vec4(mix(vec3(0.007, 0.026, 0.22), vec3(0.030, 0.014, 0.22), a.z) * mist * (0.08 + 1.0 * v.one.y * (0.55 + 0.75 * exp(-dot(v.at, v.at) * 3.0))), 0.15 * mist);
   }
 
   // The still air the wind goes round in: a breath of mist, just enough of it to be a block, a little thicker towards its foot.
   vec4 breath(VolumeIn v) {
-    Outline o = outlineOf(v); vec4 a = stirAt(v.from * 0.26 + v.right * 0.020 * v.time + v.block * 0.27); vec2 at = v.at + (a.xy - 0.5) * 0.12; float room = roomAt(o, at); if (room <= 0.0) return vec4(0.0);
+    Outline o = outlineOf(v); vec4 a = stirAt(v.from * 0.26 + SEEN_X * 0.020 * v.time + v.block * 0.27); vec2 at = v.at + (a.xy - 0.5) * 0.12; float room = roomAt(o, at); if (room <= 0.0) return vec4(0.0);
     float low = 1.0 - smoothstep(-0.9, 0.7, at.y), m = smoothstep(0.0, 0.34, room) * (0.09 + 0.10 * low + 0.34 * max(a.z - 0.42, 0.0));
     return vec4(mix(vec3(0.42, 0.60, 0.72), vec3(0.90, 0.96, 0.98), smoothstep(-0.7, 0.8, at.y)) * m, m);
   }

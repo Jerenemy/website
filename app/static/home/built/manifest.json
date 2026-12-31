@@ -1,13 +1,13 @@
 {
  "about": "Made by design/homepage-demo/tools/build.mjs. Do not edit: edit the sources and run it again.",
  "files": {
-  "home/src/main.js": "main-BU57MOPD.js",
-  "home/src/view.js": "view-4LMCBHGU.js",
+  "home/src/main.js": "main-YP2PF6ZZ.js",
+  "home/src/view.js": "view-NCF5TSIG.js",
   "site/themes/agate/scene.js": "agate-3501896dd9.js",
   "site/themes/anthropic/scene.js": "anthropic-6f24c2647f.js",
   "site/themes/apple/scene.js": "apple-79ec9acc08.js",
   "site/themes/chalk/scene.js": "chalk-2bfbd8a084.js",
-  "site/themes/elements/scene.js": "elements-e3b9edf823.js",
+  "site/themes/elements/scene.js": "elements-6b3e59cf83.js",
   "site/themes/glass/scene.js": "glass-4b71c49771.js",
   "site/themes/ice/scene.js": "ice-3ffd2a08a0.js",
   "site/themes/jelly/scene.js": "jelly-b5b6bf9007.js",
@@ -30,7 +30,7 @@
  },
  "preload": {
   "scene": [
-   "main-BU57MOPD.js",
+   "main-YP2PF6ZZ.js",
    "part-AJJ3ULMT.js",
    "part-RDNFSQ2W.js",
    "part-NMOBTRPY.js",
@@ -39,10 +39,10 @@
    "part-HQQ6N6GN.js",
    "part-YODDRM2D.js",
    "part-QCGFJMPV.js",
-   "view-4LMCBHGU.js"
+   "view-NCF5TSIG.js"
   ],
   "list": [
-   "view-4LMCBHGU.js",
+   "view-NCF5TSIG.js",
    "part-YODDRM2D.js",
    "part-AJJ3ULMT.js"
   ]
@@ -60,7 +60,7 @@
   "home/src/dust.js": "43c8afb1f8",
   "home/src/echo.js": "e70e92d042",
   "home/src/frame.js": "ffc976307b",
-  "home/src/gallery.js": "c5006f27c5",
+  "home/src/gallery.js": "f5283561fa",
   "home/src/glsl.js": "a9a4591c43",
   "home/src/glyphTexture.js": "328e6ec2aa",
   "home/src/glyphs.js": "7c94b6cbee",
@@ -73,7 +73,7 @@
   "home/src/lantern.js": "7cf833722d",
   "home/src/lifts.js": "526758aa41",
   "home/src/lite.js": "7f6d0dec1c",
-  "home/src/main.js": "d1439112f3",
+  "home/src/main.js": "a1c91b09de",
   "home/src/monument.js": "f77c4a5110",
   "home/src/mover.js": "801f965c31",
   "home/src/pace.js": "aeef72505f",
@@ -91,13 +91,13 @@
   "home/src/tilt.js": "5cc82f0990",
   "home/src/trade.js": "455e17c52e",
   "home/src/tribar.js": "b8f9c7dc31",
-  "home/src/view.js": "3d51bf8bff",
+  "home/src/view.js": "b30c17b46e",
   "home/src/voyage.js": "d3c88dffae",
   "site/themes/agate/scene.js": "ef00005791",
   "site/themes/anthropic/scene.js": "956c1bcb5c",
   "site/themes/apple/scene.js": "c2a063cef2",
   "site/themes/chalk/scene.js": "9f8c22d911",
-  "site/themes/elements/scene.js": "4910f2d04c",
+  "site/themes/elements/scene.js": "e2cf65044c",
   "site/themes/glass/scene.js": "073cb2ed1f",
   "site/themes/ice/scene.js": "d886e69514",
   "site/themes/jelly/scene.js": "2cad8222ec",
@@ -117,7 +117,7 @@
   "site/themes/velvet/scene.js": "1f053cfbaf",
   "site/themes/wood/scene.js": "71b33a4ce9",
   "site/themes/worlds/scene.js": "050e4dfc1e",
-  "site/works/bodies.js": "d7a5bbb526",
+  "site/works/bodies.js": "d598dab158",
   "site/works/turn.js": "75197340ed"
  }
 }

@@ -6,7 +6,8 @@
 // console, never a broken page). A scene that cannot load is handed to the page's __retry
 // (templates/home.html): one fresh load, then the list.
 //
-// While the list is the page (src/view.js) none of it is fetched: the scene is opened when it is asked for.
+// While the list is the page (src/view.js) none of it is fetched: the scene is opened when it is asked for. A page that
+// opens on all the themes (#gallery) waits with it too, until they are closed.
 /** src/app.js once it runs, else null. */
 export let scene = null;
 export async function openScene() {
@@ -22,4 +23,5 @@ export async function openScene() {
 }
 
 const looks = document.documentElement.classList;
-if (!looks.contains('two-views') || looks.contains('gl')) await openScene();
+const themes = document.getElementById('gallery');
+if (!looks.contains('two-views') || (looks.contains('gl') && !(themes && !themes.hidden))) await openScene();

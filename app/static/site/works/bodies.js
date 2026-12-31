@@ -14,7 +14,7 @@ export const share = FULL;
 
 /** A cube at rest. `full` is half its size once it is one; `wait` the seconds until it is there at all, `still` until it may move. */
 export const body = (i, rest) => ({
-  i, rest, ready: false, seen: false, home: new V(), at: new V(), v: new V(), q: new Q(), w: new V(), full: 90, half: 90, dent: 0, dentV: 0, axis: new V(0, 1, 0),
+  i, rest, ready: false, seen: false, home: new V(), at: new V(), v: new V(), q: new Q(), w: new V(), full: 90, half: 90, tilt: 0, dent: 0, dentV: 0, axis: new V(0, 1, 0),
   wait: Infinity, still: 0, born: 0, deep: 1, lit: 1, round: 1, wrap: 0.545, shade: { x: 0, y: 0, z: 0, wide: 1, tint: [0, 0, 0, 0] },
 });
 
@@ -32,6 +32,7 @@ export function createBodies({ cubes, n, wake, over: hovers = () => {}, held: ho
     for (const c of cubes) {
       if (c.wait > 0) continue;
       const back = c.q.clone().back(), o = eye.clone().sub(c.at).times(1 / c.half).turn(back), d = look.clone().turn(back); let t = -o.dot(d) - 1.8, hit = false;
+      if (o.dot(o) - o.dot(d) ** 2 > 3.1) continue;      // the look goes past even its corners
       const outside = (x) => Math.abs(o.x + d.x * x) ** n + Math.abs(o.y + d.y * x) ** n + Math.abs(o.z + d.z * x) ** n - 1;
       for (let k = 0; k < 60 && !hit; k++, t += 0.06) hit = outside(t) < 0;
       if (hit && t * c.half < near) { near = t * c.half; best = { c, point: eye.clone().add(look, near) }; }
@@ -49,16 +50,23 @@ export function createBodies({ cubes, n, wake, over: hovers = () => {}, held: ho
   // ---------------------------------------------------------------- how they move
   const quarter = new Q(), goal = new Q(), diff = new Q(), spin = new V(), arm = new V(), pull = new V(), front = new V(), gap = new V(), tmp = new V(), UP = new V(0, 1, 0);
 
-  /** The edges of the wall are soft. None stands between a cube and its own place, which may be further down the page. */
+  /** The edges of the wall are soft. None stands between a cube and its own place, which may be further down the page, nor so
+   *  near that place that a cube hanging there swings into it. */
   function edges(c) {
     const a = c.half;
-    if (field.walls) for (const [k, edge] of [['x', W / 2 - a * 1.05], ['y', H / 2 - a * 1.05]]) if (Math.abs(c.at[k]) > Math.max(edge, Math.abs(c.home[k])) && c.at[k] * c.v[k] > 0 && c !== hand.held) { squash(c, tmp.set(k === 'x' ? 1 : 0, k === 'y' ? 1 : 0, 0), -Math.min(5, Math.abs(c.v[k]) / 260)); c.v[k] *= -0.62; c.at[k] = Math.sign(c.at[k]) * edge; }
+    if (field.walls && c !== hand.held) for (const k of ['x', 'y']) {
+      const edge = Math.max((k === 'x' ? W : H) / 2 - a * 1.05, Math.abs(c.home[k]) + a * 0.3);
+      if (Math.abs(c.at[k]) <= edge || c.at[k] * c.v[k] <= 0) continue;
+      squash(c, tmp.set(k === 'x' ? 1 : 0, k === 'y' ? 1 : 0, 0), -Math.min(5, Math.abs(c.v[k]) / 260)); c.v[k] *= -0.62; c.at[k] = Math.sign(c.at[k]) * edge;
+    }
   }
   const field = {
     under, squash, over,
     dragged: false,                       // the last press moved what it held: it opens nothing
     home: HOME, homeDamp: HOME_DAMP, walls: true, knocks: true,
     sides: true,                          // any side may end up in front; false: it turns back as it was
+    swing: 0.055,                         // how far each floats up and down where it hangs, as a share of half its size
+    turns: () => false,                   // asked of a picture (`flat`) that is set spinning: whether it can be a cube from now on
     get clock() { return clock; }, get held() { return hand.held; }, get hot() { return hot; },
     size(w, h, eye) { W = w; H = h; deep = eye; },
     /** @param p where the pointer is, on the page of the cubes */
@@ -105,11 +113,15 @@ export function createBodies({ cubes, n, wake, over: hovers = () => {}, held: ho
           c.w.add(arm.cross(pull), dt * 1.1 / (a * a)).times(Math.exp(-dt * 3.2));
         } else {
           // As it opens it comes a little off the page and settles back.
-          const lift = (c === hot ? a * 0.35 : 0) + a * 0.9 * Math.sin(Math.PI * born), y = born * a * 0.055 * Math.sin(clock * 0.9 + c.i * 1.9);
+          const lift = (c === hot ? a * 0.35 : 0) + a * 0.9 * Math.sin(Math.PI * born), y = born * a * field.swing * Math.sin(clock * 0.9 + c.i * 1.9);
           tmp.set(c.home.x, c.home.y + y, c.home.z + lift).sub(c.at);
           c.v.add(tmp, field.home * dt).times(Math.exp(-dt * field.homeDamp));
         }
-        if (c.flat) { c.w.set(0, 0, 0); c.q.copy(c.rest); c.at.add(c.v, dt); edges(c); continue; }   // a picture: it goes about, but cannot turn
+        if (c.flat && !(c.w.length > 0.6 && field.turns(c))) {      // a picture goes about too, and turns as a picture can: in its own plane
+          c.w.z = clamp((c.w.z - TURN * dt * c.tilt) * Math.exp(-dt * TURN_DAMP), -9, 9); c.w.x = c.w.y = 0;
+          c.tilt += c.w.z * dt; if (Math.abs(c.tilt) > Math.PI) c.tilt -= 2 * Math.PI * Math.sign(c.tilt);
+          c.q.copy(c.rest).then(diff.about(tmp.set(0, 0, 1), c.tilt)); c.at.add(c.v, dt); edges(c); continue;
+        }
         // Turns back to the front by the nearest quarter, but lets a fast spin run on.
         front.set(0, 0, 1).turn(c.q);
         if (!field.sides) quarter.set(0, 0, 0, 1);
