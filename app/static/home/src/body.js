@@ -64,6 +64,7 @@ const NEAR = [-1, 1, 2];        // the loop neighbours a body is shaded by: roun
 const ROUNDED = 0.0004;         // beams: how far the facets of a round may stand inside it: an eighth of a pixel on the sharpest screens
 const FLAT = 1e-4;              // beams: how far off the line between its neighbours a row of a carved face may lie and not be needed
 const PLAIN = 0.012;            // beams: an edge rounded by no more than this is under two of a phone's pixels
+const AWAY = -0.99;             // ...and of one on the flat of a face that looks straight away from it
 const UNSEEN = -0.5;            // the sum of a normal's parts under which the eye, (1, 1, 1) give or take the tilt, is behind it (17 degrees behind)
 const f = (v) => Number(v).toFixed(5);
 
@@ -79,13 +80,13 @@ function createKit(out, index, { half, step }, lite, moves) {
   const less = (n, least, by = 0.6) => (lite ? Math.max(Math.min(n, least), Math.round(n * by)) : n);
   /** Segments an edge rounded by r is worth, over the 45 degrees each of its two faces has of it: a finer one looks the same. */
   const enough = (r, seg) => Math.min(seg, Math.max(1, Math.ceil(Math.PI / 8 / Math.acos(1 - Math.min(ROUNDED / r, 1)))));
-  let part = [0, 0, 0, 0];
+  let part = [0, 0, 0, 0], loose = false;
   // `hold`: the place along the travel this vertex keeps its distance from when the brick is drawn longer or
   // shorter than it was built (a side's steps have their own length): an edge stays round, a stud stays a stud.
-  const vertex = (p, n, hold) => { out.position.push(p[0], p[1], p[2]); out.normal.push(n[0], n[1], n[2]); out.block.push(index); out.hold.push(hold); out.part.push(part[0], part[1], part[2], part[3]); return out.block.length - 1; };
+  const vertex = (p, n, hold) => { out.position.push(p[0], p[1], p[2]); out.normal.push(n[0], n[1], n[2]); out.block.push(index); out.hold.push(hold); out.part.push(part[0], part[1], part[2], part[3]); out.loose.push(loose); return out.block.length - 1; };
   // (travel, up, across) is a left-handed triple of structure axes on every side: triangles are turned over.
   const quad = (i, j, k, l) => out.index.push(i, k, j, i, l, k);
-  const use = (o) => { part = [0, 1, 2, 3].map((k) => (o.part && o.part[k]) || 0); patch(); };
+  const use = (o) => { part = [0, 1, 2, 3].map((k) => (o.part && o.part[k]) || 0); loose = false; patch(); };
   const patch = () => out.patch.push(out.index.length);      // what is drawn in one run (meshGeometry below sets the runs nearest first)
   return {
     /** A box with rounded edges. at: its centre; half: its half extents; r: the edges' radius; seg: segments of the round. */
@@ -188,7 +189,7 @@ function createKit(out, index, { half, step }, lite, moves) {
     },
     /** A ball of radius 1 about the block's middle, for the theme's `move` to put somewhere and make something of. */
     ball({ seg = 8, round = 5, ...o }) {
-      use(o); seg = less(seg, 6, 0.7); round = less(round, 4);
+      use(o); loose = true; seg = less(seg, 6, 0.7); round = less(round, 4);
       const at0 = out.block.length;
       for (let i = 0; i <= round; i++) for (let k = 0; k <= seg; k++) {
         const a = (i / round) * Math.PI, c = (k / seg) * 2 * Math.PI, p = [Math.sin(a) * Math.cos(c), Math.cos(a), Math.sin(a) * Math.sin(c)];
@@ -217,7 +218,7 @@ function createKit(out, index, { half, step }, lite, moves) {
 
 /** @param moves the theme moves its vertices: which way they face is not known here  @param only the one block to build, or null */
 function meshGeometry(tribar, build, lite, moves, only) {
-  const out = { position: [], normal: [], block: [], hold: [], part: [], index: [], patch: [], from: [] };
+  const out = { position: [], normal: [], block: [], hold: [], part: [], index: [], loose: [], patch: [], from: [] };
   tribar.blocks.forEach((blk, i) => {
     out.from.push(out.index.length);
     if (only !== null && i !== only) return;
@@ -237,9 +238,9 @@ function meshGeometry(tribar, build, lite, moves, only) {
   // see. Nearly half of them never are while the blocks sit square, and a corner that is not drawn is not worked out.
   // Both are laid nearest first, block by block, and in a block face by face: along (1, 1, 1) that order is known once and
   // for all, so what lies under something (a core under its bricks, an end against the next block) is turned away unlit.
+  // (A theme that moves its skin turns it too, but never the flat of an away face round to the eye; its loose balls go anywhere.)
   const seen = (t) => {
-    if (moves) return true;
-    for (let k = 0; k < 3; k++) { const o = out.index[t + k] * 3; if (out.normal[o] + out.normal[o + 1] + out.normal[o + 2] > UNSEEN) return true; }
+    for (let k = 0; k < 3; k++) { const o = out.index[t + k], n = o * 3; if (moves && out.loose[o] || out.normal[n] + out.normal[n + 1] + out.normal[n + 2] > (moves ? AWAY : UNSEEN)) return true; }
     return false;
   };
   const depth = (c) => c[0] + c[1] + c[2], last = (b) => (b.side === 2 && b.step >= 0 ? 1 : 0), starts = [...new Set(out.patch)];
