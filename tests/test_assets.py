@@ -63,15 +63,12 @@ class BuiltHomeTests(unittest.TestCase):
             for other in re.findall(r"""['"]\./([\w-]+\.js)['"]""", (BUILT / name).read_text()):
                 self.assertIn(other, held, name)
 
-    def test_three_has_all_that_is_asked_of_it(self):
-        """The built three.js holds only what the scene names, and none of the shaders of three's own lit materials."""
-        texts = [(STATIC / name).read_text() for name in self.manifest["from"] if "vendor" not in name]
-        used = {name for text in texts for name in re.findall(r"\bTHREE\.([A-Za-z]\w*)", text)}
-        three = (BUILT / self.manifest["files"]["home/vendor/three-r186/three.module.min.js"]).read_text()
-        given = set(re.findall(r"\bas (\w+)", three[three.rindex("export{"):]))
-        self.assertEqual(used - given, set(), AGAIN)
-        self.assertFalse([name for name in used if re.match(r"Mesh\w+Material|\w*Light$|PMREM", name)], "three's own materials: build.mjs leaves their shaders out")
-        self.assertFalse([1 for text in texts if re.search(r"#include\s*<", text)], "three's shader chunks: build.mjs leaves them out")
+    def test_the_renderer_is_built_in(self):
+        """What draws the scene (static/flint/flint.js, imported by its bare name) is among the sources, and no built file
+        asks for it by that name: the page gives no import map with them."""
+        self.assertIn("flint/flint.js", self.manifest["from"])
+        for file in BUILT.glob("*.js"):
+            self.assertNotRegex(file.read_text(), r"""(?:from|import)\s*\(?["'][^./"']""", file.name)
 
 
 class AssetTests(unittest.TestCase):

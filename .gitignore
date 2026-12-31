@@ -115,18 +115,19 @@
 # static game
 !app/static/game
 # static home: the homepage scene (TRIBAR). Every module in src/ is loaded at run time, so the
-# directory ships whole; vendor/ ships only the versioned three.js bundle (the unminified
-# three.module.js/three.core.js beside it are its local build input and stay out).
+# directory ships whole.
 !app/static/home/
 !app/static/home/package.json
 !app/static/home/styles.css
 !app/static/home/src/
 !app/static/home/src/*.js
-!app/static/home/vendor/
-!app/static/home/vendor/three-r186/
-!app/static/home/vendor/three-r186/three.module.min.js
 !app/static/home/built/
 !app/static/home/built/*
+# static flint: what draws the scene (one module on WebGL 2, no dependency) and its guide
+!app/static/flint/
+!app/static/flint/flint.js
+!app/static/flint/package.json
+!app/static/flint/README.md
 # static site: the design system (tokens, themes, pieces, motion, works' renderings, its guide)
 !app/static/site/
 !app/static/site/*
@@ -234,7 +235,7 @@ app/blog/*.pyc
 !app/data/portfolio.seed.json
 
 # The homepage's design record and the proofs that guard it (the paradox rule, the regression
-# checklist): design/homepage-demo runs the code in app/static/home through three symlinks.
+# checklist): design/homepage-demo runs the code in app/static through symlinks.
 # Its captures (shots/), the other concepts and the proposal stay local.
 !design/
 !design/seo.md
@@ -249,7 +250,7 @@ app/blog/*.pyc
 !design/homepage-demo/package-lock.json
 !design/homepage-demo/src
 !design/homepage-demo/styles.css
-!design/homepage-demo/vendor
+!design/homepage-demo/flint
 !design/homepage-demo/site
 !design/homepage-demo/tools/
 !design/homepage-demo/tools/*

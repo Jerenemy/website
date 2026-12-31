@@ -1,6 +1,6 @@
 // The glyphs on the graphics card: the drawings of src/glyphs.js as one small texture of distances, a square a
 // block, and the GLSL a material asks where the strokes are (src/theme.js `glyph` and THE BODY).
-import * as THREE from 'three';
+import { Texture } from 'flint';
 import { drawAll, ACROSS, CELL, REACH, SPAN } from './glyphs.js';
 import { THEME } from './theme.js';
 
@@ -9,10 +9,7 @@ import { THEME } from './theme.js';
 export function createGlyphs(tribar, works) {
   const ids = tribar.blocks.map((b) => works[b.station]?.id ?? null);
   const { data, width, height } = drawAll(ids);
-  const texture = new THREE.DataTexture(data, width, height, THREE.RedFormat, THREE.UnsignedByteType);
-  texture.minFilter = texture.magFilter = THREE.LinearFilter;
-  texture.unpackAlignment = 1;
-  texture.needsUpdate = true;
+  const texture = new Texture({ data, width, height, format: 'r8' });
   const uniforms = { uGlyphs: { value: texture }, uGlyphTurn: { value: 0 }, ...THEME.uniforms };
   if (THEME.paint) uniforms.uPaint = { value: painted(tribar.blocks, ids, data, width) };
   return { uniforms, dispose: () => { texture.dispose(); uniforms.uPaint?.value.dispose(); } };
@@ -29,11 +26,7 @@ function painted(blocks, ids, glyphs, across) {
     index, id: ids[index], side: b.side, step: b.step, mark: markOf(index),
     half: [b.half[b.travel], b.half[b.tread], b.half[3 - b.travel - b.tread]],
   })));
-  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.UnsignedByteType);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.minFilter = texture.magFilter = THREE.LinearFilter;
-  texture.needsUpdate = true;
-  return texture;
+  return new Texture({ data, width, height, format: 'srgb8' });   // read as linear light
 }
 
 export const GLYPH_SIZE = 0.72;    // beams: the 24 units, on a block a beam long or more

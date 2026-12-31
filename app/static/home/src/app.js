@@ -107,13 +107,13 @@ function createApp(canvas, context) {
   const glyphs = createGlyphs(tribar, works);
   // The two big programs, the air's and the blocks', are handed to the driver before the blocks are built: it works at them meanwhile.
   const backdrop = createBackdrop();
-  backdrop.warm(stage.renderer, 'compile');
+  stage.ahead(...backdrop.painted);
   const monument = THEME.body ? createBody(tribar, glyphs, null, stage.ahead) : createMonument(tribar, glyphs), lantern = createLantern(), dust = createDust();
-  stage.scene.add(backdrop.mesh, dust.points, ...lantern.sprites);
-  stage.rig.add(...monument.meshes);
+  stage.add(backdrop.draw, dust.draw, ...lantern.draws);
+  stage.addToRig(...monument.draws);
   stage.aside = backdrop;
   const splay = createSplay(tribar), trade = createTrade(tribar, splay), echo = createEcho(tribar, trade);
-  if (monument.echo !== false) stage.rig.add(echo.mesh);
+  if (monument.echo !== false) stage.addToRig(echo.draw);
   stage.flights = trade;
   const voyage = createVoyage(tribar, () => intents.moved(), start);
   const sound = createSound(document.getElementById('sound'));   // off until the visitor turns it on
@@ -205,6 +205,12 @@ window.__demo = {
   bench: (frames) => (app ? app.frame.bench(frames) : 0),
   /** What a frame costs and what it is made of (src/frame.js cost; design/homepage-demo/tools/bench.mjs). */
   cost: (frames, rounds) => (app ? app.frame.cost(frames, rounds) : null),
+  /** What is drawn, in order, and what went wrong: a shader that did not build is named with the theme's hook and
+   *  the line in it (static/flint/flint.js; design/homepage-demo/tools/check-themes.mjs reads this for every theme). */
+  drawn: () => (app ? app.frame.drawn() : null),
+  /** What each draw costs the card, in ms a frame: resolves to { timer, total, draws: [{ name, order, ms, share }] }
+   *  (static/flint/flint.js profile). On a fast card ask at a large size, or the numbers are too small to tell apart. */
+  profile: (frames, options) => (app ? app.frame.profile(frames, options) : Promise.resolve(null)),
   sharpness: (dpr) => (app ? app.frame.sharpness(dpr) : 0),
   /** The door's light transport against an independent line-of-sight test, model and GPU (src/probe.js,
    *  fetched on the first call, so it never loads for a visitor). Resolves to the result. */

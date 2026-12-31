@@ -49,6 +49,9 @@ a head of its own includes it before its stylesheets.
   `surfaceCover`, which carves the blocks' outline: rounded corners, a lumpy edge), `air`, `light`
   and `mote`, each a function of a documented struct. The contract, the structs and
   the void's own implementations (the reference for each hook) are in `static/home/src/theme.js`.
+  After changing a theme's GLSL, `node design/homepage-demo/tools/check-themes.mjs --themes <name>` builds its shaders in a
+  browser and names a mistake by hook and line (`static/flint/README.md`, which also has what a see-through or marched look
+  can ask of the renderer: what is behind it, a pass at a smaller size, and what each draw costs).
   Fonts and textures a theme needs live in its folder and ship with it (the repository's
   `.gitignore` allowlists `themes/**`). What a theme must keep: the paradox rule (no surface may
   depend on distance along the view), the three face tones, one light.
@@ -75,7 +78,7 @@ A theme without a still stands there as its icon. Which corner a theme shows is 
 ### What a page loads
 
 Pages ask for files at `/assets/<file>?v=<its contents>` (`app/assets.py`), which a browser keeps for a year; a stylesheet loses its
-comments on the way. The homepage's modules, the themes' `scene.js` and three.js go out built, a few small files made by
+comments on the way. The homepage's modules, the themes' `scene.js` and Flint go out built, a few small files made by
 
     npm ci --prefix design/homepage-demo && node design/homepage-demo/tools/build.mjs
 

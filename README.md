@@ -45,7 +45,7 @@ still answers to `?theme=<name>` (`nature` and `ice` are hidden this way). Shipp
 
 ## Homepage (TRIBAR)
 
-`/` renders `app/templates/home.html`: the published items of `app/data/portfolio.json` as a server-rendered list (the whole page without JavaScript or WebGL 2, or if the scene's files fail to load) plus the same data as JSON in `#site-data`, which the WebGL scene in `app/static/home/` reads. Each published item is one step of the monument, in `sort_order`; adding or reordering works in `/admin/portfolio` needs no code change. `/contact` is the contact form in the same style (it also works without JavaScript); old `/#contact` links land there. The scene is plain ES modules (`app/static/home/src/`, no build step, all preloaded by `home.html`); three.js is one minified file, `app/static/home/vendor/three-r186/three.module.min.js`, versioned by its folder. Link previews use `app/static/img/brand/share.jpg` (1200 x 630, a frame of the homepage). The design notes and the proofs (`tools/check-geometry.mjs`, `tools/regress.sh`) live in `design/homepage-demo/`, whose `src`, `styles.css` and `vendor` are symlinks to the production files.
+`/` renders `app/templates/home.html`: the published items of `app/data/portfolio.json` as a server-rendered list (the whole page without JavaScript or WebGL 2, or if the scene's files fail to load) plus the same data as JSON in `#site-data`, which the WebGL scene in `app/static/home/` reads. Each published item is one step of the monument, in `sort_order`; adding or reordering works in `/admin/portfolio` needs no code change. `/contact` is the contact form in the same style (it also works without JavaScript); old `/#contact` links land there. The scene is plain ES modules (`app/static/home/src/`, no build step, all preloaded by `home.html`); it is drawn by Flint, `app/static/flint/flint.js`: one module on WebGL 2 with no dependency, written for this scene (its guide is `app/static/flint/README.md`; `node design/homepage-demo/tools/check-themes.mjs` builds every theme's shaders in a browser and names a mistake by theme, hook and line). Link previews use `app/static/img/brand/share.jpg` (1200 x 630, a frame of the homepage). The design notes and the proofs (`tools/check-geometry.mjs`, `tools/regress.sh`) live in `design/homepage-demo/`, whose `src`, `styles.css` and `flint` are symlinks to the production files.
 
 ### Deploying the homepage
 
@@ -85,7 +85,7 @@ sudo supervisorctl status ear_service
 curl -s -o /dev/null -w '%{http_code}\n' https://jeremyzay.com/ear/   # 200: publish EAR in /admin/portfolio after the deploy
 ```
 
-2. nginx first: gzip for CSS/JS/JSON/SVG, a year's cache for the versioned three.js, revalidation on every load (`no-cache`, cheap 304s) for the rest of `/static/`, and HTTP/2. The current app runs unchanged under it. The live file is the one in `sites-enabled` that serves jeremyzay.com (`projects/attack_target_network/docs` edits `/etc/nginx/sites-enabled/personal_website`); `readlink` follows it to `sites-available` if it is a link. It is replaced only if it is exactly the repository's current copy; otherwise the change is printed, to be made by hand.
+2. nginx first: gzip for CSS/JS/JSON/SVG, revalidation on every load (`no-cache`, cheap 304s) for `/static/`, and HTTP/2. The current app runs unchanged under it. The live file is the one in `sites-enabled` that serves jeremyzay.com (`projects/attack_target_network/docs` edits `/etc/nginx/sites-enabled/personal_website`); `readlink` follows it to `sites-available` if it is a link. It is replaced only if it is exactly the repository's current copy; otherwise the change is printed, to be made by hand.
 
    Cloudflare replaces nginx's `no-cache` with its own browser cache time (`max-age=14400`), so the pages do not rely on it: `asset_url` (`app/design.py`) puts each script's and stylesheet's content hash in its URL, and an import map gives the modules' own imports the same versions. A new stylesheet or script goes into a template through `asset_url`, not `url_for('static', …)`.
 
@@ -117,10 +117,8 @@ curl -s https://jeremyzay.com/ | grep -c 'id="site-data"'                     # 
 curl -s -o /dev/null -w '%{http_code}\n' https://jeremyzay.com/contact        # 200
 curl -s -o /dev/null -w '%{http_version}\n' https://jeremyzay.com/            # 2
 # every file the homepage loads is served by nginx (prints only the summary line)
-for f in app/static/home/src/*.js app/static/home/*.css app/static/home/vendor/three-r186/three.module.min.js app/static/img/brand/share.jpg; do
+for f in app/static/home/src/*.js app/static/home/*.css app/static/flint/flint.js app/static/img/brand/share.jpg; do
   printf '%s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' "https://jeremyzay.com/${f#app/}")" "$f"; done | grep -v '^200 ' || echo 'all 200'
-curl -s -o /dev/null -D - -H 'Accept-Encoding: gzip' https://jeremyzay.com/static/home/vendor/three-r186/three.module.min.js | grep -iE 'content-encoding|cache-control|vary'
-#   content-encoding: gzip / cache-control: public, max-age=31536000, immutable / vary: Accept-Encoding
 curl -s -o /dev/null -D - -H 'Accept-Encoding: gzip' https://jeremyzay.com/static/home/src/main.js | grep -iE 'content-encoding|cache-control'
 #   content-encoding: gzip / cache-control: no-cache
 curl -s -o /dev/null -D - -H 'Accept-Encoding: br' "https://jeremyzay.com$(curl -s https://jeremyzay.com/ | grep -o '/assets/home/built/main-[^"]*' | head -1)" | grep -iE '^HTTP|content-encoding|cache-control'
@@ -186,7 +184,7 @@ CONF=$(readlink -f "$(grep -l 'server_name jeremyzay.com' /etc/nginx/sites-enabl
 BAK=~/nginx-personal_website.$(date +%Y%m%d-%H%M).bak; sudo cp "$CONF" "$BAK" && sudo cp /home/jzay/personal_website/deploy/nginx/personal_website.conf "$CONF" && { sudo nginx -t && sudo systemctl reload nginx || { sudo cp "$BAK" "$CONF"; echo "nginx -t failed: old config restored"; }; }
 ```
 
-`curl -sI https://jeremyzay.com/static/home/src/main.js | grep -i cache-control` then prints `no-cache`, and the same for `/static/home/vendor/three-r186/three.module.min.js` prints `public, max-age=31536000, immutable`.
+`curl -sI https://jeremyzay.com/static/home/src/main.js | grep -i cache-control` then prints `no-cache`.
 
 ## Job Application Review
 
@@ -425,7 +423,8 @@ app/
     wtt/  clash_royale/  admin/
   static/
     site/                the design system: tokens.css, site.css, site.js, themes/, works/ (see its README)
-    home/                the homepage scene: src/ (ES modules), styles.css, vendor/three-r186/
+    home/                the homepage scene: src/ (ES modules), styles.css
+    flint/               what draws the scene: flint.js (one module on WebGL 2) and its README
     css/pages/           admin.css, jobs.css (the admin pages)
     js/                  contact.js (contact + support forms), leaderboard.js (/game)
     asteroids/           the game at /game/play, copied from Jerenemy/asteroids_web

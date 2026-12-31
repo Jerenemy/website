@@ -48,13 +48,13 @@
 //
 // THE PAINT. A material that is drawn, not computed, is a picture: `paint` is called once, before the first
 // frame, and what it returns (RGBA bytes, the colours sRGB, row 0 at v = 0) is the sampler2D uPaint, declared
-// by the chunk that reads it (three.js decodes the colours to linear light; alpha comes as it is). It is given
+// by the chunk that reads it (the colours are read as linear light; alpha comes as it is). It is given
 // every block round the loop: { index (SurfaceIn.block), id (its work's; null on a corner), side, step (-1: a
 // corner), half: [along, up, across], mark(x, y) }, the last its glyph's signed distance at a point, all in the
 // glyph's own units (24 across, y down, from its centre; below 0 inside a stroke).
 //
-// THE UNIFORMS. What a theme changes while the page stands (an hour, a weather) it keeps in `uniforms`, three.js's
-// { name: { value } }: the air and the blocks both have them, and a chunk that reads one declares it.
+// THE UNIFORMS. What a theme changes while the page stands (an hour, a weather) it keeps in `uniforms`, cells of the form
+// { name: { value } } (static/flint/flint.js, THE UNIFORMS): the air and the blocks both have them, and a chunk that reads one declares it.
 //
 // THE BODY. Without one the blocks are the boxes of src/monument.js and `surface` is their stuff. A
 // theme whose blocks have another form gives a `body` instead (its `surface` is then moot), and
@@ -160,6 +160,7 @@
 // page's <html data-scene> (templates/home.html, from app/design.py); the standalone demo
 // (design/homepage-demo) derives it from ?theme=<name>. A theme that fails to load or evaluate
 // is logged and ignored: the scene keeps its own world rather than breaking.
+import { source } from 'flint';
 import * as CONFIG from './config.js';
 
 /** The air as last painted, for a body one can see through (body.clear): src/backdrop.js keeps it. */
@@ -520,11 +521,15 @@ export const VOID_MOTE = () => /* glsl */ `
   }
 `;
 
+/** A piece of the theme's GLSL, marked as its own: an error in it is reported by this name and its own line
+ *  numbers (static/flint/flint.js, WHEN A SHADER IS WRONG). `part`: 'glsl.surface', 'body.look', ... */
+export const ofTheme = (part, glsl) => source(`theme ${THEME.name}: ${part}`, glsl);
+
 /** The chunk a shader includes: the shared declarations, then the theme's hook or the void's. */
 export function hook(name, fallback) {
-  const chunk = THEME.glsl[name] || fallback();
+  const own = THEME.glsl[name], chunk = own || fallback();
   const cover = name === 'surface' && !/\bsurfaceCover\s*\(/.test(chunk) ? VOID_COVER : '';
-  return THEME_GLSL + '\n' + chunk + cover;
+  return source('src/theme.js: what every hook is given', THEME_GLSL) + (own ? ofTheme(`glsl.${name}`, own) : source(`src/theme.js: the void's ${name}`, chunk)) + cover;
 }
 
 // ---------------------------------------------------------------- loading

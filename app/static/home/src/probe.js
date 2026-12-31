@@ -293,10 +293,10 @@ export function poolRays({ seen, on, off }, w, h, { cx, cy, reach, rays = 120, t
 
 /** The air of the theme alone, as a WebP data URL. */
 export function skyPicture({ stage, monument, hide }, { quality = 0.6 } = {}) {
-  const parts = [...hide, ...monument.meshes], kept = parts.map((o) => o.visible);
+  const parts = [...hide, ...monument.draws], kept = parts.map((o) => o.visible);
   parts.forEach((o) => { o.visible = false; });
   stage.render();
-  const picture = stage.renderer.domElement.toDataURL('image/webp', quality);
+  const picture = stage.canvas.toDataURL('image/webp', quality);
   parts.forEach((o, i) => { o.visible = kept[i]; });
   return picture;
 }

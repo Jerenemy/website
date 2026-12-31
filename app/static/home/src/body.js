@@ -55,11 +55,11 @@
 // Paradox rule: as in the stone. What a look is given is the block's own (its rest position, its normal,
 // the light as that block sees it, and its loop neighbours as they stand round it: across the seam where the picture
 // has them, so the shadows close too), the screen position, and directions; never a distance along the view.
-import * as THREE from 'three';
+import { Buffer, Draw, Geometry, Mat3, Quat, Texture, Vec2, Vec3, Vec4 } from 'flint';
 import { PALETTE, SHADING, MOTION, DIM } from './config.js';
 import { GRADE } from './glsl.js';
 import { DOOR_GLSL } from './door.js';
-import { THEME, AIR, NOISE_GLSL, BODY_GLSL } from './theme.js';
+import { THEME, AIR, NOISE_GLSL, BODY_GLSL, ofTheme } from './theme.js';
 import { lite } from './lite.js';
 import { GLYPH_SIZE, glyphGLSL } from './glyphTexture.js';
 import { REACH } from './glyphs.js';
@@ -244,8 +244,8 @@ function meshGeometry(tribar, build, lite, moves, only) {
   });
   out.from.push(out.index.length);
   const attributes = {
-    position: new THREE.Float32BufferAttribute(out.position, 3), normal: new THREE.Float32BufferAttribute(out.normal, 3),
-    aBlock: new THREE.Float32BufferAttribute(out.block, 1), aHold: new THREE.Float32BufferAttribute(out.hold, 1), aPart: new THREE.Float32BufferAttribute(out.part, 4),
+    position: new Buffer(new Float32Array(out.position), 3), normal: new Buffer(new Float32Array(out.normal), 3),
+    aBlock: new Buffer(new Float32Array(out.block), 1), aHold: new Buffer(new Float32Array(out.hold), 1), aPart: new Buffer(new Float32Array(out.part), 4),
   };
   // Two indexes: every triangle, and those an eye out along (1, 1, 1), or anywhere the tilt takes it from there, could
   // see. Nearly half of them never are while the blocks sit square, and a corner that is not drawn is not worked out.
@@ -273,24 +273,20 @@ function meshGeometry(tribar, build, lite, moves, only) {
       every.list.push(...three); if (seen(t)) facing.list.push(...three);
     }
   }
-  const [whole, front] = [every, facing].map(({ from, list }) => ({ from: [...from, list.length], index: new THREE.Uint32BufferAttribute(list, 1) }));
+  const [whole, front] = [every, facing].map(({ from, list }) => ({ from: [...from, list.length], index: new Buffer(new Uint32Array(list), 1, { index: true }) }));
   return {
-    make() {
-      const g = new THREE.BufferGeometry();
-      for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, a);
-      g.setIndex(whole.index);
-      return g;
-    },
+    make() { return new Geometry({ attributes, index: whole.index, ranges: [] }); },
+    dispose() { whole.index.dispose(); front.index.dispose(); },
     /** Which bodies a geometry draws: runs of the one index, so a trade uploads nothing. @param square none is turned: their backs are left out */
     list(g, bodies, square = false) {
       const { from: start, index } = square ? front : whole;
-      g.setIndex(index);
-      g.clearGroups();
+      g.index = index;
+      g.ranges = [];
       const order = bodies.map((i) => rank[i]).sort((a, b) => a - b);
       for (let i = 0; i < order.length;) {
         let j = i;
         while (j + 1 < order.length && order[j + 1] === order[j] + 1) j++;
-        g.addGroup(start[order[i]], start[order[j] + 1] - start[order[i]], 0);
+        g.ranges.push([start[order[i]], start[order[j] + 1] - start[order[i]]]);
         i = j + 1;
       }
     },
@@ -312,31 +308,28 @@ function softGeometry(detail) {
       if (s > 0) index.push(q[0], q[1], q[2], q[0], q[2], q[3]); else index.push(q[0], q[2], q[1], q[0], q[3], q[2]);
     }
   }
-  const attribute = new THREE.Float32BufferAttribute(position, 3), idx = new THREE.Uint16BufferAttribute(index, 1);
-  return (list) => {
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', attribute); g.setIndex(idx);
-    g.setAttribute('aBlock', new THREE.InstancedBufferAttribute(new Float32Array(list), 1));
-    g.instanceCount = list.length;
-    return g;
-  };
+  const attribute = new Buffer(new Float32Array(position), 3), idx = new Buffer(new Uint16Array(index), 1, { index: true });
+  return (list) => new Geometry({ attributes: { position: attribute, aBlock: new Buffer(new Float32Array(list), 1, { instanced: true }) }, index: idx, instances: list.length });
 }
 /** Which soft bodies a geometry draws, and in what order: a few numbers, sent only when they change. */
 function listSoft(g, slots) {
   const a = g.attributes.aBlock;
-  let same = g.instanceCount === slots.length;
+  let same = g.instances === slots.length;
   for (let i = 0; i < slots.length; i++) if (a.array[i] !== slots[i]) { a.array[i] = slots[i]; same = false; }
   if (same) return;
-  g.instanceCount = slots.length;
+  g.instances = slots.length;
   a.needsUpdate = true;
 }
 
 /** What stirs in a block with no body (sheer.volume): a cube of noise that tiles, smooth, made once: four fields of it, the same one
  *  read from four places, so a look gets a push each way and a thickness for one read of a texture. */
 const STIR = 32;
-let stirred = null;
+let stirred = null;     // its numbers: the page's own scene and the gallery each hand them to a card of their own
 function stirTexture() {
-  if (stirred) return stirred;
+  if (!stirred) stirred = stirData();
+  return new Texture({ data: stirred, width: STIR, height: STIR, depth: STIR, repeat: true });
+}
+function stirData() {
   const N = STIR, field = new Float32Array(N ** 3); let seed = 7;
   const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   for (const [cells, weight] of [[4, 1], [8, 0.5]]) {
@@ -357,9 +350,7 @@ function stirTexture() {
     const v = field[((x + k) & M) + N * (((y + k * 5) & M) + N * ((z + k * 3) & M))];
     data[o++] = 255 * Math.min(1, Math.max(0, 0.5 + 0.62 * v));
   }
-  stirred = new THREE.Data3DTexture(data, N, N, N);
-  stirred.minFilter = stirred.magFilter = THREE.LinearFilter; stirred.wrapS = stirred.wrapT = stirred.wrapR = THREE.RepeatWrapping; stirred.needsUpdate = true;
-  return stirred;
+  return data;
 }
 
 /** The strands of a block with no body: `strands` strips of `steps` pieces, four points across (the glow's edge, the core's two, the
@@ -374,14 +365,8 @@ function sheerGeometry({ strands, steps, core = 0.14, volume }) {
     for (const v of across) position.push(i / steps, v, k);
     if (i < steps) for (let j = 0; j < 3; j++) index.push(at + j, at + j + 1, at + j + 5, at + j, at + j + 5, at + j + 4);
   }
-  const attribute = new THREE.Float32BufferAttribute(position, 3), idx = new THREE.Uint16BufferAttribute(index, 1);
-  return (most) => {
-    const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', attribute); g.setIndex(idx);
-    g.setAttribute('aBlock', new THREE.InstancedBufferAttribute(new Float32Array(most), 1));
-    g.instanceCount = 0;
-    return g;
-  };
+  const at = new Buffer(new Float32Array(position), 3), idx = new Buffer(new Uint16Array(index), 1, { index: true });
+  return (most) => new Geometry({ attributes: { position: at, aBlock: new Buffer(new Float32Array(most), 1, { instanced: true, dynamic: true }) }, index: idx, instances: 0, ranges: [[0, index.length]] });
 }
 
 // ---------------------------------------------------------------- the shaders
@@ -421,7 +406,7 @@ const stateChunk = (field, body, count) => /* glsl */ `
   Drop drops[5];
   bool heard[5];
   float apart[5];              // each body's own distance, as fieldAt last found them
-  ${body.shape}
+  ${ofTheme('body.shape', body.shape)}
   Drop readDrop(int i, vec3 from) {
     Drop d;
     vec4 c = texel(i, 0), h = texel(i, 3), a = texel(i, 4), g = texel(i, 7), l = texel(i, 8), r = texel(i, 9);
@@ -576,7 +561,7 @@ const meshVertexShader = (body, count) => /* glsl */ `
   ${varyings}
   ${body.move ? `${noteChunk(body)}
   struct MoveIn { vec3 ext; vec3 rise; float block; float time; };
-  ${body.move}` : ''}
+  ${ofTheme('body.move', body.move)}` : ''}
   void main() {
     vec4 stands = texel(int(aBlock + 0.5), 11);   // a body, and where it stands
     int i = int(stands.x + 0.5);
@@ -699,7 +684,7 @@ const sheerVertexShader = (body, count, lite) => /* glsl */ `
   attribute float aBlock;      // a slot
   ${sheerVaryings}${volumeVaryings(body)}
   ${noteChunk(body)}
-  ${body.sheer.strand}
+  ${ofTheme('body.sheer.strand', body.sheer.strand)}
   void main() {
     int i = int(aBlock + 0.5);
     vec4 own = texel(i, 0), q = texel(i, 1), axes = texel(i, 4), ext = texel(i, 3), trade = texel(i, 10);
@@ -758,8 +743,8 @@ const sheerFragmentShader = (body, count, lite) => /* glsl */ `
   vec4 stirAt(vec3 p) { return textureLod(uStir, p, 0.0); }
   /** Where a ray is inside a box: from x to y along it (x > y: nowhere). */
   vec2 insideOf(vec3 o, vec3 d, vec3 E) { vec3 k = 1.0 / (d + vec3(1.0e-5)), a = -o * k, b = E * abs(k); vec3 n = a - b, f_ = a + b; return vec2(max(n.x, max(n.y, n.z)), min(f_.x, min(f_.y, f_.z))); }
-  ${body.sheer.volume}` : ''}
-  ${body.sheer.look}
+  ${ofTheme('body.sheer.volume', body.sheer.volume)}` : ''}
+  ${ofTheme('body.sheer.look', body.sheer.look)}
   void main() {
     vec4 ext = texel(int(vWhose.y + 0.5), 3);
     vec4 c;
@@ -964,7 +949,7 @@ const fragmentShader = (soft, body, count, lite) => /* glsl */ `
     #endif
   }` : ''}
   ${glyphGLSL(count)}
-  ${body.look}
+  ${ofTheme('body.look', body.look)}
   ${soft ? SOFT_POINT : MESH_POINT}
   void main() {
     BodyIn b = pointHere();
@@ -1070,9 +1055,7 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
 
   // The state texture, one row a block: what the shaders know of it, and of its neighbours.
   const data = new Float32Array(count * ROW * 4), sent = new Float32Array(data.length).fill(NaN);
-  const texture = new THREE.DataTexture(data, ROW, count, THREE.RGBAFormat, THREE.FloatType);
-  texture.minFilter = texture.magFilter = THREE.NearestFilter;
-  texture.needsUpdate = true;
+  const texture = new Texture({ data, width: ROW, height: count, format: 'rgba32f', filter: 'nearest' });
   const write = (i, k, x, y, z, w) => { const o = (i * ROW + k) * 4; data[o] = x; data[o + 1] = y; data[o + 2] = z; data[o + 3] = w; };
   // Which steps stand at a corner: 1 the last of a side, 2 the first, 3 both (three works or so).
   const corner = blocks.map((b, i) => (b.step < 0 ? 0 : (blocks[(i + 1) % count].step < 0 ? 1 : 0) + (b.step === 0 ? 2 : 0)));
@@ -1096,7 +1079,7 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
 
   // What stands beside each block, in its own axes, and which of it can be in the way of the key, and of the light, at
   // all: most cannot, and a pixel then never asks. (All of it is the same for every pixel of a block.)
-  const away = new THREE.Vector3(), turnBack = new THREE.Quaternion(), key = new THREE.Vector3(...SHADING.keyDir).normalize(), sun = new THREE.Vector3(), lamp = new THREE.Vector3();
+  const away = new Vec3(), turnBack = new Quat(), key = new Vec3(...SHADING.keyDir).normalize(), sun = new Vec3(), lamp = new Vec3();
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const EDGE = 0.012, seat = body.seat ?? 0;
   const bare = new Float32Array(count);   // per slot: how far what stands there has no body (the theme's `sheer`): 0 a solid, 1 nothing but light
@@ -1133,7 +1116,7 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
   }
 
   // The theme's own notes on each body (src/theme.js `notes`): said once a frame, not worked out at every pixel.
-  const notes = body.notes ? new THREE.DataTexture(new Float32Array(count * body.notes.count * 4), body.notes.count, count, THREE.RGBAFormat, THREE.FloatType) : null;
+  const notes = body.notes ? new Texture({ data: new Float32Array(count * body.notes.count * 4), width: body.notes.count, height: count, format: 'rgba32f', filter: 'nearest' }) : null;
   let noted = NaN;
   const now = { lift: 0, emphasis: 0, aloft: 0 };
   const note = (time) => {
@@ -1142,7 +1125,7 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
     for (let i = 0; i < count; i++) {
       const o = data[(i * ROW + 11) * 4] * ROW * 4;      // the slot the body stands in
       now.lift = data[o + 3]; now.emphasis = data[o + 19]; now.aloft = data[o + 43];
-      for (let k = 0; k < body.notes.count; k++) notes.image.data.set(body.notes.at(i, k, time, now), (i * body.notes.count + k) * 4);
+      for (let k = 0; k < body.notes.count; k++) notes.data.set(body.notes.at(i, k, time, now), (i * body.notes.count + k) * 4);
     }
     notes.needsUpdate = true;
   };
@@ -1150,21 +1133,21 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
   const uniforms = {
     ...glyphs.uniforms,
     ...AIR, uBlocks: { value: texture }, uNotes: { value: notes },
-    uStageRot: { value: new THREE.Matrix3() }, uRigRot: { value: new THREE.Matrix3() }, uPivot: { value: new THREE.Vector3(...pivot) },
-    uSeamShift: { value: new THREE.Vector3(...gap) }, uSeamNear: { value: Math.hypot(...gap) },
-    uLens: { value: 0 }, uLensAt: { value: new THREE.Vector2() },
-    uKeyDir: { value: new THREE.Vector3(...SHADING.keyDir).normalize() }, uFillDir: { value: new THREE.Vector3(...SHADING.fillDir).normalize() },
-    uLantern: { value: 0 }, uAccent: { value: new THREE.Vector3(...PALETTE.accentLinear) },
-    uFocus: { value: new THREE.Vector2() }, uMist: { value: new THREE.Vector3(1, 2, SHADING.mistFloor) },
-    uTime: { value: 0 }, uExposure: { value: 1 }, uDim: { value: 0 }, uSelected: { value: -1 }, uSwell: { value: new THREE.Vector2() }, uGlow: { value: new Float32Array(count) },
-    uDoor: { value: new THREE.Vector4(-1, 0, -1, SHADING.doorDepth) }, uDoorO: { value: new THREE.Vector3() }, uDoorAxes: { value: new THREE.Matrix3() },
-    uWave: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
-    uDoorLight: { value: new THREE.Vector4(0, 10, 0, 0) }, uDoorView: { value: new THREE.Vector3(1, 1, 1).normalize() },
+    uStageRot: { value: new Mat3() }, uRigRot: { value: new Mat3() }, uPivot: { value: new Vec3(...pivot) },
+    uSeamShift: { value: new Vec3(...gap) }, uSeamNear: { value: Math.hypot(...gap) },
+    uLens: { value: 0 }, uLensAt: { value: new Vec2() },
+    uKeyDir: { value: new Vec3(...SHADING.keyDir).normalize() }, uFillDir: { value: new Vec3(...SHADING.fillDir).normalize() },
+    uLantern: { value: 0 }, uAccent: { value: new Vec3(...PALETTE.accentLinear) },
+    uFocus: { value: new Vec2() }, uMist: { value: new Vec3(1, 2, SHADING.mistFloor) },
+    uTime: { value: 0 }, uExposure: { value: 1 }, uDim: { value: 0 }, uSelected: { value: -1 }, uSwell: { value: new Vec2() }, uGlow: { value: new Float32Array(count) },
+    uDoor: { value: new Vec4(-1, 0, -1, SHADING.doorDepth) }, uDoorO: { value: new Vec3() }, uDoorAxes: { value: new Mat3() },
+    uWave: { value: [0, 1, 2, 3].map(() => new Vec3()) },
+    uDoorLight: { value: new Vec4(0, 10, 0, 0) }, uDoorView: { value: new Vec3(1, 1, 1).normalize() },
     // Set by the frame for the stone and moot here (no phantoms, joints, or bounce to solve): kept so it need not ask.
-    uSideRot: { value: [new THREE.Matrix3(), new THREE.Matrix3(), new THREE.Matrix3()] },
-    uSideOff: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
-    uAssembled: { value: 1 }, uCorner: { value: new THREE.Vector3(1, 1, 1) }, uSeamDepth: { value: 0 },
-    uDoorHold: { value: 0 }, uDoorShift: { value: new THREE.Vector3() }, uDoorBounce: { value: 0 },
+    uSideRot: { value: [new Mat3(), new Mat3(), new Mat3()] },
+    uSideOff: { value: [new Vec3(), new Vec3(), new Vec3()] },
+    uAssembled: { value: 1 }, uCorner: { value: new Vec3(1, 1, 1) }, uSeamDepth: { value: 0 },
+    uDoorHold: { value: 0 }, uDoorShift: { value: new Vec3() }, uDoorBounce: { value: 0 },
   };
 
   // The three draws of the header. The near end is every step of side 2, the far start all of side 0: the
@@ -1175,8 +1158,8 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
   const rest = all.filter((i) => !near.includes(i));
   if (alone !== null) { rest.splice(0, rest.length, alone); near.length = far.length = 0; }
   const fragment = fragmentShader(soft, body, count, lite);
-  const material = (restated, stencil) => new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRestated: { value: restated ? 1 : 0 } }, vertexShader: (soft ? softVertexShader : meshVertexShader)(body, count), fragmentShader: fragment, ...stencil });
-  ahead?.(material(false, {}));
+  const vertex = (soft ? softVertexShader : meshVertexShader)(body, count);
+  ahead?.({ name: 'bodies', vertex, fragment });
   let geometryOf, bricks = null;
   if (soft) {
     const wanted = Math.round((body.detail ?? 18) * (lite ? 0.7 : 1));
@@ -1187,8 +1170,8 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
     const depth = (i) => blocks[i].center[0] + blocks[i].center[1] + blocks[i].center[2];
     for (const list of [rest, near, far]) list.sort((a, b) => depth(b) - depth(a));
     bricks = meshGeometry(tribar, body.mesh, lite, !!body.move, alone); geometryOf = (list) => { const g = bricks.make(); bricks.list(g, list); return g; }; }
-  const mark = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp };
-  const only = { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.KeepStencilOp, ...(soft ? { stencilWriteMask: 0 } : {}) };
+  // The near end marks the pixels it holds; the far start, restated, is drawn only on those (a soft one leaves the marks as they are).
+  const mark = { ref: 1, test: 'always', pass: 'replace' }, only = { ref: 1, test: 'equal', pass: 'keep', ...(soft ? { mask: 0 } : {}) };
   const lists = [rest, near, far];   // slots
   // Soft bodies are drawn nearest first, so what is covered is never lit; and of the far start only those that
   // stand on the near end's pixels are drawn again (elsewhere the stencil would turn away all of it).
@@ -1196,8 +1179,8 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
   const span = (i) => Math.hypot(data[(i * ROW + 3) * 4], data[(i * ROW + 3) * 4 + 1], data[(i * ROW + 3) * 4 + 2]) * 1.35 + 0.2;
   function listBodies(view) {
     for (let i = 0; i < count; i++) { const o = i * ROW * 4; depthOf[i] = data[o] * view[0] + data[o + 1] * view[1] + data[o + 2] * view[2]; }
-    listSoft(meshes[0].geometry, rest.sort(order));
-    listSoft(meshes[1].geometry, near.sort(order));
+    listSoft(solids[0].geometry, rest.sort(order));
+    listSoft(solids[1].geometry, near.sort(order));
     shown.length = 0;
     for (const i of far.sort(order)) {
       const over = near.some((j) => {
@@ -1206,35 +1189,33 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
       });
       if (over) shown.push(i);
     }
-    listSoft(meshes[2].geometry, shown);
+    listSoft(solids[2].geometry, shown);
   }
-  const meshes = [material(false, {}), material(false, mark), material(true, only)].map((m, order) => {
-    const mesh = new THREE.Mesh(geometryOf(lists[order]), soft ? m : [m]);   // (groups are drawn only from a list of materials)
-    mesh.frustumCulled = false;
-    mesh.renderOrder = order;   // after the halo, before the dust and the light
-    return mesh;
-  });
+  // One program for all three: they differ by a number (uRestated) and by what they do with the marks.
+  const solids = [['bodies', false, null], ['bodies: near end', false, mark], ['bodies: far start, restated', true, only]].map(([name, restated, stencil], order) => new Draw({
+    name, order,   // after the halo, before the dust and the light
+    uniforms: { ...uniforms, uRestated: { value: restated ? 1 : 0 } }, geometry: geometryOf(lists[order]), vertex, fragment, stencil,
+  }));
 
-  // What has no body: the header's draws 4 to 6. They hang on the first mesh, and go wherever it is taken.
-  const veils = body.sheer ? createVeils() : null;
+  // What has no body: the header's draws 4 to 6.
+  const veils = body.sheer ? createVeils() : null, draws = veils ? [...solids, ...veils.draws] : solids;
   function createVeils() {
-    const make = sheerGeometry(sheerOf(body, lite)), vertexShader = sheerVertexShader(body, count, lite), light = sheerFragmentShader(body, count, lite);
-    const over = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
-    const of = (slots, restated, more) => {
-      const mesh = new THREE.Mesh(make(Math.max(1, slots.length)), new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRestated: { value: restated }, ...(body.sheer.volume ? { uStir: { value: stirTexture() } } : {}) }, vertexShader, fragmentShader: light, ...over, ...more }));
-      return { mesh, slots, list: [] };
-    };
-    const parts = [of(rest.concat(far.filter((i) => !rest.includes(i))), 0, {})];
-    if (alone === null) parts.push(of(near, 0, {}), of(far, 1, { ...only, stencilWriteMask: 0 }));
-    let hold = null;
-    if (alone === null) {
-      hold = new THREE.Mesh(geometryOf(far), [new THREE.ShaderMaterial({ uniforms: { ...uniforms, uRestated: { value: 1 } }, vertexShader: meshVertexShader(body, count), fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }', colorWrite: false })]);
-      hold.frustumCulled = false; meshes[0].add(hold);
-    }
-    parts.forEach(({ mesh }) => { mesh.frustumCulled = false; meshes[0].add(mesh); });
-    // Among the see-through things, which three.js sorts, all stand at one distance: their order is this one. (The dust comes after, 5, and the light's core, 10.)
-    parts[0].mesh.renderOrder = 3; if (hold) { hold.renderOrder = 3.2; hold.material[0].transparent = true; parts[1].mesh.renderOrder = 3.4; parts[2].mesh.renderOrder = 3.6; }
-    return { parts, hold };
+    const make = sheerGeometry(sheerOf(body, lite)), strands = sheerVertexShader(body, count, lite), light = sheerFragmentShader(body, count, lite);
+    const stir = body.sheer.volume ? stirTexture() : null;
+    const of = (name, order, slots, restated, marks) => ({ slots, list: [], draw: new Draw({
+      name, order, geometry: make(Math.max(1, slots.length)), vertex: strands, fragment: light, stencil: marks,
+      uniforms: { ...uniforms, uRestated: { value: restated }, ...(stir ? { uStir: { value: stir } } : {}) },
+      depth: { test: true, write: false }, blend: 'over', twoSided: true, visible: false,
+    }) });
+    // (After the solids, 0 to 2, and what a flight leaves behind it; before the dust, 5, and the light's core, 10.)
+    const parts = [of('veils', 3, rest.concat(far.filter((i) => !rest.includes(i))), 0, null)];
+    if (alone !== null) return { parts, hold: null, stir, draws: parts.map((p) => p.draw) };
+    parts.push(of('veils: near end', 3.4, near, 0, null), of('veils: far start, restated', 3.6, far, 1, { ...only, mask: 0 }));
+    const hold = new Draw({
+      name: 'veils: the far start in depth', order: 3.2, geometry: geometryOf(far), vertex, fragment: 'void main() { gl_FragColor = vec4(1.0); }',
+      uniforms: { ...uniforms, uRestated: { value: 1 } }, colour: false, visible: false,
+    });
+    return { parts, hold, stir, draws: [...parts.map((p) => p.draw), hold] };
   }
   let bareWas = '';
   /** What each slot holds now, solid or not. @returns whether the solid ones are not the ones they were */
@@ -1247,15 +1228,15 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
       part.list.length = 0;
       for (const i of part.slots) if (bare[i] > 0) part.list.push(i);
       part.list.sort((a, b) => depthOf[a] - depthOf[b]);
-      part.mesh.visible = part.list.length > 0;
-      if (part.mesh.visible) {
-        listSoft(part.mesh.geometry, part.list);
+      part.draw.visible = part.list.length > 0;
+      if (part.draw.visible) {
+        listSoft(part.draw.geometry, part.list);
         // Of the strands, as many as the one that asks for most of them (sheer.few); the window of the volume is before them.
         const whole = sheerOf(body, lite), most = body.sheer.few ? Math.max(...part.list.map((i) => body.sheer.few(skin[i], uniforms.uTime.value) ?? whole.strands)) : whole.strands;
-        part.mesh.geometry.setDrawRange(0, (body.sheer.volume ? 6 : 0) + most * whole.steps * 18);
+        part.draw.geometry.ranges[0][1] = (body.sheer.volume ? 6 : 0) + most * whole.steps * 18;
       }
     }
-    if (veils.hold) { veils.hold.visible = veils.parts[1].mesh.visible && !open; if (open) veils.parts[2].mesh.visible = false; }
+    if (veils.hold) { veils.hold.visible = veils.parts[1].draw.visible && !open; if (open) veils.parts[2].draw.visible = false; }
     const changed = key !== bareWas; bareWas = key;
     return changed;
   }
@@ -1266,11 +1247,11 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
   const skin = blocks.map((_, i) => i), flew = new Uint8Array(count);   // per slot: the body in it; per body: away last frame
   const axesOf = blocks.map((b) => [b.travel, b.tread, 3 - b.travel - b.tread]);
   let clock = NaN, first = true, wasSquare = false, wobble = 0;
-  const speed = [0, 0, 0], v = new THREE.Vector3(), q = new THREE.Quaternion(), side = new THREE.Quaternion(), m4 = new THREE.Matrix4();
+  const speed = [0, 0, 0], v = new Vec3(), q = new Quat(), side = new Quat();
   const identity = (m) => { const e = m.elements; return e[0] === 1 && e[4] === 1 && e[8] === 1; };
 
   return {
-    meshes, uniforms, count,
+    draws, uniforms, count,
     /** How the body's door is drawn, for the light's mask (src/lantern.js). */
     door: body.door,
     /** Whether the block in slot i has no body to go into: the light is seen in it (src/lantern.js). */
@@ -1301,7 +1282,7 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
           const c = sideCentre[b.side], R = uniforms.uSideRot.value[b.side];
           v.set(v.x - c[0], v.y - c[1], v.z - c[2]).applyMatrix3(R).add(uniforms.uSideOff.value[b.side]);
           v.x += c[0]; v.y += c[1]; v.z += c[2];
-          q.premultiply(side.setFromRotationMatrix(m4.setFromMatrix3(R)));
+          q.premultiply(side.setFromMatrix3(R));
         }
         write(i, 0, v.x, v.y, v.z, lift[i]);
         write(i, 1, q.x, q.y, q.z, q.w);
@@ -1337,7 +1318,7 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
         if (traded || stripped || square !== wasSquare) {
           wasSquare = square;
           const solid = (slots) => slots.filter((i) => bare[i] < 1).map((i) => skin[i]);
-          meshes.forEach((m, k) => bricks.list(m.geometry, solid(lists[k]), square));
+          solids.forEach((d, k) => bricks.list(d.geometry, solid(lists[k]), square));
           if (veils?.hold) bricks.list(veils.hold.geometry, solid(far), square);
         }
       }
@@ -1362,7 +1343,7 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
       const view = seam.view, t = soft && !apart ? gap[0] * view[0] + gap[1] * view[1] + gap[2] * view[2] : seam.offset;
       uniforms.uSeamNear.value = t;
       if (soft) listBodies(view);
-      meshes[2].visible = uniforms.uLens.value <= LENS_APART && (!soft || shown.length > 0);
+      draws[2].visible = uniforms.uLens.value <= LENS_APART && (!soft || shown.length > 0);
       uniforms.uSeamShift.value.set(t * view[0], t * view[1], t * view[2]);
       if (!soft) standBeside(uniforms.uSeamShift.value);
       send();
@@ -1388,6 +1369,6 @@ export function createBody(tribar, glyphs, alone = null, ahead = null) {
       if (!soft) standBeside(uniforms.uSeamShift.value);
       send();
     },
-    dispose() { meshes.forEach((m) => { m.geometry.dispose(); [m.material].flat().forEach((x) => x.dispose()); }); veils?.parts.concat(veils.hold ? { mesh: veils.hold } : []).forEach(({ mesh }) => { mesh.geometry.dispose(); [mesh.material].flat().forEach((x) => x.dispose()); }); texture.dispose(); notes?.dispose(); glyphs.dispose(); },
+    dispose() { draws.forEach((d) => d.geometry.dispose()); bricks?.dispose(); texture.dispose(); veils?.stir?.dispose(); notes?.dispose(); glyphs.dispose(); },
   };
 }

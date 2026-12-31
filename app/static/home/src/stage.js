@@ -8,7 +8,7 @@
 // shut (it only turns the picture); tilting about x / y is the one thing that opens it. The
 // tilt pivots about the point the light rests on, so however far the seam is torn open the
 // light never leaves the dock ring, the leader and the caption that hang on it.
-import * as THREE from 'three';
+import { Camera, Mat3, Mat4, Quat, Vec3, createRenderer } from 'flint';
 import { LAYOUT, RECOVERY, SHADING } from './config.js';
 import { THEME } from './theme.js';
 import { firstGuess } from './pace.js';
@@ -17,10 +17,12 @@ import { IMAGE_RIGHT, IMAGE_UP, VIEW_AXIS, viewDirection } from './tribar.js';
 
 const CAMERA_DISTANCE = 200;
 
-// The drawing context is made here, not by three.js, so it can be asked for again: a browser may
+// The drawing context is made here, not by the renderer, so it can be asked for again: a browser may
 // refuse one for a moment (a GPU process restarting, the last page's context not yet let go).
-// three.js takes the context as it is: any buffer a renderer option would ask for is asked for here.
-const CONTEXT = { alpha: true, depth: true, stencil: !!THEME.body, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false };
+// Flint (static/flint/flint.js) takes the context as it is: every buffer the picture needs is asked for here.
+// ?antialias=0 is for the picture tools (design/homepage-demo/tools/pictures.mjs): on a graphics card the antialiased
+// frame is not the same picture twice on every driver, and without it it is, bit for bit.
+const CONTEXT = { alpha: true, depth: true, stencil: !!THEME.body, antialias: !/[?&]antialias=0(&|$)/.test(location.search), premultipliedAlpha: true, preserveDrawingBuffer: false };
 const REFUSED = 'tribar:refused';   // sessionStorage: this browser gave none, so ask once from now on
 
 /** The canvas's WebGL 2 context, or null when the browser will not give one. */
@@ -39,20 +41,15 @@ export async function openContext(canvas) {
 }
 
 export function createStage(canvas, context, tribar, { onContextLost, onContextRestored } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: false });
-  renderer.setClearColor(0x000000, 1);
-  // three.js already prevents the default on loss (so the browser may restore) and rebuilds
-  // its GL state on restore; programs, buffers and attributes are re-created lazily by the
-  // next render. The app only needs to pause meanwhile and give up if restore never comes.
-  const lost = () => onContextLost?.();
-  const restored = () => onContextRestored?.();
-  canvas.addEventListener('webglcontextlost', lost, false);
-  canvas.addEventListener('webglcontextrestored', restored, false);
-  const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, CAMERA_DISTANCE * 2);
-  camera.position.set(0, 0, CAMERA_DISTANCE);
-  const rig = new THREE.Group();
-  scene.add(rig);
+  // Flint already prevents the default on loss (so the browser may restore), and hands programs,
+  // buffers and textures to the new context by itself, at the next render. The app only needs to
+  // pause meanwhile and give up if restore never comes.
+  const gpu = createRenderer(canvas, context, { lost: () => onContextLost?.(), restored: () => onContextRestored?.() });
+  const camera = new Camera({ near: 1, far: CAMERA_DISTANCE * 2, distance: CAMERA_DISTANCE });
+  // Everything that is drawn, in one list (each draw's `order` says when), and what tilts together: the
+  // blocks and what flies with them share the rig's matrix as their place in the world.
+  const draws = [];
+  const rig = { position: new Vec3(), quaternion: new Quat(), matrix: new Mat4(), update() { this.matrix.compose(this.position, this.quaternion); } };
 
   const layout = {
     width: 1, height: 1, dpr: 1, ppu: 1, portrait: false, low: false, restAngle: Math.PI,
@@ -60,11 +57,10 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
     capReach: Infinity,   // px: how far left of the light the caption may sit (landscape)
     railEdge: Infinity,   // px: the rail's right edge is at most here (landscape)
   };
-  const stageRot = new THREE.Matrix3();  // structure -> stage (rotation part)
-  const tiltQuat = new THREE.Quaternion(), untilt = new THREE.Quaternion();
-  const euler = new THREE.Euler();
-  const o = new THREE.Vector3(), d = new THREE.Vector3(), about = new THREE.Vector3(), turned = new THREE.Vector3();
-  const base = new THREE.Vector3();      // the rig's untilted position: where the picture rests
+  const stageRot = new Mat3();  // structure -> stage (rotation part)
+  const tiltQuat = new Quat(), untilt = new Quat();
+  const o = new Vec3(), d = new Vec3(), about = new Vec3(), turned = new Vec3();
+  const base = new Vec3();      // the rig's untilted position: where the picture rests
   const view = VIEW_AXIS.slice();        // toward the eye, structure space, tilt included
   const pivot = tribar.pivot;
   const first = firstGuess(THEME.name, context, LAYOUT.maxDpr, lite ? LAYOUT.liteDpr : LAYOUT.maxDpr);   // device pixels per CSS pixel, in motion and at rest (src/pace.js)
@@ -72,7 +68,7 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
   /** The drawing buffer, at its size: made anew only when that has changed (setting it, even to what it was, clears it). */
   function buffer() {
     const { width, height, dpr } = layout;
-    if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr) || renderer.getPixelRatio() !== dpr) renderer.setDrawingBufferSize(width, height, dpr);
+    if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) gpu.resize(width, height, dpr);
   }
 
   /**
@@ -123,7 +119,7 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
     buffer();
     camera.left = -width / (2 * ppu); camera.right = width / (2 * ppu);
     camera.top = height / (2 * ppu); camera.bottom = -height / (2 * ppu);
-    camera.updateProjectionMatrix();
+    camera.update();
     return layout;
   }
 
@@ -145,8 +141,7 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
     );
     const rho = tribar.rhoAt(s);
     base.set(layout.rest.x - rho * layout.dir.x + shakeX, layout.rest.y - rho * layout.dir.y + shakeY, 0);
-    euler.set(pitch, yaw, 0, 'XYZ');
-    tiltQuat.setFromEuler(euler);
+    tiltQuat.setFromEuler(pitch, yaw, 0);
     untilt.copy(tiltQuat).invert();
     rig.quaternion.copy(tiltQuat);
     // The tilt is a rotation about the rig's origin; moving the rig by what it would do to
@@ -157,7 +152,7 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
       turned.copy(about).applyQuaternion(tiltQuat);
       rig.position.add(about).sub(turned);
     }
-    rig.updateMatrixWorld(true);
+    rig.update();
   }
 
   function structToStage(p, out) {
@@ -181,8 +176,8 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
   // where the block is about to be, and a sweep then a click lands where it was aimed. With
   // `tilted` the test is made against the pose as drawn, for the click that comes while the
   // seam is still open: what is visibly under the pointer is a target too.
-  const invRot = new THREE.Matrix3(), pivotV = new THREE.Vector3(...pivot);
-  /** The line of sight through CSS pixel (px, py), structure space, into o and d (Vector3s). */
+  const invRot = new Mat3(), pivotV = new Vec3(...pivot);
+  /** The line of sight through CSS pixel (px, py), structure space, into o and d (Vec3s). */
   function sight(px, py, tilted, oOut, dOut) {
     invRot.copy(stageRot).transpose();
     oOut.set((px - layout.width / 2) / layout.ppu, (layout.height / 2 - py) / layout.ppu, CAMERA_DISTANCE);
@@ -213,18 +208,22 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
   function prime() {
     primed = true;
     const undo = [];
-    scene.traverse((part) => {
+    draws.forEach((part) => {
       if (!part.visible) { part.visible = true; undo.push(() => { part.visible = false; }); }
-      if (part.geometry?.instanceCount === 0) { part.geometry.instanceCount = 1; undo.push(() => { part.geometry.instanceCount = 0; }); }
+      if (part.geometry.instances === 0) { part.geometry.instances = 1; undo.push(() => { part.geometry.instances = 0; }); }
     });
-    if (undo.length) renderer.render(scene, camera);
+    if (undo.length) gpu.render(draws, { camera });
     undo.forEach((put) => put());
   }
 
   const stage = {
     /** The blocks out of their slots (src/trade.js), once there are any to ask. */
     flights: null,
-    renderer, scene, camera, rig, base, layout, stageRot, view,
+    gpu, gl: context, canvas, draws, camera, rig, base, layout, stageRot, view,
+    /** Adds draws that stand still in the world (the air, the dust, the light, which places itself). */
+    add(...parts) { draws.push(...parts); },
+    /** Adds draws that tilt with the monument. */
+    addToRig(...parts) { for (const part of parts) part.model = rig.matrix; draws.push(...parts); },
     resize, setPose, structToStage, stageToWorld, worldToPx, pick, sight, turnAt,
     /** True while the picture is tilted enough for the drawn and the untilted poses to differ by a pixel. */
     get tilted() { return Math.abs(tiltQuat.x) + Math.abs(tiltQuat.y) > 0.5 / (tribar.radius * layout.ppu); },
@@ -234,14 +233,14 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
     setZoom(zoom) {
       if (camera.zoom === zoom) return;
       camera.zoom = zoom;
-      camera.updateProjectionMatrix();
+      camera.update();
     },
     mistRadii(out) { return out.set(SHADING.mistInner * tribar.radius, SHADING.mistOuter * tribar.radius, SHADING.mistFloor); },
     /** CSS pixel position of a structure-space point (test hook and tag placement). */
     project(p, out) { return worldToPx(stageToWorld(structToStage(p, o), d), out); },
     /** What is painted aside before a frame is drawn (src/backdrop.js). */
     aside: null,
-    render() { if (!primed) prime(); stage.aside?.paint(renderer); renderer.render(scene, camera); },
+    render() { if (!primed) prime(); stage.aside?.paint(gpu); gpu.render(draws, { camera }); },
     first,
     /** The resolution it could have, when it starts below that (a phone); or 0. */
     get reserved() { const most = Math.min(LAYOUT.maxDpr, window.devicePixelRatio || 1); return first.moving > 1 && first.moving < most ? most : 0; },
@@ -253,29 +252,21 @@ export function createStage(canvas, context, tribar, { onContextLost, onContextR
       layout.dpr = next; buffer();
       return true;
     },
-    /** Hands a program to the driver now, before there is anything to draw with it: it works at it while the page goes on. */
-    ahead(material) {
-      const blank = new THREE.BufferGeometry();   // a program is the same for any geometry with these two
-      for (const name of ['position', 'normal']) blank.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(9), 3));
-      renderer.compile(new THREE.Mesh(blank, material), camera, scene);
-    },
+    /** Hands programs to the driver now, before there is anything to draw with them: it works at them while the page goes on.
+     *  @param parts what has a name, a vertex and a fragment shader: a Draw, or a word of one to come */
+    ahead(...parts) { gpu.compile(parts); },
     /** Builds every shader off the main thread before the first frame needs one, where the browser
      *  can (elsewhere the first frame builds them). Resolves either way, within `limit` seconds. */
     warm(limit) {
-      if (!renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
       return Promise.race([
-        Promise.all([renderer.compileAsync(scene, camera), stage.aside?.warm(renderer)]).catch(() => {}),
+        gpu.compile([...draws, ...(stage.aside?.painted ?? [])]).catch(() => {}),
         new Promise((resolve) => { setTimeout(resolve, limit * 1000); }),
       ]);
     },
     /** Test hooks: drop and recover the GL context through WEBGL_lose_context. */
-    loseContext() { renderer.forceContextLoss(); },
-    restoreContext() { renderer.forceContextRestore(); },
-    dispose() {
-      canvas.removeEventListener('webglcontextlost', lost, false);
-      canvas.removeEventListener('webglcontextrestored', restored, false);
-      renderer.dispose();
-    },
+    loseContext() { gpu.lose(); },
+    restoreContext() { gpu.restore(); },
+    dispose() { gpu.dispose(); },
   };
   return stage;
 }
