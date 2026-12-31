@@ -82,6 +82,8 @@ export const SHADING = {
                                  // a function of face orientation only, and far weaker than the key
   aoStrength: 0.85,
   aoBias: 0.006,
+  cast: 0.6,                     // how much of the key a loop neighbour's cast shadow takes (the hall is lit, not a stage)...
+  castSoft: [0.035, 0.55],        // ...and its edge, in beams: at the block that throws it, and wider by this much a beam away
   jointDarken: 0.55,
   bevelGain: 0.3,
   lineWidthPx: 1.1,

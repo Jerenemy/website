@@ -10,11 +10,17 @@
 // The air itself is the theme's (src/theme.js `air`, with the PLACE values of src/config.js):
 // this pass computes what every air needs (the frame, the monument's place in it, the drifting
 // mist noise) and grades what the hook returns.
+//
+// It is the largest thing on the page and the slowest: it fills every pixel, and only drifts. So it is painted
+// aside, a band a frame, SWEEP bands to a picture, and the frame lays down the last finished one: the air moves some
+// twenty times a second, whole (never half of one moment and half of the next), and costs a frame a third as much.
 import * as THREE from 'three';
 import { PLACE } from './config.js';
 import { GRADE } from './glsl.js';
 import { hook, THEME, VOID_AIR } from './theme.js';
 
+const SWEEP = 3;          // frames a new picture of the air is painted over...
+const EVERY = 1 / 22;     // s: ...and never oftener than this (a fast display takes more frames, not more pictures)
 const f = (v) => v.toFixed(5);
 
 export function createBackdrop() {
@@ -60,17 +66,64 @@ export function createBackdrop() {
       }
     `,
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  // Two pictures: the one shown, and the one being painted.
+  const plane = new THREE.PlaneGeometry(2, 2), lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), studio = new THREE.Scene();
+  const painter = new THREE.Mesh(plane, material);
+  painter.frustumCulled = false; studio.add(painter);
+  const pictures = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }));
+  let shown = 0, band = 0, begun = NaN, painted = 0, stale = true;
+  const lay = new THREE.ShaderMaterial({
+    uniforms: { uPicture: { value: pictures[0].texture } }, depthTest: false, depthWrite: false,
+    vertexShader: /* glsl */ `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      precision highp sampler2D;
+      uniform sampler2D uPicture;
+      void main() { gl_FragColor = vec4(texelFetch(uPicture, ivec2(gl_FragCoord.xy), 0).rgb, 1.0); }
+    `,
+  });
+  const mesh = new THREE.Mesh(plane, lay);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
   return {
     mesh, uniforms,
+    /** Before the frame: the next band of the next picture, or a whole one when there is none that fits. */
+    paint(renderer) {
+      const now = uniforms.uTime.value, width = Math.ceil(uniforms.uViewport.value.x), height = Math.ceil(uniforms.uViewport.value.y);
+      const target = pictures[1 - shown];
+      if (!stale && now === begun) return;                      // a still clock: the air stands
+      if (!stale && band === 0 && now - begun >= 0 && now - begun < EVERY) return;
+      if (band === 0 || stale) { begun = now; painted = now; }
+      const from = stale ? 0 : Math.round(height * band / SWEEP), to = stale ? height : Math.round(height * (band + 1) / SWEEP);
+      if (target.width !== width || target.height !== height) target.setSize(width, height);
+      // Every band of a picture is of one moment: the one it was begun at.
+      uniforms.uTime.value = painted;
+      target.scissorTest = true; target.scissor.set(0, from, width, to - from);
+      const before = renderer.getRenderTarget(), clear = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.setRenderTarget(target); renderer.render(studio, lens); renderer.setRenderTarget(before);
+      renderer.autoClear = clear;
+      uniforms.uTime.value = now;
+      band = stale ? 0 : (band + 1) % SWEEP;
+      if (band === 0) { shown = 1 - shown; lay.uniforms.uPicture.value = target.texture; }
+      stale = false;
+    },
+    /** Its program, built ahead of the first frame (which a target of its own needs, not the page's). */
+    warm(renderer) {
+      renderer.setRenderTarget(pictures[1]);
+      const built = renderer.compileAsync(studio, lens);
+      renderer.setRenderTarget(null);
+      return built;
+    },
+    /** The next frame needs a whole picture: another size, or a context that has lost the last. */
+    renew() { stale = true; },
     /** @param layout the stage layout  @param cx, cy monument centre in CSS px (y down)  @param radius bounding radius in CSS px */
     place(layout, cx, cy, radius) {
+      stale = true;
       uniforms.uViewport.value.set(layout.width * layout.dpr, layout.height * layout.dpr);
       uniforms.uCenter.value.set(cx * layout.dpr, (layout.height - cy) * layout.dpr);
       uniforms.uRadius.value = radius * layout.dpr;
     },
-    dispose() { mesh.geometry.dispose(); material.dispose(); },
+    dispose() { plane.dispose(); material.dispose(); lay.dispose(); pictures.forEach((p) => p.dispose()); },
   };
 }

@@ -35,7 +35,7 @@ Reduced motion: no intro, tilt, splay, travel, beats, trades; no WebGL: the list
 
 ## Interaction
 
-Scrub: wheel, swipe, rail. Step: arrows, Home, End. Click presents, a block in flight too; Enter, Open or a second click enters. Drag a block (touch: rest on it first) to carry or throw it; a drag from the void scrubs. Proofs: `tools/check-geometry.mjs`, `tools/check-splay.mjs`, `tools/check-trade.mjs`, `tools/regress.sh`.
+Scrub: wheel, swipe, rail. Step: arrows, Home, End. Click presents, a block in flight too; Enter, Open or a second click enters. Drag a block (touch: rest on it first) to carry or throw it; a drag from the void scrubs. Proofs: `tools/check-geometry.mjs`, `tools/check-splay.mjs`, `tools/check-trade.mjs`, `tools/regress.sh`. Speed: `tools/bench.mjs`, against `tools/speed-budget.json`.
 
 ## Known gaps
 
