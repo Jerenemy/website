@@ -76,7 +76,8 @@ for (const theme of themes) {
   await page.context().close();
   const r = out[theme] = { units: c.ms / unit, blocks: c.blocks / unit, air: c.air / unit, ms: c.ms, calls: c.calls, triangles: c.triangles, script: c.script };
   if (phone) Object.assign(r, { opens: await opening(theme) });
-  const most = budget.themes[theme] ?? budget.most, over = r.units > most || c.triangles > budget.triangles || c.script > budget.script || r.opens?.all > budget.opens;
+  const most = budget.themes[theme] ?? budget.themes[theme.split('&')[0]] ?? budget.most,   // (elements&bending=fire: by its theme's)
+    over = r.units > most || c.triangles > budget.triangles || c.script > budget.script || r.opens?.all > budget.opens;
   if (over) failed++;
   const was = against?.[theme];
   console.log(`${theme.padEnd(11)} ${r.units.toFixed(2).padStart(7)} ${c.ms.toFixed(1).padStart(5)} ${r.blocks.toFixed(2).padStart(7)} ${r.air.toFixed(2).padStart(6)} ${c.script.toFixed(2).padStart(7)} ${String(c.calls).padStart(6)} ${String(c.triangles).padStart(10)} ${most.toFixed(1).padStart(7)}${over ? ' OVER' : ''}${r.opens ? `  opens ${r.opens.all} ms, script ${Math.round(r.opens.script)}` : ''}${was ? `   ${was.units.toFixed(2)} (${r.units > was.units ? '+' : ''}${Math.round(100 * (r.units / was.units - 1))}%)` : ''}`);

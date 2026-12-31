@@ -1,4 +1,4 @@
 {
-  "desk": { "most": 22, "script": 2, "triangles": 150000, "themes": { "void": 8, "chalk": 8, "minecraft": 7, "ice": 15, "nature": 18, "ukiyo": 24, "spirit": 24, "jelly": 27, "glass": 28, "worlds": 30, "elements": 33 } },
-  "phone": { "most": 26, "script": 2, "triangles": 95000, "opens": 5000, "themes": { "void": 10, "chalk": 10, "minecraft": 8, "wood": 19, "ukiyo": 20, "lego": 21, "jelly": 24, "worlds": 27, "glass": 29, "porcelain": 29, "nature": 32 } }
+  "desk": { "most": 22, "script": 2, "triangles": 150000, "themes": { "void": 8, "chalk": 8, "minecraft": 7, "ice": 15, "nature": 18, "ukiyo": 19, "spirit": 24, "jelly": 27, "glass": 25, "worlds": 26, "velvet": 27, "elements": 31 } },
+  "phone": { "most": 26, "script": 2, "triangles": 95000, "opens": 5000, "themes": { "void": 10, "chalk": 10, "minecraft": 8, "wood": 19, "ukiyo": 20, "lego": 21, "jelly": 24, "worlds": 26, "glass": 29, "porcelain": 29, "elements": 31, "nature": 32 } }
 }
