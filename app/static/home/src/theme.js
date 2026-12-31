@@ -90,6 +90,9 @@
 //   move     void moveAt(inout vec3 at, inout vec3 n, inout vec4 part, MoveIn m): moves the mesh's points, every frame, in
 //            the same axes as the mesh. m.ext is the half size, m.rise the way up on the screen, m.block, m.time; noteOf works here too.
 //   clear    true: the look may ask airBehind(bent) for the air behind it, `bent` screens to the side
+//            and may look through its block for real: cross_(box, nBox, the way of the eye, ext, round, ior) goes in at the skin and out
+//            at the far side, bent both times (a Crossing: how far through, the far wall, the way out); besideThat(from, way, ...) says
+//            which neighbour stands there, airThatWay(way on the screen) what of the air; airParted the same, its colours parted
 //
 //   sheer    for blocks that are no solid thing: lightning, a flame, wind. Such a block is drawn as strands: strips of light
 //            and veil laid through its room, seen through wherever nothing is (src/body.js, WHAT HAS NO BODY). A theme can have both kinds,

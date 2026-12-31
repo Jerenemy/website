@@ -846,7 +846,55 @@ const fragmentShader = (soft, body, count, lite) => /* glsl */ `
   ${body.clear ? `uniform sampler2D uAir;      // the air as last painted (src/backdrop.js), and the frame it fills
   uniform vec2 uAirFrame;
   /** What of the air is behind this pixel, linear light, looked for aside by so many heights of the frame. */
-  vec3 airBehind(vec2 bent) { return pow(textureLod(uAir, gl_FragCoord.xy / uAirFrame + bent * vec2(uAirFrame.y / uAirFrame.x, 1.0), 0.0).rgb, vec3(2.2)); }` : ''}
+  vec3 airBehind(vec2 bent) { return pow(textureLod(uAir, gl_FragCoord.xy / uAirFrame + bent * vec2(uAirFrame.y / uAirFrame.x, 1.0), 0.0).rgb, vec3(2.2)); }
+  // THROUGH A CLEAR BLOCK. A line of sight goes in at the skin, bent; crosses; meets a far wall, whose edges are rounded as the
+  // block's are, and goes out there bent again, or is thrown back by it (past the critical angle) and leaves by the next. What it
+  // sees then is a neighbour, or the air that way. All of it is worked out in the block's own axes, on one point of its skin and
+  // directions alone: nothing in it is a distance along the view, so the paradox holds.
+  struct Crossing {
+    float far;         // beams of the stuff it went through
+    vec3 at, wall;     // where it first met a far wall; the way that wall faces
+    vec3 from, way;    // where it left, and which way it went on
+    float held;        // how far the first wall kept it in (0..1)
+  };
+  float wallAhead(vec3 p, vec3 d, vec3 ext) { vec3 t = (sign(d) * ext - p) / (abs(d) + 1.0e-4) * sign(d); return max(min(t.x, min(t.y, t.z)), 0.0); }
+  vec3 wallNormal(vec3 q, vec3 ext, float round_) { vec3 e = max(abs(q) - ext + round_, 0.0); e *= e; return normalize(e * sign(q) + 1.0e-6); }
+  /** @param p, n  a point of the skin and its normal  @param v the way from the eye  (all in the block's box axes)
+   *  @param round_ how wide the bend of a far edge is  @param ior how much the stuff bends light */
+  Crossing cross_(vec3 p, vec3 n, vec3 v, vec3 ext, float round_, float ior) {
+    Crossing c; vec3 r = refract(v, n, 1.0 / ior);
+    c.far = wallAhead(p, r, ext); c.at = p + r * c.far; c.wall = wallNormal(c.at, ext, round_);
+    float a = max(dot(r, c.wall), 0.0), k = 1.0 - ior * ior * (1.0 - a * a);
+    c.held = smoothstep(0.10, -0.02, k); c.from = c.at; c.way = ior * r + (sqrt(max(k, 0.0)) - ior * a) * c.wall;
+    if (c.held > 0.5) {
+      vec3 b = reflect(r, -c.wall); float t = wallAhead(c.at * 0.999, b, ext); c.far += t; c.from = c.at + b * t;
+      vec3 w = wallNormal(c.from, ext, round_); a = max(dot(b, w), 0.0); k = 1.0 - ior * ior * (1.0 - a * a);
+      c.way = k > 0.0 ? ior * b + (sqrt(k) - ior * a) * w : reflect(b, -w);
+    }
+    c.way = normalize(c.way);
+    return c;
+  }
+  /** Which neighbour stands that way: 0 none, else its number in the loop and one (skinOf(which - 1) is the body there); how it
+   *  faces there, and how far off it is. */
+  float besideThat(vec3 p, vec3 d, out int slot, out vec3 n, out float off) {
+    vec3 inv = inverse_(d); float home = 0.0; off = 1.0e3; n = vec3(0.0); slot = 0;
+    ${NEAR.map((k, i) => `if (near${i}.w > 0.0) { vec3 h = wide${i}.xyz, m = (near${i}.xyz - p) * inv, w = h * abs(inv), lo = m - w, hi = m + w; float t0 = max(lo.x, max(lo.y, lo.z)), t1 = min(hi.x, min(hi.y, hi.z)); if (t1 > max(t0, 0.0) && t0 < off) { off = max(t0, 0.0); home = near${i}.w * smoothstep(0.0, 0.06, t1 - max(t0, 0.0)); n = -sign(d) * step(vec3(t0 - 1.0e-4), lo); slot = (SLOT + ${k} + COUNT) % COUNT; } }`).join('\n    ')}
+    return home;
+  }
+  /** The air that way (the screen's axes, z to the eye), linear light: as far aside of what is straight behind as the way leans
+   *  (and less far down than up: a picture of the air is darkest at its foot, and it is the sky that is looked for). */
+  vec2 airPlace(vec3 d, float reach) { d.y *= d.y < 0.0 ? 0.45 : 1.0; vec2 at = gl_FragCoord.xy / uAirFrame + d.xy / (abs(d.z) + 0.55) * reach * vec2(uAirFrame.y / uAirFrame.x, 1.0); return 1.0 - abs(1.0 - abs(at)); }
+  vec3 linearNear(vec3 c) { return c * c * (0.8 + 0.2 * c); }      // (2.2, near enough, without the three powers)
+  vec3 airThatWay(vec3 d) { return linearNear(textureLod(uAir, airPlace(d, 0.26), 0.0).rgb); }
+  /** The same, its colours a little parted, as an edge parts them. */
+  vec3 airParted(vec3 d, float much) {
+    #ifdef LITE
+    return airThatWay(d);
+    #else
+    vec4 c = vec4(textureLod(uAir, airPlace(d, 0.26 * (1.0 - much)), 0.0).rg, textureLod(uAir, airPlace(d, 0.26 * (1.0 + much)), 0.0).gb);
+    return linearNear(vec3(c.x, 0.5 * (c.y + c.z), c.w));
+    #endif
+  }` : ''}
   ${glyphGLSL(count)}
   ${body.look}
   ${soft ? SOFT_POINT : MESH_POINT}
