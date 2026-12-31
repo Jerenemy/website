@@ -142,10 +142,11 @@ const LOOK = /* glsl */ `
     vec3 tone = stuff * mix(vec3(0.200, 0.185, 0.340), vec3(1.14, 0.80, 0.66), shade) * (0.40 + 0.72 * key) * pow(vec3(ao), vec3(1.1, 1.0, 0.92));
     vec3 mirror = reflect(-b.view, n); float over = toScreen(mirror).y;
     vec3 seen = mix(vec3(0.90, 0.36, 0.24), vec3(0.13, 0.15, 0.34), smoothstep(-0.25, 0.65, over)) * smoothstep(-0.9, 0.0, over);
+    if (gloss > 0.25) seen *= mix(0.25, 1.0, mirrorOpen(b, n));      // bronze beside bronze mirrors the block, not the sky
     tone += mix(vec3(0.9, 0.80, 0.78), stuff * 1.6, metal) * gloss * ao * (0.45 * pow(max(dot(n, normalize(uKeyDir + b.view)), 0.0), tight) + (0.10 + 0.75 * metal) * seen * (0.35 + 0.65 * shade));
     tone *= 1.0 + 0.12 * b.emphasis + 0.25 * b.crest;
-    vec3 glow = stuff * uAccent * b.power * 1.7 * clamp(0.18 + 0.82 * dot(n, L), 0.0, 1.0) * mix(1.0, ao, 0.6) / (1.0 + 2.0 * d2);
-    glow += mix(uAccent, stuff * uAccent * 1.7, metal) * gloss * b.power * 0.8 * pow(max(dot(n, normalize(L + b.view)), 0.0), tight) / (1.0 + 1.2 * d2);
+    vec3 glow = stuff * uAccent * b.power * b.seen * 1.7 * clamp(0.18 + 0.82 * dot(n, L), 0.0, 1.0) * mix(1.0, ao, 0.6) / (1.0 + 2.0 * d2);
+    glow += mix(uAccent, stuff * uAccent * 1.7, metal) * gloss * b.power * b.seen * 0.8 * pow(max(dot(n, normalize(L + b.view)), 0.0), tight) / (1.0 + 1.2 * d2);
     glow += lit + (stuff + 0.04) * GHOST * (b.heat * 0.5 + (b.joint.x + b.joint.y) * 0.5 * exp(-5.0 * (ext.x - an.x * abs(own.x))));
     if (b.door > 0.0 && dot(b.nBox, b.travel) > 0.7) {
       // The way in has a bronze ring to it, wide enough to be found among the windows.
@@ -194,8 +195,9 @@ export default {
     float pines(float x, float many, float k) { float cell = floor(x * many), f = abs(x * many - cell - 0.5); return step(hash12(vec2(cell, k)), 0.74) * max((0.012 + 0.026 * hash12(vec2(cell, k + 4.0))) * (1.0 - f * 2.3), 0.0); }
     /** An airship, a unit half as long as it: x forward. returns cover, and in y how much of the light is on it. */
     vec2 airship(vec2 q, float ed) {
-      float hull = length(vec2(q.x * (q.x < 0.0 ? 0.88 : 1.0), q.y / 0.27)) - 1.0; hull *= 0.27;
-      float fin = max(max(abs(q.x + 0.98) - 0.17, abs(q.y) - 0.30 + 0.22 * (q.x + 1.15)), -1.0), car = max(abs(q.x - 0.12) - 0.26, abs(q.y + 0.305) - 0.045);
+      // Blunt at the nose, drawn out to a point behind; four fins stand off the point, swept back, so two are seen edge on.
+      float w = q.x < 0.0 ? 1.0 - pow(-q.x / 1.22, 2.1) : sqrt(max(1.0 - q.x * q.x, 0.0)), hull = max(abs(q.y) - 0.27 * max(w, 0.0), max(q.x - 1.0, -q.x - 1.20));
+      float up_ = abs(q.y), fin = max(max(up_ - 0.13 - 0.52 * clamp(-q.x - 0.62, 0.0, 0.26), q.x + 0.62), -q.x - 0.94 - 0.42 * up_), car = max(abs(q.x - 0.12) - 0.26, abs(q.y + 0.305) - 0.045);
       float cover = smoothstep(ed, -ed, min(min(hull, fin), car));
       float ribs = 0.86 + 0.14 * smoothstep(0.1, 0.4, abs(fract(q.y * 9.0 / sqrt(max(1.0 - q.x * q.x, 0.05))) - 0.5));
       return vec2(cover, ribs * smoothstep(0.24, -0.26, q.y));
@@ -273,7 +275,7 @@ export default {
         // What the towers in front let fall on it.
         c += vec3(1.0, 0.50, 0.20) * 0.10 * exp(-pow(a.toCentre.x / 0.55, 2.0)) * smoothstep(-0.12, 0.40, break_) * smoothstep(0.02, 0.10, down) * exp(-down * 2.0);
       }
-      c *= 1.0 - 0.50 * (1.0 - land) * smoothstep(0.02, 0.10, down);     // a telephone's words are on the water
+      c *= 1.0 - 0.62 * (1.0 - land) * smoothstep(-0.03, 0.03, down);     // a telephone's words are on the water
       float v = length((a.uv - 0.5) * vec2(1.0, 1.05));
       return c * (1.0 - 0.36 * smoothstep(0.45, 0.95, v));
     }`,
@@ -311,5 +313,5 @@ export default {
       return vec4((hue + uAccent * m.warm * 1.6) * a, 1.0);
     }`,
   },
-  body: { kind: 'mesh', mesh: tower, look: LOOK, door: 'round', echo: false },
+  body: { kind: 'mesh', mesh: tower, round: 0.012, look: LOOK, door: 'round', echo: false },
 };

@@ -222,8 +222,8 @@ const LOOK = /* glsl */ `
     vec3 mirror = reflect(-b.view, n);
     tone += mix(vec3(0.9, 0.86, 0.74), stuff * 1.5, metal) * gloss * ao * (0.42 * pow(max(dot(n, normalize(uKeyDir + b.view)), 0.0), tight) + (0.06 + 0.40 * metal) * smoothstep(-0.2, 0.9, toScreen(mirror).y) * (0.3 + 0.7 * shade));
     tone *= 1.0 + 0.14 * b.emphasis + 0.28 * b.crest;
-    vec3 glow = stuff * uAccent * b.power * 1.9 * clamp(0.18 + 0.82 * dot(n, L), 0.0, 1.0) * mix(1.0, ao, 0.6) / (1.0 + 2.0 * d2);
-    glow += mix(uAccent, stuff * uAccent * 1.6, metal) * gloss * b.power * pow(max(dot(n, normalize(L + b.view)), 0.0), tight) / (1.0 + 1.2 * d2);
+    vec3 glow = stuff * uAccent * b.power * b.seen * 1.9 * clamp(0.18 + 0.82 * dot(n, L), 0.0, 1.0) * mix(1.0, ao, 0.6) / (1.0 + 2.0 * d2);
+    glow += mix(uAccent, stuff * uAccent * 1.6, metal) * gloss * b.power * b.seen * pow(max(dot(n, normalize(L + b.view)), 0.0), tight) / (1.0 + 1.2 * d2);
     if (WHO(0.0) && lid && b.isStep > 0.5 && kind < 1.5) glow *= 0.72;
     glow += lit + power_ * inlay * wake * (0.55 + 0.20 * sin(t * 1.7 + own.y * 9.0 + id)) + stuff * power_ * (b.heat * 0.6 + (b.joint.x + b.joint.y) * 0.5 * exp(-5.0 * (ext.x - an.x * abs(own.x))));
     if (kind < 0.5 || WHO(0.0) && kind < 1.5) doorway(b, vec3(0.42, 0.34, 0.26), key, tone, glow);
@@ -248,7 +248,7 @@ export default {
         float cell = floor(x) + float(j), r = hash12(vec2(cell, k + 3.0)); if (r < 0.24) continue;
         float wide = 0.13 + 0.20 * hash12(vec2(cell, k + 7.0)), off = (x - cell - 0.25 - 0.5 * hash12(vec2(cell, k + 11.0))) / wide, a_ = abs(off + 0.16 * (r - 0.6));
         if (a_ > 2.6) continue;
-        float tall = (0.35 + 0.85 * r) * (a_ < 0.55 ? 1.0 - 0.34 * a_ * a_ : a_ < 0.95 ? 0.897 - 1.05 * (a_ - 0.55) * (0.3 + (a_ - 0.55) * 1.8) : 0.469 * exp(-(a_ - 0.95) * 2.6));
+        float tall = (0.35 + 0.85 * r) * (a_ < 0.55 ? 1.0 - 0.34 * a_ * a_ : a_ < 0.95 ? 0.897 - 1.05 * (a_ - 0.55) * (0.3 + (a_ - 0.55) * 1.8) : 0.469 * exp(-(a_ - 0.95) * 2.6) * smoothstep(2.6, 1.3, a_));
         if (tall > best.x) best = vec3(tall, off, r);
       }
       return best;
@@ -282,24 +282,24 @@ export default {
         // On the left one stands behind the words, whatever the window.
         if (i == 3) { float off = (p.x + 0.5 * a.aspect - 0.20) / 0.27; float left = step(1.0, a.aspect) * (off < 0.62 ? 1.13 - 0.45 * (off - 0.22) * (off - 0.22) + 0.30 * smoothstep(0.10, -0.30, off) : 1.058 * exp(-(off - 0.62) * 3.0)); if (left > at.x) at = vec3(left, off, 0.30); }
         float rough = (vnoise(vec2(p.x * scale_ * 6.0, k + 2.0)) - 0.5) * 0.12 + (vnoise(vec2(p.x * scale_ * 21.0, k)) - 0.5) * 0.055;
-        float top = foot + size * max(at.x + rough * step(0.02, at.x) * (1.6 - 0.6 * near), 0.0);
+        float top = foot + size * max(at.x + rough * smoothstep(0.0, 0.14, at.x) * (1.6 - 0.6 * near), 0.0);
         // Pines on the crowns, a hall on some.
         float crown = smoothstep(0.75, 0.55, abs(at.y)) * step(0.02, at.x); top += crown * size * (i == 4 ? 0.085 : 0.050) * vnoise(vec2(p.x * scale_ * 34.0, k + 5.0));
         if (at.z > 0.62 && i < 4 && i > 0) { vec2 q = vec2(at.y * 3.6, (p.y - foot - size * at.x * 0.985) / size * 6.6); float roof = 1.0e3; for (int j = 0; j < 3; j++) { float w = 0.62 - 0.15 * float(j), base = 0.20 + 0.34 * float(j); float rise = q.y - base - 0.10 * pow(abs(q.x) / w, 3.0); roof = min(roof, max(max(abs(q.x) - w * (1.0 - 0.75 * clamp(rise / 0.18, 0.0, 1.0)), -rise), rise - 0.18)); roof = min(roof, max(abs(q.x) - w * 0.52, max(q.y - base - 0.02, base - 0.36 - q.y))); } roof = min(roof, max(abs(q.x) - 0.02, abs(q.y - 1.22) - 0.18)); if (roof < 0.0) top = max(top, p.y + 2.0 * px); }
-        float in_ = smoothstep(-px * 1.2, px * 1.2, top - p.y), drift_ = 0.06 * (vnoise(vec2(p.x * 2.6 + t * 0.02 * (1.0 + near), k * 4.0)) - 0.5);
+        float soft = mix(0.055, px * 1.2, smoothstep(0.02, 0.42, at.x)), in_ = smoothstep(-soft, soft, top - p.y), drift_ = 0.06 * (vnoise(vec2(p.x * 2.6 + t * 0.02 * (1.0 + near), k * 4.0)) - 0.5);
         vec3 mist_ = i < 2 ? mix(vec3(0.98, 0.56, 0.245), vec3(0.66, 0.43, 0.27), k) : mix(vec3(0.250, 0.260, 0.215), vec3(0.018, 0.070, 0.078), (k - 2.0) * 0.5);
         if (in_ > 0.0) {
           // Ink laid down the rock in long strokes, wetter on the side away from the moon.
           float strokes = vnoise(vec2(p.x * scale_ * 15.0 + 0.5 * sin(p.y * 26.0 + k), p.y * 3.4 / size * 0.35 + k)), face = smoothstep(-0.9, 0.7, clamp(at.y, -1.0, 1.0) * clamp(p.x * 5.0, -1.0, 1.0) * smoothstep(0.08, 0.55, at.x) + 0.8 * (strokes - 0.5));
           vec3 ink = i == 0 ? vec3(0.62, 0.40, 0.245) : i == 1 ? vec3(0.285, 0.245, 0.200) : i == 2 ? vec3(0.066, 0.115, 0.118) : i == 3 ? vec3(0.0165, 0.0560, 0.0640) : vec3(0.0050, 0.0230, 0.0300);
           ink *= mix(1.32, 0.62, face) * (0.82 + 0.36 * strokes);
-          c = mix(c, mix(ink, mist_, smoothstep(0.72, 0.05, (p.y + drift_ - foot) / size) * mix(0.95, 0.60, near)), in_);
+          c = mix(c, mix(ink, mist_, mix(smoothstep(0.72, 0.05, (p.y + drift_ - foot) / size) * mix(0.95, 0.60, near), 1.0, smoothstep(foot + 0.09, foot - 0.02, p.y))), in_);
         }
         // The mist between this row and the next.
         c = mix(c, mist_, 0.72 * smoothstep(foot + 0.09 + drift_, foot - 0.02 + drift_, p.y) * (1.0 - 0.4 * near));
       }
       c = mix(c, vec3(0.006, 0.022, 0.030), smoothstep(-0.36, -0.52, p.y + 0.02 * wash) * 0.8);
-      c *= 1.0 - 0.45 * step(a.aspect, 1.0) * smoothstep(-0.20, -0.29, p.y);     // a telephone's words are here
+      c *= 1.0 - 0.66 * step(a.aspect, 1.0) * smoothstep(-0.12, -0.22, p.y);     // a telephone's words are here
       float v = length((a.uv - 0.5) * vec2(1.0, 1.05));
       return c * (1.0 - 0.38 * smoothstep(0.45, 0.95, v)) * (0.97 + 0.05 * hash12(floor(a.frag * 0.5)));
     }`,
@@ -326,5 +326,5 @@ export default {
     }`,
   },
   paint,
-  body: { kind: 'mesh', mesh: hall, look: LOOK, door: 'round', echo: false },
+  body: { kind: 'mesh', mesh: hall, round: 0.02, look: LOOK, door: 'round', echo: false },
 };
