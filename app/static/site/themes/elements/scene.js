@@ -432,27 +432,32 @@ const STRAND = /* glsl */ `${KINDS}
     if (IS(LIGHTNING)) {
       // Two strikes at a time, the one lit as the other goes out. Each: a channel through the room from corner to corner, what forks off
       // it to the walls and thins on the way, and what creeps on over the walls from where it struck.
-      const float EACH = 17.0; float of_ = floor(k / EACH), j = k - of_ * EACH; if (of_ > 1.5) return;
+      const float EACH = 13.0; float of_ = floor(k / EACH), j = k - of_ * EACH; if (of_ > 1.5) return;
       float x = strike + 0.5 * of_, n = floor(x), age = x - n, seed = n * 7.3 + id * 13.7 + of_ * 51.0, on = struck(age) * full * (0.85 + 0.35 * min(s.wake, 1.6));
-      vec3 r = hash33(vec3(seed, 1.3, 2.7)), d = sign(r - 0.5); if (abs(dot(normalize(d * E), s.eye)) > 0.75) d.x = -d.x;      // (not the corner that looks at us: a channel seen on end is a knot)
-      vec3 a = -d * E * vec3(0.96), b = d * E * 0.96; if (a.y < b.y) { vec3 c = a; a = b; b = c; d = -d; }
-      const float MAIN = STEPS * 2.0, WILD = 0.66;
+      // Between them the two strikes take two of the block's long diagonals, never the one that looks at us (a channel seen on end is a
+      // knot); each throws an arm to three corners more. So its corners are felt, top and foot, near and far, and it is as deep as it is wide.
+      vec3 d = vec3(1.0, 1.0, mod(n + of_, 2.0) < 0.5 ? 1.0 : -1.0), e_ = sign(s.eye * E + 1.0e-4); if (hash12(vec2(seed, 5.0)) < 0.5) d.xz = -d.xz * vec2(1.0, -1.0); if (abs(dot(d, e_)) > 2.5) d.x = -d.x;
+      if (dot(d * E, s.rise) < 0.0) d = -d; vec3 a = d * E * 0.96, b = -a;
+      const float MAIN = STEPS * 2.0, WILD = 0.60;
       if (j < 1.5) { float w = (u + j) * 0.5; bolt(s, a, b, w, MAIN, seed, WILD, 0.0080 + (0.0045 + 0.0060 * vnoise(vec2(w * 9.0, seed))) * on, 0.190, at); one = vec4(on * 1.5, 0.0, 0.0, kind); }
-      else if (j < 10.5) {
-        bool twig = j > 7.5; float of2 = twig ? j - 6.0 : j; vec3 h = hash33(vec3(of2 * 3.7, seed, 6.1)), g = hash33(vec3(seed, of2, 7.7)) * 2.0 - 1.0;
-        float from_ = floor((0.10 + 0.13 * (of2 - 2.0) + 0.08 * h.x) * MAIN) / MAIN; vec3 root = broken(a, b, from_, MAIN, seed, WILD, 1.0, E);
-        // It makes for a wall, on ahead of where it leaves.
-        vec3 way = normalize(g + normalize(b - a) * 0.55), hit = (sign(way) * E * 0.98 - root) / (way + 1.0e-4); vec3 tip = root + way * clamp(min(hit.x, min(hit.y, hit.z)), 0.10, 0.55 + 0.45 * h.y);
-        float wild = 0.55 * length(tip - root);
+      else if (j < 8.5) {
+        bool arm = j < 4.5, twig = j > 6.5; float of2 = twig ? j - 5.0 : j; vec3 h = hash33(vec3(of2 * 3.7, seed, 6.1)), g = hash33(vec3(seed, of2, 7.7)) * 2.0 - 1.0;
+        // The arms leave the channel one after another, each for the corner that is one side of the block away from an end of it.
+        float q = of2 - 2.0, from_ = floor((arm ? 0.24 + 0.17 * q + 0.08 * h.x : 0.16 + 0.42 * (q - 3.0) + 0.16 * h.x) * MAIN) / MAIN; vec3 root = broken(a, b, from_, MAIN, seed, WILD, 1.0, E), tip;
+        vec3 one_ = q < 0.5 ? vec3(1.0, 0.0, 0.0) : q < 1.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0), corner = (mod(q + n, 2.0) < 0.5 ? a : b) * (1.0 - 2.0 * one_);
+        if (arm) tip = corner; else { vec3 way = normalize(g + normalize(b - a) * 0.55), hit = (sign(way) * E * 0.98 - root) / (way + 1.0e-4); tip = root + way * clamp(min(hit.x, min(hit.y, hit.z)), 0.10, 0.45 + 0.35 * h.y); }
+        float wild = (arm ? 0.42 : 0.55) * length(tip - root);
         if (twig) { vec3 r2 = broken(root, tip, floor(0.45 * STEPS) / STEPS, STEPS, seed + of2 * 3.0, wild, 1.0, E); tip = clamp(r2 + (tip - root) * 0.35 + g.zxy * 0.26, -E, E); root = r2; wild = 0.5 * length(tip - root); of2 += 20.0; }
-        float thin = 1.0 - u; bolt(s, root, tip, u, STEPS, seed + of2 * 3.0, wild, (twig ? 0.0048 : 0.0055) + 0.0040 * thin * thin * on, twig ? 0.045 : 0.070, at);
-        one = vec4(on * (0.10 + 0.90 * thin) * (twig ? 0.40 : 0.64), h.z, 0.0, kind);
-      } else if (j < 14.5) {
-        // Over the walls: from where it struck, two at each end.
-        float q = j - 11.0; vec3 from_ = q < 1.5 ? b : a, h = hash33(vec3(q, seed, 9.9)), to_ = from_ * (h * 1.5 - 0.75); float w = mod(q + n, 3.0); if (w < 0.5) to_.x = from_.x; else if (w < 1.5) to_.y = from_.y; else to_.z = from_.z;
+        float thin = 1.0 - u; bolt(s, root, tip, u, STEPS, seed + of2 * 3.0, wild, (arm ? 0.0066 : twig ? 0.0048 : 0.0055) + 0.0040 * thin * thin * on, arm ? 0.110 : twig ? 0.045 : 0.070, at);
+        one = vec4(on * (arm ? 0.42 + 0.58 * thin : 0.10 + 0.90 * thin) * (arm ? 0.92 : twig ? 0.40 : 0.64), arm ? 0.12 : h.z, 0.0, kind);
+      } else if (j < 10.5) {
+        // Over the walls: from where it struck, one at each end.
+        float q = j - 9.0; vec3 from_ = q < 0.5 ? b : a, h = hash33(vec3(q, seed, 9.9)), to_ = from_ * (h * 1.5 - 0.75); float w = mod(q + n, 3.0); if (w < 0.5) to_.x = from_.x; else if (w < 1.5) to_.y = from_.y; else to_.z = from_.z;
         float thin = 1.0 - u; bolt(s, from_, to_, u, STEPS, seed + q * 5.0, 0.32 * length(to_ - from_), 0.0048 + 0.0036 * thin * on, 0.060, at); if (w < 0.5) at.x = mix(at.x, from_.x, 0.85); else if (w < 1.5) at.y = mix(at.y, from_.y, 0.85); else at.z = mix(at.z, from_.z, 0.85);
-        one = vec4(on * (0.08 + 0.56 * thin), 0.55 + 0.45 * h.y, 0.0, kind);
-      } else { vec3 p = j < 15.5 ? a : b; at = p + (s.right * (u * 2.0 - 1.0) + s.rise * v) * (0.10 + 0.09 * on); one = vec4(on, 0.25, 1.0, kind); }
+        one = vec4(on * (0.08 + 0.50 * thin), 0.55 + 0.45 * h.y, 0.0, kind);
+      } else if (j < 12.5) { vec3 p = j < 11.5 ? a : b; at = p + (s.right * (u * 2.0 - 1.0) + s.rise * v) * (0.10 + 0.09 * on); one = vec4(on, 0.25, 1.0, kind); }
+      // What is at the back of the block is fainter than what is at its front.
+      one.x *= mix(0.50, 1.10, smoothstep(-0.75, 0.60, dot(at, s.eye) / dot(E, abs(s.eye))));
       return;
     }
     vec3 h = hash33(vec3(k * 4.3 + 1.0, id * 3.3, 7.0));
@@ -653,8 +658,8 @@ const VOLUME = /* glsl */ `${KINDS}
   // The air in a block between two strikes: charged, and lit by them from inside.
   vec4 charge(VolumeIn v) {
     Outline o = outlineOf(v); vec4 a = stirAt(v.from * 0.34 + vec3(0.03, 0.05, -0.02) * v.time + v.block * 0.27); float room = roomAt(o, v.at + (a.xy - 0.5) * 0.14); if (room <= 0.0) return vec4(0.0);
-    vec4 b = stirAt(v.from * 0.95 + a.yzw * 0.6 - v.eye * 0.05 * v.time); float mist = smoothstep(0.0, 0.45, room) * smoothstep(0.38, 0.85, a.w * 0.6 + b.x * 0.6) * (1.0 - 0.45 * smoothstep(0.2, 0.7, room));
-    return vec4(mix(vec3(0.012, 0.030, 0.20), vec3(0.060, 0.022, 0.21), a.z) * mist * (0.16 + 1.6 * v.one.y), 0.22 * mist);
+    vec4 b = stirAt(v.from * 0.95 + a.yzw * 0.6 - v.eye * 0.05 * v.time); float mist = smoothstep(0.0, 0.40, room) * (0.22 + 0.78 * smoothstep(0.36, 0.80, a.w * 0.6 + b.x * 0.6));
+    return vec4(mix(vec3(0.007, 0.026, 0.22), vec3(0.030, 0.014, 0.22), a.z) * mist * (0.13 + 1.5 * v.one.y * (0.55 + 0.75 * exp(-dot(v.at, v.at) * 3.0))), 0.21 * mist);
   }
 
   vec4 volumeAt(VolumeIn v) {
@@ -685,7 +690,9 @@ const SHEER = /* glsl */ `
       vec3 hue = mix(vec3(0.10, 0.34, 1.70), vec3(0.62, 0.20, 1.60), s.one.y);
       if (what > 0.5) { float r = length(disc), fall = max(1.0 - r, 0.0); fall *= fall; return vec4((hue * 0.9 * fall * fall + vec3(1.0, 1.15, 1.6) * smoothstep(0.16, 0.02, r)) * on, 0.0); }
       float core = smoothstep(0.150, 0.050, v), fall = max(1.0 - v, 0.0), f2 = fall * fall;
-      return vec4(vec3(1.40, 1.60, 2.3) * core * smoothstep(0.0, 0.42, on) + hue * (0.13 * f2 * fall + 1.05 * f2 * f2 * f2 * f2) * on, 0.8 * core * smoothstep(0.0, 0.42, on));
+      // (The glow hides more than it lights: before a pale sky it is a deep blue round a white line, before a dark one the same light as ever.)
+      float lit = smoothstep(0.0, 0.45, on), deep = 0.10 * f2 + 0.56 * smoothstep(0.08, 0.70, f2);
+      return vec4(vec3(1.40, 1.60, 2.3) * core * smoothstep(0.0, 0.42, on) + hue * (0.17 * f2 * fall + 1.05 * f2 * f2 * f2 * f2) * on, max(0.95 * core * smoothstep(0.0, 0.42, on), deep * lit));
     }
     if (what < 1.5) { float r = length(disc); vec3 c = IS(BLUE) ? vec3(0.45, 1.1, 2.0) : vec3(2.0, 0.85, 0.16); return vec4(c * (smoothstep(1.0, 0.55, r) + 0.0) * on, 0.0); }
     if (what > 6.5) {
