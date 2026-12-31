@@ -44,7 +44,7 @@ gpu.render([draw], { camera });
 | `Draw({ name, order, vertex, fragment, uniforms, geometry, model, depth, blend, stencil, coverage, colour, behind, visible })` | One thing drawn. `blend` is `null`, `'add'`, `'screen'` or `'over'`. `behind` is a Target that is handed the picture so far (below). `colour: false` writes depth and stencil only. |
 | `Camera`, `Vec2/3/4`, `Quat`, `Mat3`, `Mat4` | The arithmetic the scene uses, with three.js's method names. |
 | `box()`, `quad(w, h)` | A unit cube's buffers; a rectangle's geometry. |
-| `gpu.render(draws, { camera, target, scissor, clear })` | Draws a list. |
+| `gpu.render(draws, { camera, target, scissor, clear })` | Draws a list. `clear: false` draws over what is there; `clear: 'depth'` keeps the colour and forgets the depth, so the list lies over it. |
 | `gpu.compile(draws)` | Builds shaders ahead of the first frame, off the main thread where the browser can. |
 | `gpu.profile(draws, options, frames)` | What each draw costs the card, in ms, by the card's own clock where the browser has one. |
 
@@ -168,12 +168,14 @@ On a graphics card (an NVIDIA RTX 3090, headless Chrome through ANGLE):
   more when it comes to rest (`src/frame.js`), and the picture tool asks for no antialiasing there.
 * Every theme draws in 1 to 6 ms a frame at 5120 x 2880, draw by draw in `tools/profile.mjs`. The
   blocks' own shaders are most of it in every theme; laying the air down is 0.2 ms.
-* The renderer's own proof (`tools/check-renderer.mjs`, 42 checks read back from the frame) passes
+* The renderer's own proof (`tools/check-renderer.mjs`, 44 checks read back from the frame) passes
   on the card and in software.
 
 ## Where it is used
 
 `app/templates/home.html` maps the bare name `flint` to this file's versioned URL in the page's import
-map; `app/static/home/src/*.js` import from it. `design/homepage-demo/flint` is a symlink to this
+map; `app/static/home/src/*.js` import from it. The scene has one renderer on the page's canvas
+(`src/stage.js`); the gallery of all themes has another on its own (`src/blocks.js`), which draws one
+block of each theme over the last. `design/homepage-demo/flint` is a symlink to this
 folder, so the standalone demo and the tools run the same file. It imports nothing and knows nothing
 of the scene, so the folder can be lifted into a repository of its own as it is.

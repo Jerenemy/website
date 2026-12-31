@@ -66,6 +66,12 @@ const results = await page.evaluate(async () => {
   check('a draw kept to the marks is drawn on them', at(10, 30), [255, 255, 0, 255]);
   check('and nowhere else', at(50, 30), [0, 0, 0, 255]);
 
+  // Over what is there: the colour kept, the depth forgotten (one thing laid over another, whatever their depths).
+  gpu.render([plate('near', 0, -0.5, [1, 0, 0, 1])]);
+  gpu.render([plate('far, drawn after, on the left half', 0, 0.5, [0, 1, 0, 1], { geometry: half })], { clear: 'depth' });
+  check("clear: 'depth' forgets the depth, so what is drawn next lies over", at(10, 30), [0, 255, 0, 255]);
+  check('and keeps the colour where nothing is drawn', at(50, 30), [255, 0, 0, 255]);
+
   // Instances and runs of an index.
   const bar = new Float32Array([-1, -1, 0, -0.5, -1, 0, -1, 1, 0, -0.5, 1, 0]);   // the leftmost quarter
   const bars = new F.Geometry({ attributes: { position: new F.Buffer(bar, 3), aShift: new F.Buffer(new Float32Array([0, 1]), 1, { instanced: true }) }, index: new F.Buffer(new Uint16Array([0, 1, 2, 2, 1, 3]), 1, { index: true }), instances: 2 });

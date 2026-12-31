@@ -789,7 +789,7 @@ export function createRenderer(canvas, gl, { lost, restored } = {}) {
         if (now.stencilMask !== 0xff) { gl.stencilMask(0xff); now.stencilMask = 0xff; now.stencilAs = null; }
         if (now.colour !== true) { gl.colorMask(true, true, true, true); now.colour = true; }
         gl.clearColor(0, 0, 0, clearAlpha);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+        gl.clear((clear === 'depth' ? 0 : gl.COLOR_BUFFER_BIT) | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       }
       stats.calls = stats.triangles = stats.points = stats.copies = 0;
       turn++;

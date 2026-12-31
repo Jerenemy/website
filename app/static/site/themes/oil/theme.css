@@ -1,0 +1,34 @@
+/* THEME: oil. Small canvases painted thick and wet, hung in a painted night. Loaded after static/site/tokens.css, it
+   overrides only what it changes; see that file for the contract. The world (the paintings, the night, the star) is
+   scene.js beside this file. The pages are the night, deep and quiet, with ink the colour of primed linen. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0e1733;
+  --surface: #152146;
+  --surface-2: #1d2c5a;
+
+  --ink: #f8efd8;
+  --ink-2: #c6c6c8;
+  --ink-3: #94a0bf;
+  --tick: #566592;
+
+  --hair: rgba(248, 239, 216, 0.30);
+  --rule: rgba(248, 239, 216, 0.13);
+
+  /* A star. */
+  --accent: #ffd34d;
+
+  --select-bg: var(--ink);
+  --select-ink: var(--bg);
+
+  --world-bg: #13224f;
+  --world-ink: #fff6df;
+  --world-ink-2: #e2e2e0;
+  --world-ink-3: #c3cbe0;
+  --world-tick: #92a2cb;
+  --world-hair: rgba(255, 246, 223, 0.42);
+  --world-rule: rgba(255, 246, 223, 0.16);
+
+  --shadow-device: 0 40px 100px -50px rgba(0, 4, 24, 0.9), 0 0 0 1px var(--rule);
+}
