@@ -27,7 +27,7 @@
 // And while springs are still creeping the last thousandth home, with nothing to see of it
 // (src/sight.js), only the film's pictures are drawn too.
 import { Mat3, Quat, Vec3 } from 'flint';
-import { DIM, MOTION, TRADE, INTRO, IMPACT, LANTERN, SHADING, UI, RECOVERY, PALETTE, SOUND } from './config.js';
+import { DIM, LAYOUT, MOTION, TRADE, INTRO, IMPACT, LANTERN, SHADING, UI, RECOVERY, PALETTE, SOUND } from './config.js';
 import { Spring, easeOutCubic, smoothstep } from './spring.js';
 import { tiltToward } from './tribar.js';
 import { newFrame, doorFrame, toDoor, fromDoor, lightFor, insideness, createPath, slideOn, cavityLight } from './door.js';
@@ -40,6 +40,9 @@ const LANTERN_Z = 150;   // world z of the drawn light: in front of everything (
 const SEAM_BEHIND = 0.05; // beams: how far behind the far start a hidden near-end fragment stands (clear of depth precision)
 const TOUCHES = ['pointermove', 'pointerdown', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'focusin'];   // what wakes the loop
 const LEAN_HOME = 0.004;  // share of its lean below which the light leaning in is home (well under a pixel)
+
+/** How many beams the picture of the whole triangle is across: all of it, and what stands out from its blocks. */
+const acrossWhole = (tribar) => 2 * (tribar.radius + 0.7);
 
 /**
  * @param parts  everything main.js built: canvas, tribar, seam, stage, monument, lantern, dust,
@@ -858,10 +861,16 @@ export function createFrame(parts, hooks) {
       for (let k = 0; k < 3; k++) point3[k] += trade.offset[at + k];   // where it is drawn, in its slot or out of it
       return stage.project(point3, out);
     },
-    /** The middle of every block as it is drawn, and half a beam, CSS px. */
-    blockPoints() {
-      const at = tribar.blocks.map((b, i) => stage.project(b.center.map((c, k) => c + trade.offset[i * 3 + k]), { x: 0, y: 0, bare: b.step < 0 }));
-      return { at, half: stage.layout.ppu / 2 };
+    /** The middle of every block as it is drawn, and half a beam, CSS px. And for the pictures that stand in for the blocks (src/carried.js):
+     *  `turns`, how far round each of the three axes is from upright, and `whole`, where the picture of them all lies and how far round;
+     *  degrees, clockwise. @param at_rest  as they will stand with this work at the light (only while nothing is drawn: the pose is the next frame's again) */
+    blockPoints(at_rest = -1) {
+      if (at_rest >= 0) stage.setPose(at_rest, 0, 0, 0, 0, 0, null);
+      const { ppu, width, height, restAngle } = stage.layout, m = stage.stageRot.elements, phi = restAngle - tribar.thetaAt(at_rest >= 0 ? at_rest : stone.value);
+      const at = tribar.blocks.map((b, i) => stage.project(at_rest >= 0 ? b.center : b.center.map((c, k) => c + trade.offset[i * 3 + k]), { x: 0, y: 0, bare: b.step < 0 }));
+      const turns = [0, 1, 2].map((k) => Math.atan2(m[k * 3], m[k * 3 + 1]) * 180 / Math.PI);
+      const whole = { x: width / 2 + stage.base.x * ppu, y: height / 2 - stage.base.y * ppu, side: acrossWhole(tribar) * ppu, turn: (LAYOUT.wide.restAngle - tribar.thetaAt(0) - phi) * 180 / Math.PI };
+      return { at, half: ppu / 2, turns, whole, width, height };
     },
     /** A point on every face the true view can see, by block and axis (tests): its centre, but beside a tread's glyph. */
     facePoints() {
@@ -1023,6 +1032,8 @@ export function createFrame(parts, hooks) {
     },
     /** The air alone, for the gallery (src/probe.js skyPicture; design/homepage-demo/tools/theme-gallery.mjs). */
     skyLook(options, { skyPicture }) { advance(1 / 60); return skyPicture({ stage, monument, hide: [...lantern.draws, echo.draw, dust.draw] }, options); },
+    /** The triangle alone, clear round it, for the way into a theme (src/probe.js wholePicture; the same tool; src/carried.js). */
+    wholeLook(options, { wholePicture }) { advance(1 / 60); lights(false, 0); return wholePicture({ stage, monument, air: backdrop.draw, hide: [...lantern.draws, echo.draw, dust.draw] }, { across: acrossWhole(tribar), ...options }); },
     /**
      * Test hook: how the door and the step in front of it look, as drawn without the light's sprite
      * (its glare is the lens's, not the stone's). Optionally with the light held at a door-frame point

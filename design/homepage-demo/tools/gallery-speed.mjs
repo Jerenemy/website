@@ -10,7 +10,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const at = process.argv.indexOf('--url'), url = at < 0 ? 'http://localhost:5055' : process.argv[at + 1];
-const MOST = { typical: 20, worst: 120, rest: 40, leaves: 900 };      // ms: a typical picture, the longest hold-up, all the work of 2 s at rest, from a press to the new page
+const MOST = { typical: 20, worst: 120, rest: 40, leaves: 1250 };      // ms: a typical picture, the longest hold-up, all the work of 2 s at rest, from a press to the new page
 const SCREENS = {
   computer: { slower: 2, window: { viewport: { width: 1280, height: 800 } } },
   phone: { slower: 4, window: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } },
@@ -33,7 +33,7 @@ async function open(kind, address = '') {
   const busy = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration').value * 1000;
   const say = (name, text, bad) => { over ||= bad; console.log(`${kind.padEnd(9)} ${name.padEnd(12)} ${text}   ${bad ? 'OVER' : 'ok'}`); };
   /** One part: what is done, and for how long it is watched (or until `end` is so). */
-  async function part(name, act, ms, end) {
+  async function part(name, act, ms, end, most = MOST.typical) {
     await page.evaluate(() => { Object.assign(__seen, { drawn: 0, built: 0, gaps: [] }); __seen.look(true); });
     const from = Date.now(); await act();
     if (end) await page.waitForFunction(end); else await page.waitForTimeout(Math.max(0, ms - (Date.now() - from)));
@@ -41,7 +41,7 @@ async function open(kind, address = '') {
     const typical = gaps[gaps.length >> 1], worst = gaps.at(-1);
     // (The scene may finish the frame it was in as it goes to sleep, and is drawn once as it wakes.)
     const woken = end || name === 'way in';
-    say(name, `${typical.toFixed(0)} ms a picture, worst ${worst.toFixed(0)}, ${drawn} drawn, ${built} shaders built`, typical > MOST.typical || worst > MOST.worst || built > 0 || (!woken && drawn > 0));
+    say(name, `${typical.toFixed(0)} ms a picture, worst ${worst.toFixed(0)}, ${drawn} drawn, ${built} shaders built`, typical > most || worst > MOST.worst || built > 0 || (!woken && drawn > 0));
   }
   async function rest() {
     await page.waitForTimeout(1500);
@@ -74,11 +74,11 @@ async function through(kind) {
   await page.waitForTimeout(800);
   await part('way out', () => page.keyboard.press('Escape'), 0, () => document.getElementById('gallery').hidden);
   await page.waitForTimeout(800); await all(page); await page.waitForTimeout(1600);
-  const from = Date.now(); await page.evaluate(() => { [...document.querySelectorAll('.gallery__themes a')].find((a) => !a.hasAttribute('aria-current')).click(); });
+  const from = Date.now(); await part('a flight', () => page.evaluate(() => { [...document.querySelectorAll('.gallery__themes a')].find((a) => !a.hasAttribute('aria-current')).click(); }), 700, null, 34);      // (the pieces are cut meanwhile, one a picture; the blocks fly on the browser's own thread)
   await page.waitForURL(/[?&]theme=/, { waitUntil: 'commit' }); const left = Date.now() - from;
   // (The scene's own building holds the page up after its first picture, so when that was is asked of the browser.)
-  const { block, first } = await page.waitForFunction(() => { const [paint] = performance.getEntriesByName('first-contentful-paint'); return paint && { block: window.__carried, first: paint.startTime }; }).then((h) => h.jsonValue());
-  say('a choice', `the new page after ${left} ms, and its block on it ${first.toFixed(0)} ms later`, left > MOST.leaves || !block);
+  const { block, first } = await page.waitForFunction(() => { const [paint] = performance.getEntriesByName('first-contentful-paint'); return paint && { block: window.__carried && !!document.querySelector('#carried.whole, .is-drawn'), first: paint.startTime }; }).then((h) => h.jsonValue());
+  say('a choice', `the new page after ${left} ms, and the triangle on it ${first.toFixed(0)} ms later`, left > MOST.leaves || !block);
   await close();
 }
 async function address() {

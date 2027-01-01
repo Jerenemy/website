@@ -138,7 +138,7 @@ html.gl.is-drawn #stage { opacity: 1; }
 html.gl .still { display: block; position: fixed; inset: 0; pointer-events: none; }
 html.gl.is-drawn .still { visibility: hidden; transition: visibility 0s linear 0.3s; }
 .still img { display: block; width: 100%; height: 100%; object-fit: cover; }
-html[data-theme="ukiyo"] .still img { object-fit: fill; }   /* a print has its edge all round */
+html[data-theme="ukiyo"] .still img, .gallery .gallery__next[data-theme="ukiyo"] img, html[data-theme="ukiyo"] .whole .is-still { object-fit: fill; }   /* a print has its edge all round */
 /* The light has gone through the door: the scene fades to the void before the link is
    followed, and the page goes with it as one: nothing is left pointing at a dark canvas. */
 html.gl.is-drawn.is-leaving #stage { opacity: 0; transition-duration: var(--door-fade); }
@@ -451,6 +451,21 @@ html.gl.is-tall #stage { -webkit-mask-image: linear-gradient(transparent 52px, r
 .gallery.is-taken .gallery__themes li a .gallery__name, .gallery.is-taken .gallery__close, .gallery.is-taken .gallery__air { opacity: 0; transition: opacity 0.14s linear; }
 .gallery.is-taken, .gallery.is-returning { pointer-events: none; }
 .gallery.is-held, .gallery.is-held a { cursor: grabbing; }
-/* The one chosen, on its own theme's page until the scene is there (src/carried.js). */
-#carried { position: fixed; z-index: 1; left: 50%; top: 50%; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); max-width: none; pointer-events: none; animation: hang 1.5s cubic-bezier(0.37, 0, 0.63, 1) 0.1s infinite alternate; }
+/* One is chosen: its air opens over the page, and the blocks turn into its own. */
+.gallery__next > * { position: absolute; inset: 0; width: 100%; height: 100%; background: center / cover no-repeat; object-fit: cover; }
+html.is-tall #carried.whole:not(.is-noon) { -webkit-mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); mask-image: linear-gradient(transparent 52px, rgb(0 0 0 / 0.3) 84px, #000 132px); }
+/* (As the page to come has it under its name on a phone, where the scene's mask lets its ground through: html.is-tall #stage above.) */
+.gallery__brow { display: none; }
+html.is-tall .gallery__brow { display: block; position: fixed; z-index: 4; inset: 0 0 auto; height: 132px; -webkit-mask-image: linear-gradient(#000 52px, rgb(0 0 0 / 0.7) 84px, transparent 132px); mask-image: linear-gradient(#000 52px, rgb(0 0 0 / 0.7) 84px, transparent 132px); }
+.gallery__part { position: absolute; }
+/* The finished triangle, a picture: the last thing the old page shows and the first the new one does, where the scene comes up over it (src/carried.js). */
+.whole { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.whole img { position: absolute; max-width: none; }
+.whole .whole__sky { inset: 0; width: 100%; height: 100%; object-fit: cover; }
+html.gl.is-carried #stage { transition-duration: 0.56s; }
+html.gl.is-carried:not(.is-live) .masthead, html.gl.is-carried:not(.is-live) .links, html.gl.is-carried:not(.is-live) .themes, html.gl.is-carried:not(.is-live) .sound, html.gl.is-carried:not(.is-live) .rail { opacity: 1; animation: carried 0.5s linear; }
+html.gl.is-carried .view { animation: carried 0.5s linear; }
+@keyframes carried { from { opacity: 0; } }
+/* Or the one chosen, by itself, on its own theme's page until the scene is there (src/carried.js). */
+img#carried { position: fixed; z-index: 1; left: 50%; top: 50%; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); max-width: none; pointer-events: none; animation: hang 1.5s cubic-bezier(0.37, 0, 0.63, 1) 0.1s infinite alternate; }
 @keyframes hang { to { transform: translateY(-10px); } }

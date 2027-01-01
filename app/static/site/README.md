@@ -66,7 +66,9 @@ a head of its own includes it before its stylesheets.
 The switcher's last button opens the gallery (`templates/partials/_gallery.html`, `static/home/src/gallery.js`): the triangle
 comes apart and each block glides to a place of its own as one of another theme. The one pointed at makes a quarter turn in front
 of a round of its own air, and can be dragged and let go; on a phone a finger held on one turns it. When one is chosen its round
-opens until it is the page, and the block waits in the middle of the new page (`static/home/src/carried.js`) until the scene is ready.
+opens until it is the page, every block it reaches turns into one of the chosen, and they fly together into its triangle. The new page
+begins with a picture of that triangle in the same place, and the live scene comes up over it (`static/home/src/carried.js`), so
+nothing is seen of the change of page.
 
 Nothing is drawn in WebGL there. The blocks are the themes' real ones, but as pictures and films made ahead, because building a
 theme's shaders can freeze a page for a second. For each theme `static/site/gallery/` holds:
@@ -74,7 +76,10 @@ theme's shaders can freeze a page for a second. For each theme `static/site/gall
 * `<theme>.webp`: its block, and `<theme>-near.webp`, the same larger, for when it is chosen;
 * `<theme>-turn.webp`: a sheet of 24 pictures of it making a quarter turn, fetched while the visitor looks about (with a finger: only
   the one it rests on);
-* `<theme>-sky.webp`: its air.
+* `<theme>-sky.webp`: its air;
+* `<theme>-whole-12.webp`: its whole triangle with nothing round it and no marks on it, for a site that shows 12 works. **The number of
+  works is the number of blocks**: when it changes, make these again (`--whole-only --works 13`) and take the old ones away. Until then
+  the one block that was chosen is carried over by itself, and lands in the triangle when the scene is ready.
 
 `static/home/src/blocks.js` builds one corner block of each with the same code as the homepage, for these pictures only. Make them
 again when a theme's look changes:
@@ -86,7 +91,7 @@ closed. What every part of it costs, the way in, rest, pointing, the way out and
 
     node design/homepage-demo/tools/gallery-speed.mjs --url http://localhost:5055
 
-A theme without pictures stands there as its icon. Which corner a theme shows is `TAKEN` in `blocks.js`.
+A theme without pictures stands there as its icon. Which corner a theme shows is `TAKEN` in `static/home/src/taken.js`.
 
 ### What a page loads
 

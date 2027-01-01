@@ -102,15 +102,16 @@ def theme_choices(static_folder: str, current: str, order: list[str] | tuple = (
             if name == current or name in offered]
 
 
-def theme_gallery(static_folder: str, current: str, settings: dict) -> list[dict]:
+def theme_gallery(static_folder: str, current: str, settings: dict, works: int = 0) -> list[dict]:
     """Every theme for the homepage's gallery (templates/partials/_gallery.html): its scene (None: the void's own stone), a still
     of its block, one from nearer by, a film of it turning and its air (design/homepage-demo/tools/theme-gallery.mjs makes them;
-    None: its icon stands in), and the ink that air is written on in."""
+    None: its icon stands in), its air for every shape of window, its whole triangle as it is for so many works, and the ink that air is written on in."""
     def picture(name: str) -> str | None:
         file = f"site/gallery/{name}.webp"
         return asset_url(file) if (Path(static_folder) / file).is_file() else None
 
     return [{**row, "scene": theme_scene(static_folder, row["name"]), "still": picture(row["name"]), **{kind: picture(f"{row['name']}-{kind}") for kind in ("near", "turn", "sky")},
+             "airs": theme_still(static_folder, row["name"]), "whole": picture(f"{row['name']}-whole-{works}"),
              **theme_world(static_folder, row["name"])}
             for row in theme_choices(static_folder, current, settings.get("theme_order") or ())]
 
@@ -333,7 +334,7 @@ def init_app(app: Flask) -> None:
             # The scene's side of the theme (static/home/src/theme.js loads it); None: the scene's own world.
             "site_theme_scene": theme_scene(static_folder, theme),
             "site_themes": theme_choices(static_folder, theme, settings.get("theme_order") or (), theme_shelf(static_folder, settings)),
-            "theme_gallery": lambda: theme_gallery(static_folder, theme, settings),   # the homepage's alone
+            "theme_gallery": lambda works=0: theme_gallery(static_folder, theme, settings, works),   # the homepage's alone
             "site_forms": theme_forms(theme),
             "home_still": theme_still(static_folder, theme),
             "site_theme_meta": theme_meta(static_folder, theme),

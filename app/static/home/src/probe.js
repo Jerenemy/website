@@ -300,3 +300,34 @@ export function skyPicture({ stage, monument, hide }, { quality = 0.6 } = {}) {
   parts.forEach((o, i) => { o.visible = kept[i]; });
   return picture;
 }
+
+/**
+ * The triangle of the theme alone, as a WebP data URL, `size` px square: clear where the air is, its light out, `across` beams from
+ * side to side about its middle. What it lets through is worked out from three pictures: the whole, the air, and the blocks over
+ * nothing, which say how much of each pixel they hide. Laid over the same air it gives the first picture again.
+ */
+export function wholePicture({ stage, monument, air, hide }, { size = 1400, across, quality = 0.86 }) {
+  const { canvas, gpu, layout } = stage, lantern = monument.uniforms.uLantern, lit = lantern.value, kept = [...hide, air, ...monument.draws].map((o) => [o, o.visible]);
+  const side = Math.round(across * layout.ppu * layout.dpr), x = Math.round((layout.width / 2 + stage.base.x * layout.ppu) * layout.dpr - side / 2), y = Math.round((layout.height / 2 - stage.base.y * layout.ppu) * layout.dpr - side / 2);
+  const look = (w = side) => { stage.render(); const c = Object.assign(document.createElement('canvas'), { width: w, height: w }), to = c.getContext('2d'); to.drawImage(canvas, x, y, side, side, 0, 0, w, w); return [c, to]; };
+  const pixels = ([c, to]) => to.getImageData(0, 0, c.width, c.height);
+  hide.forEach((o) => { o.visible = false; }); lantern.value = 0;
+  const whole = pixels(look());
+  monument.draws.forEach((o) => { o.visible = false; });
+  const empty = pixels(look()).data;
+  for (const [o, was] of kept) if (monument.draws.includes(o)) o.visible = was;
+  air.visible = false; const clear = gpu.clearAlpha; gpu.clearAlpha = 0;
+  const alone = pixels(look()).data;
+  gpu.clearAlpha = clear; lantern.value = lit; kept.forEach(([o, was]) => { o.visible = was; });
+  const { data } = whole;
+  for (let i = 0; i < data.length; i += 4) {
+    const own = alone[i + 3] / 255; let a = own;
+    for (let k = i; k < i + 3; k++) { const d = data[k] - empty[k]; a = Math.max(a, d > 0 ? d / (255 - empty[k]) : d < 0 ? -d / empty[k] : 0); }
+    if (own < 0.004 && a < 0.035) a = 0;      // (the grain)
+    for (let k = i; k < i + 3; k++) data[k] = a ? (data[k] - (1 - a) * empty[k]) / a : 0;
+    data[i + 3] = a * 255;
+  }
+  const full = Object.assign(document.createElement('canvas'), { width: side, height: side }); full.getContext('2d').putImageData(whole, 0, 0);
+  const small = Object.assign(document.createElement('canvas'), { width: size, height: size }), to = small.getContext('2d'); to.imageSmoothingQuality = 'high'; to.drawImage(full, 0, 0, size, size);
+  return { picture: small.toDataURL('image/webp', quality), side, px: layout.ppu * layout.dpr };
+}

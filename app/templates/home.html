@@ -83,16 +83,29 @@
     <img src="{{ asset_url(home_still.path ~ home_still.last ~ '.webp') }}" alt="" fetchpriority="high" decoding="async"></picture>
   {%- endif %}
   <canvas id="stage" aria-hidden="true"></canvas>
-  {#- The block chosen among all the themes stands here at once, while the scene is built (static/home/src/carried.js). #}
+  {#- What was carried over from all the themes stands here at once, while the scene is built (static/home/src/carried.js). #}
   <script>
     (function () {
       var root = document.documentElement, kept;
       try { kept = JSON.parse(sessionStorage.getItem('tribar:carried')); sessionStorage.removeItem('tribar:carried'); } catch (e) { return; }
       if (!kept || kept.theme !== root.dataset.theme || Date.now() - kept.at > 20000 || !root.classList.contains('gl')) return;
-      var image = new Image(); image.id = 'carried'; image.alt = ''; image.decoding = 'sync'; image.style.setProperty('--wide', kept.wide + 'px'); image.src = kept.src;
-      document.body.appendChild(image);
-      var still = document.querySelector('.still');      // (its air as the last page left it, until the place itself is there)
-      if (still && kept.sky) still.style.background = 'center / cover url(' + JSON.stringify(kept.sky) + ')';
+      var still = document.querySelector('.still'), image = new Image(); image.alt = ''; image.decoding = 'sync';
+      if (kept.whole) {
+        // The finished triangle in the air the last page left it in, under the canvas, and the page laid out about it as it will be.
+        // (A theme that keeps the hours has no still, and its page may be at night: its noon comes along, with the ground under the name.)
+        var box = document.createElement('div'), at = kept.whole, air = new Image(); box.id = 'carried'; box.className = still ? 'whole' : 'whole is-noon';
+        air.alt = ''; air.decoding = 'sync'; air.className = kept.still ? 'whole__sky is-still' : 'whole__sky'; if (kept.still || kept.sky) { air.src = kept.still || kept.sky; box.appendChild(air); if (still) still.style.display = 'none'; }
+        image.style.cssText = at.lie; image.src = at.src; box.appendChild(image);
+        if (!still) { var brow = document.createElement('div'); brow.className = 'gallery__brow'; brow.style.backgroundColor = kept.bg; box.appendChild(brow); }
+        document.body.insertBefore(box, document.getElementById('stage'));
+        // (Unpacked at once: the browser may call a page painted whose pictures still wait for that, and the scene, which starts then, would keep them waiting.)
+        box.querySelectorAll('img').forEach(function (one) { one.decode().catch(function () {}); });
+        kept.classes.forEach(function (name) { root.classList.add(name); }); root.classList.add('is-carried');
+        for (var name in kept.vars) root.style.setProperty(name, kept.vars[name]);
+      } else {
+        if (still && kept.sky) still.style.background = 'center / cover url(' + JSON.stringify(kept.sky) + ')';   // (its air as the last page left it, until the place itself is there)
+        image.id = 'carried'; image.style.setProperty('--wide', kept.block.wide + 'px'); image.src = kept.block.src; document.body.appendChild(image);
+      }
     })();
   </script>
 

@@ -16,13 +16,12 @@ import { createBody } from './body.js';
 import { createMonument } from './monument.js';
 import { createGlyphs } from './glyphTexture.js';
 import { AIR, wearing } from './theme.js';
+import { taken } from './taken.js';
 
 const WORKS = 14;            // the triangle a block is taken from: how long its sides are, and so the block
 const FAR = 1000;            // beams: where the rest of that triangle stands, out of everything's reach
 const STILL = 2.5;           // beams across a still (styles.css .gallery__one img has it too)
 const EYE = 60;              // beams from the eye to the page
-// Which block of the triangle: one of its corners, which bear no work's mark. The third is the one lit from above.
-const USUAL = 12, TAKEN = { elements: 0, jelly: 0, lantern: 0, lego: 0, minecraft: 0, ukiyo: 0 };
 // A plain stone is what the light makes of it: these stand in theirs, which holds the face across and is [travel, up, across]
 // from their middle, in beams.
 const LIT = { void: [0.25, -0.3, 0.86], chalk: [0.25, -0.3, 0.86] };
@@ -57,7 +56,7 @@ export function createBlocks(canvas) {
     /** @param theme { name, url (its scene.js; none: the void's own stone), accent (its light's colour, #rrggbb) }  @returns the block, once it can be drawn without a wait */
     async add({ name, url, accent }) {
       const module = url ? await import(new URL(`${url}${url.includes('?') ? '&' : '?'}own`, document.baseURI).href) : null, theme = module ? module.default ?? module.theme : {};
-      const index = TAKEN[name] ?? USUAL, block = tribar.blocks[index];
+      const index = taken(name), block = tribar.blocks[index];
       const made = wearing(theme, name, () => { const glyphs = createGlyphs(tribar, []); return theme.body ? createBody(tribar, glyphs, index) : createMonument(tribar, glyphs, index); });
       const { draws } = made, camera = new Camera({ left: -1, right: 1, top: 1, bottom: -1, near: 1, far: 2 * EYE, distance: EYE }), u = made.uniforms;
       for (const draw of draws) for (const key in AIR) if (draw.uniforms[key]) draw.uniforms[key] = air[key];

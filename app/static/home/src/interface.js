@@ -475,7 +475,8 @@ export function createInterface({ person, works, scaled, onFocus, onActivate, on
       return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 };
     },
     /** The arrival: the interface is invisible, so nothing in it may take focus. */
-    withhold() { for (const node of [masthead, rail, caption, links, themes, soundToggle]) if (node) node.inert = true; },
+    /** @param all  or only what works the scene: on a page whose triangle is there from the start the rest is, too (src/carried.js) */
+    withhold(all = true) { for (const node of [rail, caption, soundToggle, ...(all ? [masthead, links, themes] : [])]) if (node) node.inert = true; },
     reveal() {
       if (live()) root.classList.add('is-live');
       for (const node of [masthead, rail, caption, links, themes, soundToggle]) if (node) node.inert = false;
