@@ -175,7 +175,7 @@ On a graphics card (an NVIDIA RTX 3090, headless Chrome through ANGLE):
 
 `app/templates/home.html` maps the bare name `flint` to this file's versioned URL in the page's import
 map; `app/static/home/src/*.js` import from it. The scene has one renderer on the page's canvas
-(`src/stage.js`); the gallery of all themes has another on its own (`src/blocks.js`), which draws one
+(`src/stage.js`); the pictures of the gallery of all themes are taken from another on its own (`src/blocks.js`), which draws one
 block of each theme over the last. `design/homepage-demo/flint` is a symlink to this
 folder, so the standalone demo and the tools run the same file. It imports nothing and knows nothing
 of the scene, so the folder can be lifted into a repository of its own as it is.

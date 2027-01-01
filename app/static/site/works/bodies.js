@@ -1,7 +1,6 @@
 // How a wall of soft cubes moves: each hangs at its place on a slow spring and turns back to the front, spins when it is
 // brushed, swings from the point it is held by, flies when it is let go, and knocks the others about. apps.js (/apps) draws
-// them with cubes.js, static/home/src/gallery.js (the themes) with blocks.js. One unit is one CSS pixel; x right, y up, z to
-// the reader.
+// them with cubes.js. One unit is one CSS pixel; x right, y up, z to the reader.
 import { V, Q } from './turn.js';
 
 const HOLD = 210, HOLD_DAMP = 17;       // the hand's pull on what it holds

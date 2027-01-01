@@ -1,6 +1,6 @@
 // One block of each theme, as it is on that theme's own homepage: its geometry, its material, its light, drawn by the same
-// two modules (src/body.js, src/monument.js) and moved by hand. The gallery (src/gallery.js) hangs them side by side, and
-// design/homepage-demo/tools/theme-gallery.mjs takes the stills that stand there until these are ready.
+// two modules (src/body.js, src/monument.js) and moved by hand. No page draws them:
+// design/homepage-demo/tools/theme-gallery.mjs takes from them the pictures and the films that the gallery (src/gallery.js) shows.
 //
 // A theme's settings are the whole page's while a scene is built (src/theme.js), so each block is built inside
 // `wearing`, which puts its theme on and takes it off again before anything else runs. What it builds has
@@ -19,7 +19,7 @@ import { AIR, wearing } from './theme.js';
 
 const WORKS = 14;            // the triangle a block is taken from: how long its sides are, and so the block
 const FAR = 1000;            // beams: where the rest of that triangle stands, out of everything's reach
-const STILL = 2.5;           // beams across a still (styles.css .gallery__block img has it too)
+const STILL = 2.5;           // beams across a still (styles.css .gallery__one img has it too)
 const EYE = 60;              // beams from the eye to the page
 // Which block of the triangle: one of its corners, which bear no work's mark. The third is the one lit from above.
 const USUAL = 12, TAKEN = { elements: 0, jelly: 0, lantern: 0, lego: 0, minecraft: 0, ukiyo: 0 };

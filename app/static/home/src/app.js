@@ -12,6 +12,7 @@
 // Forward) to this page from anywhere else, not kept alive, also skips the arrival and
 // presents again the work that was presented (the history entry's state, src/interface.js).
 // A departure by keyboard returns focus to OPEN.
+import { carried, land } from './carried.js';
 import { INTRO, RECOVERY } from './config.js';
 import { works, person, flags } from './content.js';
 import { buildTribar } from './tribar.js';
@@ -88,7 +89,7 @@ const represent = returningTo >= 0 ? returningTo : (kept === start ? kept : -1);
 function abandonScene() {
   const gone = app;
   app = null;
-  gone?.dispose();
+  gone?.dispose(); land(null);
   root.classList.remove('two-views', 'gl', 'is-live', 'is-tall', 'is-low', 'is-close', 'is-snug', 'is-drawn', 'is-leaving');
   ui.reveal();
   resolveReady(true);
@@ -102,7 +103,7 @@ function createApp(canvas, context) {
 
   const tribar = buildTribar(works.length);
   const calm = reducedMotion.matches;
-  const state = createState({ calm, skipArrival: flags.skipIntro || calm || represent >= 0 || revisit, arrivalDuration: INTRO.duration });
+  const state = createState({ calm, skipArrival: flags.skipIntro || calm || carried || represent >= 0 || revisit, arrivalDuration: INTRO.duration });
   const stage = createStage(canvas, context, tribar, { onContextLost: () => frame.contextLost(), onContextRestored: () => frame.contextRestored() });
   const glyphs = createGlyphs(tribar, works);
   // The two big programs, the air's and the blocks', are handed to the driver before the blocks are built: it works at them meanwhile.
@@ -151,6 +152,13 @@ function createApp(canvas, context) {
   };
 }
 
+/** The block carried over from all the themes goes to its place once the triangle stands there (src/carried.js). */
+function landed(made) {
+  if (app !== made) return;
+  if (!root.classList.contains('is-drawn')) { requestAnimationFrame(() => landed(made)); return; }
+  land(made.frame.blockPoints());
+}
+
 /** Context, parts, shaders, then the first frame: nothing is shown until it can move. */
 async function openScene() {
   const canvas = document.getElementById('stage');
@@ -159,7 +167,7 @@ async function openScene() {
   try {
     const made = app = createApp(canvas, context);
     await made.warm();
-    if (app === made) made.start();   // the context may have been lost for good meanwhile
+    if (app === made) { made.start(); if (carried) landed(made); }   // the context may have been lost for good meanwhile
   } catch (err) { console.error('the scene could not be built', err); recoverScene(); }
 }
 if (!flags.noGL && works.length) openScene(); else abandonScene();

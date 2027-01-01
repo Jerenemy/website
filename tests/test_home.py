@@ -911,7 +911,7 @@ class ThemeTests(unittest.TestCase):
     def test_every_theme_has_its_pictures_for_the_gallery(self):
         """design/homepage-demo/tools/theme-gallery.mjs makes them; one without them stands there as its icon."""
         for name in ["void", *self.listed()]:
-            for file in (f"{name}.webp", f"{name}-sky.webp"):
+            for file in (f"{name}.webp", f"{name}-near.webp", f"{name}-turn.webp", f"{name}-sky.webp"):
                 with self.subTest(file=file):
                     self.assertTrue((SITE_STATIC / "gallery" / file).is_file())
 
