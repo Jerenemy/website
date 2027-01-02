@@ -41,4 +41,5 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT || 22 }}
-          script: ~/server/bin/deploy website
+          # then the game at /geography, which is its own private repo
+          script: ~/server/bin/deploy website && ~/personal_website/deploy/missed_my_stop.sh
