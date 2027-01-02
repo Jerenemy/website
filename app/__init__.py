@@ -8,6 +8,7 @@ from .blueprints.api import bp as api_bp
 from .blueprints.api.leaderboard import remove_command as remove_score_command
 from .blueprints.admin import bp as admin_bp
 from .blueprints.ear import bp as ear_bp
+from .blueprints.missed_my_stop import bp as missed_my_stop_bp
 from .blueprints.wtt import bp as wtt_bp, init_db_command as init_wtt_command
 from .blueprints.jobbot import bp as jobbot_bp
 from .blueprints.sonar_share import bp as sonar_share_bp
@@ -61,6 +62,7 @@ def create_app():
     app.register_blueprint(feint_bp)        # /feint: Feint's page, support and privacy policy (/feint/ itself is the game server's)
     app.register_blueprint(thefates_bp)     # /thefates: The Fates' page
     app.register_blueprint(blau_bp)         # /blau: Blau, the folding window stars
+    app.register_blueprint(missed_my_stop_bp) # /geography: Missed My Stop, the transit game
     app.register_blueprint(dew_bp)          # /dew: Dew's page, the plant watering app
     app.register_blueprint(dont_fret_bp)    # /dont-fret/listening-test and its results in /admin
     app.register_blueprint(machines_bp)     # /admin/machines: what is running on which of my machines

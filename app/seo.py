@@ -41,8 +41,8 @@ PAGES = (
     "scic.hub", "scic.reviews",
 )
 PDFS = ("public.resume", "public.poster_diffusion_2025", "public.poster_rl_2024")
-# Public, but not put forward: a page no other page links to, and a scoreboard among friends.
-UNLISTED = ("public.moinllm", "clash.page")
+# Public, but not put forward: a page no other page links to, a scoreboard among friends, and a game still being tried out.
+UNLISTED = ("public.moinllm", "clash.page", "missed_my_stop.game")
 
 WESLEYAN = {"@type": "CollegeOrUniversity", "name": "Wesleyan University", "sameAs": "https://www.wesleyan.edu/"}
 PERSON = {

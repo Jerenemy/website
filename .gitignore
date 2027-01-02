@@ -67,6 +67,12 @@
 !app/blueprints/dew/__init__.py
 !app/static/dew/
 !app/static/dew/**
+# Missed My Stop, the transit game (/geography): copied from the private Jerenemy/missed-my-stop repo
+!app/blueprints/missed_my_stop/
+!app/blueprints/missed_my_stop/__init__.py
+!app/static/missed_my_stop/
+!app/static/missed_my_stop/**
+!tests/test_missed_my_stop.py
 # Don't Fret's guitar listening test: the page, its answers API and admin results. The clips and
 # manifest are public static files; which clip is which lives in instance/ and is never committed
 !app/blueprints/dont_fret/
