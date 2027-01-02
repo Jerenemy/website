@@ -185,6 +185,7 @@
 !app/static/zaychess
 # deploy
 !deploy/
+!deploy/missed_my_stop.sh
 !deploy/supervisor/
 !deploy/supervisor/*
 !deploy/nginx/
