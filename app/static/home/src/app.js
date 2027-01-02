@@ -12,7 +12,7 @@
 // Forward) to this page from anywhere else, not kept alive, also skips the arrival and
 // presents again the work that was presented (the history entry's state, src/interface.js).
 // A departure by keyboard returns focus to OPEN.
-import { carried, land } from './carried.js';
+import { carried, land, seen } from './carried.js';
 import { INTRO, RECOVERY } from './config.js';
 import { works, person, flags } from './content.js';
 import { buildTribar } from './tribar.js';
@@ -58,7 +58,7 @@ const ui = createInterface({
   onPeek: (on) => app?.intents.peek(on),
   onHome: () => app?.intents.exit(),
 });
-const indexOf = (id) => works.findIndex((w) => w.id === id);
+const indexOf = (id) => works.findIndex((w) => w.id === id), first = works.map((w) => w.id);   // (the order a page begins with)
 let returningTo = -1, leftByKeyboard = false;
 try {
   returningTo = indexOf(sessionStorage.getItem('tribar:left'));
@@ -99,7 +99,7 @@ function recoverScene() { if (window.__retry) window.__retry(abandonScene); else
 
 function createApp(canvas, context) {
   root.classList.add('gl');
-  ui.withhold();
+  ui.withhold(!carried);
 
   const tribar = buildTribar(works.length);
   const calm = reducedMotion.matches;
@@ -152,7 +152,7 @@ function createApp(canvas, context) {
   };
 }
 
-/** The block carried over from all the themes goes to its place once the triangle stands there (src/carried.js). */
+/** What was carried over from all the themes gives way to the triangle once that stands there (src/carried.js). */
 function landed(made) {
   if (app !== made) return;
   if (!root.classList.contains('is-drawn')) { requestAnimationFrame(() => landed(made)); return; }
@@ -161,6 +161,9 @@ function landed(made) {
 
 /** Context, parts, shaders, then the first frame: nothing is shown until it can move. */
 async function openScene() {
+  // (What was carried over is on the page before the work begins, which would hold it up.)
+  ui.setCurrent(start, true);
+  if (carried) await seen();
   const canvas = document.getElementById('stage');
   const context = await openContext(canvas);
   if (!context) { abandonScene(); return; }   // no WebGL here: loading again would not help
@@ -175,8 +178,13 @@ if (!flags.noGL && works.length) openScene(); else abandonScene();
 // The switch between the scene and the list (src/view.js), which has set the page's classes first.
 /** The list is the page: the scene stops where it is, keeping its work, its door and its context. */
 export function putAway() { app?.putAway(); }
-/** Where each block stands on the page, and half its width there, CSS px (src/gallery.js); none while the scene is not up. */
-export function blocks() { return app && root.classList.contains('is-live') ? app.frame.blockPoints() : null; }
+/** Where each block stands on the page, and half its width there, CSS px (src/gallery.js); none while the scene is not up.
+ *  @param id  rather where they will stand on a page that opens on this work; only while the scene is put away */
+export function blocks(id) {
+  if (!app || !root.classList.contains('is-live')) return null;
+  const station = id === undefined ? -1 : Math.max(0, first.indexOf(id));
+  return { ...app.frame.blockPoints(station), station };
+}
 /** The scene is the page again, the light on its way to the work the list was read to. */
 export function bringBack(id) { app?.bringBack(indexOf(id)); }
 
@@ -230,6 +238,8 @@ window.__demo = {
   doorLook: async (options) => { const probe = await qa(); return app ? app.frame.doorLook(options, probe) : { error: 'no scene' }; },
   /** The air alone (src/probe.js skyPicture). */
   skyLook: async (options) => { const probe = await qa(); return app ? app.frame.skyLook(options, probe) : { error: 'no scene' }; },
+  /** The triangle alone (src/probe.js wholePicture). */
+  wholeLook: async (options) => { const probe = await qa(); return app ? app.frame.wholeLook(options, probe) : { error: 'no scene' }; },
   /** The light's pool against the stone with the light off, along rays from the light (src/frame.js, src/probe.js). */
   poolLook: async (options) => { const probe = await qa(); return app ? app.frame.poolLook(options, probe) : { error: 'no scene' }; },
 };

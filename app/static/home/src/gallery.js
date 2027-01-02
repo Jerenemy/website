@@ -11,7 +11,7 @@
 // when the way back is over. design/homepage-demo/tools/gallery-speed.mjs measures each of these moments.
 //
 // For a reader who wants nothing to move, the pictures are all there is.
-import { CARRIED } from './carried.js';
+import { CARRIED, LAYOUT_CLASSES, LAYOUT_VARS, lie, nearest, round } from './carried.js';
 
 const SHARE = 0.524;          // a block, as a share of its place (styles.css sizes the pictures by it)
 const STILL = 2.5;            // blocks across a picture (src/blocks.js)
@@ -19,7 +19,9 @@ const TURN = { across: 6, frames: 24, size: 400 };   // the film of a block's qu
 const KEPT = 6;               // films held unpacked at once (15 MB each)
 const OUT = { seen: 110, ms: 640, apart: 9, ease: 'cubic-bezier(0.2, 0.9, 0.25, 1)' };          // the way in: each a little after the last
 const BACK = { ms: 460, apart: 5, ease: 'cubic-bezier(0.6, 0, 0.2, 1)' };            // and back
-const TAKE = { ms: 520, go: 400, ease: 'cubic-bezier(0.45, 0, 0.15, 1)' };           // one is chosen; when the page is asked for
+// One is chosen: its air opens over the page; each block it comes to turns into one of the chosen, and flies; the triangle sets.
+const TAKE = { wave: 520, turns: 130, ms: 500, sets: 200, ease: 'cubic-bezier(0.5, 0, 0.1, 1)' };
+const PART = 1.7;             // blocks across what is cut out for one, of the picture of them all
 const GROWS = 0.12;           // how much larger the one under the hand is
 const ROOM = 0.1;             // how far the ones about it move aside, as a share of a place (and up or down less: a name is there)
 const FOLLOW = { k: 170, c: 21 }, LEFT = { k: 120, c: 13 }, HAND = { k: 420, c: 34 };   // springs: after the pointer, let go, held
@@ -165,20 +167,23 @@ export async function open({ scene = () => null, begin = () => {}, from = null, 
   }
 
   // ---------------------------------------------------------------- the flights
-  /** Which place in the triangle each comes out of: those nearest to their own, no two ways crossing more than they must. */
-  function places() {
-    if (!triangle) return null;
-    const { at, half } = triangle, n = blocks.length, from_ = blocks.map((_, i) => at[Math.round((i * at.length) / n) % at.length]), way = (b, p) => (b.hx - p.x) ** 2 + (b.hy - root.scrollTop - p.y) ** 2;
+  /** Which place in the triangle each comes out of: those nearest to their own, no two ways crossing more than they must.
+   *  @param of  the triangle's blocks  @param chief  one that is to have a place it is seen whole in  @returns how far it is to each one's place, CSS px */
+  function places({ at, half } = triangle, chief = null) {
+    const n = blocks.length, from_ = blocks.map((_, i) => at[Math.round((i * at.length) / n) % at.length]), way = (b, p) => (b.hx - p.x) ** 2 + (b.hy - root.scrollTop - p.y) ** 2;
     for (let better = true, tries = 0; better && tries < 40; tries++) {
       better = false;
       for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (way(blocks[i], from_[j]) + way(blocks[j], from_[i]) < way(blocks[i], from_[i]) + way(blocks[j], from_[j]) - 1) { [from_[i], from_[j]] = [from_[j], from_[i]]; better = true; }
     }
-    return blocks.map((b, i) => `translate(${(from_[i].x - b.hx).toFixed(1)}px, ${(from_[i].y - b.hy + root.scrollTop).toFixed(1)}px) scale(${(2 * half / (SHARE * cell)).toFixed(4)})`);
+    if (chief) { const best = nearest({ at, half }, chief.hx, chief.hy - root.scrollTop), other = from_.indexOf(best); if (best && other >= 0) [from_[chief.i], from_[other]] = [from_[other], from_[chief.i]]; }
+    return blocks.map((b, i) => ({ x: (from_[i].x - b.hx).toFixed(1), y: (from_[i].y - b.hy + root.scrollTop).toFixed(1) }));
   }
+  /** The ways to and from the triangle that is there. */
+  const ways = () => triangle && places().map(({ x, y }) => `translate(${x}px, ${y}px) scale(${(2 * triangle.half / (SHARE * cell)).toFixed(4)})`);
   let flights = [];
   const fly = (b, frames, timing) => { const a = b.one.animate(frames, { fill: 'both', ...timing }); flights.push(a); return a; };
   function arrive() {
-    const from_ = places(), order = [...blocks].sort((a, b) => a.hy - b.hy || a.hx - b.hx);
+    const from_ = ways(), order = [...blocks].sort((a, b) => a.hy - b.hy || a.hx - b.hx);
     order.forEach((b, k) => {
       // (All of them are there at once, in the triangle's stead; then they leave it one after another.)
       const start = from_?.[b.i], all = OUT.seen + k * OUT.apart + OUT.ms, a = start
@@ -198,7 +203,7 @@ export async function open({ scene = () => null, begin = () => {}, from = null, 
     leaving = true; held = near = null; hot?.slot.classList.remove('is-hot'); hot = null; wake();
     if (!at_once) {
       if (moves) {
-        const now = standing(), to = places(); land();
+        const now = standing(), to = ways(); land();
         blocks.forEach((b, i) => (to
           ? fly(b, [now[i], { transform: to[i], opacity: 1, offset: 0.86, easing: 'linear' }, { transform: to[i], opacity: 0 }], { duration: BACK.ms, delay: i * BACK.apart, easing: BACK.ease })
           : fly(b, [now[i], { transform: 'scale(0.9)', opacity: 0 }], { duration: 220, delay: i * 5, easing: 'ease-in' })));
@@ -225,8 +230,17 @@ export async function open({ scene = () => null, begin = () => {}, from = null, 
   }
 
   // ---------------------------------------------------------------- one is chosen
-  function take(b) {
+  /** The chosen theme's air as its own page first shows it (templates/home.html): the picture of it for this shape of window. */
+  function stillOf({ slot: { dataset: { still, shapes } } }) { return still && still.replace('+', shapes.split(',').map((s) => s.split(' ')).find(([, widest]) => !widest || matchMedia(`(max-aspect-ratio: ${widest})`).matches)[0]); }
+  /** What a theme's page needs, asked for as soon as a visitor means it. */
+  function prepare(b) {
+    if (b === here || b.prepared) return;
+    b.prepared = true;
+    for (const [rel, href, as] of [['modulepreload', b.slot.dataset.scene], ['preload', b.slot.dataset.whole ?? b.slot.dataset.near, 'image']]) if (href) document.head.append(Object.assign(document.createElement('link'), as ? { rel, as, href } : { rel, href }));
+  }
+  async function take(b) {
     if (leaving) return;
+    const began = performance.now();
     if (b === here) { leave(); return; }
     const { theme, bg, sky, near: closer } = b.slot.dataset, W = root.clientWidth, H = root.clientHeight;
     const url = new URL(location.href); url.searchParams.delete('themes'); url.searchParams.delete('bending'); url.searchParams.set('theme', theme);
@@ -235,24 +249,83 @@ export async function open({ scene = () => null, begin = () => {}, from = null, 
     airOf(b); b.slot.classList.add('is-hot');
     leaving = true; held = near = hot = null;
     if (!moves) { go(); return; }
-    // What the new page needs, asked for now.
-    for (const [rel, href, as] of [['modulepreload', b.slot.dataset.scene], ['preload', closer, 'image']]) if (href) document.head.append(Object.assign(document.createElement('link'), as ? { rel, as, href } : { rel, href }));
-    const beam = clamp(Math.min(W, H) * 0.3, 110, 250), top = root.scrollTop, now = standing(); land();
-    const middle = `translate(${(W / 2 - b.hx).toFixed(1)}px, ${(H / 2 - b.hy + top).toFixed(1)}px) scale(${(beam / (SHARE * cell)).toFixed(4)})`;
+    const work = document.querySelector('#rail a[aria-current="true"]')?.dataset.id, top = root.scrollTop, now = standing(); land();
+    // Its own page opens on the work this one is at, and so with its triangle in this very place.
+    const will = b.slot.dataset.whole && triangle && document.documentElement.classList.contains('gl') ? scene()?.blocks?.(work) : null, whole = will && Math.abs(will.width - innerWidth) < 2 && Math.abs(will.height - innerHeight) < 2 ? will : null;
+    if (whole) url.hash = will.station ? work : '';
+    prepare(b);
     root.classList.add('is-taken'); b.slot.classList.add('is-chosen');
-    blocks.forEach((o, i) => {
-      if (o === b) { fly(o, [now[i], { transform: middle, opacity: 1 }], { duration: TAKE.ms, easing: TAKE.ease }); return; }
-      const far = Math.hypot(o.hx - b.hx, o.hy - b.hy) / Math.hypot(W, H), a = o.one.animate([now[i], { transform: `${now[i].transform === 'none' ? '' : now[i].transform} scale(0.8)`, opacity: 0 }], { duration: 200, delay: far * 160, easing: 'ease-in', fill: 'both' }); flights.push(a);
-    });
-    // The round of its air opens from where it is until it is the page.
-    const veil = Object.assign(document.createElement('div'), { className: 'gallery__next' }), x = b.hx, y = b.hy - top, reach = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) + 20;
-    veil.style.backgroundColor = bg; if (sky) veil.style.backgroundImage = `url("${sky}")`;
-    air.after(veil);
-    veil.animate([{ clipPath: `circle(${(0.5 * cell).toFixed(0)}px at ${x.toFixed(0)}px ${y.toFixed(0)}px)` }, { clipPath: `circle(${reach.toFixed(0)}px at ${x.toFixed(0)}px ${y.toFixed(0)}px)` }], { duration: TAKE.ms, easing: TAKE.ease, fill: 'both' });
-    try { sessionStorage.setItem(CARRIED, JSON.stringify({ theme, src: closer || b.image.src, sky, wide: Math.round(beam * STILL), at: Date.now() })); } catch { /* it is not carried over */ }
+    // The round of its air opens from where it is until it is the page...
+    const veil = Object.assign(document.createElement('div'), { className: 'gallery__next' }), x = b.hx, y = b.hy - top, first = 0.5 * cell, reach = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) + 20;
+    const plan = { theme, sky, bg }, place = document.createElement('div'), still = stillOf(b); place.style.backgroundImage = sky ? `url("${sky}")` : ''; veil.dataset.theme = theme; veil.style.backgroundColor = bg; veil.append(place);
+    if (still) { const over = new Image(); over.alt = ''; over.src = still; over.decode().then(() => { plan.still = still; veil.append(over); over.animate({ opacity: [0, 1] }, 200); }, () => {}); }
+    const brow = Object.assign(document.createElement('div'), { className: 'gallery__brow' }); brow.style.backgroundColor = bg;
+    air.after(veil); root.append(brow);
+    const ring = (r) => `circle(${r.toFixed(0)}px at ${x.toFixed(0)}px ${y.toFixed(0)}px)`;
+    for (const e of [veil, brow]) e.animate({ clipPath: [ring(first), ring(reach)] }, { duration: TAKE.wave, easing: 'cubic-bezier(0.3333, 0, 0.6667, 1)', fill: 'both' });
+    /** When its edge comes to what lies so far from its middle (the easing above is u * u * (3 - 2 * u), and this that the other way about). */
+    const met = (d) => TAKE.wave * (0.5 - Math.sin(Math.asin(1 - 2 * clamp((d - first) / (reach - first), 0, 1)) / 3));
+    let ends = TAKE.wave; const lands = [];
+    if (whole) {
+      // ...and each block its edge comes to turns into one of this theme's, and flies: together they are its triangle.
+      const size = (2 * whole.half / (SHARE * cell)).toFixed(4), turned = `rotate(${round(theme, whole).toFixed(2)}deg)`, to = places(whole, b);
+      blocks.forEach((o, i) => {
+        const wait = o === b ? 0 : met(Math.hypot(o.hx - b.hx, o.hy - b.hy) - 0.4 * cell), ms = o === b ? 0 : TAKE.ms; ends = Math.max(ends, wait + ms); lands[i] = wait + ms;
+        if (o === b) return;
+        const own = new Image(); own.alt = ''; own.src = b.image.src; own.className = 'gallery__turned'; o.one.append(own);
+        show(o, 0); flights.push(own.animate({ opacity: [0, 1] }, { duration: TAKE.turns, delay: wait, easing: 'ease-out', fill: 'both' }), o.image.animate({ opacity: [1, 0] }, { duration: TAKE.turns, delay: wait + 0.4 * TAKE.turns, fill: 'both' }));
+        fly(o, [now[i], { transform: `translate(${to[i].x}px, ${to[i].y}px) scale(${size}) ${turned}`, opacity: 1 }], { duration: ms, delay: wait, easing: TAKE.ease });
+      });
+      fly(b, [now[b.i], { transform: `translate(${to[b.i].x}px, ${to[b.i].y}px) scale(${size}) ${turned}`, opacity: 1 }], { duration: lands[b.i] = ends, easing: TAKE.ease });
+      // As it lands each takes on the face it has there: its part of the picture of them all. Then that picture, which the new page has too, stands in for them.
+      const box = Object.assign(document.createElement('div'), { className: 'whole' }), all = new Image(), src = b.slot.dataset.whole; all.alt = ''; all.src = src; all.style.cssText = lie(whole.whole); box.style.opacity = 0; box.append(all); root.append(box);
+      // (Unpacked from the file, which is done away from the page's own thread; from the image it would not be.)
+      const bitmap = fetch(src).then((r) => r.blob()).then((blob) => createImageBitmap(blob)).catch(() => null);
+      const made = await Promise.race([all.decode().then(() => true, () => false), nap(ends + 900)]);
+      if (made) {
+        // (One cut a picture, the first to land first, so nothing stops for it. Where several come to one place the last of them has it, and the others go.)
+        const sheet = await bitmap ?? all, kept = new Set(), spot = (i) => `${(blocks[i].hx + Number(to[i].x)).toFixed(0)} ${(blocks[i].hy + Number(to[i].y)).toFixed(0)}`, timing = (i) => { const since = performance.now() - began, delay = Math.max(0, lands[i] - TAKE.sets - since); done = Math.max(done, since + delay + TAKE.sets); return { duration: TAKE.sets, delay, easing: 'ease-in-out', fill: 'both' }; };
+        let done = 0;
+        for (const o of [...blocks].sort((p, q) => lands[q.i] - lands[p.i])) if (!kept.has(spot(o.i))) { kept.add(spot(o.i)); o.stays = true; } else o.stays = false;
+        for (const o of [...blocks].sort((p, q) => lands[p.i] - lands[q.i])) {
+          if (!o.stays) { const { easing, ...rest } = timing(o.i); flights.push(o.slot.animate({ opacity: [1, 0] }, { ...rest, delay: rest.delay + TAKE.sets })); continue; }
+          const cut = part(sheet, whole.whole, { x: o.hx + Number(to[o.i].x), y: o.hy - top + Number(to[o.i].y) }, whole.half, round(theme, whole));
+          o.one.append(cut); flights.push(cut.animate({ opacity: [0, 1] }, timing(o.i)));
+          await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 40); });
+        }
+        done -= performance.now() - began;
+        flights.push(box.animate({ opacity: [0, 1] }, { duration: 60, delay: done, fill: 'both' }), list.animate({ opacity: [1, 0] }, { duration: 40, delay: done + 50, fill: 'both' }));
+        ends = performance.now() - began + done + 90;
+        const { classList, style } = document.documentElement;
+        Object.assign(plan, { whole: { src, lie: lie(whole.whole) }, classes: LAYOUT_CLASSES.filter((name) => classList.contains(name)), vars: Object.fromEntries(LAYOUT_VARS.map((name) => [name, style.getPropertyValue(name)]).filter(([, value]) => value)) });
+      }
+    } else {
+      // (Or only it is carried over, in the middle of the window.)
+      const beam = clamp(Math.min(W, H) * 0.3, 110, 250);
+      fly(b, [now[b.i], { transform: `translate(${(W / 2 - b.hx).toFixed(1)}px, ${(H / 2 - b.hy + top).toFixed(1)}px) scale(${(beam / (SHARE * cell)).toFixed(4)})`, opacity: 1 }], { duration: TAKE.wave, easing: TAKE.ease });
+      blocks.forEach((o, i) => { if (o !== b) fly(o, [now[i], { transform: `${now[i].transform === 'none' ? '' : now[i].transform} scale(0.8)`, opacity: 0 }], { duration: 200, delay: met(Math.hypot(o.hx - b.hx, o.hy - b.hy) - 0.5 * cell) * 0.6, easing: 'ease-in' }); });
+      plan.block = { src: closer || b.image.src, wide: Math.round(beam * STILL) };
+    }
     wake();
-    setTimeout(go, TAKE.go);
+    await nap(Math.max(0, began + ends - performance.now()));
+    try { if (plan.whole || plan.block) sessionStorage.setItem(CARRIED, JSON.stringify({ ...plan, at: Date.now() })); } catch { /* it is not carried over */ }
+    go();
   }
+
+  /** What the picture of a whole triangle has of the block about a point of the page, cut out (once: a clip that flies is a dear thing), standing
+   *  as the block's own picture does, which is turned `deg` from it. */
+  function part(all, { x, y, side, turn }, mid, half, deg) {
+    const dpr = Math.min(1.5, devicePixelRatio || 1), beam = 2 * half * dpr, n = Math.ceil(PART * beam), e = Object.assign(document.createElement('canvas'), { className: 'gallery__part', width: n, height: n }), cut = e.getContext('2d');
+    e.style.opacity = 0; e.style.width = e.style.height = `${(PART * SHARE * 100).toFixed(2)}%`; e.style.left = e.style.top = `${(50 - PART * SHARE * 50).toFixed(2)}%`;
+    cut.translate(n / 2, n / 2);
+    // (A cube as it is seen from over a corner, and a little over for what stands out from it.)
+    cut.beginPath(); for (let k = 0; k < 6; k++) cut.lineTo(0.84 * beam * Math.sin(k * Math.PI / 3), -0.84 * beam * Math.cos(k * Math.PI / 3)); cut.clip();
+    cut.rotate(-deg * Math.PI / 180); cut.translate((x - mid.x) * dpr, (y - mid.y) * dpr); cut.rotate(turn * Math.PI / 180);
+    cut.imageSmoothingQuality = 'medium'; cut.drawImage(all, -side * dpr / 2, -side * dpr / 2, side * dpr, side * dpr);
+    return e;
+  }
+  /** Come back to, from the theme that was chosen: as if it had not been. */
+  function unmade() { root.querySelectorAll('.gallery__next, .gallery__brow, .whole, .gallery__turned, .gallery__part').forEach((e) => e.remove()); }
 
   // ---------------------------------------------------------------- the hand, and the keys
   const of = (e) => { const slot = e.target.closest?.('.gallery__themes li'); return slot ? blocks.find((b) => b.slot === slot) : null; };
@@ -264,6 +337,7 @@ export async function open({ scene = () => null, begin = () => {}, from = null, 
   });
   on(root, 'pointerdown', (e) => {
     dragged = false; const b = of(e); if (!b || leaving || e.button || e.ctrlKey || e.metaKey) return;
+    prepare(b);
     if (e.pointerType !== 'mouse') { airOf(b); b.slot.classList.add('is-hot'); pressed = b; clearTimeout(holding); holding = setTimeout(() => { if (pressed === b) point(b); }, HOLD); return; }
     if (moves && b.free) b.grip = { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
@@ -301,7 +375,7 @@ export async function open({ scene = () => null, begin = () => {}, from = null, 
     e.preventDefault(); e.stopPropagation();   // these keys are the scene's otherwise (src/input.js)
   }, { capture: true });
   on(window, 'popstate', () => close());
-  on(window, 'pageshow', (e) => { if (e.persisted) { leaving = false; root.querySelector('.gallery__next')?.remove(); root.querySelector('.is-chosen')?.classList.remove('is-chosen'); close({ at_once: true }); } });
+  on(window, 'pageshow', (e) => { if (e.persisted) { leaving = false; unmade(); root.querySelector('.is-chosen')?.classList.remove('is-chosen'); close({ at_once: true }); } });
   on(window, 'resize', () => { fit(); wake(); });
   on(document, 'visibilitychange', () => (document.hidden ? sleep() : wake()));
 

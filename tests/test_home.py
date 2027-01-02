@@ -911,9 +911,15 @@ class ThemeTests(unittest.TestCase):
     def test_every_theme_has_its_pictures_for_the_gallery(self):
         """design/homepage-demo/tools/theme-gallery.mjs makes them; one without them stands there as its icon."""
         for name in ["void", *self.listed()]:
-            for file in (f"{name}.webp", f"{name}-near.webp", f"{name}-turn.webp", f"{name}-sky.webp"):
+            for file in (f"{name}.webp", f"{name}-near.webp", f"{name}-turn.webp", f"{name}-sky.webp", f"{name}-whole-12.webp"):
                 with self.subTest(file=file):
                     self.assertTrue((SITE_STATIC / "gallery" / file).is_file())
+
+    def test_gallery_has_a_whole_triangle_only_for_as_many_works_as_it_was_made_for(self):
+        with self.app.test_request_context():
+            offered = {works: [bool(t["whole"]) for t in design.theme_gallery(self.app.static_folder, "chalk", {}, works)] for works in (12, 11)}
+        self.assertTrue(all(offered[12]))
+        self.assertFalse(any(offered[11]))
 
     def test_a_theme_of_several_forms_has_a_picker_and_keeps_the_choice(self):
         self.assertNotIn('id="bending"', self.client.get("/").text)
