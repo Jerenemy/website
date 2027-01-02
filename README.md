@@ -26,7 +26,7 @@ poetry install --no-root
 - Contact endpoint posts to `/api/contact` and sends email via SMTP
 - Resume served from `/resume` (backed by `app/static/files/`; filename stored in site settings)
 - Asteroids at `/game/play`, with its high scores at `/api/leaderboard` and on `/game` (see "Asteroids")
-- Missed My Stop, a transit game, at `/geography`. Its source is the private `Jerenemy/missed-my-stop` repo; `tools/to-site.sh` there copies it into `app/static/missed_my_stop/`
+- Missed My Stop, a transit game, at `/geography`. None of it is in this repo: the route serves the `web/` folder of a checkout of the private `Jerenemy/missed-my-stop` beside this one (or `MISSED_MY_STOP_DIR`). `deploy/missed_my_stop.sh` updates it after every website deploy; to publish a change to the game alone, run the Deploy workflow by hand
 - Audio-visual retrieval demo mounted at `/ear` (uses data in `ear_data/`)
 - Password-protected admin area to add/edit/delete portfolio items (JSON-backed) with image uploads, preview, and delete confirmation
 - Admin site settings to update the home description/background, resume PDF, and theme colors

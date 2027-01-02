@@ -127,7 +127,7 @@ class SeoTests(unittest.TestCase):
             if response.status_code != 200 or response.mimetype != "text/html" or rule.endpoint in known:
                 continue
             with self.subTest(rule=rule.rule):
-                if rule.endpoint != "public.deltalab":   # nginx sends /deltalab to its own service
+                if rule.endpoint not in ("public.deltalab", "missed_my_stop.game"):   # nginx sends /deltalab to its own service; the game writes its own head
                     self.assertIn("noindex", (self.head(rule.rule)["robots"] or "") + response.headers.get("X-Robots-Tag", ""))
 
     def test_sitemap_lists_the_pages_posts_and_pdfs_and_they_all_answer(self):
